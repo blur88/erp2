@@ -36,10 +36,11 @@ services:
         max-file: "3"
 
   # Redis serves health checks and memory monitoring. The application stores no keys.
-  # Redis runs without persistence (#2108): RDB snapshots and AOF are off and
-  # there is no data volume. Redis holds no data that must survive a restart;
-  # monitoring history and alert state live in PostgreSQL. Keys are kept only
-  # in memory and are lost when the container is recreated. Existing
+  # Redis runs without persistence configured (#2108): the application never saves
+  # (RDB snapshots and AOF are off). A manual BGSAVE can write dump.rdb, and a
+  # restart of the same container reloads it, so keys can survive a restart when
+  # someone saves them by hand. Recreating the container discards its container
+  # layer. Monitoring history and alert state live in PostgreSQL. Existing
   # ./data/redis files are never loaded or deleted; remove them by hand.
   redis:
     image: redis:8.6.8-alpine3.23

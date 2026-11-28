@@ -119,9 +119,12 @@ and simply no longer consulted. This satisfies "a Redis restart clears the
 watermark" — the alert does not carry across to the new identity — without
 destroying the evidence.
 
-Redis itself keeps nothing across a restart (#2108: no RDB snapshots, no AOF,
-no data volume). Its keys and counters start empty again, which is why the
-`run_id` changes. Everything ERP2 needs to survive that restart is already in
+The application never saves Redis data (#2108: RDB snapshots and AOF are off in
+the Compose files). A manual `BGSAVE` can write `dump.rdb`, and a restart of the
+same container reloads it, so keys can survive a restart when someone saves them
+by hand. Recreating the container discards its container layer, and anything
+written there with it. Each Redis process start changes `run_id`, whether or not
+keys survived it. Everything ERP2 needs to survive a restart is already in
 Postgres.
 
 ## Recognizing partial post-restart history
