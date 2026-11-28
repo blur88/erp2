@@ -13,6 +13,12 @@ fail() {
     printf '[backup-lifecycle] last backend log lines:\n' >&2
     docker logs "$BACKEND" 2>&1 | tail -n 60 >&2 || true
   fi
+  # The storage server's own log is the only record of why it refused a write. The
+  # cleanup trap removes the container after this exits, so it is captured here (stdout and stderr).
+  if [ -n "${S3C:-}" ] && docker inspect "$S3C" >/dev/null 2>&1; then
+    printf '[backup-lifecycle] last storage server log lines (%s):\n' "$S3C" >&2
+    docker logs "$S3C" 2>&1 | tail -n 200 >&2 || true
+  fi
   exit 1
 }
 

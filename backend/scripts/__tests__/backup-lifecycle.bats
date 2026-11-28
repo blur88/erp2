@@ -90,6 +90,45 @@ JSON
   [[ "$output" == *"busy"* ]]
 }
 
+@test "a failed run prints the storage server's stdout and stderr before cleanup" {
+  stub="$BATS_TEST_TMPDIR/bin"
+  mkdir -p "$stub"
+  cat > "$stub/docker" <<'SH'
+#!/usr/bin/env bash
+case "$1" in
+  inspect) exit 0 ;;
+  logs)
+    if [ "$2" = erp_stub_s3 ]; then echo "STORAGE-STDOUT-LINE"; echo "STORAGE-STDERR-LINE" >&2; fi
+    exit 0 ;;
+esac
+exit 0
+SH
+  chmod +x "$stub/docker"
+  run env PATH="$stub:$PATH" bash -c "source '$lib'; BACKEND=erp_stub_backend; S3C=erp_stub_s3; fail 'upload failed'"
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"storage server log lines (erp_stub_s3)"* ]]
+  [[ "$output" == *"STORAGE-STDOUT-LINE"* ]]
+  [[ "$output" == *"STORAGE-STDERR-LINE"* ]]
+}
+
+@test "a failed run skips the storage log when the storage container is absent" {
+  stub="$BATS_TEST_TMPDIR/bin"
+  mkdir -p "$stub"
+  cat > "$stub/docker" <<'SH'
+#!/usr/bin/env bash
+case "$1" in
+  inspect) [ "$2" = erp_stub_s3 ] && exit 1; exit 0 ;;
+  logs) echo "BACKEND-LOG-LINE"; exit 0 ;;
+esac
+exit 0
+SH
+  chmod +x "$stub/docker"
+  run env PATH="$stub:$PATH" bash -c "source '$lib'; BACKEND=erp_stub_backend; S3C=erp_stub_s3; fail 'upload failed'"
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"BACKEND-LOG-LINE"* ]]
+  [[ "$output" != *"storage server log"* ]]
+}
+
 @test "wait_until_idle returns once status reports no running attempt" {
   run bash -c "source '$lib'; api() { HTTP_CODE=200; HTTP_BODY='{\"running\":null}'; }; wait_until_idle 3"
   [ "$status" -eq 0 ]
