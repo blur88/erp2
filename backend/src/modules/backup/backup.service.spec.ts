@@ -127,6 +127,15 @@ describe('BackupService (#2111)', () => {
       expect(h.service.getStatus()).toMatchObject({ running: null, lastAttempt: null, recoveryHold: { held: true } });
     });
 
+    it('refuses a manual start when the recovery marker was never set, and names the marker (#2106)', async () => {
+      h = await makeReadyHarness({ recovery: loadRecoveryHold({}) });
+      const attempt = h.service.start(actor);
+      await expect(attempt).rejects.toBeInstanceOf(ServiceUnavailableException);
+      await expect(attempt).rejects.toThrow('BACKUP_RECOVERY_ENVIRONMENT');
+      expect(h.runner.calls).toEqual([]);
+      expect(h.pings).not.toHaveBeenCalled();
+    });
+
     it('starts a manual Backup once the operator sets the allow flag', async () => {
       h = await makeReadyHarness({
         recovery: loadRecoveryHold({ BACKUP_RECOVERY_ENVIRONMENT: 'true', BACKUP_RECOVERY_ALLOW_SCHEDULING_AND_RETENTION: 'true' }),
@@ -134,6 +143,8 @@ describe('BackupService (#2111)', () => {
       await h.service.start(actor);
       await waitForIdle(h.service);
       expect(h.service.getStatus().lastAttempt).toMatchObject({ result: 'succeeded' });
+      // A recovery environment never pings, even once it is allowed to run Backups (#2106, #2113).
+      expect(h.pings).not.toHaveBeenCalled();
     });
   });
 
@@ -466,6 +477,22 @@ describe('BackupService (#2111)', () => {
       expect([...h.client.objects.keys()].some((key) => key.endsWith('manifest.json'))).toBe(true);
     });
 
+    it('bounds the lock by the whole budget: a hung retention pass is cut off by the same deadline (#2106)', async () => {
+      h = await makeReadyHarness({ timeoutMs: 400 });
+      h.client.hook = (operation) => {
+        if (operation === 'list') return new Promise(() => undefined);
+      };
+      const started = Date.now();
+      await h.service.start(actor);
+      await waitForIdle(h.service, 5000);
+      const held = Date.now() - started;
+
+      expect(held).toBeLessThan(400 + 150);
+      expect(h.service.getStatus().lastAttempt).toMatchObject({ result: 'succeeded' });
+      expect(h.service.getStatus().lastRetention).toMatchObject({ result: 'failed', failedStep: 'list' });
+      expect(h.service.getStatus().running).toBeNull();
+    });
+
     it('uses the 20-minute hard timeout', () => {
       expect(BACKUP_TIMEOUT_MS).toBe(20 * 60 * 1000);
     });
@@ -507,6 +534,33 @@ describe('BackupService (#2111)', () => {
       } finally {
         fs.chmodSync(locked, 0o700);
       }
+    });
+
+    it('refuses a .tmp that is a symlink to a directory outside the Local copy, and leaves that directory alone (#2106)', async () => {
+      const outside = path.join(h.root, 'outside');
+      fs.mkdirSync(outside, { recursive: true });
+      fs.writeFileSync(path.join(outside, 'keep.txt'), 'not ours');
+      fs.mkdirSync(h.localCopyDir, { recursive: true });
+      fs.symlinkSync(outside, path.join(h.localCopyDir, '.tmp'), 'dir');
+
+      await h.service.prepareStartup();
+
+      expect(h.service.getStatus()).toMatchObject({ startup: 'failed' });
+      expect(fs.readFileSync(path.join(outside, 'keep.txt'), 'utf8')).toBe('not ours');
+    });
+
+    it('removes a symlink inside .tmp without following it, so a completed Backup it points at survives (#2106)', async () => {
+      const completed = path.join(h.localCopyDir, '20260101T000000000Z');
+      fs.mkdirSync(completed, { recursive: true });
+      fs.writeFileSync(path.join(completed, 'backup.tar.age'), 'ciphertext');
+      fs.mkdirSync(path.join(h.localCopyDir, '.tmp'), { recursive: true });
+      fs.symlinkSync(completed, path.join(h.localCopyDir, '.tmp', 'link'), 'dir');
+
+      await h.service.prepareStartup();
+
+      expect(h.service.getStatus().startup).toBe('ready');
+      expect(fs.existsSync(path.join(h.localCopyDir, '.tmp'))).toBe(false);
+      expect(fs.readFileSync(path.join(completed, 'backup.tar.age'), 'utf8')).toBe('ciphertext');
     });
   });
 

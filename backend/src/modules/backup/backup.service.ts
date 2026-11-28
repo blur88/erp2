@@ -14,7 +14,7 @@ import { PostgresClientStatus, PostgresClientStatusService } from '../postgres-c
 import { AppRelease } from '../../config/app-release.factory';
 import { BackupConfigResult, HeartbeatConfigResult, RecoveryHold } from './backup.config';
 import { runBackupAttempt, BackupAttemptDeps } from './backup-attempt';
-import { formatRecoveryPoint, UNRELEASED } from './backup-manifest';
+import { formatRecoveryPoint, isVerifiedRelease } from './backup-manifest';
 import { computeRpo, LocalCopyStatus, readLocalCopy } from './backup-protection';
 import { ProcessRunner } from './backup-process-runner';
 import { BackupStorage } from './backup-storage';
@@ -27,8 +27,8 @@ import {
   BackupStepError,
   BackupStorageUnavailableError,
   BackupTimeoutError,
-  BACKUP_RETENTION_TIMEOUT_MS,
   BACKUP_TIMEOUT_MS,
+  BACKUP_WITHDRAW_RESERVE_MS,
   HeartbeatRecord,
   HEARTBEAT_TIMEOUT_MS,
   RetentionRecord,
@@ -62,7 +62,6 @@ export interface BackupServiceOptions {
   pingHeartbeat?: HeartbeatPinger;
   heartbeatTimeoutMs?: number;
   timeoutMs?: number;
-  retentionTimeoutMs?: number;
   now?: () => Date;
 }
 
@@ -233,12 +232,12 @@ export class BackupService implements OnApplicationBootstrap {
     try {
       const listing = await listStoredBackups(this.options.storage);
       // Only released Backups are Verified, so only they count towards the RPO (#2115).
-      const verified = listing.backups.find((backup) => backup.release !== UNRELEASED);
+      const verified = listing.backups.find((backup) => isVerifiedRelease(backup.release));
       return {
         state: 'ok',
         backups: listing.backups,
         malformed: listing.malformed,
-        unreleasedCount: listing.backups.filter((backup) => backup.release === UNRELEASED).length,
+        unreleasedCount: listing.backups.filter((backup) => !isVerifiedRelease(backup.release)).length,
         rpo: computeRpo(verified?.recoveryPoint ?? null, this.now()),
         localCopy,
       };
@@ -272,49 +271,47 @@ export class BackupService implements OnApplicationBootstrap {
    * processes and storage requests have stopped (#2111).
    */
   private async execute(accepted: BackupStartAccepted): Promise<void> {
+    // One deadline covers the attempt, its heartbeat and the retention pass, so the lock is held for at
+    // most the whole budget (#2106). The reserve at the end is for withdrawing an unpublished manifest.
+    const budget = this.options.timeoutMs ?? BACKUP_TIMEOUT_MS;
+    const reserve = Math.min(BACKUP_WITHDRAW_RESERVE_MS, Math.floor(budget / 5));
+    const deadline = new AbortController();
+    const timer = setTimeout(() => deadline.abort(new BackupTimeoutError()), budget - reserve);
     try {
-      await this.runAttempt(accepted);
-      // Retention runs after every attempt, success or failure, still under the same lock (#2114).
-      await this.runRetention();
+      await this.runAttempt(accepted, deadline.signal, reserve);
+      // Retention runs after every attempt, success or failure, under the same lock and deadline (#2114).
+      await this.runRetention(deadline.signal);
     } finally {
+      clearTimeout(timer);
       this.running = null;
     }
   }
 
-  private async runAttempt(accepted: BackupStartAccepted): Promise<void> {
-    const controller = new AbortController();
-    const timer = setTimeout(
-      () => controller.abort(new BackupTimeoutError()),
-      this.options.timeoutMs ?? BACKUP_TIMEOUT_MS,
-    );
+  private async runAttempt(accepted: BackupStartAccepted, signal: AbortSignal, withdrawTimeoutMs: number): Promise<void> {
+    let failure: unknown = null;
+    let failed = false;
     try {
-      let failure: unknown = null;
-      let failed = false;
-      try {
-        await this.attempt(accepted.recoveryPoint, controller.signal);
-      } catch (error) {
-        failed = true;
-        failure = error;
-      }
-      const endedAt = this.now().toISOString();
-      this.lastAttempt = failed
-        ? this.failureRecord(accepted, endedAt, failure)
-        : {
-            recoveryPoint: accepted.recoveryPoint,
-            startedAt: accepted.startedAt,
-            endedAt,
-            result: 'succeeded',
-            failedStep: null,
-            error: null,
-          };
-      if (failed) this.logger.warn(`Backup ${accepted.recoveryPoint} failed at ${this.lastAttempt.failedStep}`);
-      else {
-        this.logger.log(`Backup ${accepted.recoveryPoint} published`);
-        // Only after the manifest is confirmed. A failed ping never changes the Backup result (#2115).
-        await this.sendHeartbeat(accepted.recoveryPoint, endedAt);
-      }
-    } finally {
-      clearTimeout(timer);
+      await this.attempt(accepted.recoveryPoint, signal, withdrawTimeoutMs);
+    } catch (error) {
+      failed = true;
+      failure = error;
+    }
+    const endedAt = this.now().toISOString();
+    this.lastAttempt = failed
+      ? this.failureRecord(accepted, endedAt, failure)
+      : {
+          recoveryPoint: accepted.recoveryPoint,
+          startedAt: accepted.startedAt,
+          endedAt,
+          result: 'succeeded',
+          failedStep: null,
+          error: null,
+        };
+    if (failed) this.logger.warn(`Backup ${accepted.recoveryPoint} failed at ${this.lastAttempt.failedStep}`);
+    else {
+      this.logger.log(`Backup ${accepted.recoveryPoint} published`);
+      // Only after the manifest is confirmed. A failed ping never changes the Backup result (#2115).
+      await this.sendHeartbeat(accepted.recoveryPoint, endedAt);
     }
   }
 
@@ -325,8 +322,10 @@ export class BackupService implements OnApplicationBootstrap {
    * for missing URLs. Never throws, and never changes the Backup result.
    */
   private async sendHeartbeat(recoveryPoint: string, sentAt: string): Promise<void> {
-    // 'development' and 'misconfigured' both record the Backup as unreleased.
-    if (this.options.release.status !== 'released') return;
+    // Only a production host pings (#2106, #2113), and only for a Backup whose Release is known: the same Verified
+    // definition as the listing and RPO decides.
+    if (!this.options.recovery.production) return;
+    if (!isVerifiedRelease(this.options.release.version)) return;
     const { urls } = this.options.heartbeat;
     if (urls.length === 0) return;
     if (!(await this.storedSettingsAreValid())) return;
@@ -369,16 +368,12 @@ export class BackupService implements OnApplicationBootstrap {
   }
 
   /** Never throws: a failed pass is recorded in lastRetention and changes nothing else. */
-  private async runRetention(): Promise<void> {
+  /** Never throws: a failed pass is recorded in lastRetention and changes nothing else. `signal` is the Backup deadline. */
+  private async runRetention(signal: AbortSignal): Promise<void> {
     if (this.options.recovery.held) {
       this.lastRetention = retentionRecord(this.now().toISOString(), 'skipped', this.options.recovery.reason ?? 'Retention is held');
       return;
     }
-    const controller = new AbortController();
-    const timer = setTimeout(
-      () => controller.abort(new Error('Retention timed out')),
-      this.options.retentionTimeoutMs ?? BACKUP_RETENTION_TIMEOUT_MS,
-    );
     try {
       const { storage } = this.options;
       const localCopyDir = this.localCopyDir();
@@ -394,19 +389,17 @@ export class BackupService implements OnApplicationBootstrap {
           readSettings: () => this.settings.readStored(),
           now: () => this.now(),
         },
-        controller.signal,
+        signal,
       );
       if (this.lastRetention.result === 'failed') {
         this.logger.warn(`Retention failed at ${this.lastRetention.failedStep}`);
       }
     } catch {
       this.lastRetention = retentionRecord(this.now().toISOString(), 'failed', 'Retention could not complete', 'unexpected');
-    } finally {
-      clearTimeout(timer);
     }
   }
 
-  private async attempt(recoveryPoint: string, signal: AbortSignal): Promise<void> {
+  private async attempt(recoveryPoint: string, signal: AbortSignal, withdrawTimeoutMs: number): Promise<void> {
     const { storage } = this.options;
     const deployment = this.options.config.config;
     if (!deployment || !storage) throw new Error('Backup storage is not configured');
@@ -420,6 +413,7 @@ export class BackupService implements OnApplicationBootstrap {
       appRole: this.options.appRole,
       uploadsDir: this.options.uploadsDir,
       release: this.options.release.version,
+      withdrawTimeoutMs,
     };
     await runBackupAttempt(deps, recoveryPoint, signal);
   }
@@ -490,10 +484,18 @@ function toClientView(status: PostgresClientStatus): PostgresClientView {
 }
 
 /**
- * Removes `<localCopyDir>/.tmp` and nothing else. The name is a fixed constant
- * joined to the directory, so the target is always its direct child, and completed
- * Backups, which sit beside `.tmp`, are never reached.
+ * Removes `<localCopyDir>/.tmp` and nothing else (#2106). The name is fixed, and the
+ * path is refused unless `.tmp` is a real directory: a symlink is never followed, so
+ * cleanup cannot reach a completed Backup or anything outside the temporary area.
+ * A missing `.tmp` is nothing to clear.
  */
 export async function clearTemporaryFiles(localCopyDir: string): Promise<void> {
-  await fsp.rm(path.join(path.resolve(localCopyDir), '.tmp'), { recursive: true, force: true });
+  const tmpRoot = path.join(path.resolve(localCopyDir), '.tmp');
+  const entry = await fsp.lstat(tmpRoot).catch((error: NodeJS.ErrnoException) => {
+    if (error.code === 'ENOENT') return null;
+    throw error;
+  });
+  if (entry === null) return;
+  if (!entry.isDirectory()) throw new Error('refusing to clear a .tmp that is not a real directory');
+  await fsp.rm(tmpRoot, { recursive: true, force: true });
 }

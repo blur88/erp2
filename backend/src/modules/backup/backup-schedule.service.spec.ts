@@ -53,7 +53,7 @@ async function makeHarness(
     backupHarness.service.start(args[0] as any),
   );
   const backups = {
-    getStatus: () => ({ ...configuredStatus, recoveryHold: options.recovery ?? loadRecoveryHold({}) }),
+    getStatus: () => ({ ...configuredStatus, recoveryHold: options.recovery ?? loadRecoveryHold({ BACKUP_RECOVERY_ENVIRONMENT: 'false' }) }),
     start: backupStart,
   };
 

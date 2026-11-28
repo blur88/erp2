@@ -99,7 +99,8 @@ start_backend() { # NAME [extra -e flags...]: the production image, reading the 
 }
 
 mkdir -m 0777 "$WORK/source-uploads"
-start_backend "$SOURCE" "$WORK/source-local-copy" "$PG_HOST" 5432 "$PG_DATABASE" "$WORK/source-uploads"
+start_backend "$SOURCE" "$WORK/source-local-copy" "$PG_HOST" 5432 "$PG_DATABASE" "$WORK/source-uploads" \
+  -e BACKUP_RECOVERY_ENVIRONMENT=false
 docker cp "$HERE/s3-helper.cjs" "$SOURCE:/app/ci-s3-helper.cjs"
 wait_for_backend
 

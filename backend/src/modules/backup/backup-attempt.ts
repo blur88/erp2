@@ -35,6 +35,11 @@ export interface BackupAttemptDeps {
   /** Directory served at /uploads/, read at the time of the attempt. */
   uploadsDir: string;
   release: string;
+  /**
+   * Time allowed to withdraw a manifest after the attempt failed. The withdrawal runs on its own
+   * signal, because the attempt's signal is already aborted when the deadline fired (#2106).
+   */
+  withdrawTimeoutMs: number;
 }
 
 export interface BackupAttemptResult {
@@ -44,12 +49,6 @@ export interface BackupAttemptResult {
 
 const LOCAL_UPLOAD_PREFIX = '/uploads/';
 const SNAPSHOT_ID = /^[0-9A-F]+-[0-9A-F]+-\d+$/;
-/**
- * Time allowed to withdraw a manifest after an attempt failed. It runs on its own
- * signal, because the attempt's signal is already aborted when a timeout fired (#2106).
- */
-const MANIFEST_WITHDRAW_TIMEOUT_MS = 60 * 1000;
-
 const logger = new Logger('BackupAttempt');
 
 /**
@@ -277,10 +276,10 @@ export async function runBackupAttempt(
   } catch (error) {
     // An aborted or failed request can still commit on the server, so a failed
     // attempt that sent the manifest must withdraw it and confirm it is gone (#2106).
-    const failure = manifestRequested ? await withdrawOrFail(storage, manifestKey, error) : error;
+    const failure = manifestRequested ? await withdrawOrFail(storage, manifestKey, error, deps.withdrawTimeoutMs) : error;
     if (localDirCreated) {
-      // Best effort: a failed attempt keeps no local copy. Any failure to
-      // remove it is left for the retention pass, which is not in this ticket.
+      // Best effort: a failed attempt keeps no local copy. If this removal fails, the
+      // retention pass prunes the copy once it is 24 hours old.
       await fsp.rm(localDir, { recursive: true, force: true }).catch(() => undefined);
     }
     if (failure instanceof BackupStepError) throw failure;
@@ -343,8 +342,8 @@ async function prepareAttemptDir(localCopyDir: string, recoveryPoint: string): P
  * but the listing shows nothing once the delete marker is set. Returns false when
  * absence cannot be confirmed: storage errors are never treated as absence.
  */
-async function withdrawManifest(storage: BackupStorage, key: string): Promise<boolean> {
-  const signal = AbortSignal.timeout(MANIFEST_WITHDRAW_TIMEOUT_MS);
+async function withdrawManifest(storage: BackupStorage, key: string, timeoutMs: number): Promise<boolean> {
+  const signal = AbortSignal.timeout(timeoutMs);
   try {
     await storage.delete(key, signal);
     return (await storage.head(key, signal)) === null;
@@ -354,8 +353,13 @@ async function withdrawManifest(storage: BackupStorage, key: string): Promise<bo
 }
 
 /** Keeps the attempt's failure, unless the manifest cannot be confirmed removed, which becomes the failure. */
-async function withdrawOrFail(storage: BackupStorage, key: string, failure: unknown): Promise<unknown> {
-  if (await withdrawManifest(storage, key)) return failure;
+async function withdrawOrFail(
+  storage: BackupStorage,
+  key: string,
+  failure: unknown,
+  timeoutMs: number,
+): Promise<unknown> {
+  if (await withdrawManifest(storage, key, timeoutMs)) return failure;
   logger.error('The manifest of a failed Backup could not be confirmed removed from storage');
   return new BackupStepError('manifest', 'The manifest of this failed Backup could not be confirmed removed');
 }

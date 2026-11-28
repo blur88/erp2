@@ -91,8 +91,11 @@ export type BackupListResult =
     }
   | { state: 'unavailable'; reason: string; rpo: RpoStatus; localCopy: LocalCopyStatus };
 
-/** Hard limit for one retention pass, under the same lock as the Backup that triggered it (#2114). */
-export const BACKUP_RETENTION_TIMEOUT_MS = 10 * 60 * 1000;
+/**
+ * Time kept back from the Backup deadline so a failed attempt can withdraw its manifest inside the
+ * same hard limit (#2106). The attempt, its heartbeat and retention all end before the deadline.
+ */
+export const BACKUP_WITHDRAW_RESERVE_MS = 60 * 1000;
 
 /** The part of a retention pass that failed. Each part is independent except the storage steps, which run in order. */
 export type RetentionStep = 'settings' | 'local-copy' | 'list' | 'expire' | 'orphans' | 'unexpected';

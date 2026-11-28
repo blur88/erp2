@@ -167,14 +167,18 @@ export function buildPostgresToolEnv(env: NodeJS.ProcessEnv = process.env): Node
 }
 
 /**
- * Recovery environment guard (#2113). A copy of ERP2 booted from a restored
- * database carries the production Backup settings and, usually, the production
- * bucket. Until an operator allows it, that copy must not start Backups (manual
- * or scheduled), send heartbeat pings, or run retention against the bucket,
- * because retention deletes.
+ * Activation guard for Backups (#2106, #2113). The marker is the only switch between a production host and
+ * a recovery environment, and it is explicit:
  *
- * The marker is fail-closed: any value except empty or `false` marks a recovery
- * environment. The allow flag releases the hold only when it is exactly `true`.
+ * - `false` is a production host: Backups, scheduling, retention and heartbeat pings run.
+ * - `true` is a recovery environment, booted from a restored database. Its Backups (manual and scheduled)
+ *   and retention are held until the operator sets the allow flag to exactly `true`. Heartbeat pings are
+ *   never sent from a recovery environment, even after that, so a copy that inherits production heartbeat
+ *   URLs cannot signal production health.
+ * - Anything else (unset, empty or an invalid value) is invalid activation config. It holds everything, and the
+ *   allow flag cannot release it.
+ *
+ * Nothing here is persistent state or a lock: the decision is read from the environment on every start.
  */
 export const RECOVERY_ENV = {
   recoveryEnvironment: 'BACKUP_RECOVERY_ENVIRONMENT',
@@ -182,28 +186,42 @@ export const RECOVERY_ENV = {
 } as const;
 
 export interface RecoveryHold {
-  /** True when the environment is marked as a recovery environment. */
+  /** True only for an explicit `false`: a production host, the only place heartbeat pings are sent. */
+  production: boolean;
+  /** True when the environment is marked as a recovery environment (`true`). */
   recovery: boolean;
-  /** True when scheduling and retention are held. */
+  /** True when Backups (manual and scheduled), retention and pings are held. */
   held: boolean;
   /** Shown in Backup status. Names variables only, never values. */
   reason: string | null;
 }
 
-/** Pure: reads the two markers from the environment and reports whether the hold applies. */
+/** Pure: reads the activation marker and the allow flag, and reports what is held. */
 export function loadRecoveryHold(env: NodeJS.ProcessEnv = process.env): RecoveryHold {
-  const marker = (env[RECOVERY_ENV.recoveryEnvironment] ?? '').trim();
-  const recovery = marker !== '' && marker.toLowerCase() !== 'false';
-  if (!recovery) return { recovery: false, held: false, reason: null };
+  const marker = (env[RECOVERY_ENV.recoveryEnvironment] ?? '').trim().toLowerCase();
+  if (marker === 'false') return { production: true, recovery: false, held: false, reason: null };
+
+  if (marker !== 'true') {
+    return {
+      production: false,
+      recovery: false,
+      held: true,
+      reason:
+        `BACKUP_RECOVERY_ENVIRONMENT must be exactly false on a production host or true on a recovery environment, ` +
+        `so Backups (manual and scheduled), heartbeat pings and retention are held until it is set.`,
+    };
+  }
 
   const allowed = (env[RECOVERY_ENV.allowScheduleAndRetention] ?? '').trim() === 'true';
-  if (allowed) return { recovery: true, held: false, reason: null };
+  if (allowed) return { production: false, recovery: true, held: false, reason: null };
 
   return {
+    production: false,
     recovery: true,
     held: true,
     reason:
-      `This is a recovery environment, so Backups (manual and scheduled), heartbeat pings and retention are held to protect the Backup bucket. ` +
-      `After checking the restored Backup settings, set ${RECOVERY_ENV.allowScheduleAndRetention}=true and restart to allow them.`,
+      `This is a recovery environment, so Backups (manual and scheduled) and retention are held to protect the Backup bucket. ` +
+      `After checking the restored Backup settings, set ${RECOVERY_ENV.allowScheduleAndRetention}=true and restart to allow them. ` +
+      `Heartbeat pings are never sent from a recovery environment.`,
   };
 }

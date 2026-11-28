@@ -87,33 +87,50 @@ describe('loadHeartbeatConfig (#2115)', () => {
   });
 });
 
-describe('loadRecoveryHold (recovery environment guard)', () => {
+describe('loadRecoveryHold (activation guard, #2106, #2113)', () => {
   const allow = RECOVERY_ENV.allowScheduleAndRetention;
   const mark = RECOVERY_ENV.recoveryEnvironment;
 
-  it('is not a recovery environment when the marker is unset, empty or false', () => {
-    for (const env of [{}, { [mark]: '' }, { [mark]: '   ' }, { [mark]: 'false' }]) {
-      expect(loadRecoveryHold(env)).toEqual({ recovery: false, held: false, reason: null });
+  it('activates production only when the marker is explicitly false', () => {
+    for (const env of [{ [mark]: 'false' }, { [mark]: ' FALSE ' }]) {
+      expect(loadRecoveryHold(env)).toEqual({ production: true, recovery: false, held: false, reason: null });
     }
   });
 
-  it('holds scheduling and retention in a recovery environment by default', () => {
+  it('holds everything when the marker was never set, so omitted configuration activates nothing', () => {
+    const hold = loadRecoveryHold({});
+    expect(hold).toMatchObject({ production: false, recovery: false, held: true });
+    expect(hold.reason).toContain(mark);
+  });
+
+  it('holds everything for an empty or invalid marker, and the allow flag cannot release an invalid marker', () => {
+    for (const value of ['', '   ', '1', 'yes', 'off', 'productoin']) {
+      expect(loadRecoveryHold({ [mark]: value })).toMatchObject({ production: false, held: true });
+      expect(loadRecoveryHold({ [mark]: value, [allow]: 'true' })).toMatchObject({ production: false, held: true });
+    }
+    expect(loadRecoveryHold({ [allow]: 'true' })).toMatchObject({ held: true });
+  });
+
+  it('holds scheduling, manual Backups and retention in a recovery environment before the operator allows them', () => {
     const hold = loadRecoveryHold({ [mark]: 'true' });
-    expect(hold).toMatchObject({ recovery: true, held: true });
+    expect(hold).toMatchObject({ production: false, recovery: true, held: true });
     expect(hold.reason).toContain(allow);
-  });
-
-  it('treats any value other than an explicit false as a recovery environment (fails closed)', () => {
-    for (const value of ['1', 'yes', 'TRUE', 'off']) {
-      expect(loadRecoveryHold({ [mark]: value })).toMatchObject({ recovery: true, held: true });
-    }
-  });
-
-  it('releases the hold only when the operator sets the allow flag to exactly true', () => {
-    expect(loadRecoveryHold({ [mark]: 'true', [allow]: 'true' })).toEqual({ recovery: true, held: false, reason: null });
-    for (const value of ['1', 'yes', 'TRUE', 'false', '']) {
+    for (const value of ['1', 'TRUE_', 'false ', '']) {
       expect(loadRecoveryHold({ [mark]: 'true', [allow]: value })).toMatchObject({ recovery: true, held: true });
     }
+  });
+
+  it('releases the hold in a recovery environment only when the operator sets the allow flag to exactly true', () => {
+    expect(loadRecoveryHold({ [mark]: 'true', [allow]: 'true' })).toEqual({
+      production: false,
+      recovery: true,
+      held: false,
+      reason: null,
+    });
+  });
+
+  it('never reports a recovery environment as production, so it cannot send heartbeat pings', () => {
+    expect(loadRecoveryHold({ [mark]: 'true', [allow]: 'true' }).production).toBe(false);
   });
 
   it('does not leak the values of other variables into its reason', () => {

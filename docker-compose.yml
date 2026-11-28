@@ -133,6 +133,9 @@ services:
       # Healthchecks.io heartbeat URLs (#2115). Secrets: passed through, never printed.
       - BACKUP_HEARTBEAT_URL_PRIMARY=${BACKUP_HEARTBEAT_URL_PRIMARY:-}
       - BACKUP_HEARTBEAT_URL_SECONDARY=${BACKUP_HEARTBEAT_URL_SECONDARY:-}
+      # Recovery environment guard (#2106, #2113). Missing or empty holds Backups, pings and retention. Set
+      # BACKUP_RECOVERY_ENVIRONMENT=false in .env to run Backups locally.
+      - BACKUP_RECOVERY_ENVIRONMENT=${BACKUP_RECOVERY_ENVIRONMENT:-true}
 
       # Security
       - ALLOWED_ORIGINS=${ALLOWED_ORIGINS:-http://localhost:3000}

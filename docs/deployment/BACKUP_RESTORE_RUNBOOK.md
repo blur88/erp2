@@ -41,20 +41,33 @@ refuse to run into a server that holds other databases unless you confirm
 
 A copy of ERP2 booted from a restored database inherits the production Backup
 settings and, usually, the production Backup bucket. Retention deletes objects,
-so such a copy must not touch the bucket until an operator decides it may.
+and production heartbeat URLs signal production health. Such a copy must not
+touch the bucket or signal production until an operator decides it may.
 
-Mark every recovery environment with:
+The activation marker is explicit, and nothing is inferred from its absence:
 
 | Variable | Value | Effect |
 |---|---|---|
-| `BACKUP_RECOVERY_ENVIRONMENT` | `true` | Holds Backups (manual and scheduled), heartbeat pings and retention. Any value except empty or `false` marks a recovery environment, so a typo fails closed. |
-| `BACKUP_RECOVERY_ALLOW_SCHEDULING_AND_RETENTION` | `true` | Releases the hold. Set it only after [Check ERP2 and the restored settings](#check-erp2-and-the-restored-settings). Only the exact value `true` releases it. |
+| `BACKUP_RECOVERY_ENVIRONMENT` | `false` | A production host. Backups, scheduling, retention and heartbeat pings run. |
+| `BACKUP_RECOVERY_ENVIRONMENT` | `true` | A recovery environment. Holds Backups (manual and scheduled) and retention until the allow flag is set. Heartbeat pings are never sent from it. |
+| `BACKUP_RECOVERY_ENVIRONMENT` | unset, empty or any other value | Invalid activation config. Holds everything, and the allow flag cannot release it. |
+| `BACKUP_RECOVERY_ALLOW_SCHEDULING_AND_RETENTION` | `true` | Releases the hold on scheduling, manual Backups and retention in a `true` environment. Set it only after [Check ERP2 and the restored settings](#check-erp2-and-the-restored-settings). Only the exact value `true` releases it. |
+
+The compose files pass the marker through with a default of `true`, so a
+production host that never set it holds Backups instead of running them. On a
+production host, set `BACKUP_RECOVERY_ENVIRONMENT=false` in `.env` and restart.
+Until then, the Backup & Restore page shows the hold and its reason.
 
 While the hold applies, a manual Backup is refused with HTTP `503` and the
-reason, which names the allow flag. No Backup starts and no heartbeat is sent.
-`GET /api/backups/status` shows the reason in `recoveryHold`, reports scheduling
-as `unavailable` with the same reason, and records the last retention pass as
-`skipped`.
+reason. No Backup starts. `GET /api/backups/status` shows the reason in
+`recoveryHold`, reports scheduling as `unavailable` with the same reason, and
+records the last retention pass as `skipped`.
+
+Recovery environments use read-only credentials. The application cannot tell a
+read credential from a write credential, so the protection is the hold on every
+path that writes or deletes, together with a restore credential that you can
+revoke after the drill. Do not give a recovery environment the production
+write credential, and do not copy production heartbeat URLs into it.
 
 ## Stop writers and scheduled jobs
 
@@ -260,13 +273,11 @@ docker run -d --name erp-recovery --network <recovery-network> \
   erp-backend:<release-version>
 ```
 
-Give the recovery environment a storage credential you can revoke. Leave the
-`BACKUP_HEARTBEAT_*` variables unset here. While the hold applies, no Backup
-starts and no heartbeat is sent, so the Healthchecks.io checks are not touched
-by a copy of ERP2 that is only being checked. The status reports the unset
-heartbeat variables as a configuration warning, which is expected in this
-environment. Set them only on the host that should be monitored, after the hold
-has been released.
+Give the recovery environment a storage credential you can revoke. Leave the `BACKUP_HEARTBEAT_*` variables unset here. A recovery environment never
+sends a heartbeat, even after the allow flag is set, so the Healthchecks.io checks are not
+touched by a copy of ERP2 that is only being checked. The status reports the unset heartbeat
+variables as a configuration warning, which is expected in this environment. Production heartbeat
+URLs belong only on the production host, which runs with `BACKUP_RECOVERY_ENVIRONMENT=false`.
 
 ## Check ERP2 and the restored settings
 

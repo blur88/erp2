@@ -101,7 +101,6 @@ export function makeHarness(
     versionState?: 'compatible' | 'mismatch' | 'unavailable';
     dataSource?: unknown;
     stored?: StoredBackupSettings;
-    retentionTimeoutMs?: number;
     recovery?: RecoveryHold;
   } = {},
 ): Harness {
@@ -138,8 +137,8 @@ export function makeHarness(
     uploadsDir,
     release: overrides.release ?? { version: '1.2.3', status: 'released', configurationError: null },
     timeoutMs: overrides.timeoutMs,
-    retentionTimeoutMs: overrides.retentionTimeoutMs,
-    recovery: overrides.recovery ?? loadRecoveryHold({}),
+    // A test host is a normal production host unless a test says otherwise (#2113).
+    recovery: overrides.recovery ?? loadRecoveryHold({ BACKUP_RECOVERY_ENVIRONMENT: 'false' }),
     now: overrides.now,
   };
   const service = new BackupService(
