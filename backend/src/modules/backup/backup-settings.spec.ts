@@ -74,7 +74,7 @@ describe('validateBackupSettings (#2112)', () => {
   });
 });
 
-describe('retention lower bounds (#2112, decision G)', () => {
+describe('retention lower bounds (#2112)', () => {
   it('rejects a zero window and zero tiers, so the stored policy can never be zero', () => {
     const result = validateBackupSettings({
       intervalMinutes: 30,

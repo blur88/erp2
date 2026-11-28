@@ -101,7 +101,7 @@ export interface BackupStatusView {
   release: { version: string; status: AppRelease['status']; configurationError: string | null };
   startup: 'starting' | 'ready' | 'failed';
   startupError: string | null;
-  /** Set when a failed attempt's manifest withdrawal could not be confirmed (decision B). Cleared by the next success. */
+  /** Set when a failed attempt's manifest withdrawal could not be confirmed. Cleared by the next success. */
   withdrawalWarning: string | null;
 }
 

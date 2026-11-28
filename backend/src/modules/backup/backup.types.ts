@@ -46,7 +46,7 @@ export class BackupStorageUnavailableError extends Error {
 }
 
 /**
- * A failed attempt whose manifest withdrawal could not be confirmed (decision B). The manifest may stay listed
+ * A failed attempt whose manifest withdrawal could not be confirmed. The manifest may stay listed
  * until normal retention handles it. The warning is kept in memory and logged; no ping is sent.
  */
 export class WithdrawalUnconfirmedError extends BackupStepError {

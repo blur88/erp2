@@ -556,7 +556,7 @@ describe('BackupService (#2111)', () => {
       expect(h.runner.calls.some((call) => call.command === 'pg_dump')).toBe(false);
     });
 
-    it('shows an unconfirmed withdrawal as a warning, logs it, and sends no ping for that attempt (decision B)', async () => {
+    it('shows an unconfirmed withdrawal as a warning, logs it, and sends no ping for that attempt', async () => {
       h = await makeReadyHarness({ timeoutMs: 300 });
       const error = jest.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
       h.client.hook = (operation, key) => {
@@ -592,7 +592,7 @@ describe('BackupService (#2111)', () => {
       expect(h.service.getStatus().running).toBeNull();
     });
 
-    it('destroys a database connection that is still busy at the deadline, to confirm the stop (decision E)', async () => {
+    it('destroys a database connection that is still busy at the deadline, to confirm the stop', async () => {
       const hang = new Promise<never>(() => undefined);
       const destroyed: unknown[] = [];
       const dataSource = {
@@ -619,7 +619,7 @@ describe('BackupService (#2111)', () => {
       expect(h.service.getStatus().lastAttempt).toMatchObject({ result: 'failed', failedStep: 'snapshot' });
     });
 
-    it('logs an alarm, and still releases the lock, when destroying a hung connection also hangs (decision E)', async () => {
+    it('logs an alarm, and still releases the lock, when destroying a hung connection also hangs', async () => {
       const hang = new Promise<never>(() => undefined);
       const error = jest.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
       let queried = false;

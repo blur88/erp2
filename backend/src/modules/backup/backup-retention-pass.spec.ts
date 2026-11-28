@@ -131,7 +131,7 @@ describe('runRetentionPass (#2114)', () => {
       expect(env.client.objects.has(archiveKeyFor('20261105T000000000Z'))).toBe(true);
     });
 
-    it('deletes nothing when the stored settings have a zero window and zero tiers, even with Object Lock (decision G)', async () => {
+    it('deletes nothing when the stored settings have a zero window and zero tiers, even with Object Lock', async () => {
       seed(env, OLD, { release: '1.0.0', lastModified: hoursAgo(700) });
       seed(env, '20261105T000000000Z', { release: 'unreleased', lastModified: hoursAgo(600) });
       const zero: StoredBackupSettings = {

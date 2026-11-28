@@ -122,7 +122,7 @@ services:
 
       # Backups (#2111). All empty by default, so Backups stay unconfigured
       # until .env sets them. Secrets are passed through, never printed.
-      # The Local copy is a host directory mounted below . Its container path is fixed, so the
+      # The Local copy is a host directory mounted below. Its container path is fixed, so the
       # copy can never fall back to the container filesystem.
       - BACKUP_LOCAL_COPY_DIR=/var/lib/erp-backups
       - BACKUP_S3_ENDPOINT=${BACKUP_S3_ENDPOINT:-}

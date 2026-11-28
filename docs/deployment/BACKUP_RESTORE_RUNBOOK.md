@@ -129,6 +129,10 @@ for name in RESTORE_DIR RESTORE_RECOVERY_POINT RESTORE_SOURCE RESTORE_RELEASE AG
   RESTORE_UPLOADS_DIR PGHOST PGPORT PGUSER PGPASSWORD PGSSLMODE; do
   [ -n "${!name:-}" ] || fail "$name is not set"
 done
+case "$PGSSLMODE" in
+  verify-full|disable) ;;
+  *) fail "PGSSLMODE must be verify-full (TLS server) or disable (plaintext server you control)" ;;
+esac
 printf '%s' "$RESTORE_RECOVERY_POINT" | grep -Eq '^[0-9]{8}T[0-9]{9}Z$' || fail "RESTORE_RECOVERY_POINT is not a recovery point"
 [ -d "$RESTORE_DIR" ] && [ -z "$(ls -A "$RESTORE_DIR")" ] || fail "RESTORE_DIR must be an empty directory"
 case "$RESTORE_SOURCE" in

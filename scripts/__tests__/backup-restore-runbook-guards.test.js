@@ -1,7 +1,7 @@
 const assert = require('node:assert/strict');
 const { spawnSync } = require('node:child_process');
 const { createHash } = require('node:crypto');
-const { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } = require('node:fs');
+const { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } = require('node:fs');
 const { tmpdir } = require('node:os');
 const { join, resolve } = require('node:path');
 const { test } = require('node:test');
@@ -203,4 +203,46 @@ test('the globals step stops when the bootstrap CREATE ROLE is repeated', (t) =>
   assert.notEqual(result.status, 0);
   assert.match(result.stderr, /expected exactly one CREATE ROLE/);
   assert.equal(filtered, null);
+});
+
+// The restore commands must not connect without verifying the server: an unset PGSSLMODE, or one that
+// falls back to plaintext (prefer, allow), is refused before any file is touched.
+test('the restore commands refuse a PGSSLMODE that does not verify the server, and accept disable and verify-full', (t) => {
+  const dir = fixtureDirectory(t);
+  const script = join(dir, 'restore-commands.sh');
+  writeFileSync(script, restoreSection);
+  const restoreDir = join(dir, 'restore');
+  mkdirSync(restoreDir, { mode: 0o700 });
+  const base = {
+    PATH: process.env.PATH,
+    HOME: dir,
+    RESTORE_DIR: restoreDir,
+    RESTORE_RECOVERY_POINT: '20261128T100000000Z',
+    RESTORE_SOURCE: 'local',
+    RESTORE_LOCAL_COPY_DIR: dir,
+    RESTORE_RELEASE: '1.4.2',
+    AGE_IDENTITY_FILE: join(dir, 'identity.txt'),
+    RESTORE_UPLOADS_DIR: join(dir, 'uploads'),
+    PGHOST: 'restored.example',
+    PGPORT: '5432',
+    PGUSER: 'postgres',
+    PGPASSWORD: 'not-a-secret-in-this-test',
+  };
+  const run = (pgsslmode) => {
+    const env = { ...base };
+    if (pgsslmode !== undefined) env.PGSSLMODE = pgsslmode;
+    return spawnSync('bash', [script], { env, encoding: 'utf8' });
+  };
+  for (const mode of ['prefer', 'allow', 'require']) {
+    const result = run(mode);
+    assert.notEqual(result.status, 0, mode);
+    assert.match(result.stderr, /PGSSLMODE must be verify-full/, mode);
+  }
+  const unset = run(undefined);
+  assert.notEqual(unset.status, 0);
+  assert.match(unset.stderr, /PGSSLMODE is not set/);
+  for (const mode of ['disable', 'verify-full']) {
+    const result = run(mode);
+    assert.doesNotMatch(result.stderr, /PGSSLMODE/, mode);
+  }
 });
