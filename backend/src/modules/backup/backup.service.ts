@@ -308,7 +308,9 @@ export class BackupService implements OnApplicationBootstrap {
           failedStep: null,
           error: null,
         };
-    if (failed) this.logger.warn(`Backup ${accepted.recoveryPoint} failed at ${this.lastAttempt.failedStep}`);
+    if (failed) {
+      this.logger.warn(`Backup ${accepted.recoveryPoint} failed at ${this.lastAttempt.failedStep}${causeSummary(failure)}`);
+    }
     else {
       this.logger.log(`Backup ${accepted.recoveryPoint} published`);
       // Only after the manifest is confirmed. A failed ping never changes the Backup result (#2115).
@@ -449,6 +451,17 @@ export class BackupService implements OnApplicationBootstrap {
   private now(): Date {
     return this.options.now ? this.options.now() : new Date();
   }
+}
+
+/**
+ * Names the cause of a failed step for the log, without endpoints, keys or request details. A storage
+ * failure carries only the SDK's error name in its message; any other cause is named by its class only.
+ */
+function causeSummary(error: unknown): string {
+  const cause = error instanceof BackupStepError ? error.cause : undefined;
+  if (cause instanceof BackupStorageUnavailableError) return ` (${cause.message})`;
+  if (cause instanceof Error) return ` (${cause.name})`;
+  return '';
 }
 
 /** A retention record for a pass that did not run to completion; the counts are zero. */

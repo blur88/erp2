@@ -198,6 +198,18 @@ describe('BackupService (#2111)', () => {
       expect(listing.state === 'ok' && listing.backups[0].release).toBe('unreleased');
     });
 
+    it('logs the step that failed and the storage error name, and no endpoint or key (#2111)', async () => {
+      const warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+      h.client.hook = (operation) => {
+        if (operation === 'put') throw Object.assign(new Error('refused'), { name: 'AccessDenied' });
+      };
+      await h.service.start(actor);
+      await waitForIdle(h.service);
+
+      expect(warn).toHaveBeenCalledWith(expect.stringContaining('failed at upload (Backup storage request failed (AccessDenied))'));
+      expect(JSON.stringify(warn.mock.calls)).not.toContain(S3_SECRET);
+    });
+
     it('writes the encrypted archive with mode 0600 (#2106)', async () => {
       await h.service.start(actor);
       await waitForIdle(h.service);
