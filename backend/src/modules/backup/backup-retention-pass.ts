@@ -14,7 +14,7 @@ import { listStoredBackups, StorageListing } from './backup-listing';
 import { RetentionCandidate, selectRetention } from './backup-retention';
 import type { StoredBackupSettings } from './backup-settings.service';
 import { BackupStorage, StoredObject } from './backup-storage';
-import { BackupStorageUnavailableError, RetentionRecord, RetentionStep } from './backup.types';
+import { BackupStorageUnavailableError, RetentionRecord, RetentionStep, untilAborted } from './backup.types';
 
 /** Archives with no manifest for longer than this are deleted, judged by LastModified (#2114). */
 export const ORPHAN_ARCHIVE_AGE_MS = 24 * 60 * 60 * 1000;
@@ -50,7 +50,7 @@ export async function runRetentionPass(deps: RetentionPassDeps, signal: AbortSig
 
   let stored: StoredBackupSettings;
   try {
-    stored = await deps.readSettings();
+    stored = await untilAborted(deps.readSettings(), signal);
   } catch {
     failure = { step: 'settings', message: 'Backup settings could not be read' };
     return finish('failed');

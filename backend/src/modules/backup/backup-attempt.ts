@@ -19,7 +19,7 @@ import {
 } from './backup-manifest';
 import { BackupStorage } from './backup-storage';
 import { ProcessRunner } from './backup-process-runner';
-import { BackupStep, BackupStepError } from './backup.types';
+import { BACKUP_WITHDRAW_RESERVE_MS, BackupStep, BackupStepError, untilAborted, withTimeout } from './backup.types';
 
 export interface BackupAttemptDeps {
   dataSource: Pick<DataSource, 'createQueryRunner'>;
@@ -35,11 +35,6 @@ export interface BackupAttemptDeps {
   /** Directory served at /uploads/, read at the time of the attempt. */
   uploadsDir: string;
   release: string;
-  /**
-   * Time allowed to withdraw a manifest after the attempt failed. The withdrawal runs on its own
-   * signal, because the attempt's signal is already aborted when the deadline fired (#2106).
-   */
-  withdrawTimeoutMs: number;
 }
 
 export interface BackupAttemptResult {
@@ -93,7 +88,7 @@ export async function runBackupAttempt(
 
     // 1. Version check, before any dump.
     const status = await enter('version-check', 'The PostgreSQL version check could not complete', () =>
-      deps.versionCheck(),
+      untilAborted(deps.versionCheck(), signal),
     );
     if (status.state === 'mismatch') {
       throw new BackupStepError('version-check', 'The PostgreSQL client and server major versions do not match');
@@ -108,16 +103,17 @@ export async function runBackupAttempt(
     const dumpPath = path.join(attemptDir, 'erp_db.dump');
     try {
       const snapshotId = await enter('snapshot', 'Could not export a consistent database snapshot', async () => {
-        await queryRunner.connect();
-        await queryRunner.startTransaction('REPEATABLE READ');
-        const rows = await queryRunner.query('SELECT pg_export_snapshot() AS id');
+        // Every database call is bounded by the deadline, so none can hold the lock past it (#2106).
+        await untilAborted(queryRunner.connect(), signal);
+        await untilAborted(queryRunner.startTransaction('REPEATABLE READ'), signal);
+        const rows = await untilAborted(queryRunner.query('SELECT pg_export_snapshot() AS id'), signal);
         const id = String(rows?.[0]?.id ?? '');
         if (!SNAPSHOT_ID.test(id)) throw new Error('unexpected snapshot identifier');
         return id;
       });
 
       references = await enter('snapshot', 'Could not read the upload references', () =>
-        readUploadReferences(queryRunner),
+        untilAborted(readUploadReferences(queryRunner), signal),
       );
 
       await enter('dump', 'pg_dump failed', () =>
@@ -132,12 +128,15 @@ export async function runBackupAttempt(
         ),
       );
 
-      await enter('snapshot', 'Could not close the snapshot transaction', () => queryRunner.commitTransaction());
+      await enter('snapshot', 'Could not close the snapshot transaction', () =>
+        untilAborted(queryRunner.commitTransaction(), signal),
+      );
     } finally {
+      // Cleanup runs after the deadline, so each step is bounded by the reserve kept for it.
       if (queryRunner.isTransactionActive) {
-        await queryRunner.rollbackTransaction().catch(() => undefined);
+        await withTimeout(queryRunner.rollbackTransaction(), BACKUP_WITHDRAW_RESERVE_MS).catch(() => undefined);
       }
-      await queryRunner.release().catch(() => undefined);
+      await withTimeout(queryRunner.release(), BACKUP_WITHDRAW_RESERVE_MS).catch(() => undefined);
     }
 
     // 4. Globals.
@@ -206,12 +205,15 @@ export async function runBackupAttempt(
       ),
     );
     const archivePath = path.join(attemptDir, ARCHIVE_NAME);
-    await enter('encrypt', 'Encryption with age failed', () =>
-      runner.run(
+    await enter('encrypt', 'Encryption with age failed', async () => {
+      // The encrypted output is created with mode 0600 before age writes it, whatever the process umask (spec: .tmp is 0600).
+      await fsp.writeFile(archivePath, '', { mode: 0o600 });
+      await fsp.chmod(archivePath, 0o600);
+      await runner.run(
         { command: 'age', args: ['-r', config.ageRecipient, '-o', archivePath, tarPath], env: commandEnv },
         signal,
-      ),
-    );
+      );
+    });
     await removeFiles(attemptDir, ['erp_db.dump', 'globals.sql', 'uploads.tar', 'backup.tar']);
 
     const archive = await enter('encrypt', 'Could not read the encrypted archive', () => hashFile(archivePath));
@@ -276,7 +278,7 @@ export async function runBackupAttempt(
   } catch (error) {
     // An aborted or failed request can still commit on the server, so a failed
     // attempt that sent the manifest must withdraw it and confirm it is gone (#2106).
-    const failure = manifestRequested ? await withdrawOrFail(storage, manifestKey, error, deps.withdrawTimeoutMs) : error;
+    const failure = manifestRequested ? await withdrawOrFail(storage, manifestKey, error) : error;
     if (localDirCreated) {
       // Best effort: a failed attempt keeps no local copy. If this removal fails, the
       // retention pass prunes the copy once it is 24 hours old.
@@ -342,8 +344,9 @@ async function prepareAttemptDir(localCopyDir: string, recoveryPoint: string): P
  * but the listing shows nothing once the delete marker is set. Returns false when
  * absence cannot be confirmed: storage errors are never treated as absence.
  */
-async function withdrawManifest(storage: BackupStorage, key: string, timeoutMs: number): Promise<boolean> {
-  const signal = AbortSignal.timeout(timeoutMs);
+async function withdrawManifest(storage: BackupStorage, key: string): Promise<boolean> {
+  // A fresh signal, because the attempt's own signal is already aborted (#2106).
+  const signal = AbortSignal.timeout(BACKUP_WITHDRAW_RESERVE_MS);
   try {
     await storage.delete(key, signal);
     return (await storage.head(key, signal)) === null;
@@ -353,13 +356,8 @@ async function withdrawManifest(storage: BackupStorage, key: string, timeoutMs: 
 }
 
 /** Keeps the attempt's failure, unless the manifest cannot be confirmed removed, which becomes the failure. */
-async function withdrawOrFail(
-  storage: BackupStorage,
-  key: string,
-  failure: unknown,
-  timeoutMs: number,
-): Promise<unknown> {
-  if (await withdrawManifest(storage, key, timeoutMs)) return failure;
+async function withdrawOrFail(storage: BackupStorage, key: string, failure: unknown): Promise<unknown> {
+  if (await withdrawManifest(storage, key)) return failure;
   logger.error('The manifest of a failed Backup could not be confirmed removed from storage');
   return new BackupStepError('manifest', 'The manifest of this failed Backup could not be confirmed removed');
 }

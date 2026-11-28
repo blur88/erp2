@@ -124,3 +124,38 @@ export interface HeartbeatRecord {
 
 /** Hard limit for one heartbeat ping. A ping is not part of the Backup result. */
 export const HEARTBEAT_TIMEOUT_MS = 10 * 1000;
+
+/**
+ * Rejects as soon as `signal` aborts, so a database or storage call that does not take the signal
+ * cannot hold the Backup lock past the deadline (#2106). The underlying call is not cancelled, but
+ * the Backup no longer waits for it.
+ */
+export function untilAborted<T>(work: Promise<T>, signal: AbortSignal): Promise<T> {
+  if (signal.aborted) {
+    work.catch(() => undefined);
+    return Promise.reject(signal.reason ?? new Error('Backup was cancelled'));
+  }
+  return new Promise<T>((resolve, reject) => {
+    const onAbort = () => reject(signal.reason ?? new Error('Backup was cancelled'));
+    signal.addEventListener('abort', onAbort, { once: true });
+    work.then(
+      (value) => {
+        signal.removeEventListener('abort', onAbort);
+        resolve(value);
+      },
+      (error) => {
+        signal.removeEventListener('abort', onAbort);
+        reject(error);
+      },
+    );
+  });
+}
+
+/** Rejects after `ms` if `work` has not settled. Used to bound cleanup after the deadline has passed. */
+export function withTimeout<T>(work: Promise<T>, ms: number): Promise<T> {
+  let timer: NodeJS.Timeout | undefined;
+  const limit = new Promise<never>((_resolve, reject) => {
+    timer = setTimeout(() => reject(new Error('timed out')), ms);
+  });
+  return Promise.race([work, limit]).finally(() => clearTimeout(timer));
+}

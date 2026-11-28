@@ -135,6 +135,18 @@ export class BackupScheduleService implements OnApplicationBootstrap, OnModuleDe
     if (generation !== this.generation) return;
     if (this.registry.doesExist('timeout', BACKUP_SCHEDULE_TIMER)) this.registry.deleteTimeout(BACKUP_SCHEDULE_TIMER);
 
+    // Settings can change after arming (for example a direct database change), so the same checks as
+    // arming run again before a scheduled run starts. Invalid settings stop scheduling, with the reason
+    // shown, and a valid save re-arms it (#2112). A changed interval takes effect from the next run.
+    const decision = await this.decide();
+    if (generation !== this.generation) return;
+    if (decision.reason !== null) {
+      this.status = { state: 'unavailable', reason: decision.reason };
+      if (decision.logLevel === 'error') this.logger.error(`Backup scheduling is unavailable: ${decision.reason}`);
+      else this.logger.warn(`Backup scheduling is unavailable: ${decision.reason}`);
+      return;
+    }
+
     try {
       await this.backups.start({ kind: 'scheduled' });
       this.logger.log(`Scheduled Backup started for ${target.toISOString()}`);
@@ -148,7 +160,8 @@ export class BackupScheduleService implements OnApplicationBootstrap, OnModuleDe
     }
 
     if (generation !== this.generation) return;
-    this.schedule(intervalMinutes, nextScheduledRun(target, intervalMinutes), generation);
+    const next = decision.intervalMinutes;
+    this.schedule(next, nextScheduledRun(target, next), generation);
   }
 
   private disarm(): void {

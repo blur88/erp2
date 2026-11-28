@@ -29,6 +29,7 @@ import {
   BackupTimeoutError,
   BACKUP_TIMEOUT_MS,
   BACKUP_WITHDRAW_RESERVE_MS,
+  untilAborted,
   HeartbeatRecord,
   HEARTBEAT_TIMEOUT_MS,
   RetentionRecord,
@@ -278,7 +279,7 @@ export class BackupService implements OnApplicationBootstrap {
     const deadline = new AbortController();
     const timer = setTimeout(() => deadline.abort(new BackupTimeoutError()), budget - reserve);
     try {
-      await this.runAttempt(accepted, deadline.signal, reserve);
+      await this.runAttempt(accepted, deadline.signal);
       // Retention runs after every attempt, success or failure, under the same lock and deadline (#2114).
       await this.runRetention(deadline.signal);
     } finally {
@@ -287,11 +288,11 @@ export class BackupService implements OnApplicationBootstrap {
     }
   }
 
-  private async runAttempt(accepted: BackupStartAccepted, signal: AbortSignal, withdrawTimeoutMs: number): Promise<void> {
+  private async runAttempt(accepted: BackupStartAccepted, signal: AbortSignal): Promise<void> {
     let failure: unknown = null;
     let failed = false;
     try {
-      await this.attempt(accepted.recoveryPoint, signal, withdrawTimeoutMs);
+      await this.attempt(accepted.recoveryPoint, signal);
     } catch (error) {
       failed = true;
       failure = error;
@@ -311,7 +312,7 @@ export class BackupService implements OnApplicationBootstrap {
     else {
       this.logger.log(`Backup ${accepted.recoveryPoint} published`);
       // Only after the manifest is confirmed. A failed ping never changes the Backup result (#2115).
-      await this.sendHeartbeat(accepted.recoveryPoint, endedAt);
+      await this.sendHeartbeat(accepted.recoveryPoint, endedAt, signal);
     }
   }
 
@@ -321,14 +322,14 @@ export class BackupService implements OnApplicationBootstrap {
    * Verified sends no ping, #2106), for invalid or unreadable stored settings, and
    * for missing URLs. Never throws, and never changes the Backup result.
    */
-  private async sendHeartbeat(recoveryPoint: string, sentAt: string): Promise<void> {
+  private async sendHeartbeat(recoveryPoint: string, sentAt: string, signal: AbortSignal): Promise<void> {
     // Only a production host pings (#2106, #2113), and only for a Backup whose Release is known: the same Verified
     // definition as the listing and RPO decides.
     if (!this.options.recovery.production) return;
     if (!isVerifiedRelease(this.options.release.version)) return;
     const { urls } = this.options.heartbeat;
     if (urls.length === 0) return;
-    if (!(await this.storedSettingsAreValid())) return;
+    if (!(await this.storedSettingsAreValid(signal))) return;
 
     const failures = (
       await Promise.all(urls.map(({ name, url }) => this.pingOne(name, url)))
@@ -359,15 +360,14 @@ export class BackupService implements OnApplicationBootstrap {
     }
   }
 
-  private async storedSettingsAreValid(): Promise<boolean> {
+  private async storedSettingsAreValid(signal: AbortSignal): Promise<boolean> {
     try {
-      return (await this.settings.readStored()).state === 'valid';
+      return (await untilAborted(this.settings.readStored(), signal)).state === 'valid';
     } catch {
       return false;
     }
   }
 
-  /** Never throws: a failed pass is recorded in lastRetention and changes nothing else. */
   /** Never throws: a failed pass is recorded in lastRetention and changes nothing else. `signal` is the Backup deadline. */
   private async runRetention(signal: AbortSignal): Promise<void> {
     if (this.options.recovery.held) {
@@ -399,7 +399,7 @@ export class BackupService implements OnApplicationBootstrap {
     }
   }
 
-  private async attempt(recoveryPoint: string, signal: AbortSignal, withdrawTimeoutMs: number): Promise<void> {
+  private async attempt(recoveryPoint: string, signal: AbortSignal): Promise<void> {
     const { storage } = this.options;
     const deployment = this.options.config.config;
     if (!deployment || !storage) throw new Error('Backup storage is not configured');
@@ -413,7 +413,6 @@ export class BackupService implements OnApplicationBootstrap {
       appRole: this.options.appRole,
       uploadsDir: this.options.uploadsDir,
       release: this.options.release.version,
-      withdrawTimeoutMs,
     };
     await runBackupAttempt(deps, recoveryPoint, signal);
   }

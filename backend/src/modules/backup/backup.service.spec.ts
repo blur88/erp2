@@ -198,6 +198,14 @@ describe('BackupService (#2111)', () => {
       expect(listing.state === 'ok' && listing.backups[0].release).toBe('unreleased');
     });
 
+    it('writes the encrypted archive with mode 0600 (#2106)', async () => {
+      await h.service.start(actor);
+      await waitForIdle(h.service);
+      const recoveryPoint = h.service.getStatus().lastAttempt!.recoveryPoint;
+      const local = path.join(h.localCopyDir, recoveryPoint, 'backup.tar.age');
+      expect(fs.statSync(local).mode & 0o777).toBe(0o600);
+    });
+
     it('never overwrites an existing prefix', async () => {
       h = await makeReadyHarness({ now: () => new Date('2026-11-28T10:15:00.123Z') });
       await h.service.start(actor);
@@ -491,6 +499,31 @@ describe('BackupService (#2111)', () => {
       expect(h.service.getStatus().lastAttempt).toMatchObject({ result: 'succeeded' });
       expect(h.service.getStatus().lastRetention).toMatchObject({ result: 'failed', failedStep: 'list' });
       expect(h.service.getStatus().running).toBeNull();
+    });
+
+    it('releases the lock when a database call hangs past the deadline, and reports the attempt failed (#2106)', async () => {
+      const hang = new Promise<never>(() => undefined);
+      const dataSource = {
+        createQueryRunner: () => ({
+          isTransactionActive: false,
+          connect: async () => undefined,
+          startTransaction: async () => undefined,
+          query: () => hang,
+          commitTransaction: async () => undefined,
+          rollbackTransaction: async () => undefined,
+          release: async () => undefined,
+          manager: { find: async () => [] },
+        }),
+      };
+      h = await makeReadyHarness({ dataSource, timeoutMs: 300 });
+      const started = Date.now();
+      await h.service.start(actor);
+      await waitForIdle(h.service, 5000);
+
+      expect(Date.now() - started).toBeLessThan(900);
+      expect(h.service.getStatus().lastAttempt).toMatchObject({ result: 'failed', failedStep: 'snapshot' });
+      expect(h.service.getStatus().running).toBeNull();
+      expect(h.runner.calls.some((call) => call.command === 'pg_dump')).toBe(false);
     });
 
     it('uses the 20-minute hard timeout', () => {

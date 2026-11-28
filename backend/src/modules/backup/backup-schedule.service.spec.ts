@@ -162,6 +162,39 @@ describe('BackupScheduleService (#2112)', () => {
     });
   });
 
+  describe('settings changed between arming and firing (#2112)', () => {
+    it('does not start a scheduled Backup when the stored settings became invalid after arming, and stops scheduling', async () => {
+      const h = await makeHarness();
+      await h.schedule.onApplicationBootstrap();
+      h.stored.current = {
+        state: 'invalid',
+        errors: [{ field: 'intervalMinutes', message: 'Interval must be 15 or 30 minutes' }],
+        values: { ...BACKUP_SETTINGS_DEFAULTS, intervalMinutes: 5 },
+      };
+
+      await jest.advanceTimersByTimeAsync(30 * MINUTE);
+
+      expect(h.backupStart).not.toHaveBeenCalled();
+      const status = h.schedule.getSchedulingStatus();
+      expect(status.state).toBe('unavailable');
+      expect(status.state === 'unavailable' && status.reason).toContain('intervalMinutes');
+      expect(h.registry.doesExist('timeout', BACKUP_SCHEDULE_TIMER)).toBe(false);
+      await h.schedule.onModuleDestroy();
+    });
+
+    it('uses the interval stored at firing for the next run when it changed after arming', async () => {
+      const h = await makeHarness();
+      await h.schedule.onApplicationBootstrap();
+      h.stored.current = { state: 'valid', settings: { ...BACKUP_SETTINGS_DEFAULTS, intervalMinutes: 15 } };
+
+      await jest.advanceTimersByTimeAsync(30 * MINUTE);
+
+      expect(h.backupStart).toHaveBeenCalledTimes(1);
+      expect(h.schedule.getSchedulingStatus()).toMatchObject({ intervalMinutes: 15, nextRunAt: '2026-11-28T10:45:00.000Z' });
+      await h.schedule.onModuleDestroy();
+    });
+  });
+
   describe('invalid or missing stored settings', () => {
     it('stops scheduling for invalid stored settings, names the fields, and logs an error', async () => {
       const h = await makeHarness({
