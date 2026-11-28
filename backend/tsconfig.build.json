@@ -4,12 +4,5 @@
     "rootDir": "./src",
     "incremental": false
   },
-  "include": ["src"],
-  "exclude": [
-    "src/**/*.spec.ts",
-    "src/**/backup-test-fixtures.ts",
-    "src/**/in-memory-s3-client.ts",
-    "src/**/scripted-process-runner.ts",
-    "src/modules/reports/**/*"
-  ]
+  "include": ["src"]
 }
