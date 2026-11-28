@@ -11,9 +11,10 @@
 #    directory. Only PATH adapters are added: `age`, `pg_restore` and `psql` run from
 #    the production image and PostgreSQL 19 client image. `aws` is the host AWS CLI
 #    in CI. DRILL_AWS_SHIM=1 uses a local adapter, for hosts without one.
-# 4. Boots a second backend from the restored data, in recovery mode, and checks the
-#    snapshot, records, roles, backup_settings, logos, logins and a business read.
-#    It then allows scheduling and checks that it resumes.
+# 4. Boots a second backend from the restored data with the runbook's "## Boot the recovery
+#    environment" block, filled from this drill's values, and checks the snapshot, records, roles,
+#    backup_settings, logos, logins and a business read. It then allows scheduling and checks that it
+#    resumes. Each runbook block prints "runbook block N exit S" when it ends with status S.
 #
 # Required: IMAGE, S3_IMAGE, NET, PG_HOST, PG_PASSWORD, REDIS_HOST, S3_HOST, PG_CLIENT_IMAGE,
 #   RESTORE_PG_HOST, RESTORE_PG_PORT (the fresh cluster, reachable from NET).
@@ -251,7 +252,7 @@ fi
 chmod 0755 "$SHIMS"/*
 
 # The runbook's own commands, extracted unchanged from the runbook at this commit.
-node "$HERE/runbook-blocks.cjs" "$REPO/docs/deployment/BACKUP_RESTORE_RUNBOOK.md" "## Restore commands" > "$WORK/restore-commands.sh" \
+node "$HERE/runbook-blocks.cjs" "$REPO/docs/deployment/BACKUP_RESTORE_RUNBOOK.md" "## Restore commands" --markers > "$WORK/restore-commands.sh" \
   || fail "the runbook's restore commands could not be extracted"
 
 log "running the runbook's restore commands: fetch, check, decrypt, confirm, globals, database, uploads"
@@ -268,9 +269,34 @@ rm -f "$WORK/age-identity.txt"
 log "ok: the runbook's restore commands completed"
 
 # ---- Boot the recovery environment --------------------------------------------------
-log "booting a second backend from the restored data, in recovery mode"
-start_backend "$RESTORED" "$WORK/restored-local-copy" "$RESTORE_PG_HOST" "$RESTORE_PG_PORT" "$PG_DATABASE" "$UPLOADS_DIR" \
-  -e BACKUP_RECOVERY_ENVIRONMENT=true
+# The runbook's documented boot block runs as written, with its placeholders filled from this drill's
+# values. Nothing else in the block changes. A leftover <placeholder> fails the drill.
+log "booting a second backend from the restored data, with the runbook's boot block"
+node "$HERE/runbook-blocks.cjs" "$REPO/docs/deployment/BACKUP_RESTORE_RUNBOOK.md" "## Boot the recovery environment" --markers > "$WORK/boot-block.raw.sh" \
+  || fail "the runbook's boot block could not be extracted"
+sed \
+  -e 's|erp-recovery|$RESTORED|' \
+  -e 's|--network <recovery-network>|--network "$NET"|' \
+  -e 's|<restored-server>|$RESTORE_PG_HOST|' \
+  -e 's|DB_PORT=5432|DB_PORT=$RESTORE_PG_PORT|' \
+  -e 's|<database-from-the-backup>|$PG_DATABASE|' \
+  -e 's|<new-jwt-secret>|$JWT_SECRET|' \
+  -e 's|<redis>|$REDIS_HOST|' \
+  -e 's|<region>|$S3_REGION|' \
+  -e 's|<restore-read-key-id>|$S3_ACCESS_KEY_ID|' \
+  -e 's|<restore-read-secret>|$S3_SECRET_ACCESS_KEY|' \
+  -e 's|<age-public-recipient>|$RECIPIENT|' \
+  -e 's|erp-backend:<release-version>|"$IMAGE"|' \
+  "$WORK/boot-block.raw.sh" > "$WORK/boot-block.sh" || fail "the runbook's boot block could not be filled"
+if grep -Eq '<[a-z][a-z-]*>' "$WORK/boot-block.sh"; then
+  fail "the boot block still has an unfilled placeholder: $(grep -Eo '<[a-z][a-z-]*>' "$WORK/boot-block.sh" | sort -u | tr '\n' ' ')"
+fi
+(
+  export NET RESTORED IMAGE PG_DATABASE JWT_SECRET REDIS_HOST S3_REGION S3_ACCESS_KEY_ID S3_SECRET_ACCESS_KEY RECIPIENT
+  export RESTORE_PG_HOST RESTORE_PG_PORT RESTORE_UPLOADS_DIR="$UPLOADS_DIR" RESTORE_BUCKET="$S3_BUCKET"
+  export RESTORE_S3_ENDPOINT="$S3_ENDPOINT" RESTORE_S3_FORCE_PATH_STYLE=true PGUSER="$PG_USER" PGPASSWORD="$PG_PASSWORD"
+  bash "$WORK/boot-block.sh"
+) || fail "the runbook's boot block failed"
 BACKEND="$RESTORED"
 wait_for_backend
 

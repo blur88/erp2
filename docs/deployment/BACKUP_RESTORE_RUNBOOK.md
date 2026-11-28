@@ -268,12 +268,13 @@ docker run -d --name erp-recovery --network <recovery-network> \
   -e JWT_SECRET=<new-jwt-secret> -e REDIS_HOST=<redis> \
   -e BACKUP_LOCAL_COPY_DIR=/var/lib/erp-backups \
   -e BACKUP_S3_BUCKET="$RESTORE_BUCKET" -e BACKUP_S3_REGION=<region> \
+  -e BACKUP_S3_ENDPOINT="${RESTORE_S3_ENDPOINT:-}" -e BACKUP_S3_FORCE_PATH_STYLE="${RESTORE_S3_FORCE_PATH_STYLE:-false}" \
   -e BACKUP_S3_ACCESS_KEY_ID=<restore-read-key-id> -e BACKUP_S3_SECRET_ACCESS_KEY=<restore-read-secret> \
   -e BACKUP_AGE_RECIPIENT=<age-public-recipient> \
   erp-backend:<release-version>
 ```
 
-Give the recovery environment a storage credential you can revoke. Leave the `BACKUP_HEARTBEAT_*` variables unset here. A recovery environment never
+Leave `RESTORE_S3_ENDPOINT` empty for AWS. For S3-compatible storage, set it to the endpoint and `RESTORE_S3_FORCE_PATH_STYLE=true`. Give the recovery environment a storage credential you can revoke. Leave the `BACKUP_HEARTBEAT_*` variables unset here. A recovery environment never
 sends a heartbeat, even after the allow flag is set, so the Healthchecks.io checks are not
 touched by a copy of ERP2 that is only being checked. The status reports the unset heartbeat
 variables as a configuration warning, which is expected in this environment. Production heartbeat
@@ -316,6 +317,153 @@ RPO. You can still restore it, but only deliberately:
    the check stops.
 3. Record in the restore notes which image you used. The manifest does not say
    which commit the Backup came from.
+
+## Bucket access, credentials and history
+
+ERP2 does not manage AWS. Everything in this section is done by the operator in
+AWS, and none of it is exercised by the CI gate. The spec's operational
+verification (a dedicated test bucket, outside CI) is what shows these controls
+work. Until that verification is recorded, treat each procedure as unverified.
+
+### Credential tiers
+
+Three credential tiers protect the bucket. Keep them separate.
+
+- **Root account.** MFA on, no access keys.
+- **Admin identity.** MFA-protected and kept off the production machine. It is the
+  only identity that recovers hidden versions.
+- **Production IAM user.** No console access. Its access key is the only Backup
+  credential in `.env`.
+
+### IAM policy for the production user
+
+The production user may only read, write and delete objects under the Backup
+prefix, and list that prefix. Every action that could destroy history is denied
+explicitly. Replace `<bucket>` with the bucket name. This is the policy the spec
+describes, written as a starting point for the operator to review in AWS:
+
+```json
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "BackupObjects",
+      "Effect": "Allow",
+      "Action": ["s3:PutObject", "s3:GetObject", "s3:DeleteObject"],
+      "Resource": "arn:aws:s3:::<bucket>/backups/*"
+    },
+    {
+      "Sid": "BackupList",
+      "Effect": "Allow",
+      "Action": "s3:ListBucket",
+      "Resource": "arn:aws:s3:::<bucket>",
+      "Condition": { "StringLike": { "s3:prefix": ["backups/*", "backups"] } }
+    },
+    {
+      "Sid": "DenyHistoryAndProtectionChanges",
+      "Effect": "Deny",
+      "Action": [
+        "s3:DeleteObjectVersion",
+        "s3:BypassGovernanceRetention",
+        "s3:PutObjectRetention",
+        "s3:PutBucketObjectLockConfiguration",
+        "s3:PutBucketVersioning",
+        "s3:PutLifecycleConfiguration",
+        "s3:PutBucketPolicy",
+        "s3:DeleteBucketPolicy",
+        "s3:PutBucketAcl",
+        "s3:PutObjectAcl",
+        "iam:*"
+      ],
+      "Resource": "*"
+    }
+  ]
+}
+```
+
+Status: **not implemented in ERP2**; the operator applies it in AWS. The bucket
+is also expected to have public access blocked, versioning on, and Object Lock in
+compliance mode with a 14-day default retention. Its lifecycle rules permanently
+delete noncurrent versions 45 days after they become noncurrent, remove expired
+delete markers, and abort incomplete multipart uploads after one day. There is
+no expiry of current objects and no storage-class transition.
+
+### Rotating and revoking the production key
+
+Rotation and revocation are manual. ERP2 does not rotate keys, read Secrets
+Manager or use IAM Roles Anywhere (out of scope in the spec).
+
+To rotate:
+
+1. In IAM, create a second access key for the production user.
+2. Set `BACKUP_S3_ACCESS_KEY_ID` and `BACKUP_S3_SECRET_ACCESS_KEY` in `.env` to the new key, and restart the backend.
+3. Check `GET /api/backups/status` shows `configured: true`, and `GET /api/backups` returns `"state": "ok"`.
+4. In IAM, deactivate and then delete the old key.
+
+To revoke after a suspected compromise, deactivate the key in IAM first, then
+rotate as above. Revocation stops new writes and deletes by that key. It does not
+remove objects it already wrote.
+
+The restore credential is a separate, read-only key. Create it for the restore
+and revoke it afterwards.
+
+### Recovering a hidden version
+
+Retention and an attacker's delete both add a delete marker. The previous
+versions stay in the bucket, and a listing no longer shows the object. The
+production user cannot remove a delete marker or a version, so use the admin
+identity.
+
+1. List the versions of the Backup's prefix:
+   `aws s3api list-object-versions --bucket <bucket> --prefix backups/<recovery-point>/`
+2. Find the `DeleteMarker` entry for each object you need, and note its `VersionId`.
+3. Remove that delete marker, so the version before it becomes current again.
+   Restore the archive first and the manifest last, which is the order a Backup
+   is published in:
+   `aws s3api delete-object --bucket <bucket> --key backups/<recovery-point>/backup.tar.age --version-id <marker-version-id>`
+   then the same for `manifest.json`.
+4. Check the Backup appears in `GET /api/backups`, and check its checksum as in
+   [Check the manifest, checksum and Release](#check-the-manifest-checksum-and-release).
+
+Status: **operator procedure, not verified**. The spec lists it under the
+operational verification that is kept out of CI. A version protected by Object
+Lock cannot be deleted before its retention ends, so this recovers a delete
+marker and never removes a locked version.
+
+### Retained-history review
+
+Review the history with each monthly Restore drill (spec: "a monthly Restore
+drill that also reviews the retained history"). The review is manual. The
+application keeps no history table, and the bucket is the only record of which
+Backups exist.
+
+1. In `GET /api/backups/settings`, note the tiers: every Backup in the window,
+   then the newest per day, week and month up to the configured counts.
+2. In `GET /api/backups`, check that the listed recovery points match those
+   tiers, and that the newest Verified Backup is present. Unreleased Backups are
+   listed as not Verified.
+3. In `aws s3api list-object-versions`, check for delete markers that no
+   retention pass explains. A retention pass deletes a Backup's manifest first and
+   then its archive. So a manifest with a delete marker and an archive still
+   current is an interrupted deletion, which a later retention pass finishes. The
+   retention pass removes an archive with no manifest once it is more than 24 hours
+   old. Any other delete marker is unexplained.
+
+### Residual risks
+
+These are the limits the spec and ADR-0004 state. None is mitigated by ERP2.
+
+- **Expired lock.** Object Lock guarantees only the last 14 days. Older Backups
+  depend on the restricted production credential and the 45-day lifecycle grace
+  period. A compromise that goes unnoticed for longer can destroy older history.
+- **Compromised admin credentials.** The admin identity can change IAM and
+  lifecycle configuration, which Object Lock does not protect. Monitor for those
+  changes.
+- **AWS account closure.** A closed account removes every copy in it. The age
+  private key and the Healthchecks.io access must stay outside the account and
+  outside the machine.
+- **Heartbeat.** The heartbeat trusts the backend's confirmed ping and does not
+  inspect the bucket, so its alert thresholds are approximate (ADR-0004).
 
 ## Restore drill
 
