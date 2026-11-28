@@ -354,3 +354,9 @@ test('production Compose requires BACKUP_RECOVERY_ENVIRONMENT and has no default
   assert.match(compose, /- BACKUP_RECOVERY_ENVIRONMENT=\$\{BACKUP_RECOVERY_ENVIRONMENT:\?set BACKUP_RECOVERY_ENVIRONMENT/);
   assert.doesNotMatch(compose, /BACKUP_RECOVERY_ENVIRONMENT=\$\{BACKUP_RECOVERY_ENVIRONMENT:-/);
 });
+
+// The installer writes the production .env that the production Compose file reads, so it must set the marker.
+test('setup.sh writes an explicit BACKUP_RECOVERY_ENVIRONMENT=false for the production host it installs', () => {
+  const setup = readFileSync(join(repo, 'setup.sh'), 'utf8');
+  assert.match(setup, /^BACKUP_RECOVERY_ENVIRONMENT=false$/m);
+});

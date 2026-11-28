@@ -323,7 +323,7 @@ docker run -d --name erp-recovery --network <recovery-network> \
   erp-backend:<release-version>
 ```
 
-Leave `RESTORE_S3_ENDPOINT` empty for AWS. For S3-compatible storage, set it to the endpoint and `RESTORE_S3_FORCE_PATH_STYLE=true`. Give the recovery environment a storage credential you can revoke. Mount a host directory you choose for the Local copy, as the production Compose file does, so the copy is not written into the container. If the restored server needs TLS, set `DB_SSL=true` and `DB_SSL_CA` to the CA certificate's PEM content in place of `DB_SSL=false`; the application and the Backup tools read those settings the same way. Leave the `BACKUP_HEARTBEAT_*` variables unset here. A recovery environment never
+Leave `RESTORE_S3_ENDPOINT` empty for AWS. For S3-compatible storage, set it to the endpoint and `RESTORE_S3_FORCE_PATH_STYLE=true`. Give the recovery environment a storage credential you can revoke. Mount a host directory you choose for the Local copy, as the production Compose file does, so the copy is not written into the container. The block sends `DB_PASSWORD` with `DB_SSL=false`, which is plaintext. Use the same TLS choice as the restore: if the restore used `PGSSLMODE=verify-full`, set `DB_SSL=true` in place of `DB_SSL=false`, and for a private CA set `DB_SSL_CA` to the CA certificate's PEM content. Leave `DB_SSL_CA` unset for a system-trusted certificate. The application and the Backup tools read those settings the same way. Keep `DB_SSL=false` only where the restore used `PGSSLMODE=disable`. Leave the `BACKUP_HEARTBEAT_*` variables unset here. A recovery environment never
 sends a heartbeat, even after the allow flag is set, so the Healthchecks.io checks are not
 touched by a copy of ERP2 that is only being checked. The status reports the unset heartbeat
 variables as a configuration warning, which is expected in this environment. Production heartbeat
@@ -532,8 +532,9 @@ These are the limits the spec and ADR-0004 state. None is mitigated by ERP2.
   ERP2: its Backups, retention and heartbeat pings run with the production key and URLs. ERP2
   cannot tell the copy from production, and records no host identity to detect it. The
   [copy steps](#boot-the-recovery-environment) and the manual check are the only protection.
-  If the production key is still in the copy when the allow flag is set, scheduling and
-  retention write to the production bucket. This is an accepted residual risk.
+  Scheduling and retention run as they do on production, with no allow flag needed, and write to
+  the production bucket with the production key. This departs from the literal wording of #2113 and is an
+  accepted residual risk.
 
 ## Restore drill
 

@@ -32,6 +32,10 @@ REPO="$(cd "$HERE/../../.." && pwd)"
 . "$HERE/lib.sh"
 
 require_env IMAGE S3_IMAGE NET PG_HOST PG_PASSWORD REDIS_HOST S3_HOST PG_CLIENT_IMAGE RESTORE_PG_HOST RESTORE_PG_PORT
+if [ -n "${DRILL_RESTORE_TLS_DIR:-}" ]; then
+  [ -r "$DRILL_RESTORE_TLS_DIR/ca.crt" ] && [ -r "$DRILL_RESTORE_TLS_DIR/server.crt" ] && [ -r "$DRILL_RESTORE_TLS_DIR/server.key" ] \
+    || fail "DRILL_RESTORE_TLS_DIR must hold ca.crt, server.crt and server.key"
+fi
 
 PG_USER="${PG_USER:-erp_ci}"
 PG_DATABASE="erp_drill_source"
@@ -217,8 +221,6 @@ RESTORE_TLS_MOUNT=()
 RESTORE_TLS_FLAGS=()
 RESTORE_ROOT_CERT=""
 if [ -n "${DRILL_RESTORE_TLS_DIR:-}" ]; then
-  [ -r "$DRILL_RESTORE_TLS_DIR/ca.crt" ] && [ -r "$DRILL_RESTORE_TLS_DIR/server.crt" ] && [ -r "$DRILL_RESTORE_TLS_DIR/server.key" ] \
-    || fail "DRILL_RESTORE_TLS_DIR must hold ca.crt, server.crt and server.key"
   mkdir -m 0755 "$WORK/tls"
   cp "$DRILL_RESTORE_TLS_DIR/ca.crt" "$DRILL_RESTORE_TLS_DIR/server.crt" "$WORK/tls/"
   cp "$DRILL_RESTORE_TLS_DIR/server.key" "$WORK/tls/server.key"
@@ -310,7 +312,7 @@ if [ "${DRILL_EXPECT_TLS_REFUSAL:-}" = 1 ]; then
   [ "$restore_status" != 0 ] || fail "the restore commands ran over a connection that should have been refused"
   grep -q 'could not connect to the target with PGSSLMODE=verify-full' "$WORK/restore.err" \
     || fail "the restore stopped for another reason"
-  user_databases="$(docker run --rm --network "$NET" -e PGPASSWORD="$PG_PASSWORD" "$PG_CLIENT_IMAGE" \
+  user_databases="$(docker run --rm --network "$NET" -e PGPASSWORD="$PG_PASSWORD" -e PGSSLMODE=disable "$PG_CLIENT_IMAGE" \
     psql -h "$RESTORE_PG_HOST" -p "$RESTORE_PG_PORT" -U "$PG_USER" -d postgres -Atc \
     "SELECT count(*) FROM pg_database WHERE datname NOT IN ('postgres', 'template0', 'template1')")"
   [ "$user_databases" = 0 ] || fail "the refused restore changed the target"

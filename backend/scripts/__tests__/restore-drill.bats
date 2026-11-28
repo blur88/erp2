@@ -32,3 +32,12 @@ setup() {
   [[ "$output" != *"docker run"* ]]
   [[ "$output" != *"docker compose"* ]]
 }
+
+@test "a TLS restore names the missing certificate files before any container starts, and never prints the password" {
+  run env -i PATH="$PATH" HOME="$HOME" IMAGE=erp-backend:ci S3_IMAGE=erp-s3:ci NET=erp-net PG_HOST=pg PG_PASSWORD=pg-secret-value-0002 \
+    REDIS_HOST=redis S3_HOST=s3 PG_CLIENT_IMAGE=postgres:19 RESTORE_PG_HOST=restore RESTORE_PG_PORT=5432 \
+    DRILL_RESTORE_TLS_DIR="$BATS_TEST_TMPDIR/no-such-tls-dir" bash "$drill"
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"DRILL_RESTORE_TLS_DIR must hold ca.crt, server.crt and server.key"* ]]
+  [[ "$output" != *"pg-secret-value-0002"* ]]
+}
