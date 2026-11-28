@@ -205,44 +205,152 @@ test('the globals step stops when the bootstrap CREATE ROLE is repeated', (t) =>
   assert.equal(filtered, null);
 });
 
-// The restore commands must not connect without verifying the server: an unset PGSSLMODE, or one that
-// falls back to plaintext (prefer, allow), is refused before any file is touched.
-test('the restore commands refuse a PGSSLMODE that does not verify the server, and accept disable and verify-full', (t) => {
+// The restore commands run against a fixture Backup in a local copy. Each accepted TLS setting must reach
+// the next expected step, which the fixture stops with a recorded `age` call. Each refused setting must stop
+// in the fetch-and-check blocks, before any file is copied, `age` runs, or the target is contacted.
+function restoreFixture(t) {
   const dir = fixtureDirectory(t);
-  const script = join(dir, 'restore-commands.sh');
-  writeFileSync(script, restoreSection);
   const restoreDir = join(dir, 'restore');
   mkdirSync(restoreDir, { mode: 0o700 });
+  const copy = join(dir, 'copy');
+  const recoveryDir = join(copy, '20261128T100000000Z');
+  mkdirSync(recoveryDir, { recursive: true });
+  writeBackup(recoveryDir);
+  const uploads = join(dir, 'uploads');
+  mkdirSync(uploads);
+  writeFileSync(join(uploads, 'sentinel.png'), 'do not touch');
+  const bin = join(dir, 'bin');
+  mkdirSync(bin);
+  // age stops the fixture where the decrypt step starts. Other tools record any call.
+  writeFileSync(join(bin, 'age'), `#!/usr/bin/env bash\nprintf '%s\\n' "$*" >> "${dir}/age.calls"\necho "fixture: age reached" >&2\nexit 7\n`, { mode: 0o755 });
+  for (const name of ['psql', 'pg_restore', 'aws']) {
+    writeFileSync(join(bin, name), `#!/usr/bin/env bash\nprintf '%s\\n' "$*" >> "${dir}/${name}.calls"\nexit 0\n`, { mode: 0o755 });
+  }
+  const script = join(dir, 'restore-commands.sh');
+  writeFileSync(script, restoreSection);
   const base = {
-    PATH: process.env.PATH,
+    PATH: `${bin}:${process.env.PATH}`,
     HOME: dir,
     RESTORE_DIR: restoreDir,
     RESTORE_RECOVERY_POINT: '20261128T100000000Z',
     RESTORE_SOURCE: 'local',
-    RESTORE_LOCAL_COPY_DIR: dir,
+    RESTORE_LOCAL_COPY_DIR: copy,
     RESTORE_RELEASE: '1.4.2',
     AGE_IDENTITY_FILE: join(dir, 'identity.txt'),
-    RESTORE_UPLOADS_DIR: join(dir, 'uploads'),
+    RESTORE_UPLOADS_DIR: uploads,
     PGHOST: 'restored.example',
     PGPORT: '5432',
     PGUSER: 'postgres',
     PGPASSWORD: 'not-a-secret-in-this-test',
   };
-  const run = (pgsslmode) => {
-    const env = { ...base };
-    if (pgsslmode !== undefined) env.PGSSLMODE = pgsslmode;
+  const run = (tls = {}) => {
+    const env = { ...base, ...tls };
     return spawnSync('bash', [script], { env, encoding: 'utf8' });
   };
+  return { dir, restoreDir, uploads, run };
+}
+
+function expectRefused(fixture, result, pattern) {
+  assert.notEqual(result.status, 0);
+  assert.match(result.stderr, pattern);
+  assert.equal(existsSync(join(fixture.restoreDir, 'manifest.json')), false, 'nothing was copied');
+  assert.equal(existsSync(join(fixture.dir, 'age.calls')), false, 'age did not run');
+  assert.equal(readFileSync(join(fixture.uploads, 'sentinel.png'), 'utf8'), 'do not touch', 'the uploads are untouched');
+}
+
+function expectReachedDecrypt(fixture, result) {
+  assert.equal(result.status, 7, result.stderr);
+  assert.match(result.stderr, /fixture: age reached/);
+  assert.match(readFileSync(join(fixture.dir, 'age.calls'), 'utf8'), /^-d -i /m);
+  assert.equal(existsSync(join(fixture.dir, 'psql.calls')), false, 'the target was not contacted before the checks');
+  assert.equal(readFileSync(join(fixture.uploads, 'sentinel.png'), 'utf8'), 'do not touch', 'the uploads are untouched');
+}
+
+test('the restore commands refuse a PGSSLMODE that does not verify the server, before anything is copied', (t) => {
+  const fixture = restoreFixture(t);
   for (const mode of ['prefer', 'allow', 'require']) {
-    const result = run(mode);
-    assert.notEqual(result.status, 0, mode);
-    assert.match(result.stderr, /PGSSLMODE must be verify-full/, mode);
+    expectRefused(fixture, fixture.run({ PGSSLMODE: mode }), /PGSSLMODE must be verify-full/);
   }
-  const unset = run(undefined);
-  assert.notEqual(unset.status, 0);
-  assert.match(unset.stderr, /PGSSLMODE is not set/);
-  for (const mode of ['disable', 'verify-full']) {
-    const result = run(mode);
-    assert.doesNotMatch(result.stderr, /PGSSLMODE/, mode);
-  }
+  expectRefused(fixture, fixture.run({}), /PGSSLMODE is not set/);
+});
+
+test('the restore commands accept disable, and move on to decryption', (t) => {
+  const fixture = restoreFixture(t);
+  expectReachedDecrypt(fixture, fixture.run({ PGSSLMODE: 'disable' }));
+});
+
+test('verify-full needs a PGSSLROOTCERT: refused when absent, when unreadable, and accepted for system or a CA file', (t) => {
+  const fixture = restoreFixture(t);
+  expectRefused(fixture, fixture.run({ PGSSLMODE: 'verify-full' }), /PGSSLROOTCERT is required with verify-full/);
+  expectRefused(
+    fixture,
+    fixture.run({ PGSSLMODE: 'verify-full', PGSSLROOTCERT: join(fixture.dir, 'missing-ca.pem') }),
+    /PGSSLROOTCERT is not a readable file/,
+  );
+  expectReachedDecrypt(fixture, fixture.run({ PGSSLMODE: 'verify-full', PGSSLROOTCERT: 'system' }));
+
+  // A second accepted run needs an empty restore directory, so it gets its own fixture.
+  const withCa = restoreFixture(t);
+  const ca = join(withCa.dir, 'ca.pem');
+  writeFileSync(ca, 'fixture CA file');
+  expectReachedDecrypt(withCa, withCa.run({ PGSSLMODE: 'verify-full', PGSSLROOTCERT: ca }));
+});
+
+// The confirm block is the first to contact the target. Under verify-full it must stop on a connection that
+// fails verification or is not encrypted, before any database or upload change. Its psql is a fixture that
+// answers the three queries the block makes, and records each call.
+const confirmStart = restoreSection.lastIndexOf('set -euo pipefail', restoreSection.indexOf('server_major="$('));
+const confirmEnd = restoreSection.indexOf('set -euo pipefail', confirmStart + 1);
+const confirmBlock = restoreSection.slice(confirmStart, confirmEnd === -1 ? undefined : confirmEnd);
+
+function runConfirm(t, env) {
+  const dir = fixtureDirectory(t);
+  const bin = join(dir, 'bin');
+  mkdirSync(bin);
+  const uploads = join(dir, 'uploads');
+  mkdirSync(uploads);
+  writeFileSync(
+    join(bin, 'psql'),
+    `#!/usr/bin/env bash\nprintf '%s\\n' "$*" >> "${dir}/psql.calls"\n` +
+      `case "$*" in\n` +
+      `  *server_version_num*) if [ -n "$FAKE_CONNECT_FAIL" ]; then echo "fixture: certificate verify failed" >&2; exit 2; fi; echo 190000 ;;\n` +
+      `  *pg_stat_ssl*) echo "$FAKE_SSL" ;;\n` +
+      `  *pg_database*) echo 0 ;;\n` +
+      `esac\nexit 0\n`,
+    { mode: 0o755 },
+  );
+  return spawnSync('bash', ['-c', confirmBlock], {
+    env: { PATH: `${bin}:${process.env.PATH}`, RESTORE_UPLOADS_DIR: uploads, RESTORE_RECOVERY_POINT: '20261128T100000000Z', ...env },
+    encoding: 'utf8',
+  });
+}
+
+test('the confirm block accepts verify-full over an encrypted, verified connection', (t) => {
+  const result = runConfirm(t, { PGSSLMODE: 'verify-full', PGSSLROOTCERT: 'system', FAKE_SSL: 't' });
+  assert.equal(result.status, 0, result.stderr);
+});
+
+test('the confirm block refuses verify-full when the connection is not encrypted, and says so', (t) => {
+  const result = runConfirm(t, { PGSSLMODE: 'verify-full', PGSSLROOTCERT: 'system', FAKE_SSL: 'f' });
+  assert.notEqual(result.status, 0);
+  assert.match(result.stderr, /PGSSLMODE=verify-full, but this connection is not encrypted/);
+});
+
+test('the confirm block names the TLS settings when the target cannot be verified', (t) => {
+  const result = runConfirm(t, { PGSSLMODE: 'verify-full', PGSSLROOTCERT: 'system', FAKE_CONNECT_FAIL: '1' });
+  assert.notEqual(result.status, 0);
+  assert.match(result.stderr, /could not connect to the target with PGSSLMODE=verify-full/);
+});
+
+test('the confirm block accepts disable without a TLS check', (t) => {
+  const result = runConfirm(t, { PGSSLMODE: 'disable', FAKE_SSL: 'f' });
+  assert.equal(result.status, 0, result.stderr);
+});
+
+// Production Compose must refuse to start without an explicit recovery marker. A default would run Backups on a
+// copy that never set it, so the production file uses the required-variable form and no default.
+test('production Compose requires BACKUP_RECOVERY_ENVIRONMENT and has no default for it', () => {
+  const compose = readFileSync(join(repo, 'docker-compose.prod.yml'), 'utf8');
+  assert.match(compose, /- BACKUP_RECOVERY_ENVIRONMENT=\$\{BACKUP_RECOVERY_ENVIRONMENT:\?set BACKUP_RECOVERY_ENVIRONMENT/);
+  assert.doesNotMatch(compose, /BACKUP_RECOVERY_ENVIRONMENT=\$\{BACKUP_RECOVERY_ENVIRONMENT:-/);
 });

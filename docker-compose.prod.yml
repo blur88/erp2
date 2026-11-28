@@ -135,9 +135,10 @@ services:
       # Healthchecks.io heartbeat URLs (#2115). Secrets: passed through, never printed.
       - BACKUP_HEARTBEAT_URL_PRIMARY=${BACKUP_HEARTBEAT_URL_PRIMARY:-}
       - BACKUP_HEARTBEAT_URL_SECONDARY=${BACKUP_HEARTBEAT_URL_SECONDARY:-}
-      # Recovery environment guard (#2106, #2113). Missing or empty holds Backups, pings and retention. Set
-      # BACKUP_RECOVERY_ENVIRONMENT=false in .env on the production host, and true only in a restored copy.
-      - BACKUP_RECOVERY_ENVIRONMENT=${BACKUP_RECOVERY_ENVIRONMENT:-true}
+      # Recovery environment guard (#2106, #2113). Required: Compose refuses to start when it is unset or empty.
+      # Set false in .env on the production host, and true only in a restored copy. Any other value is not
+      # production: the backend holds Backups, pings and retention.
+      - BACKUP_RECOVERY_ENVIRONMENT=${BACKUP_RECOVERY_ENVIRONMENT:?set BACKUP_RECOVERY_ENVIRONMENT in .env to false on the production host, or true only in a restored recovery copy}
       - BACKUP_RECOVERY_ALLOW_SCHEDULING_AND_RETENTION=${BACKUP_RECOVERY_ALLOW_SCHEDULING_AND_RETENTION:-}
 
       # Security

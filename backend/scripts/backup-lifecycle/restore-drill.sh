@@ -19,6 +19,10 @@
 # Required: IMAGE, S3_IMAGE, NET, PG_HOST, PG_PASSWORD, REDIS_HOST, S3_HOST, PG_CLIENT_IMAGE,
 #   RESTORE_PG_HOST, RESTORE_PG_PORT (the fresh cluster, reachable from NET).
 # Optional: DRILL_* container names (prefix them locally), DRILL_AWS_SHIM=1.
+# TLS restore (#2106): DRILL_RESTORE_TLS_DIR holds ca.crt, server.crt and server.key for the restore cluster, which then
+#   restores with PGSSLMODE=verify-full. DRILL_RESTORE_TRUST=system trusts the CA through the OS store instead of PGSSLROOTCERT.
+#   DRILL_RESTORE_ROOT_CERT names another client root certificate, and DRILL_EXPECT_TLS_REFUSAL=1 expects the restore
+#   to stop at its connection check, with the target unchanged.
 # Never prints a credential, key, or heartbeat URL.
 set -euo pipefail
 
@@ -206,10 +210,34 @@ docker rm -f "$SOURCE" >/dev/null
 if [ "$(docker ps -q --filter "name=^${SOURCE}$" | wc -l)" != 0 ]; then fail "the source backend is still running"; fi
 
 # ---- Restore, with the runbook's own commands ---------------------------------------
-log "starting a fresh PostgreSQL 19 cluster for the restore"
-docker run -d --name "$RESTORE_PG" --network "$NET" \
+# DRILL_RESTORE_TLS_DIR makes the restore cluster serve TLS, and the restore then runs with verify-full.
+# Without it the cluster is plaintext and the restore runs with PGSSLMODE=disable.
+RESTORE_PGSSLMODE=disable
+RESTORE_TLS_MOUNT=()
+RESTORE_TLS_FLAGS=()
+RESTORE_ROOT_CERT=""
+if [ -n "${DRILL_RESTORE_TLS_DIR:-}" ]; then
+  [ -r "$DRILL_RESTORE_TLS_DIR/ca.crt" ] && [ -r "$DRILL_RESTORE_TLS_DIR/server.crt" ] && [ -r "$DRILL_RESTORE_TLS_DIR/server.key" ] \
+    || fail "DRILL_RESTORE_TLS_DIR must hold ca.crt, server.crt and server.key"
+  mkdir -m 0755 "$WORK/tls"
+  cp "$DRILL_RESTORE_TLS_DIR/ca.crt" "$DRILL_RESTORE_TLS_DIR/server.crt" "$WORK/tls/"
+  cp "$DRILL_RESTORE_TLS_DIR/server.key" "$WORK/tls/server.key"
+  # The server reads its key as the postgres user, and refuses a key that other users can read.
+  docker run --rm --user 0 -v "$WORK/tls:/tls" "$PG_CLIENT_IMAGE" \
+    sh -c 'chown postgres:postgres /tls/server.key && chmod 0600 /tls/server.key' >/dev/null
+  RESTORE_PGSSLMODE=verify-full
+  RESTORE_TLS_MOUNT=(-v "$WORK/tls:/tls:ro")
+  RESTORE_TLS_FLAGS=(-c ssl=on -c ssl_cert_file=/tls/server.crt -c ssl_key_file=/tls/server.key)
+  # The client's root certificate: the CA that signed the server, unless a test names another file.
+  cp "${DRILL_RESTORE_ROOT_CERT:-$DRILL_RESTORE_TLS_DIR/ca.crt}" "$WORK/root.crt"
+  RESTORE_ROOT_CERT="$WORK/root.crt"
+  # DRILL_RESTORE_TRUST=system trusts that certificate through the operating system's store, not through PGSSLROOTCERT.
+  if [ "${DRILL_RESTORE_TRUST:-ca}" = system ]; then RESTORE_ROOT_CERT=system; fi
+fi
+log "starting a fresh PostgreSQL 19 cluster for the restore (TLS: $([ "$RESTORE_PGSSLMODE" = verify-full ] && echo yes || echo no))"
+docker run -d --name "$RESTORE_PG" --network "$NET" "${RESTORE_TLS_MOUNT[@]}" \
   -e POSTGRES_USER="$PG_USER" -e POSTGRES_PASSWORD="$PG_PASSWORD" -e POSTGRES_DB=postgres \
-  "$PG_CLIENT_IMAGE" postgres -p "$RESTORE_PG_PORT" >/dev/null
+  "$PG_CLIENT_IMAGE" postgres -p "$RESTORE_PG_PORT" "${RESTORE_TLS_FLAGS[@]}" >/dev/null
 for i in $(seq 1 90); do
   if docker run --rm --network "$NET" "$PG_CLIENT_IMAGE" pg_isready -q -h "$RESTORE_PG_HOST" -p "$RESTORE_PG_PORT" -U "$PG_USER"; then
     break
@@ -222,11 +250,11 @@ docker run --rm --network "$NET" "$PG_CLIENT_IMAGE" pg_isready -q -h "$RESTORE_P
 # Adapters: the same binary names the runbook calls, run from the matching image.
 cat > "$SHIMS/psql" <<SHIM
 #!/usr/bin/env bash
-exec docker run --rm -i --network "$NET" -e PGHOST -e PGPORT -e PGUSER -e PGPASSWORD -e PGSSLMODE -v "$WORK:$WORK" -w "\$PWD" "$PG_CLIENT_IMAGE" psql "\$@"
+exec docker run --rm -i --network "$NET" -e PGHOST -e PGPORT -e PGUSER -e PGPASSWORD -e PGSSLMODE -e PGSSLROOTCERT -e PGSSLCERT -e PGSSLKEY -e SSL_CERT_FILE -v "$WORK:$WORK" -w "\$PWD" "$PG_CLIENT_IMAGE" psql "\$@"
 SHIM
 cat > "$SHIMS/pg_restore" <<SHIM
 #!/usr/bin/env bash
-exec docker run --rm -i --network "$NET" -e PGHOST -e PGPORT -e PGUSER -e PGPASSWORD -e PGSSLMODE -v "$WORK:$WORK" -w "\$PWD" "$PG_CLIENT_IMAGE" pg_restore "\$@"
+exec docker run --rm -i --network "$NET" -e PGHOST -e PGPORT -e PGUSER -e PGPASSWORD -e PGSSLMODE -e PGSSLROOTCERT -e PGSSLCERT -e PGSSLKEY -e SSL_CERT_FILE -v "$WORK:$WORK" -w "\$PWD" "$PG_CLIENT_IMAGE" pg_restore "\$@"
 SHIM
 cat > "$SHIMS/age" <<SHIM
 #!/usr/bin/env bash
@@ -257,18 +285,39 @@ node "$HERE/runbook-blocks.cjs" "$REPO/docs/deployment/BACKUP_RESTORE_RUNBOOK.md
   || fail "the runbook's restore commands could not be extracted"
 
 log "running the runbook's restore commands: fetch, check, decrypt, confirm, globals, database, uploads"
+log "restore connection: PGSSLMODE=$RESTORE_PGSSLMODE${RESTORE_ROOT_CERT:+, PGSSLROOTCERT=$([ "$RESTORE_ROOT_CERT" = system ] && echo system || echo CA-file)}"
 # The restore runs in a subshell so its exports stay local to it; the boot block below re-exports the same names on purpose.
+restore_status=0
 # shellcheck disable=SC2030
 (
   cd "$WORK"
   export PATH="$SHIMS:$PATH"
   export RESTORE_DIR RESTORE_RECOVERY_POINT="$RP_DRILL" RESTORE_SOURCE=cloud RESTORE_BUCKET="$S3_BUCKET"
   export RESTORE_RELEASE=1.0.0 AGE_IDENTITY_FILE="$WORK/age-identity.txt" RESTORE_UPLOADS_DIR="$UPLOADS_DIR"
-  export PGHOST="$RESTORE_PG_HOST" PGPORT="$RESTORE_PG_PORT" PGUSER="$PG_USER" PGPASSWORD="$PG_PASSWORD" PGSSLMODE=disable
+  export PGHOST="$RESTORE_PG_HOST" PGPORT="$RESTORE_PG_PORT" PGUSER="$PG_USER" PGPASSWORD="$PG_PASSWORD" PGSSLMODE="$RESTORE_PGSSLMODE"
+  if [ "$RESTORE_PGSSLMODE" = verify-full ]; then
+    export PGSSLROOTCERT="$RESTORE_ROOT_CERT"
+    # With system trust, the operating system store is the fixture bundle that holds the test CA.
+    if [ "$RESTORE_ROOT_CERT" = system ]; then export SSL_CERT_FILE="$WORK/root.crt"; fi
+  fi
   unset RESTORE_CONFIRM RESTORE_ALLOW_UNRELEASED
   bash "$WORK/restore-commands.sh"
-) || fail "the runbook's restore commands failed"
+) 2>"$WORK/restore.err" || restore_status=$?
+cat "$WORK/restore.err" >&2
 rm -f "$WORK/age-identity.txt"
+if [ "${DRILL_EXPECT_TLS_REFUSAL:-}" = 1 ]; then
+  # A wrong root certificate must stop the restore at its connection check, before the target changes.
+  [ "$restore_status" != 0 ] || fail "the restore commands ran over a connection that should have been refused"
+  grep -q 'could not connect to the target with PGSSLMODE=verify-full' "$WORK/restore.err" \
+    || fail "the restore stopped for another reason"
+  user_databases="$(docker run --rm --network "$NET" -e PGPASSWORD="$PG_PASSWORD" "$PG_CLIENT_IMAGE" \
+    psql -h "$RESTORE_PG_HOST" -p "$RESTORE_PG_PORT" -U "$PG_USER" -d postgres -Atc \
+    "SELECT count(*) FROM pg_database WHERE datname NOT IN ('postgres', 'template0', 'template1')")"
+  [ "$user_databases" = 0 ] || fail "the refused restore changed the target"
+  log "ok: the restore stopped at its connection check; the target holds no user database"
+  exit 0
+fi
+[ "$restore_status" = 0 ] || fail "the runbook's restore commands failed"
 log "ok: the runbook's restore commands completed"
 
 # ---- Boot the recovery environment --------------------------------------------------

@@ -5,9 +5,10 @@ import { archiveKeyFor, manifestKeyFor } from './backup-manifest';
 const actor = { kind: 'manual' as const, userId: 'admin-1', username: 'admin' };
 
 /**
- * The Recovery point is the moment whose data a Backup preserves (GLOSSARY.md). The snapshot is taken by the
- * first statement of the transaction, after the version check, so the attempt's start and the snapshot can
- * differ by minutes. The Backup must be named by the snapshot's time, and the attempt keeps its start time.
+ * The Recovery point is the point in time a Backup's database snapshot represents, as recorded by its snapshot
+ * request time (GLOSSARY.md). The snapshot is taken by the first statement of the transaction, after the version
+ * check, so the attempt's start and the snapshot can differ by minutes. The Backup must be named by the snapshot
+ * request time, and the attempt keeps its start time.
  */
 describe('Recovery point is the snapshot moment, not the attempt start (#2106)', () => {
   it('names the storage prefix, Local copy and manifest by the snapshot time, and keeps the start time for status', async () => {
@@ -38,6 +39,42 @@ describe('Recovery point is the snapshot moment, not the attempt start (#2106)',
       expect(h.client.objects.has(manifestKeyFor(rp))).toBe(true);
       expect(h.client.objects.has(manifestKeyFor('20261128T100000000Z'))).toBe(false);
       expect(JSON.parse(h.client.objects.get(manifestKeyFor(rp))!.toString('utf8')).recovery_point).toBe(rp);
+    } finally {
+      h.cleanup();
+    }
+  });
+
+  // GLOSSARY.md: the Recovery point is the snapshot request time, which precedes acquisition of the snapshot. Here the
+  // database acquires the snapshot two seconds after the request. The Recovery point must keep the request time, and
+  // no statement may run in the transaction before the snapshot is acquired.
+  it('takes the Recovery point before the snapshot is acquired, and runs no statement before it', async () => {
+    let clock = new Date('2026-11-28T10:00:00.000Z');
+    const statements: string[] = [];
+    const dataSource = {
+      createQueryRunner: () => ({
+        connect: async () => undefined,
+        startTransaction: async (level: string) => {
+          statements.push(`BEGIN ${level}`);
+        },
+        query: async (sql: string) => {
+          statements.push(sql);
+          if (!sql.includes('pg_export_snapshot')) return [];
+          clock = new Date('2026-11-28T10:00:02.000Z');
+          return [{ id: '00000003-0000001B-1' }];
+        },
+        commitTransaction: async () => undefined,
+        rollbackTransaction: async () => undefined,
+        release: async () => undefined,
+        manager: { find: async () => [] },
+      }),
+    } as any;
+    const h = await makeReadyHarness({ now: () => clock, dataSource });
+    try {
+      await h.service.start(actor);
+      await waitForIdle(h.service);
+
+      expect(statements).toEqual(['BEGIN REPEATABLE READ', 'SELECT pg_export_snapshot() AS id']);
+      expect(h.service.getStatus().lastAttempt).toMatchObject({ result: 'succeeded', recoveryPoint: '20261128T100000000Z' });
     } finally {
       h.cleanup();
     }

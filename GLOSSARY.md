@@ -32,7 +32,7 @@ One complete, consistent recovery set taken at a single Recovery point: the ERP 
 _Avoid_: Dump, snapshot, archive
 
 **Recovery point**:
-The moment whose data a Backup preserves; restoring a Backup returns ERP2 to that moment.
+The point in time represented by a Backup's database snapshot. ERP2 records the snapshot request time as a conservative estimate of that point. The restored database may include changes committed between the recorded time and actual snapshot acquisition. An attempt's start time is not its Recovery point.
 
 **Verified Backup**:
 A Backup whose every part passed its integrity checks and whose off-host copy was read back intact, and whose Release is known. Verified says the Backup is whole; it does not say the Backup has been decrypted or restored. Only a Restore drill shows that.

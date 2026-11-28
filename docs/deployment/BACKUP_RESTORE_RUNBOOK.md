@@ -50,13 +50,17 @@ The activation marker is explicit, and nothing is inferred from its absence:
 |---|---|---|
 | `BACKUP_RECOVERY_ENVIRONMENT` | `false` | A production host. Backups, scheduling, retention and heartbeat pings run. |
 | `BACKUP_RECOVERY_ENVIRONMENT` | `true` | A recovery environment. Holds Backups (manual and scheduled) and retention until the allow flag is set. Heartbeat pings are never sent from it. |
-| `BACKUP_RECOVERY_ENVIRONMENT` | unset, empty or any other value | Invalid activation config. Holds everything, and the allow flag cannot release it. |
+| `BACKUP_RECOVERY_ENVIRONMENT` | unset, empty or any other value | Not a production host. Holds everything, and the allow flag cannot release it. Production Compose refuses to start when the marker is unset or empty. |
 | `BACKUP_RECOVERY_ALLOW_SCHEDULING_AND_RETENTION` | `true` | Releases the hold on scheduling, manual Backups and retention in a `true` environment. Set it only after [Check ERP2 and the restored settings](#check-erp2-and-the-restored-settings). Only the exact value `true` releases it. |
 
-The compose files pass the marker through with a default of `true`, so a
-production host that never set it holds Backups instead of running them. On a
-production host, set `BACKUP_RECOVERY_ENVIRONMENT=false` in `.env` and restart.
-Until then, the Backup & Restore page shows the hold and its reason.
+`docker-compose.prod.yml` requires the marker: `docker compose up` stops with a message
+naming it when it is unset or empty. On a production host, set
+`BACKUP_RECOVERY_ENVIRONMENT=false` in `.env` before the first start. The development file
+`docker-compose.yml` defaults to `true`, so a development stack holds Backups unless you set
+`false`. A backend whose marker is not exactly `false` or `true` shows the hold and its reason on the
+Backup & Restore page. Compose reads the marker for every command on the production file, so a host
+whose `.env` lacks it cannot run `docker compose -f docker-compose.prod.yml stop backend` either. Set
+the marker first.
 
 While the hold applies, a manual Backup is refused with HTTP `503` and the
 reason. No Backup starts. `GET /api/backups/status` shows the reason in
@@ -118,7 +122,17 @@ self-contained. Set the variables first:
 | `RESTORE_UPLOADS_DIR` | The empty uploads directory the restored ERP2 will mount. |
 | `RESTORE_CONFIRM` | The recovery point, typed by the operator, when the target holds data. |
 | `PGHOST`, `PGPORT`, `PGUSER`, `PGPASSWORD` | The clean PostgreSQL 19 server. `PGUSER` is its bootstrap superuser. |
-| `PGSSLMODE` | Required. `verify-full` for a TLS server, which checks the certificate chain and host name; add `PGSSLROOTCERT` for a private CA. `disable` only for a plaintext server you control. There is no default, because the client's default would fall back to an unencrypted connection that carries `PGPASSWORD`. |
+| `PGSSLMODE` | Required, and exported. `verify-full` or `disable`, and no other value. There is no default, because the client's default (`prefer`) falls back to an unencrypted connection that carries `PGPASSWORD`. |
+| `PGSSLROOTCERT` | Required with `verify-full`, and exported: the CA certificate file that signed the server's certificate, or `system` for a certificate that the operating system trusts. |
+
+The restore commands support three configurations. Pick one and export its variables:
+
+- **Plaintext:** `PGSSLMODE=disable`. Only for a server on a network you control, because `PGPASSWORD` crosses the network unencrypted.
+- **System-trusted CA:** `PGSSLMODE=verify-full` and `PGSSLROOTCERT=system`.
+- **Private CA:** `PGSSLMODE=verify-full` and `PGSSLROOTCERT=/path/to/ca.pem`.
+
+`verify-full` checks the certificate chain and the host name. A connection that fails that check stops
+the restore before anything on the target changes. The commands never retry without verification.
 
 ### Fetch the Backup
 
@@ -129,8 +143,16 @@ for name in RESTORE_DIR RESTORE_RECOVERY_POINT RESTORE_SOURCE RESTORE_RELEASE AG
   RESTORE_UPLOADS_DIR PGHOST PGPORT PGUSER PGPASSWORD PGSSLMODE; do
   [ -n "${!name:-}" ] || fail "$name is not set"
 done
+for name in PGHOST PGPORT PGUSER PGPASSWORD PGSSLMODE; do
+  printenv "$name" >/dev/null 2>&1 || fail "$name must be exported (export $name): psql and pg_restore read it from the environment"
+done
 case "$PGSSLMODE" in
-  verify-full|disable) ;;
+  verify-full)
+    [ -n "${PGSSLROOTCERT:-}" ] || fail "PGSSLROOTCERT is required with verify-full: a CA certificate file, or system"
+    printenv PGSSLROOTCERT >/dev/null 2>&1 || fail "PGSSLROOTCERT must be exported (export PGSSLROOTCERT)"
+    if [ "$PGSSLROOTCERT" != system ]; then [ -r "$PGSSLROOTCERT" ] || fail "PGSSLROOTCERT is not a readable file"; fi
+    ;;
+  disable) ;;
   *) fail "PGSSLMODE must be verify-full (TLS server) or disable (plaintext server you control)" ;;
 esac
 printf '%s' "$RESTORE_RECOVERY_POINT" | grep -Eq '^[0-9]{8}T[0-9]{9}Z$' || fail "RESTORE_RECOVERY_POINT is not a recovery point"
@@ -212,8 +234,13 @@ pre-restore Backup first (see [Keep the existing data](#keep-the-existing-data))
 ```bash
 set -euo pipefail
 fail() { printf 'restore: %s\n' "$*" >&2; exit 1; }
-server_major="$(psql -d postgres -Atc 'SHOW server_version_num')"
+server_major="$(psql -d postgres -Atc 'SHOW server_version_num')" \
+  || fail "could not connect to the target with PGSSLMODE=$PGSSLMODE (check the server certificate, its host name and PGSSLROOTCERT)"
 [ "$((server_major / 10000))" -eq 19 ] || fail "the target server must be PostgreSQL 19"
+if [ "$PGSSLMODE" = verify-full ]; then
+  tls_on="$(psql -d postgres -Atc 'SELECT ssl FROM pg_stat_ssl WHERE pid = pg_backend_pid()')"
+  [ "$tls_on" = t ] || fail "PGSSLMODE=verify-full, but this connection is not encrypted"
+fi
 user_databases="$(psql -d postgres -Atc "SELECT count(*) FROM pg_database WHERE datname NOT IN ('postgres', 'template0', 'template1')")"
 uploads_used=""
 if [ -n "$(ls -A "$RESTORE_UPLOADS_DIR" 2>/dev/null || true)" ]; then uploads_used=1; fi
@@ -266,15 +293,17 @@ copy it anyway, change these lines in the copy before the backend starts:
 - `BACKUP_RECOVERY_ALLOW_SCHEDULING_AND_RETENTION`: unset.
 
 Then open the Backup & Restore page and check that it shows the recovery hold with its reason.
-Nothing stops a copied `.env` that still says `false`, so this check is manual. The hold blocks
-writes and deletes from this copy, but the application cannot tell a read key from a write key,
-so replacing the key is the protection that matters.
+ERP2 treats a copy that still says `false` as a production host, and nothing stops it. This check
+is the only guard, and it catches such a copy only if you look. While the allow flag is unset, the hold
+blocks every write and delete from a copy that says `true`. The application cannot tell a read key from
+a write key, so replacing the key is the protection that matters once the allow flag is set. See the
+residual risk in [Residual risks](#residual-risks).
 
 Start ERP2 from the Release you chose, with the restored database and uploads,
-the Backup settings it inherits, and the recovery marker. On a Compose host, set
-`BACKUP_RECOVERY_ENVIRONMENT=true` in `.env` and start the production stack with
-the restored data; `docker-compose.prod.yml` passes it to the backend. The
-example below does the same with `docker run`. Keep
+the Backup settings it inherits, and the recovery marker. On a Compose host, make the
+changes listed above in the copy of `.env`, set `BACKUP_RECOVERY_ENVIRONMENT=true`, and
+start the stack with the restored data; `docker-compose.prod.yml` passes the marker to the
+backend. The example below does the same with `docker run`. Keep
 `BACKUP_RECOVERY_ALLOW_SCHEDULING_AND_RETENTION` unset for now.
 
 ```bash
@@ -499,6 +528,12 @@ These are the limits the spec and ADR-0004 state. None is mitigated by ERP2.
   outside the machine.
 - **Heartbeat.** The heartbeat trusts the backend's confirmed ping and does not
   inspect the bucket, so its alert thresholds are approximate (ADR-0004).
+- **A copied production `.env` that still says `false`.** The copy is a production host to
+  ERP2: its Backups, retention and heartbeat pings run with the production key and URLs. ERP2
+  cannot tell the copy from production, and records no host identity to detect it. The
+  [copy steps](#boot-the-recovery-environment) and the manual check are the only protection.
+  If the production key is still in the copy when the allow flag is set, scheduling and
+  retention write to the production bucket. This is an accepted residual risk.
 
 ## Restore drill
 
