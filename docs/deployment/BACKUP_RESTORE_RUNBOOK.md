@@ -118,6 +118,7 @@ self-contained. Set the variables first:
 | `RESTORE_UPLOADS_DIR` | The empty uploads directory the restored ERP2 will mount. |
 | `RESTORE_CONFIRM` | The recovery point, typed by the operator, when the target holds data. |
 | `PGHOST`, `PGPORT`, `PGUSER`, `PGPASSWORD` | The clean PostgreSQL 19 server. `PGUSER` is its bootstrap superuser. |
+| `PGSSLMODE` | Required. `verify-full` for a TLS server, which checks the certificate chain and host name; add `PGSSLROOTCERT` for a private CA. `disable` only for a plaintext server you control. There is no default, because the client's default would fall back to an unencrypted connection that carries `PGPASSWORD`. |
 
 ### Fetch the Backup
 
@@ -125,7 +126,7 @@ self-contained. Set the variables first:
 set -euo pipefail
 fail() { printf 'restore: %s\n' "$*" >&2; exit 1; }
 for name in RESTORE_DIR RESTORE_RECOVERY_POINT RESTORE_SOURCE RESTORE_RELEASE AGE_IDENTITY_FILE \
-  RESTORE_UPLOADS_DIR PGHOST PGPORT PGUSER PGPASSWORD; do
+  RESTORE_UPLOADS_DIR PGHOST PGPORT PGUSER PGPASSWORD PGSSLMODE; do
   [ -n "${!name:-}" ] || fail "$name is not set"
 done
 printf '%s' "$RESTORE_RECOVERY_POINT" | grep -Eq '^[0-9]{8}T[0-9]{9}Z$' || fail "RESTORE_RECOVERY_POINT is not a recovery point"

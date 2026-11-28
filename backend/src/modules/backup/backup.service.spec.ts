@@ -709,7 +709,7 @@ describe('BackupService (#2111)', () => {
     });
 
     // Root can write to any directory, so the unwritable case needs a non-root user.
-    (process.getuid?.() !== 0 ? it : it.skip)('fails startup visibly when the Local copy directory is not writable, and never falls back (decision F)', async () => {
+    (process.getuid?.() !== 0 ? it : it.skip)('fails startup visibly when the Local copy directory is not writable, and never falls back (#2111)', async () => {
       fs.mkdirSync(h.localCopyDir, { recursive: true });
       fs.mkdirSync(path.join(h.localCopyDir, '.tmp'));
       fs.chmodSync(h.localCopyDir, 0o500);

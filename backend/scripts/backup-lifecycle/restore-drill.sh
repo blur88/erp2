@@ -222,11 +222,11 @@ docker run --rm --network "$NET" "$PG_CLIENT_IMAGE" pg_isready -q -h "$RESTORE_P
 # Adapters: the same binary names the runbook calls, run from the matching image.
 cat > "$SHIMS/psql" <<SHIM
 #!/usr/bin/env bash
-exec docker run --rm -i --network "$NET" -e PGHOST -e PGPORT -e PGUSER -e PGPASSWORD -v "$WORK:$WORK" -w "\$PWD" "$PG_CLIENT_IMAGE" psql "\$@"
+exec docker run --rm -i --network "$NET" -e PGHOST -e PGPORT -e PGUSER -e PGPASSWORD -e PGSSLMODE -v "$WORK:$WORK" -w "\$PWD" "$PG_CLIENT_IMAGE" psql "\$@"
 SHIM
 cat > "$SHIMS/pg_restore" <<SHIM
 #!/usr/bin/env bash
-exec docker run --rm -i --network "$NET" -e PGHOST -e PGPORT -e PGUSER -e PGPASSWORD -v "$WORK:$WORK" -w "\$PWD" "$PG_CLIENT_IMAGE" pg_restore "\$@"
+exec docker run --rm -i --network "$NET" -e PGHOST -e PGPORT -e PGUSER -e PGPASSWORD -e PGSSLMODE -v "$WORK:$WORK" -w "\$PWD" "$PG_CLIENT_IMAGE" pg_restore "\$@"
 SHIM
 cat > "$SHIMS/age" <<SHIM
 #!/usr/bin/env bash
@@ -264,7 +264,7 @@ log "running the runbook's restore commands: fetch, check, decrypt, confirm, glo
   export PATH="$SHIMS:$PATH"
   export RESTORE_DIR RESTORE_RECOVERY_POINT="$RP_DRILL" RESTORE_SOURCE=cloud RESTORE_BUCKET="$S3_BUCKET"
   export RESTORE_RELEASE=1.0.0 AGE_IDENTITY_FILE="$WORK/age-identity.txt" RESTORE_UPLOADS_DIR="$UPLOADS_DIR"
-  export PGHOST="$RESTORE_PG_HOST" PGPORT="$RESTORE_PG_PORT" PGUSER="$PG_USER" PGPASSWORD="$PG_PASSWORD"
+  export PGHOST="$RESTORE_PG_HOST" PGPORT="$RESTORE_PG_PORT" PGUSER="$PG_USER" PGPASSWORD="$PG_PASSWORD" PGSSLMODE=disable
   unset RESTORE_CONFIRM RESTORE_ALLOW_UNRELEASED
   bash "$WORK/restore-commands.sh"
 ) || fail "the runbook's restore commands failed"
