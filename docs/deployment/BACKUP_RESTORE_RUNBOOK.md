@@ -47,13 +47,14 @@ Mark every recovery environment with:
 
 | Variable | Value | Effect |
 |---|---|---|
-| `BACKUP_RECOVERY_ENVIRONMENT` | `true` | Holds scheduled Backups and retention. Any value except empty or `false` marks a recovery environment, so a typo fails closed. |
+| `BACKUP_RECOVERY_ENVIRONMENT` | `true` | Holds Backups (manual and scheduled), heartbeat pings and retention. Any value except empty or `false` marks a recovery environment, so a typo fails closed. |
 | `BACKUP_RECOVERY_ALLOW_SCHEDULING_AND_RETENTION` | `true` | Releases the hold. Set it only after [Check ERP2 and the restored settings](#check-erp2-and-the-restored-settings). Only the exact value `true` releases it. |
 
-While the hold applies, `GET /api/backups/status` reports scheduling as
-`unavailable` with the reason, and the last retention pass is recorded as
-`skipped`. Manual Backups still run, so do not start one from a recovery
-environment unless you have decided that it may write to the bucket.
+While the hold applies, a manual Backup is refused with HTTP `503` and the
+reason, which names the allow flag. No Backup starts and no heartbeat is sent.
+`GET /api/backups/status` shows the reason in `recoveryHold`, reports scheduling
+as `unavailable` with the same reason, and records the last retention pass as
+`skipped`.
 
 ## Stop writers and scheduled jobs
 
@@ -178,7 +179,7 @@ members="$(tar -tf "$RESTORE_DIR/backup.tar" | sort | tr '\n' ' ')"
 [ "$members" = "erp_db.dump globals.sql uploads.tar " ] || fail "unexpected archive members: $members"
 mkdir -m 0700 "$RESTORE_DIR/parts"
 tar -xf "$RESTORE_DIR/backup.tar" -C "$RESTORE_DIR/parts"
-pg_restore --list "$RESTORE_DIR/parts/erp_db.dump" >/dev/null || fail "the database dump cannot be read"
+pg_restore --exit-on-error --file=/dev/null "$RESTORE_DIR/parts/erp_db.dump" || fail "the database dump cannot be read"
 rm -f "$RESTORE_DIR/backup.tar"
 printf 'restore: archive decrypted and unpacked\n'
 ```
@@ -256,13 +257,16 @@ docker run -d --name erp-recovery --network <recovery-network> \
   -e BACKUP_S3_BUCKET="$RESTORE_BUCKET" -e BACKUP_S3_REGION=<region> \
   -e BACKUP_S3_ACCESS_KEY_ID=<restore-read-key-id> -e BACKUP_S3_SECRET_ACCESS_KEY=<restore-read-secret> \
   -e BACKUP_AGE_RECIPIENT=<age-public-recipient> \
-  -e BACKUP_HEARTBEAT_URL_PRIMARY=<primary-check-url> -e BACKUP_HEARTBEAT_URL_SECONDARY=<secondary-check-url> \
   erp-backend:<release-version>
 ```
 
-Give the recovery environment a storage credential you can revoke. The `BACKUP_HEARTBEAT_*`
-variables may be left unset. Without them, a Backup in this environment is
-reported as a configuration warning and nothing is pinged.
+Give the recovery environment a storage credential you can revoke. Leave the
+`BACKUP_HEARTBEAT_*` variables unset here. While the hold applies, no Backup
+starts and no heartbeat is sent, so the Healthchecks.io checks are not touched
+by a copy of ERP2 that is only being checked. The status reports the unset
+heartbeat variables as a configuration warning, which is expected in this
+environment. Set them only on the host that should be monitored, after the hold
+has been released.
 
 ## Check ERP2 and the restored settings
 
