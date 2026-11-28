@@ -256,6 +256,8 @@ node "$HERE/runbook-blocks.cjs" "$REPO/docs/deployment/BACKUP_RESTORE_RUNBOOK.md
   || fail "the runbook's restore commands could not be extracted"
 
 log "running the runbook's restore commands: fetch, check, decrypt, confirm, globals, database, uploads"
+# The restore runs in a subshell so its exports stay local to it; the boot block below re-exports the same names on purpose.
+# shellcheck disable=SC2030
 (
   cd "$WORK"
   export PATH="$SHIMS:$PATH"
@@ -274,6 +276,8 @@ log "ok: the runbook's restore commands completed"
 log "booting a second backend from the restored data, with the runbook's boot block"
 node "$HERE/runbook-blocks.cjs" "$REPO/docs/deployment/BACKUP_RESTORE_RUNBOOK.md" "## Boot the recovery environment" --markers > "$WORK/boot-block.raw.sh" \
   || fail "the runbook's boot block could not be extracted"
+# The sed program writes shell text (for example $RESTORED) that the boot block expands when it runs.
+# shellcheck disable=SC2016
 sed \
   -e 's|erp-recovery|$RESTORED|' \
   -e 's|--network <recovery-network>|--network "$NET"|' \
@@ -291,12 +295,13 @@ sed \
 if grep -Eq '<[a-z][a-z-]*>' "$WORK/boot-block.sh"; then
   fail "the boot block still has an unfilled placeholder: $(grep -Eo '<[a-z][a-z-]*>' "$WORK/boot-block.sh" | sort -u | tr '\n' ' ')"
 fi
-(
-  export NET RESTORED IMAGE PG_DATABASE JWT_SECRET REDIS_HOST S3_REGION S3_ACCESS_KEY_ID S3_SECRET_ACCESS_KEY RECIPIENT
-  export RESTORE_PG_HOST RESTORE_PG_PORT RESTORE_UPLOADS_DIR="$UPLOADS_DIR" RESTORE_BUCKET="$S3_BUCKET"
-  export RESTORE_S3_ENDPOINT="$S3_ENDPOINT" RESTORE_S3_FORCE_PATH_STYLE=true PGUSER="$PG_USER" PGPASSWORD="$PG_PASSWORD"
-  bash "$WORK/boot-block.sh"
-) || fail "the runbook's boot block failed"
+# shellcheck disable=SC2031
+export NET RESTORED IMAGE PG_DATABASE JWT_SECRET REDIS_HOST S3_REGION S3_ACCESS_KEY_ID S3_SECRET_ACCESS_KEY RECIPIENT
+# shellcheck disable=SC2031
+export RESTORE_PG_HOST RESTORE_PG_PORT RESTORE_UPLOADS_DIR="$UPLOADS_DIR" RESTORE_BUCKET="$S3_BUCKET"
+# shellcheck disable=SC2031
+export RESTORE_S3_ENDPOINT="$S3_ENDPOINT" RESTORE_S3_FORCE_PATH_STYLE=true PGUSER="$PG_USER" PGPASSWORD="$PG_PASSWORD"
+bash "$WORK/boot-block.sh" || fail "the runbook's boot block failed"
 BACKEND="$RESTORED"
 wait_for_backend
 
