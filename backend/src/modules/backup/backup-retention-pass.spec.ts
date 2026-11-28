@@ -5,6 +5,7 @@ import * as path from 'node:path';
 import { buildManifest, archiveKeyFor, manifestKeyFor } from './backup-manifest';
 import { listStoredBackups } from './backup-listing';
 import { RetentionPassDeps, localCopyPathFor, runRetentionPass } from './backup-retention-pass';
+import type { BackupSettingsValues } from './backup-settings';
 import type { StoredBackupSettings } from './backup-settings.service';
 import { AGE_RECIPIENT } from './backup-test-fixtures';
 import { S3BackupStorage } from './backup-storage';
@@ -128,6 +129,26 @@ describe('runRetentionPass (#2114)', () => {
       expect(env.client.objects.has(archiveKeyFor(OLD))).toBe(true);
       expect(env.client.objects.has(manifestKeyFor('20261105T000000000Z'))).toBe(true);
       expect(env.client.objects.has(archiveKeyFor('20261105T000000000Z'))).toBe(true);
+    });
+
+    it('deletes nothing when the stored settings have a zero window and zero tiers, even with Object Lock (decision G)', async () => {
+      seed(env, OLD, { release: '1.0.0', lastModified: hoursAgo(700) });
+      seed(env, '20261105T000000000Z', { release: 'unreleased', lastModified: hoursAgo(600) });
+      const zero: StoredBackupSettings = {
+        state: 'invalid',
+        errors: [
+          { field: 'retentionWindowHours', message: 'The 24-hour window must be between 1 and 168' },
+          { field: 'retentionDailyCount', message: 'Daily count must be between 1 and 365' },
+        ],
+        values: { ...(validSettings() as { settings: BackupSettingsValues }).settings, retentionWindowHours: 0, retentionDailyCount: 0, retentionWeeklyCount: 0, retentionMonthlyCount: 0 },
+      } as StoredBackupSettings;
+
+      const record = await runRetentionPass(depsFor(env, zero), new AbortController().signal);
+
+      expect(record).toMatchObject({ result: 'skipped', expiredBackups: 0, orphanArchives: 0 });
+      expect(env.client.deleteInputs).toEqual([]);
+      expect(env.client.objects.has(manifestKeyFor(OLD))).toBe(true);
+      expect(env.client.objects.has(manifestKeyFor('20261105T000000000Z'))).toBe(true);
     });
 
     it('still expires a verified Backup outside the window and keeps the unreleased one beside it (#2106)', async () => {

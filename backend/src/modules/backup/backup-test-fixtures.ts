@@ -96,6 +96,7 @@ export function completeHeartbeat(): HeartbeatConfigResult {
 export function makeHarness(
   overrides: Partial<Pick<BackupServiceOptions, 'timeoutMs' | 'now'>> & {
     heartbeat?: HeartbeatConfigResult;
+    heartbeatTimeoutMs?: number;
     pingHeartbeat?: HeartbeatPinger;
     release?: BackupServiceOptions['release'];
     versionState?: 'compatible' | 'mismatch' | 'unavailable';
@@ -137,6 +138,7 @@ export function makeHarness(
     uploadsDir,
     release: overrides.release ?? { version: '1.2.3', status: 'released', configurationError: null },
     timeoutMs: overrides.timeoutMs,
+    heartbeatTimeoutMs: overrides.heartbeatTimeoutMs,
     // A test host is a normal production host unless a test says otherwise (#2113).
     recovery: overrides.recovery ?? loadRecoveryHold({ BACKUP_RECOVERY_ENVIRONMENT: 'false' }),
     now: overrides.now,

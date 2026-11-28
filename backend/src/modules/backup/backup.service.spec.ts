@@ -538,6 +538,110 @@ describe('BackupService (#2111)', () => {
       expect(h.runner.calls.some((call) => call.command === 'pg_dump')).toBe(false);
     });
 
+    it('shows an unconfirmed withdrawal as a warning, logs it, and sends no ping for that attempt (decision B)', async () => {
+      h = await makeReadyHarness({ timeoutMs: 300 });
+      const error = jest.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+      h.client.hook = (operation, key) => {
+        if (operation === 'put' && key.endsWith('manifest.json')) {
+          h.client.objects.set(key, Buffer.from('{}'));
+          return new Promise(() => undefined);
+        }
+        if (operation === 'delete' && key.endsWith('manifest.json')) throw new Error('storage refused the delete');
+      };
+      await h.service.start(actor);
+      await waitForIdle(h.service, 5000);
+
+      const recoveryPoint = h.service.getStatus().lastAttempt!.recoveryPoint;
+      expect(h.service.getStatus().withdrawalWarning).toContain(recoveryPoint);
+      expect(error).toHaveBeenCalledWith(expect.stringContaining('could not be confirmed removed'));
+      expect(h.pings).not.toHaveBeenCalled();
+    });
+
+    it('stops a heartbeat that never answers at the deadline, so it cannot hold the lock (#2106)', async () => {
+      h = await makeReadyHarness({
+        timeoutMs: 400,
+        heartbeatTimeoutMs: 60_000,
+        // Like fetch, the pinger stops when its signal aborts; it never answers on its own.
+        pingHeartbeat: (_url, signal) =>
+          new Promise((_resolve, reject) => signal.addEventListener('abort', () => reject(signal.reason))),
+      });
+      const started = Date.now();
+      await h.service.start(actor);
+      await waitForIdle(h.service, 5000);
+
+      expect(Date.now() - started).toBeLessThan(900);
+      expect(h.service.getStatus().lastAttempt).toMatchObject({ result: 'succeeded' });
+      expect(h.service.getStatus().running).toBeNull();
+    });
+
+    it('destroys a database connection that is still busy at the deadline, to confirm the stop (decision E)', async () => {
+      const hang = new Promise<never>(() => undefined);
+      const destroyed: unknown[] = [];
+      const dataSource = {
+        createQueryRunner: () => ({
+          isTransactionActive: false,
+          connect: async () => undefined,
+          startTransaction: async () => undefined,
+          query: () => hang,
+          commitTransaction: async () => undefined,
+          rollbackTransaction: async () => undefined,
+          release: async () => undefined,
+          releasePostgresConnection: async (error: unknown) => {
+            destroyed.push(error);
+          },
+          manager: { find: async () => [] },
+        }),
+      };
+      h = await makeReadyHarness({ dataSource, timeoutMs: 400 });
+      await h.service.start(actor);
+      await waitForIdle(h.service, 5000);
+
+      expect(destroyed).toHaveLength(1);
+      expect(destroyed[0]).toBeInstanceOf(Error);
+      expect(h.service.getStatus().lastAttempt).toMatchObject({ result: 'failed', failedStep: 'snapshot' });
+    });
+
+    it('logs an alarm, and still releases the lock, when destroying a hung connection also hangs (decision E)', async () => {
+      const hang = new Promise<never>(() => undefined);
+      const error = jest.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+      let queried = false;
+      const dataSource = {
+        createQueryRunner: () => ({
+          isTransactionActive: false,
+          connect: async () => undefined,
+          startTransaction: async () => undefined,
+          query: () => {
+            queried = true;
+            return hang;
+          },
+          commitTransaction: async () => undefined,
+          rollbackTransaction: async () => undefined,
+          release: async () => undefined,
+          releasePostgresConnection: () => new Promise<void>(() => undefined),
+          manager: { find: async () => [] },
+        }),
+      };
+      h = await makeReadyHarness({ dataSource, timeoutMs: 400 });
+      // Only setTimeout is faked, so the real file-system work of the attempt still completes.
+      jest.useFakeTimers({ doNotFake: ['setImmediate', 'nextTick', 'queueMicrotask'] });
+      try {
+        await h.service.start(actor);
+        while (!queried) await new Promise((resolve) => setImmediate(resolve));
+        // Past the deadline, then past the 60-second bound on the destroy.
+        await jest.advanceTimersByTimeAsync(400);
+        await jest.advanceTimersByTimeAsync(60_000);
+        for (let step = 0; step < 200 && h.service.getStatus().running; step += 1) {
+          await jest.advanceTimersByTimeAsync(1000);
+        }
+      } finally {
+        jest.useRealTimers();
+      }
+
+      expect(h.service.getStatus().lastAttempt).toMatchObject({ result: 'failed', failedStep: 'snapshot' });
+      expect(error).toHaveBeenCalledWith(expect.stringContaining('could not be confirmed closed'));
+      expect(h.service.getStatus().running).toBeNull();
+    });
+
     it('uses the 20-minute hard timeout', () => {
       expect(BACKUP_TIMEOUT_MS).toBe(20 * 60 * 1000);
     });
@@ -581,6 +685,20 @@ describe('BackupService (#2111)', () => {
       }
     });
 
+    // Root can write to any directory, so the unwritable case needs a non-root user.
+    (process.getuid?.() !== 0 ? it : it.skip)('fails startup visibly when the Local copy directory is not writable, and never falls back (decision F)', async () => {
+      fs.mkdirSync(h.localCopyDir, { recursive: true });
+      fs.mkdirSync(path.join(h.localCopyDir, '.tmp'));
+      fs.chmodSync(h.localCopyDir, 0o500);
+      try {
+        await h.service.prepareStartup();
+        expect(h.service.getStatus()).toMatchObject({ startup: 'failed' });
+        await expect(h.service.start(actor)).rejects.toBeInstanceOf(ServiceUnavailableException);
+      } finally {
+        fs.chmodSync(h.localCopyDir, 0o700);
+      }
+    });
+
     it('refuses a .tmp that is a symlink to a directory outside the Local copy, and leaves that directory alone (#2106)', async () => {
       const outside = path.join(h.root, 'outside');
       fs.mkdirSync(outside, { recursive: true });
@@ -610,6 +728,19 @@ describe('BackupService (#2111)', () => {
   });
 
   describe('listing', () => {
+    it('reports each listed Backup its manifest check results, with decryption not verified (story 38)', async () => {
+      await seedBackup('20260101T000000000Z');
+      const listing = await h.service.listBackups();
+      expect(listing.state).toBe('ok');
+      if (listing.state !== 'ok') return;
+      expect(listing.backups[0].checks).toEqual({
+        uploadsReferences: 'passed',
+        dumpReadable: 'passed',
+        applicationRoleInGlobals: 'passed',
+        decryption: 'not verified',
+      });
+    });
+
     it('excludes prefixes without a manifest and reports malformed manifests separately', async () => {
       await seedBackup('20260101T000000000Z');
       h.client.objects.set(archiveKeyFor('20260102T000000000Z'), Buffer.from('orphan archive'));

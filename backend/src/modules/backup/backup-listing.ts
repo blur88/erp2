@@ -60,6 +60,12 @@ export async function listStoredBackups(storage: BackupStorage, signal?: AbortSi
         serverMajor: manifest.postgres.server_major,
         clientMajor: manifest.postgres.client_major,
       },
+      checks: {
+        uploadsReferences: manifest.checks.uploads_references,
+        dumpReadable: manifest.checks.dump_readable,
+        applicationRoleInGlobals: manifest.checks.application_role_in_globals,
+        decryption: manifest.checks.decryption,
+      },
     });
   }
   return { backups, malformed, objects };

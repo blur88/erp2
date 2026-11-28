@@ -74,6 +74,25 @@ describe('validateBackupSettings (#2112)', () => {
   });
 });
 
+describe('retention lower bounds (#2112, decision G)', () => {
+  it('rejects a zero window and zero tiers, so the stored policy can never be zero', () => {
+    const result = validateBackupSettings({
+      intervalMinutes: 30,
+      retentionWindowHours: 0,
+      retentionDailyCount: 0,
+      retentionWeeklyCount: 0,
+      retentionMonthlyCount: 0,
+    });
+    expect(result.ok).toBe(false);
+    expect(result.ok === false && result.errors.map((error) => error.field)).toEqual([
+      'retentionWindowHours',
+      'retentionDailyCount',
+      'retentionWeeklyCount',
+      'retentionMonthlyCount',
+    ]);
+  });
+});
+
 describe('nextScheduledRun (#2112)', () => {
   it('runs on the next wall-clock boundary of the interval, in UTC', () => {
     expect(nextScheduledRun(new Date('2026-11-28T10:07:00Z'), 30).toISOString()).toBe('2026-11-28T10:30:00.000Z');

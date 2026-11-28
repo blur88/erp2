@@ -19,7 +19,14 @@ import {
 } from './backup-manifest';
 import { BackupStorage } from './backup-storage';
 import { ProcessRunner } from './backup-process-runner';
-import { BACKUP_WITHDRAW_RESERVE_MS, BackupStep, BackupStepError, untilAborted, withTimeout } from './backup.types';
+import {
+  BACKUP_WITHDRAW_RESERVE_MS,
+  BackupStep,
+  BackupStepError,
+  untilAborted,
+  withTimeout,
+  WithdrawalUnconfirmedError,
+} from './backup.types';
 
 export interface BackupAttemptDeps {
   dataSource: Pick<DataSource, 'createQueryRunner'>;
@@ -132,11 +139,20 @@ export async function runBackupAttempt(
         untilAborted(queryRunner.commitTransaction(), signal),
       );
     } finally {
-      // Cleanup runs after the deadline, so each step is bounded by the reserve kept for it.
-      if (queryRunner.isTransactionActive) {
-        await withTimeout(queryRunner.rollbackTransaction(), BACKUP_WITHDRAW_RESERVE_MS).catch(() => undefined);
+      if (signal.aborted) {
+        // The deadline fired while a database call may still hold the connection. Destroying the connection
+        // confirms the stop, and the destroy is bounded. A destroy that also hangs is logged (#2106).
+        const stopped = await withTimeout(destroyConnection(queryRunner, signal.reason), BACKUP_WITHDRAW_RESERVE_MS).then(
+          () => true,
+          () => false,
+        );
+        if (!stopped) logger.error('A database connection could not be confirmed closed after the Backup deadline');
+      } else {
+        if (queryRunner.isTransactionActive) {
+          await withTimeout(queryRunner.rollbackTransaction(), BACKUP_WITHDRAW_RESERVE_MS).catch(() => undefined);
+        }
+        await withTimeout(queryRunner.release(), BACKUP_WITHDRAW_RESERVE_MS).catch(() => undefined);
       }
-      await withTimeout(queryRunner.release(), BACKUP_WITHDRAW_RESERVE_MS).catch(() => undefined);
     }
 
     // 4. Globals.
@@ -344,6 +360,17 @@ async function prepareAttemptDir(localCopyDir: string, recoveryPoint: string): P
  * but the listing shows nothing once the delete marker is set. Returns false when
  * absence cannot be confirmed: storage errors are never treated as absence.
  */
+/**
+ * Destroys the pooled connection behind a query runner, so a database call that is still running is stopped.
+ * TypeORM's public release() takes no error and returns a healthy connection to the pool, so this uses
+ * PostgresQueryRunner's releasePostgresConnection(error), which the typings do not expose. Verified against the
+ * installed typeorm version; a runner without it falls back to release().
+ */
+function destroyConnection(queryRunner: unknown, reason: unknown): Promise<void> {
+  const runner = queryRunner as { releasePostgresConnection?: (error: unknown) => Promise<void>; release: () => Promise<void> };
+  return runner.releasePostgresConnection ? runner.releasePostgresConnection(reason) : runner.release();
+}
+
 async function withdrawManifest(storage: BackupStorage, key: string): Promise<boolean> {
   // A fresh signal, because the attempt's own signal is already aborted (#2106).
   const signal = AbortSignal.timeout(BACKUP_WITHDRAW_RESERVE_MS);
@@ -359,7 +386,7 @@ async function withdrawManifest(storage: BackupStorage, key: string): Promise<bo
 async function withdrawOrFail(storage: BackupStorage, key: string, failure: unknown): Promise<unknown> {
   if (await withdrawManifest(storage, key)) return failure;
   logger.error('The manifest of a failed Backup could not be confirmed removed from storage');
-  return new BackupStepError('manifest', 'The manifest of this failed Backup could not be confirmed removed');
+  return new WithdrawalUnconfirmedError();
 }
 
 async function makeEmptyDir(parent: string): Promise<string> {

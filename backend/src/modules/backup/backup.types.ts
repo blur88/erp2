@@ -45,6 +45,17 @@ export class BackupStorageUnavailableError extends Error {
   }
 }
 
+/**
+ * A failed attempt whose manifest withdrawal could not be confirmed (decision B). The manifest may stay listed
+ * until normal retention handles it. The warning is kept in memory and logged; no ping is sent.
+ */
+export class WithdrawalUnconfirmedError extends BackupStepError {
+  constructor() {
+    super('manifest', 'The manifest of this failed Backup could not be confirmed removed');
+    this.name = 'WithdrawalUnconfirmedError';
+  }
+}
+
 /** The reason an attempt's AbortController was aborted by the hard timeout. */
 export class BackupTimeoutError extends Error {
   constructor() {
@@ -63,11 +74,20 @@ export interface BackupAttemptRecord {
   error: string | null;
 }
 
+/** The check results recorded in a Backup's manifest (spec story 38). Decryption is never verified by a Backup. */
+export interface BackupCheckResults {
+  uploadsReferences: 'passed';
+  dumpReadable: 'passed';
+  applicationRoleInGlobals: 'passed';
+  decryption: 'not verified';
+}
+
 export interface BackupListItem {
   recoveryPoint: string;
   release: string;
   archiveSize: number;
   postgres: { serverMajor: number; clientMajor: number };
+  checks: BackupCheckResults;
 }
 
 export interface MalformedBackupItem {

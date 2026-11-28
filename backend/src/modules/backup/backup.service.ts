@@ -30,6 +30,7 @@ import {
   BACKUP_TIMEOUT_MS,
   BACKUP_WITHDRAW_RESERVE_MS,
   untilAborted,
+  WithdrawalUnconfirmedError,
   HeartbeatRecord,
   HEARTBEAT_TIMEOUT_MS,
   RetentionRecord,
@@ -91,6 +92,8 @@ export interface BackupStatusView {
   release: { version: string; status: AppRelease['status']; configurationError: string | null };
   startup: 'starting' | 'ready' | 'failed';
   startupError: string | null;
+  /** Set when a failed attempt's manifest withdrawal could not be confirmed (decision B). Cleared by the next success. */
+  withdrawalWarning: string | null;
 }
 
 export interface HeartbeatStatusView {
@@ -121,6 +124,7 @@ export class BackupService implements OnApplicationBootstrap {
   private lastAttempt: BackupAttemptRecord | null = null;
   private lastRetention: RetentionRecord | null = null;
   private lastHeartbeat: HeartbeatRecord | null = null;
+  private withdrawalWarning: string | null = null;
   private startup: 'starting' | 'ready' | 'failed' = 'starting';
   private startupError: string | null = null;
 
@@ -211,6 +215,7 @@ export class BackupService implements OnApplicationBootstrap {
         configurationError: this.options.release.configurationError,
       },
       startup: this.startup,
+      withdrawalWarning: this.withdrawalWarning,
       startupError: this.startupError,
     };
   }
@@ -308,6 +313,12 @@ export class BackupService implements OnApplicationBootstrap {
           failedStep: null,
           error: null,
         };
+    if (failed && failure instanceof WithdrawalUnconfirmedError) {
+      this.withdrawalWarning = `Backup ${accepted.recoveryPoint}: its manifest could not be confirmed removed. It may stay listed until retention handles it. No heartbeat was sent for it.`;
+      this.logger.error(this.withdrawalWarning);
+    } else if (!failed) {
+      this.withdrawalWarning = null;
+    }
     if (failed) {
       this.logger.warn(`Backup ${accepted.recoveryPoint} failed at ${this.lastAttempt.failedStep}${causeSummary(failure)}`);
     }
@@ -334,7 +345,7 @@ export class BackupService implements OnApplicationBootstrap {
     if (!(await this.storedSettingsAreValid(signal))) return;
 
     const failures = (
-      await Promise.all(urls.map(({ name, url }) => this.pingOne(name, url)))
+      await Promise.all(urls.map(({ name, url }) => this.pingOne(name, url, signal)))
     ).filter((failure): failure is string => failure !== null);
     if (failures.length === 0) {
       this.lastHeartbeat = { recoveryPoint, sentAt, result: 'sent', message: null };
@@ -347,12 +358,13 @@ export class BackupService implements OnApplicationBootstrap {
   }
 
   /** Returns a failure description, or null when the ping got a 2xx answer. Never includes the URL. */
-  private async pingOne(name: string, url: string): Promise<string | null> {
+  /** A ping stops at the Backup deadline as well as at its own limit, so it cannot hold the lock past it (#2106). */
+  private async pingOne(name: string, url: string, deadline: AbortSignal): Promise<string | null> {
     const pinger = this.options.pingHeartbeat ?? fetchHeartbeatPinger;
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), this.options.heartbeatTimeoutMs ?? HEARTBEAT_TIMEOUT_MS);
     try {
-      const status = await pinger(url, controller.signal);
+      const status = await pinger(url, AbortSignal.any([controller.signal, deadline]));
       if (status >= 200 && status < 300) return null;
       return `${name} was not delivered (HTTP ${status})`;
     } catch (error) {
