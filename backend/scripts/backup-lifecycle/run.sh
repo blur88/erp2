@@ -54,23 +54,15 @@ export ADMIN_TOKEN=""
 
 cleanup() {
   docker rm -f "$BACKEND" "$S3C" "$HC" >/dev/null 2>&1 || true
-  rm -rf "$WORK" 2>/dev/null || true
+  remove_work_dir "$WORK"
 }
 trap cleanup EXIT
 
 log "generating a throwaway age key (its private half never enters the backend container)"
-docker run --rm --user "$(id -u):$(id -g)" -v "$WORK:/w" --entrypoint age-keygen "$IMAGE" -o /w/age-identity.txt 2>"$WORK/keygen.log" >/dev/null \
-  || fail "age-keygen failed"
-RECIPIENT="$(sed -n 's/^Public key: //p' "$WORK/keygen.log" "$WORK/age-identity.txt" | head -n 1)"
-case "$RECIPIENT" in age1*) ;; *) fail "could not read the age recipient" ;; esac
-export RECIPIENT
+new_age_identity "$WORK"
 
 log "starting the S3-compatible server (pinned image, versioning and Object Lock enabled per bucket)"
-cat > "$WORK/s3.json" <<JSON
-{"identities":[{"name":"ci","credentials":[{"accessKey":"${S3_ACCESS_KEY_ID}","secretKey":"${S3_SECRET_ACCESS_KEY}"}],"actions":["Admin","Read","Write","List","Tagging"]}]}
-JSON
-docker run -d --name "$S3C" --network "$NET" -v "$WORK/s3.json:/cfg/s3.json:ro" "$S3_IMAGE" \
-  server -dir=/data -s3 -s3.port="$S3_PORT" -s3.config=/cfg/s3.json >/dev/null
+start_s3_server "$S3C" "$NET" "$WORK"
 
 # The two Healthchecks.io checks, as a local stub. The backend reaches it at HC_HOST, and the
 # stub writes one line per ping to a host-side log, so the gate counts pings without exec.
@@ -104,12 +96,7 @@ docker cp "$HERE/s3-helper.cjs" "$BACKEND:/app/ci-s3-helper.cjs"
 wait_for_backend
 
 log "creating the versioned, Object Lock bucket (retried until the storage answers)"
-created=""
-for i in $(seq 1 60); do
-  if s3 create-bucket >/dev/null 2>&1; then created=1; break; fi
-  sleep 1
-done
-[ -n "$created" ] || fail "storage never answered, or the Object Lock bucket could not be created"
+create_bucket_when_ready
 
 # ---- Users and authentication -------------------------------------------------
 # Heartbeat counts come from the stub's host-side log: one line per ping, by check.
@@ -195,7 +182,7 @@ docker run --rm --user "$(id -u):$(id -g)" -v "$WORK:/w" --entrypoint sh "$IMAGE
   age -d -i /w/age-identity.txt -o /w/plain.tar /w/archive.tar.age
   tar -tf /w/plain.tar | sort > /w/members.txt
   mkdir -p /w/parts && tar -xf /w/plain.tar -C /w/parts erp_db.dump
-  pg_restore --list /w/parts/erp_db.dump >/dev/null' || fail "the archive did not decrypt into a readable dump"
+  pg_restore --exit-on-error --file=/dev/null /w/parts/erp_db.dump' || fail "the archive did not decrypt into a readable dump"
 [ "$(tr '\n' ' ' < "$WORK/members.txt")" = "erp_db.dump globals.sql uploads.tar " ] \
   || fail "unexpected archive members: $(cat "$WORK/members.txt")"
 log "ok: archive members and dump readability"

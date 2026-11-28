@@ -65,9 +65,7 @@ export ADMIN_TOKEN=""
 
 cleanup() {
   docker rm -f "$SOURCE" "$RESTORED" "$S3C" "$LOCKER" "$RESTORE_PG" >/dev/null 2>&1 || true
-  # The backend writes its Backups as its own user, which the host may not be able to remove.
-  rm -rf "$WORK" 2>/dev/null || docker run --rm -v "$WORK:$WORK" --entrypoint sh "$IMAGE" -c "rm -rf '$WORK'" >/dev/null 2>&1 || true
-  rm -rf "$WORK" 2>/dev/null || true
+  remove_work_dir "$WORK"
 }
 trap cleanup EXIT
 
@@ -78,18 +76,10 @@ docker run --rm --network "$NET" -e PGPASSWORD="$PG_PASSWORD" "$PG_CLIENT_IMAGE"
   >/dev/null || fail "could not create the source database"
 
 log "age key for this drill (the private half never enters a backend container)"
-docker run --rm --user "$(id -u):$(id -g)" -v "$WORK:/w" --entrypoint age-keygen "$IMAGE" -o /w/age-identity.txt 2>"$WORK/keygen.log" >/dev/null \
-  || fail "age-keygen failed"
-RECIPIENT="$(sed -n 's/^Public key: //p' "$WORK/keygen.log" "$WORK/age-identity.txt" | head -n 1)"
-case "$RECIPIENT" in age1*) ;; *) fail "could not read the age recipient" ;; esac
-export RECIPIENT
+new_age_identity "$WORK"
 
 log "starting the S3-compatible server (versioning and Object Lock enabled per bucket)"
-cat > "$WORK/s3.json" <<JSON
-{"identities":[{"name":"ci","credentials":[{"accessKey":"${S3_ACCESS_KEY_ID}","secretKey":"${S3_SECRET_ACCESS_KEY}"}],"actions":["Admin","Read","Write","List","Tagging"]}]}
-JSON
-docker run -d --name "$S3C" --network "$NET" -v "$WORK/s3.json:/cfg/s3.json:ro" "$S3_IMAGE" \
-  server -dir=/data -s3 -s3.port="$S3_PORT" -s3.config=/cfg/s3.json >/dev/null
+start_s3_server "$S3C" "$NET" "$WORK"
 
 start_backend() { # NAME [extra -e flags...]: the production image, reading the same storage
   local name=$1 local_copy=$2 db_host=$3 db_port=$4 db=$5 uploads=$6
@@ -114,12 +104,7 @@ docker cp "$HERE/s3-helper.cjs" "$SOURCE:/app/ci-s3-helper.cjs"
 wait_for_backend
 
 log "creating the versioned, Object Lock bucket (retried until the storage answers)"
-created=""
-for i in $(seq 1 60); do
-  if s3 create-bucket >/dev/null 2>&1; then created=1; break; fi
-  sleep 1
-done
-[ -n "$created" ] || fail "storage never answered, or the bucket could not be created"
+create_bucket_when_ready
 
 # ---- Seeded state before the Backup ----------------------------------------------
 log "seeding the source: an administrator, a user, a role, a logo and non-default settings"

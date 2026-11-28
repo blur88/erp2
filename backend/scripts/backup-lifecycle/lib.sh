@@ -135,3 +135,45 @@ assert_no_secrets() {
   done
   log "ok: no secret values in the checked files"
 }
+
+# new_age_identity DIR : creates DIR/age-identity.txt with the production image's age-keygen
+# and sets RECIPIENT to its public half. The private half stays in DIR, outside any backend container.
+new_age_identity() {
+  local dir=$1
+  docker run --rm --user "$(id -u):$(id -g)" -v "$dir:/w" --entrypoint age-keygen "$IMAGE" \
+    -o /w/age-identity.txt 2>"$dir/keygen.log" >/dev/null || fail "age-keygen failed"
+  RECIPIENT="$(sed -n 's/^Public key: //p' "$dir/keygen.log" "$dir/age-identity.txt" | head -n 1)"
+  case "$RECIPIENT" in age1*) ;; *) fail "could not read the age recipient" ;; esac
+  export RECIPIENT
+}
+
+# start_s3_server NAME NETWORK DIR : starts the pinned S3-compatible server with versioning and
+# Object Lock available. It accepts the CI credential in S3_ACCESS_KEY_ID and S3_SECRET_ACCESS_KEY,
+# and writes its identity file into DIR. Uses S3_IMAGE and S3_PORT.
+start_s3_server() {
+  local name=$1 network=$2 dir=$3
+  cat > "$dir/s3.json" <<JSON
+{"identities":[{"name":"ci","credentials":[{"accessKey":"${S3_ACCESS_KEY_ID}","secretKey":"${S3_SECRET_ACCESS_KEY}"}],"actions":["Admin","Read","Write","List","Tagging"]}]}
+JSON
+  docker run -d --name "$name" --network "$network" -v "$dir/s3.json:/cfg/s3.json:ro" "$S3_IMAGE" \
+    server -dir=/data -s3 -s3.port="$S3_PORT" -s3.config=/cfg/s3.json >/dev/null
+}
+
+# create_bucket_when_ready : creates the CI bucket through the storage helper, retrying until the
+# storage answers. Fails when it never does.
+create_bucket_when_ready() {
+  local i created=""
+  for i in $(seq 1 60); do
+    if s3 create-bucket >/dev/null 2>&1; then created=1; break; fi
+    sleep 1
+  done
+  [ -n "$created" ] || fail "storage never answered, or the bucket could not be created"
+}
+
+# remove_work_dir DIR : removes a scratch directory. The backend writes as its own user, which the
+# host may not be able to remove, so the image removes whatever the host cannot.
+remove_work_dir() {
+  local dir=$1
+  rm -rf "$dir" 2>/dev/null || docker run --rm -v "$dir:$dir" --entrypoint sh "$IMAGE" -c "rm -rf '$dir'" >/dev/null 2>&1 || true
+  rm -rf "$dir" 2>/dev/null || true
+}
