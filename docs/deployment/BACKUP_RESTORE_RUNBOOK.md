@@ -62,6 +62,10 @@ Backup & Restore page. Compose reads the marker for every command on the product
 whose `.env` lacks it cannot run `docker compose -f docker-compose.prod.yml stop backend` either. Set
 the marker first.
 
+A production host installed before this requirement has a `.env` that `setup.sh` does not rewrite.
+Add `BACKUP_RECOVERY_ENVIRONMENT=false` and `BACKUP_LOCAL_COPY_HOST_DIR=<a directory owned by uid 1001>`
+to `.env` before the next Compose command. Until you do, Compose refuses to run.
+
 While the hold applies, a manual Backup is refused with HTTP `503` and the
 reason. No Backup starts. `GET /api/backups/status` shows the reason in
 `recoveryHold`, reports scheduling as `unavailable` with the same reason, and

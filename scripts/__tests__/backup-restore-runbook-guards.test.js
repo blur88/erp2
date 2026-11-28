@@ -360,3 +360,10 @@ test('setup.sh writes an explicit BACKUP_RECOVERY_ENVIRONMENT=false for the prod
   const setup = readFileSync(join(repo, 'setup.sh'), 'utf8');
   assert.match(setup, /^BACKUP_RECOVERY_ENVIRONMENT=false$/m);
 });
+
+// The installer also creates the Local copy directory that the production Compose file mounts. Its path must match.
+test('setup.sh writes the Local copy directory that the production Compose file mounts, and creates it', () => {
+  const setup = readFileSync(join(repo, 'setup.sh'), 'utf8');
+  assert.match(setup, /^BACKUP_LOCAL_COPY_HOST_DIR=\.\/data\/backup-local$/m);
+  assert.match(setup, /mkdir -p data\/postgres data\/backup-local /);
+});
