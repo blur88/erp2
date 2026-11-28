@@ -127,11 +127,20 @@ export type BackupLocalCopy =
   | { state: 'absent'; recoveryPoint: null }
   | { state: 'unavailable'; recoveryPoint: null }
 
+/** The check results recorded in a Backup's manifest. Decryption is never verified by a Backup (spec story 38). */
+export interface BackupCheckResults {
+  uploadsReferences: string
+  dumpReadable: string
+  applicationRoleInGlobals: string
+  decryption: string
+}
+
 export interface BackupListItem {
   recoveryPoint: string
   release: string
   archiveSize: number
   postgres: { serverMajor: number; clientMajor: number }
+  checks: BackupCheckResults
 }
 
 export interface MalformedBackupItem {

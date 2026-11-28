@@ -67,6 +67,7 @@ const listOk = {
       release: '1.2.3',
       archiveSize: 2 * 1024 * 1024,
       postgres: { serverMajor: 19, clientMajor: 19 },
+      checks: { uploadsReferences: 'passed', dumpReadable: 'passed', applicationRoleInGlobals: 'passed', decryption: 'not verified' },
     },
   ],
   malformed: [],
@@ -128,6 +129,15 @@ describe('BackupPage (#2111)', () => {
     expect(within(table).getByText('20261128T101500123Z')).toBeInTheDocument()
     expect(within(table).getByText('2.0 MiB')).toBeInTheDocument()
   });
+
+  it('shows the check results of each Backup, and says decryption is not verified', () => {
+    setHooks()
+    render(<BackupPage />)
+    const table = screen.getByRole('table', { name: 'Backups' })
+    expect(within(table).getByTestId('backup-checks')).toHaveTextContent(
+      'uploads, dump and role passed; decryption not verified',
+    )
+  })
 
   it('shows the empty state only when storage was read and holds no Backups', () => {
     setHooks({ listValue: { state: 'ok', backups: [], malformed: [] } })

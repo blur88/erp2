@@ -29,6 +29,7 @@ import {
   useUpdateBackupSettingsMutation,
 } from '@/store/api/backupApi'
 import type {
+  BackupCheckResults,
   BackupListResponse,
   BackupLocalCopy,
   BackupRpoStatus,
@@ -72,6 +73,13 @@ const RETENTION_STEP_LABELS: Record<BackupRetentionStep, string> = {
 const formatDate = (iso: string | null): string => (iso ? new Date(iso).toLocaleString() : '—')
 
 const formatMiB = (bytes: number): string => `${(bytes / 2 ** 20).toFixed(1)} MiB`
+
+/** The manifest's check results for one Backup. Decryption is shown as not verified, never as passed (spec story 38). */
+function checksSummary(checks: BackupCheckResults): string {
+  const allPassed = checks.uploadsReferences === 'passed' && checks.dumpReadable === 'passed' && checks.applicationRoleInGlobals === 'passed'
+  const parts = allPassed ? 'uploads, dump and role passed' : 'a check did not pass'
+  return `${parts}; decryption ${checks.decryption}`
+}
 
 export default function BackupPage() {
   const isAdmin = useAppSelector((state) => state.auth?.user?.role) === 'admin'
@@ -422,6 +430,7 @@ function BackupListSection({
                 <TableCell>Release</TableCell>
                 <TableCell align="right">Size</TableCell>
                 <TableCell>PostgreSQL (server / client)</TableCell>
+                <TableCell>Checks</TableCell>
               </TableRow>
             </TableHead>
             <TableBody>
@@ -433,6 +442,7 @@ function BackupListSection({
                   <TableCell>
                     {backup.postgres.serverMajor} / {backup.postgres.clientMajor}
                   </TableCell>
+                  <TableCell data-testid="backup-checks">{checksSummary(backup.checks)}</TableCell>
                 </TableRow>
               ))}
             </TableBody>
