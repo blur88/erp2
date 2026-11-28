@@ -178,7 +178,6 @@ done
 
 api POST /backups "$ADMIN_TOKEN"
 [ "$HTTP_CODE" = "202" ] || fail "the drill Backup did not start (HTTP ${HTTP_CODE}: ${HTTP_BODY}); a scheduled Backup overlapped the drill, so re-run it"
-RP_DRILL="$(jq_body .recoveryPoint)"
 lock_status=0
 timeout 240 docker wait "$LOCKER" >"$WORK/locker.exit" || lock_status=$?
 if ! { [ "$lock_status" = 0 ] && [ "$(cat "$WORK/locker.exit")" = 0 ]; }; then
@@ -194,7 +193,9 @@ log "ok: the changes were committed while the Backup was blocked on company_sett
 
 wait_until_idle 300
 [ "$(jq_body .lastAttempt.result)" = "succeeded" ] || fail "the drill Backup did not succeed: $HTTP_BODY"
-[ "$(jq_body .lastAttempt.recoveryPoint)" = "$RP_DRILL" ] || fail "the Backup status does not record ${RP_DRILL}"
+# The Recovery point is the snapshot's time, known only once the attempt has run (#2106).
+RP_DRILL="$(jq_body .lastAttempt.recoveryPoint)"
+[[ "$RP_DRILL" =~ ^[0-9]{8}T[0-9]{9}Z$ ]] || fail "the Backup status records no Recovery point: $HTTP_BODY"
 [ "$(psql_ci "SELECT \"logoUrl\" FROM \"company_settings\" LIMIT 1")" = "/uploads/logos/logo-b.png" ] \
   || fail "the source does not hold the post-snapshot logo reference"
 log "ok: Backup ${RP_DRILL} succeeded; the source now holds the post-snapshot values"
@@ -289,6 +290,7 @@ sed \
   -e 's|<region>|$S3_REGION|' \
   -e 's|<restore-read-key-id>|$S3_ACCESS_KEY_ID|' \
   -e 's|<restore-read-secret>|$S3_SECRET_ACCESS_KEY|' \
+  -e 's|<host-directory-for-the-local-copy>|$WORK/restored-local-copy|' \
   -e 's|<age-public-recipient>|$RECIPIENT|' \
   -e 's|erp-backend:<release-version>|"$IMAGE"|' \
   "$WORK/boot-block.raw.sh" > "$WORK/boot-block.sh" || fail "the runbook's boot block could not be filled"

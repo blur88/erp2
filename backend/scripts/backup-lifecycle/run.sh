@@ -58,6 +58,16 @@ cleanup() {
 }
 trap cleanup EXIT
 
+# Database TLS (#1159). Unset, the gate runs plaintext as before. Set to a CA file, the backend connects over TLS
+# with that CA, so the Backup's PostgreSQL tools run through the TLS path on the production image.
+if [ -n "${PG_TLS_CA_FILE:-}" ]; then
+  [ -r "$PG_TLS_CA_FILE" ] || fail "PG_TLS_CA_FILE is not readable"
+  DB_TLS_FLAGS=(-e DB_SSL=true -e "DB_SSL_CA=$(cat "$PG_TLS_CA_FILE")")
+  log "database TLS is on: the backend verifies the server against the CA file given in PG_TLS_CA_FILE"
+else
+  DB_TLS_FLAGS=(-e DB_SSL=false)
+fi
+
 log "generating a throwaway age key (its private half never enters the backend container)"
 new_age_identity "$WORK"
 
@@ -80,7 +90,7 @@ docker logs "$HC" 2>&1 | grep -q 'heartbeat stub listening' || fail "the heartbe
 log "starting the production backend image against PostgreSQL 19"
 docker run -d --name "$BACKEND" --network "$NET" \
   -v "$WORK/local-copy:/var/lib/erp-backups" \
-  -e NODE_ENV=development -e DB_SSL=false \
+  -e NODE_ENV=development "${DB_TLS_FLAGS[@]}" \
   -e DB_HOST="$PG_HOST" -e DB_PORT=5432 -e DB_USERNAME="$PG_USER" -e DB_PASSWORD="$PG_PASSWORD" \
   -e DB_DATABASE="$PG_DATABASE" -e DB_SYNCHRONIZE=false \
   -e REDIS_HOST="$REDIS_HOST" -e REDIS_PORT=6379 \
@@ -133,13 +143,14 @@ api GET /settings/company "$ADMIN_TOKEN"; expect_code 200 "load company settings
 # ---- A Backup is created, overlapping starts are refused, and it is listed ------
 log "a Backup is created; an overlapping start is refused"
 api POST /backups "$ADMIN_TOKEN"; expect_code 202 "admin starts a Backup"
-RP1="$(jq_body .recoveryPoint)"
 api POST /backups "$ADMIN_TOKEN"; expect_code 409 "overlapping start"
 wait_until_idle 240
 
 api GET /backups/status "$ADMIN_TOKEN"; expect_code 200 "status after the run"
 [ "$(jq_body .lastAttempt.result)" = "succeeded" ] || fail "the Backup did not succeed: $(jq_body .lastAttempt)"
-[ "$(jq_body .lastAttempt.recoveryPoint)" = "$RP1" ] || fail "status does not record ${RP1}"
+# The Recovery point is the snapshot's time, known only once the attempt has run (#2106).
+RP1="$(jq_body .lastAttempt.recoveryPoint)"
+[[ "$RP1" =~ ^[0-9]{8}T[0-9]{9}Z$ ]] || fail "status records no Recovery point: $HTTP_BODY"
 
 api GET /backups "$ADMIN_TOKEN"; expect_code 200 "list Backups"
 [ "$(jq_body .state)" = "ok" ] || fail "listing is not ok: $HTTP_BODY"
@@ -216,25 +227,32 @@ s3_oneshot() {
 # the stop happens during the publish window and before the manifest upload.
 # Existence is checked with HEAD, not listing, because listing can lag an upload.
 log "an interrupted publish leaves nothing listed"
-api POST /backups "$ADMIN_TOKEN"; expect_code 202 "start for the interruption"
-RP3="$(jq_body .recoveryPoint)"
+# The watcher records the archives present before the start, so the interrupted Backup is the first new one.
 docker exec -d \
   -e S3_BUCKET="$S3_BUCKET" -e S3_REGION="$S3_REGION" -e S3_ENDPOINT="$S3_ENDPOINT_IN_CONTAINER" \
   -e S3_ACCESS_KEY_ID="$S3_ACCESS_KEY_ID" -e S3_SECRET_ACCESS_KEY="$S3_SECRET_ACCESS_KEY" \
-  "$BACKEND" sh -c "node /app/ci-s3-helper.cjs watch-kill backups/${RP3}/backup.tar.age backups/${RP3}/manifest.json > /tmp/watch.log 2>&1"
+  "$BACKEND" sh -c "node /app/ci-s3-helper.cjs watch-kill-new > /tmp/watch.log 2>&1"
+for i in $(seq 1 30); do
+  if docker exec "$BACKEND" grep -q '^baseline captured' /tmp/watch.log 2>/dev/null; then break; fi
+  sleep 1
+done
+docker exec "$BACKEND" grep -q '^baseline captured' /tmp/watch.log || fail "the watcher did not record the baseline"
+api POST /backups "$ADMIN_TOKEN"; expect_code 202 "start for the interruption"
 for i in $(seq 1 120); do
   if [ "$(docker inspect -f '{{.State.Running}}' "$BACKEND")" != "true" ]; then break; fi
   sleep 1
 done
 [ "$(docker inspect -f '{{.State.Running}}' "$BACKEND")" != "true" ] || fail "the publish was not interrupted within 120s"
 docker cp "$BACKEND:/tmp/watch.log" "$WORK/watch.log" 2>/dev/null || fail "the watcher left no record"
-# The helper writes "killed <pid>" synchronously before it sends SIGKILL, and it only kills once the archive
-# is visible and the manifest is absent. Its shell cannot write an exit status: the application is the
+# The helper writes "killed <pid> <archive key>" synchronously before it sends SIGKILL, and it only kills once the
+# archive is visible and the manifest is absent. Its shell cannot write an exit status: the application is the
 # entrypoint's exec'd child under dumb-init, so the container stops and takes the watcher with it.
 if ! grep -q '^killed ' "$WORK/watch.log"; then
   fail "the watcher did not kill the publish at the archive: $(tr '\n' ' ' < "$WORK/watch.log")"
 fi
-log "ok: $(grep '^killed ' "$WORK/watch.log") after the archive was visible and before the manifest"
+log "ok: $(grep '^killed ' "$WORK/watch.log" | cut -d' ' -f1-2) after the archive was visible and before the manifest"
+RP3="$(grep '^killed ' "$WORK/watch.log" | awk '{print $3}' | sed -e 's#^backups/##' -e 's#/backup.tar.age$##')"
+[[ "$RP3" =~ ^[0-9]{8}T[0-9]{9}Z$ ]] || fail "the interrupted archive names no Recovery point: $(grep '^killed ' "$WORK/watch.log")"
 s3_oneshot head "backups/${RP3}/backup.tar.age" >/dev/null || fail "the interrupted run's archive is not visible in storage"
 manifest_rc=0
 s3_oneshot head "backups/${RP3}/manifest.json" >/dev/null 2>&1 || manifest_rc=$?
@@ -351,9 +369,9 @@ for i in $(seq 1 30); do
   wait_until_idle 60
 done
 expect_code 202 "start a Backup with the expired Backup present"
-RP_NEW="$(jq_body .recoveryPoint)"
 wait_until_idle 240
 [ "$(jq_body .lastAttempt.result)" = "succeeded" ] || fail "the retention Backup did not succeed: $HTTP_BODY"
+RP_NEW="$(jq_body .lastAttempt.recoveryPoint)"
 [ "$(jq_body .lastRetention.result)" = "succeeded" ] || fail "retention did not succeed: $HTTP_BODY"
 
 [ -z "$(list_keys "backups/${EXP_RP}/")" ] || fail "the expired Backup still has objects: $(list_keys "backups/${EXP_RP}/")"

@@ -135,7 +135,7 @@ SH
 }
 
 @test "wait_until_idle fails when an attempt never finishes" {
-  run bash -c "source '$lib'; api() { HTTP_CODE=200; HTTP_BODY='{\"running\":{\"recoveryPoint\":\"x\"}}'; }; wait_until_idle 2"
+  run bash -c "source '$lib'; api() { HTTP_CODE=200; HTTP_BODY='{\"running\":{\"attemptId\":\"x\"}}'; }; wait_until_idle 2"
   [ "$status" -eq 1 ]
   [[ "$output" == *"still running after 2s"* ]]
 }

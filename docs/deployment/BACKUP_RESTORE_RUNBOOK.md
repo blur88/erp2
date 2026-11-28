@@ -251,10 +251,19 @@ printf 'restore: uploads restored to %s\n' "$RESTORE_UPLOADS_DIR"
 
 ## Boot the recovery environment
 
-If you copied the production `.env` to this host, set `BACKUP_RECOVERY_ENVIRONMENT=true`
-in the copy before you start the backend. Then open the Backup & Restore page and check
-that it shows the recovery hold with its reason. Nothing stops a copied `.env` that still
-says `false`, so this check is manual.
+Prefer the block below to a copy of the production `.env`. A copy carries the production
+write key, the production heartbeat URLs and the production activation settings. If you
+copy it anyway, change these lines in the copy before the backend starts:
+
+- `BACKUP_RECOVERY_ENVIRONMENT=true`.
+- `BACKUP_S3_ACCESS_KEY_ID` and `BACKUP_S3_SECRET_ACCESS_KEY`: the restore read key, never the production key.
+- `BACKUP_HEARTBEAT_URL_PRIMARY` and `BACKUP_HEARTBEAT_URL_SECONDARY`: empty.
+- `BACKUP_RECOVERY_ALLOW_SCHEDULING_AND_RETENTION`: unset.
+
+Then open the Backup & Restore page and check that it shows the recovery hold with its reason.
+Nothing stops a copied `.env` that still says `false`, so this check is manual. The hold blocks
+writes and deletes from this copy, but the application cannot tell a read key from a write key,
+so replacing the key is the protection that matters.
 
 Start ERP2 from the Release you chose, with the restored database and uploads,
 the Backup settings it inherits, and the recovery marker. On a Compose host, set
@@ -267,6 +276,7 @@ example below does the same with `docker run`. Keep
 docker run -d --name erp-recovery --network <recovery-network> \
   -v "$RESTORE_UPLOADS_DIR:/app/uploads" \
   -e BACKUP_RECOVERY_ENVIRONMENT=true \
+  -v "<host-directory-for-the-local-copy>:/var/lib/erp-backups" \
   -e DB_HOST=<restored-server> -e DB_PORT=5432 -e DB_USERNAME="$PGUSER" \
   -e DB_PASSWORD="$PGPASSWORD" -e DB_DATABASE=<database-from-the-backup> \
   -e DB_SSL=false -e DB_SYNCHRONIZE=false \
@@ -279,7 +289,7 @@ docker run -d --name erp-recovery --network <recovery-network> \
   erp-backend:<release-version>
 ```
 
-Leave `RESTORE_S3_ENDPOINT` empty for AWS. For S3-compatible storage, set it to the endpoint and `RESTORE_S3_FORCE_PATH_STYLE=true`. Give the recovery environment a storage credential you can revoke. Leave the `BACKUP_HEARTBEAT_*` variables unset here. A recovery environment never
+Leave `RESTORE_S3_ENDPOINT` empty for AWS. For S3-compatible storage, set it to the endpoint and `RESTORE_S3_FORCE_PATH_STYLE=true`. Give the recovery environment a storage credential you can revoke. Mount a host directory you choose for the Local copy, as the production Compose file does, so the copy is not written into the container. If the restored server needs TLS, set `DB_SSL=true` and `DB_SSL_CA` to the CA certificate's PEM content in place of `DB_SSL=false`; the application and the Backup tools read those settings the same way. Leave the `BACKUP_HEARTBEAT_*` variables unset here. A recovery environment never
 sends a heartbeat, even after the allow flag is set, so the Healthchecks.io checks are not
 touched by a copy of ERP2 that is only being checked. The status reports the unset heartbeat
 variables as a configuration warning, which is expected in this environment. Production heartbeat
@@ -414,26 +424,41 @@ and revoke it afterwards.
 
 ### Recovering a hidden version
 
-Retention and an attacker's delete both add a delete marker. The previous
-versions stay in the bucket, and a listing no longer shows the object. The
-production user cannot remove a delete marker or a version, so use the admin
-identity.
+Retention and an attacker's delete both add a delete marker over a Backup's objects.
+The earlier versions stay in the bucket, and a listing no longer shows them. Recovery
+reads the versions by `VersionId` and checks them before anything else changes, so the
+bucket is not written until the Backup has passed its checks. The admin identity does
+this, because the production user cannot list or read versions.
+
+A publish writes the archive first and the manifest last. Choose the versions of one
+Recovery point in that order:
 
 1. List the versions of the Backup's prefix:
-   `aws s3api list-object-versions --bucket <bucket> --prefix backups/<recovery-point>/`
-2. Find the `DeleteMarker` entry for each object you need, and note its `VersionId`.
-3. Remove that delete marker, so the version before it becomes current again.
-   Restore the archive first and the manifest last, which is the order a Backup
-   is published in:
+   `aws s3api list-object-versions --bucket <bucket> --prefix backups/<recovery-point>/ --output json > versions.json`
+2. Choose the manifest version: the newest entry in `Versions` for `backups/<recovery-point>/manifest.json`.
+   Note its `VersionId` and `LastModified`. Delete markers are in `DeleteMarkers` and are not versions to restore.
+3. Choose the archive version: the newest entry in `Versions` for `backups/<recovery-point>/backup.tar.age`
+   whose `LastModified` is not later than the manifest version's. Note its `VersionId`.
+4. Fetch both versions into a new empty directory outside the restore target. Use the
+   `RESTORE_DIR` the commands below use:
+   `aws s3api get-object --bucket <bucket> --key backups/<recovery-point>/manifest.json --version-id <manifest-version-id> "$RESTORE_DIR/manifest.json"`
+   `aws s3api get-object --bucket <bucket> --key backups/<recovery-point>/backup.tar.age --version-id <archive-version-id> "$RESTORE_DIR/backup.tar.age"`
+5. Run [Check the manifest, checksum and Release](#check-the-manifest-checksum-and-release) on
+   these two files, with `RESTORE_RECOVERY_POINT=<recovery-point>`. The manifest must describe
+   that Recovery point, and its checksum and size must match the archive version. Continue
+   with [Decrypt and unpack](#decrypt-and-unpack) only if every check passes. Nothing in the
+   bucket has changed so far.
+6. Optional, after the restore is checked: to list the Backup in ERP2 again, remove the delete
+   marker of each object, archive first and manifest last, the order a publish uses:
    `aws s3api delete-object --bucket <bucket> --key backups/<recovery-point>/backup.tar.age --version-id <marker-version-id>`
-   then the same for `manifest.json`.
-4. Check the Backup appears in `GET /api/backups`, and check its checksum as in
-   [Check the manifest, checksum and Release](#check-the-manifest-checksum-and-release).
+   then the same for `manifest.json`. Remove only a marker for the versions you verified.
+   Removing a marker is a write, so it comes last.
 
-Status: **operator procedure, not verified**. The spec lists it under the
-operational verification that is kept out of CI. A version protected by Object
-Lock cannot be deleted before its retention ends, so this recovers a delete
-marker and never removes a locked version.
+Status: **operator procedure, not verified in AWS**. The spec lists it under the
+operational verification that is kept out of CI, tracked in #2116. The S3-compatible
+server in CI is only a partial stand-in for AWS. A version protected by Object Lock
+cannot be deleted before its retention ends, so this recovers a delete marker and never
+removes a locked version.
 
 ### Retained-history review
 

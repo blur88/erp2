@@ -11,10 +11,11 @@
  *   head <key>                          JSON {size}; exit 3 when the object is missing
  *   get <key> [destFile]                object bytes to stdout, or written to destFile (no pipe)
  *   put <key> <srcFile>                 uploads a local file (used to seed a controlled expired Backup, #2114)
- *   watch-kill <archiveKey> <manifestKey>
- *                                       SIGKILLs the application once the archive is visible and the
- *                                       manifest is not: an interrupted publish (exit 0), or exit 2 when
- *                                       the manifest appeared first, or exit 1 on timeout
+ *   watch-kill-new                      records the archives present now, then SIGKILLs the application at the
+ *                                       first new archive that is visible while its manifest is not: an
+ *                                       interrupted publish (exit 0, and prints the archive key), exit 2 when
+ *                                       the manifest appeared first, or exit 1 on timeout. The Recovery point
+ *                                       is only known once the snapshot is taken, so the watcher finds it.
  */
 const fs = require('node:fs');
 const { S3Client, CreateBucketCommand, PutBucketVersioningCommand, PutObjectLockConfigurationCommand,
@@ -56,15 +57,34 @@ function findApplicationPid() {
   throw new Error('application process not found');
 }
 
-async function watchKill(archiveKey, manifestKey) {
+/** Every archive key under backups/, across pages. */
+async function listArchiveKeys() {
+  const keys = [];
+  let token;
+  do {
+    const page = await client.send(new ListObjectsV2Command({ Bucket: bucket, Prefix: 'backups/', ContinuationToken: token }));
+    for (const item of page.Contents ?? []) if (item.Key.endsWith('/backup.tar.age')) keys.push(item.Key);
+    token = page.IsTruncated ? page.NextContinuationToken : undefined;
+  } while (token);
+  return keys;
+}
+
+async function watchKillNew() {
   const deadline = Date.now() + 300_000;
+  const baseline = new Set(await listArchiveKeys());
+  console.log('baseline captured');
   while (Date.now() < deadline) {
-    if (await head(manifestKey)) return 2;
-    if (await head(archiveKey)) {
-      const pid = findApplicationPid();
-      process.kill(pid, 'SIGKILL');
-      console.log(`killed ${pid}`);
-      return 0;
+    // Listing finds the new archive's name; HEAD decides visibility, so a lagging listing only delays the kill.
+    const archiveKey = (await listArchiveKeys()).find((key) => !baseline.has(key));
+    if (archiveKey) {
+      const manifestKey = archiveKey.replace(/backup\.tar\.age$/, 'manifest.json');
+      if (await head(manifestKey)) return 2;
+      if (await head(archiveKey)) {
+        const pid = findApplicationPid();
+        process.kill(pid, 'SIGKILL');
+        console.log(`killed ${pid} ${archiveKey}`);
+        return 0;
+      }
     }
     await sleep(20);
   }
@@ -125,8 +145,8 @@ async function main(argv) {
       for await (const chunk of result.Body) process.stdout.write(chunk);
       return 0;
     }
-    case 'watch-kill':
-      return watchKill(args[0], args[1]);
+    case 'watch-kill-new':
+      return watchKillNew();
     default:
       process.stderr.write(`unknown command: ${command}\n`);
       return 64;
