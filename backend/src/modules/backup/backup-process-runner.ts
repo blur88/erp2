@@ -5,7 +5,11 @@ import { pipeline } from 'node:stream/promises';
 export interface ProcessSpec {
   command: string;
   args: string[];
-  env?: NodeJS.ProcessEnv;
+  /**
+   * The complete environment of the child. Required, so no child inherits the
+   * backend's environment, which holds the S3 credentials (#2106).
+   */
+  env: NodeJS.ProcessEnv;
   /** Write stdout to this file, created with mode 0600. */
   stdoutPath?: string;
   /** Return stdout as text. Only for small output such as `tar -tf` listings. */

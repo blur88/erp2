@@ -169,8 +169,9 @@ export function buildPostgresToolEnv(env: NodeJS.ProcessEnv = process.env): Node
 /**
  * Recovery environment guard (#2113). A copy of ERP2 booted from a restored
  * database carries the production Backup settings and, usually, the production
- * bucket. Until an operator allows it, that copy must not schedule Backups or
- * run retention against the bucket, because retention deletes.
+ * bucket. Until an operator allows it, that copy must not start Backups (manual
+ * or scheduled), send heartbeat pings, or run retention against the bucket,
+ * because retention deletes.
  *
  * The marker is fail-closed: any value except empty or `false` marks a recovery
  * environment. The allow flag releases the hold only when it is exactly `true`.
@@ -202,7 +203,7 @@ export function loadRecoveryHold(env: NodeJS.ProcessEnv = process.env): Recovery
     recovery: true,
     held: true,
     reason:
-      `This is a recovery environment, so scheduled Backups and retention are held to protect the Backup bucket. ` +
+      `This is a recovery environment, so Backups (manual and scheduled), heartbeat pings and retention are held to protect the Backup bucket. ` +
       `After checking the restored Backup settings, set ${RECOVERY_ENV.allowScheduleAndRetention}=true and restart to allow them.`,
   };
 }

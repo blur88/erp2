@@ -5,6 +5,8 @@ import { ProcessFailedError, spawnProcessRunner } from './backup-process-runner'
 
 describe('spawnProcessRunner (#2111)', () => {
   let dir: string;
+  /** Every spawn gets an explicit environment, as the attempt does (#2106). */
+  const env = { PATH: process.env.PATH };
 
   beforeEach(() => {
     dir = fs.mkdtempSync(path.join(os.tmpdir(), 'backup-runner-'));
@@ -18,24 +20,42 @@ describe('spawnProcessRunner (#2111)', () => {
     const out = path.join(dir, 'out.bin');
     const controller = new AbortController();
     await spawnProcessRunner.run(
-      { command: process.execPath, args: ['-e', "process.stdout.write('hello')"], stdoutPath: out },
+      { command: process.execPath, args: ['-e', "process.stdout.write('hello')"], env, stdoutPath: out },
       controller.signal,
     );
     expect(fs.readFileSync(out, 'utf8')).toBe('hello');
     expect(fs.statSync(out).mode & 0o777).toBe(0o600);
   });
 
+  it('gives a child only the environment it is given, never the parent variables (#2106)', async () => {
+    const name = 'BACKUP_RUNNER_TEST_SECRET';
+    const saved = process.env[name];
+    process.env[name] = 'parent-only-value';
+    try {
+      const controller = new AbortController();
+      await expect(
+        spawnProcessRunner.run(
+          { command: process.execPath, args: ['-e', `process.stdout.write(String(process.env[${JSON.stringify(name)}]))`], env, captureStdout: true },
+          controller.signal,
+        ),
+      ).resolves.toEqual({ stdout: 'undefined' });
+    } finally {
+      if (saved === undefined) delete process.env[name];
+      else process.env[name] = saved;
+    }
+  });
+
   it('captures stdout when asked and rejects non-zero exits with the exit status', async () => {
     const controller = new AbortController();
     await expect(
       spawnProcessRunner.run(
-        { command: process.execPath, args: ['-e', "process.stdout.write('listing')"], captureStdout: true },
+        { command: process.execPath, args: ['-e', "process.stdout.write('listing')"], env, captureStdout: true },
         controller.signal,
       ),
     ).resolves.toEqual({ stdout: 'listing' });
     await expect(
       spawnProcessRunner.run(
-        { command: process.execPath, args: ['-e', 'process.exit(3)'] },
+        { command: process.execPath, args: ['-e', 'process.exit(3)'], env },
         controller.signal,
       ),
     ).rejects.toMatchObject({ exitCode: 3 });
@@ -46,7 +66,7 @@ describe('spawnProcessRunner (#2111)', () => {
     const controller = new AbortController();
     const script = `require('fs').writeFileSync(${JSON.stringify(pidFile)}, String(process.pid)); setInterval(() => {}, 1000);`;
 
-    const run = spawnProcessRunner.run({ command: process.execPath, args: ['-e', script] }, controller.signal);
+    const run = spawnProcessRunner.run({ command: process.execPath, args: ['-e', script], env }, controller.signal);
     await waitFor(() => fs.existsSync(pidFile));
     const pid = Number(fs.readFileSync(pidFile, 'utf8'));
     expect(isAlive(pid)).toBe(true);
@@ -60,14 +80,14 @@ describe('spawnProcessRunner (#2111)', () => {
     const controller = new AbortController();
     controller.abort(new Error('cancelled before start'));
     await expect(
-      spawnProcessRunner.run({ command: process.execPath, args: ['-e', ''] }, controller.signal),
+      spawnProcessRunner.run({ command: process.execPath, args: ['-e', ''], env }, controller.signal),
     ).rejects.toThrow('cancelled before start');
   });
 
   it('reports a missing executable as a failed process, not a hang', async () => {
     const controller = new AbortController();
     await expect(
-      spawnProcessRunner.run({ command: path.join(dir, 'no-such-binary'), args: [] }, controller.signal),
+      spawnProcessRunner.run({ command: path.join(dir, 'no-such-binary'), args: [], env }, controller.signal),
     ).rejects.toBeInstanceOf(ProcessFailedError);
   });
 });

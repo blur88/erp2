@@ -134,11 +134,13 @@ describe('Backup heartbeats (#2115)', () => {
       expect(h.service.getStatus().heartbeat.lastPing).toBeNull();
     });
 
-    it('pings an unreleased Backup outside production', async () => {
+    it('does not ping an unreleased Backup outside production either: an unknown Release never sends a ping', async () => {
       h = await makeReadyHarness({ release: { version: 'unreleased', status: 'development', configurationError: null } });
       await h.service.start(actor);
       await waitForIdle(h.service);
-      expect(h.pings).toHaveBeenCalledTimes(2);
+      expect(h.service.getStatus().lastAttempt?.result).toBe('succeeded');
+      expect(h.pings).not.toHaveBeenCalled();
+      expect(h.service.getStatus().heartbeat.lastPing).toBeNull();
     });
 
     it('does not ping a manual Backup while stored settings are invalid, and the Backup still succeeds', async () => {

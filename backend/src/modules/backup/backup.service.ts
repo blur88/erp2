@@ -108,10 +108,11 @@ export type PostgresClientView =
   | { state: 'unavailable'; reason: string };
 
 /**
- * Owns Backup behaviour for this ticket: starting an attempt under one
- * in-process lock, in-memory status, listing from storage, and the audit entry
- * for accepted manual starts (#2111). Scheduling, retention and heartbeats come
- * later, and must call start() and this same lock.
+ * Owns Backup behaviour: starting attempts under one in-process lock, running
+ * retention after each attempt, sending the heartbeat for a Verified Backup,
+ * in-memory status, listing from storage, and the audit entry for accepted
+ * manual starts (#2111, #2114, #2115). BackupScheduleService starts scheduled
+ * runs through start(), so they share this lock and its refusals.
  */
 @Injectable()
 export class BackupService implements OnApplicationBootstrap {
@@ -140,12 +141,13 @@ export class BackupService implements OnApplicationBootstrap {
    * it, not inside it, so they are never touched.
    */
   async prepareStartup(): Promise<void> {
-    if (!this.options.config.configured) {
+    const localCopyDir = this.localCopyDir();
+    if (localCopyDir === null) {
       this.startup = 'ready';
       return;
     }
     try {
-      await clearTemporaryFiles(this.options.config.config.localCopyDir);
+      await clearTemporaryFiles(localCopyDir);
       this.startup = 'ready';
     } catch (error) {
       this.startup = 'failed';
@@ -162,6 +164,11 @@ export class BackupService implements OnApplicationBootstrap {
   async start(trigger: BackupTrigger): Promise<BackupStartAccepted> {
     if (!this.options.config.configured) {
       throw new ServiceUnavailableException('Backups are not configured');
+    }
+    // A recovery environment writes nothing to the bucket until the operator allows it (#2113).
+    // This is the only way an attempt starts, so no Backup, retention or heartbeat runs there.
+    if (this.options.recovery.held) {
+      throw new ServiceUnavailableException(this.options.recovery.reason ?? 'Backups are held in this recovery environment');
     }
     if (this.startup === 'starting') throw new ServiceUnavailableException('Backups are starting');
     if (this.startup === 'failed') {
@@ -248,10 +255,15 @@ export class BackupService implements OnApplicationBootstrap {
     }
   }
 
+  /** The Local copy directory from deployment configuration, or null when configuration is incomplete. */
+  private localCopyDir(): string | null {
+    return this.options.config.config?.localCopyDir ?? null;
+  }
+
   private async localCopyStatus(): Promise<LocalCopyStatus> {
-    const { config } = this.options;
-    if (!config.configured || !config.config) return { state: 'unconfigured' };
-    return readLocalCopy(config.config.localCopyDir);
+    const localCopyDir = this.localCopyDir();
+    if (localCopyDir === null) return { state: 'unconfigured' };
+    return readLocalCopy(localCopyDir);
   }
 
   /**
@@ -308,11 +320,13 @@ export class BackupService implements OnApplicationBootstrap {
 
   /**
    * Pings every configured heartbeat once for a newly published Backup (#2115).
-   * Skipped for an unreleased production build, invalid or unreadable stored
-   * settings, and missing URLs. Never throws, and never changes the Backup result.
+   * Skipped when the Release is unknown in any environment (a Backup that is not
+   * Verified sends no ping, #2106), for invalid or unreadable stored settings, and
+   * for missing URLs. Never throws, and never changes the Backup result.
    */
   private async sendHeartbeat(recoveryPoint: string, sentAt: string): Promise<void> {
-    if (this.options.release.status === 'misconfigured') return;
+    // 'development' and 'misconfigured' both record the Backup as unreleased.
+    if (this.options.release.status !== 'released') return;
     const { urls } = this.options.heartbeat;
     if (urls.length === 0) return;
     if (!(await this.storedSettingsAreValid())) return;
@@ -357,7 +371,7 @@ export class BackupService implements OnApplicationBootstrap {
   /** Never throws: a failed pass is recorded in lastRetention and changes nothing else. */
   private async runRetention(): Promise<void> {
     if (this.options.recovery.held) {
-      this.lastRetention = skippedRetention(this.now().toISOString(), this.options.recovery.reason ?? 'Retention is held');
+      this.lastRetention = retentionRecord(this.now().toISOString(), 'skipped', this.options.recovery.reason ?? 'Retention is held');
       return;
     }
     const controller = new AbortController();
@@ -366,16 +380,17 @@ export class BackupService implements OnApplicationBootstrap {
       this.options.retentionTimeoutMs ?? BACKUP_RETENTION_TIMEOUT_MS,
     );
     try {
-      const { config, storage } = this.options;
-      if (!config.configured || !storage) {
+      const { storage } = this.options;
+      const localCopyDir = this.localCopyDir();
+      if (localCopyDir === null || !storage) {
         const now = this.now().toISOString();
-        this.lastRetention = skippedRetention(now, 'Backup storage is not configured, so retention was skipped');
+        this.lastRetention = retentionRecord(now, 'skipped', 'Backup storage is not configured, so retention was skipped');
         return;
       }
       this.lastRetention = await runRetentionPass(
         {
           storage,
-          localCopyDir: config.config.localCopyDir,
+          localCopyDir,
           readSettings: () => this.settings.readStored(),
           now: () => this.now(),
         },
@@ -385,31 +400,22 @@ export class BackupService implements OnApplicationBootstrap {
         this.logger.warn(`Retention failed at ${this.lastRetention.failedStep}`);
       }
     } catch {
-      const now = this.now().toISOString();
-      this.lastRetention = {
-        startedAt: now,
-        endedAt: now,
-        result: 'failed',
-        expiredBackups: 0,
-        orphanArchives: 0,
-        prunedLocalCopies: 0,
-        failedStep: 'unexpected',
-        message: 'Retention could not complete',
-      };
+      this.lastRetention = retentionRecord(this.now().toISOString(), 'failed', 'Retention could not complete', 'unexpected');
     } finally {
       clearTimeout(timer);
     }
   }
 
   private async attempt(recoveryPoint: string, signal: AbortSignal): Promise<void> {
-    const { config, storage } = this.options;
-    if (!config.configured || !storage) throw new Error('Backup storage is not configured');
+    const { storage } = this.options;
+    const deployment = this.options.config.config;
+    if (!deployment || !storage) throw new Error('Backup storage is not configured');
     const deps: BackupAttemptDeps = {
       dataSource: this.dataSource,
       versionCheck: () => this.postgresClient.check(),
       runner: this.options.runner,
       storage,
-      config: config.config,
+      config: deployment,
       toolEnv: this.options.toolEnv,
       appRole: this.options.appRole,
       uploadsDir: this.options.uploadsDir,
@@ -452,15 +458,21 @@ export class BackupService implements OnApplicationBootstrap {
   }
 }
 
-function skippedRetention(now: string, message: string): RetentionRecord {
+/** A retention record for a pass that did not run to completion; the counts are zero. */
+function retentionRecord(
+  now: string,
+  result: Exclude<RetentionRecord['result'], 'succeeded'>,
+  message: string,
+  failedStep: RetentionRecord['failedStep'] = null,
+): RetentionRecord {
   return {
     startedAt: now,
     endedAt: now,
-    result: 'skipped',
+    result,
     expiredBackups: 0,
     orphanArchives: 0,
     prunedLocalCopies: 0,
-    failedStep: null,
+    failedStep,
     message,
   };
 }
@@ -478,13 +490,10 @@ function toClientView(status: PostgresClientStatus): PostgresClientView {
 }
 
 /**
- * Removes `<localCopyDir>/.tmp` and nothing else. The path is built from a
- * fixed name, so it cannot reach a completed Backup directory.
+ * Removes `<localCopyDir>/.tmp` and nothing else. The name is a fixed constant
+ * joined to the directory, so the target is always its direct child, and completed
+ * Backups, which sit beside `.tmp`, are never reached.
  */
 export async function clearTemporaryFiles(localCopyDir: string): Promise<void> {
-  const tmpRoot = path.join(path.resolve(localCopyDir), '.tmp');
-  if (path.dirname(tmpRoot) !== path.resolve(localCopyDir) || path.basename(tmpRoot) !== '.tmp') {
-    throw new Error('refusing to clear an unexpected path');
-  }
-  await fsp.rm(tmpRoot, { recursive: true, force: true });
+  await fsp.rm(path.join(path.resolve(localCopyDir), '.tmp'), { recursive: true, force: true });
 }

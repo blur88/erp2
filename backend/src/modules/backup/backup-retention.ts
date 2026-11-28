@@ -59,18 +59,14 @@ export function selectRetention(candidates: readonly RetentionCandidate[], polic
   for (const candidate of candidates) {
     if (recoveryPointTime(candidate.recoveryPoint).getTime() >= cutoff) kept.add(candidate.recoveryPoint);
   }
-  const newestVerified = candidates
-    .filter((candidate) => candidate.verified)
-    .map((candidate) => candidate.recoveryPoint)
-    .sort()
-    .at(-1);
-  if (newestVerified !== undefined) kept.add(newestVerified);
-
   const verifiedNewestFirst = candidates
     .filter((candidate) => candidate.verified)
     .map((candidate) => candidate.recoveryPoint)
     .sort()
     .reverse();
+  // The newest Verified Backup is first in the newest-first list.
+  if (verifiedNewestFirst.length > 0) kept.add(verifiedNewestFirst[0]);
+
   for (const rp of newestPerPeriod(verifiedNewestFirst, dayKey, policy.dailyCount)) kept.add(rp);
   for (const rp of newestPerPeriod(verifiedNewestFirst, weekKey, policy.weeklyCount)) kept.add(rp);
   for (const rp of newestPerPeriod(verifiedNewestFirst, monthKey, policy.monthlyCount)) kept.add(rp);

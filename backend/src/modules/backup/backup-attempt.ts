@@ -3,6 +3,7 @@ import * as fs from 'node:fs';
 import * as fsp from 'node:fs/promises';
 import { Readable } from 'node:stream';
 import * as path from 'node:path';
+import { Logger } from '@nestjs/common';
 import type { DataSource, QueryRunner } from 'typeorm';
 import { CompanySettings } from '../../database/entities/company-settings.entity';
 import { PrintSettings } from '../../database/entities/print-settings.entity';
@@ -43,6 +44,13 @@ export interface BackupAttemptResult {
 
 const LOCAL_UPLOAD_PREFIX = '/uploads/';
 const SNAPSHOT_ID = /^[0-9A-F]+-[0-9A-F]+-\d+$/;
+/**
+ * Time allowed to withdraw a manifest after an attempt failed. It runs on its own
+ * signal, because the attempt's signal is already aborted when a timeout fired (#2106).
+ */
+const MANIFEST_WITHDRAW_TIMEOUT_MS = 60 * 1000;
+
+const logger = new Logger('BackupAttempt');
 
 /**
  * Runs one Backup attempt in the spec's order (#2111). Every awaited operation
@@ -57,7 +65,12 @@ export async function runBackupAttempt(
 ): Promise<BackupAttemptResult> {
   const { config, runner, storage, toolEnv } = deps;
   const localDir = path.join(config.localCopyDir, recoveryPoint);
+  const manifestKey = manifestKeyFor(recoveryPoint);
+  // tar and age need only PATH. Neither is given the database or the S3 credentials (#2106).
+  const commandEnv: NodeJS.ProcessEnv = { PATH: toolEnv.PATH };
   let localDirCreated = false;
+  /** Set just before the manifest request is sent: from then on the manifest may exist even if the attempt fails. */
+  let manifestRequested = false;
   let currentStep: BackupStep = 'prepare';
   let attemptDir = '';
 
@@ -134,22 +147,28 @@ export async function runBackupAttempt(
       runner.run({ command: 'pg_dumpall', args: ['--globals-only'], env: toolEnv, stdoutPath: globalsPath }, signal),
     );
 
-    // 5. Uploads archive. A missing uploads directory is an empty archive.
+    // 5. Uploads archive. A missing uploads directory is acceptable only when no
+    // logo refers to it, and then the empty archive is logged rather than silent.
     const uploadsTarPath = path.join(attemptDir, 'uploads.tar');
-    const uploadsSource = (await isDirectory(deps.uploadsDir))
-      ? deps.uploadsDir
-      : await makeEmptyDir(attemptDir);
-    await enter('uploads-archive', 'Could not archive the uploads directory', () =>
-      runner.run(
-        { command: 'tar', args: ['-cf', '-', '-C', uploadsSource, '.'], stdoutPath: uploadsTarPath },
+    await enter('uploads-archive', 'Could not archive the uploads directory', async () => {
+      let uploadsSource = deps.uploadsDir;
+      if (!(await isDirectory(deps.uploadsDir))) {
+        if (references.length > 0) {
+          throw new BackupStepError('uploads-archive', 'The uploads directory is missing, but a logo refers to it');
+        }
+        logger.warn('The uploads directory does not exist; archiving an empty uploads set because no logo refers to it');
+        uploadsSource = await makeEmptyDir(attemptDir);
+      }
+      await runner.run(
+        { command: 'tar', args: ['-cf', '-', '-C', uploadsSource, '.'], env: commandEnv, stdoutPath: uploadsTarPath },
         signal,
-      ),
-    );
+      );
+    });
 
     // 6, 7, 8. Checks.
     await enter('checks', 'A referenced upload is missing from the uploads archive', async () => {
       const listing = await runner.run(
-        { command: 'tar', args: ['-tf', uploadsTarPath], captureStdout: true },
+        { command: 'tar', args: ['-tf', uploadsTarPath], env: commandEnv, captureStdout: true },
         signal,
       );
       const entries = new Set(
@@ -181,6 +200,7 @@ export async function runBackupAttempt(
         {
           command: 'tar',
           args: ['-cf', '-', '-C', attemptDir, 'erp_db.dump', 'globals.sql', 'uploads.tar'],
+          env: commandEnv,
           stdoutPath: tarPath,
         },
         signal,
@@ -189,7 +209,7 @@ export async function runBackupAttempt(
     const archivePath = path.join(attemptDir, ARCHIVE_NAME);
     await enter('encrypt', 'Encryption with age failed', () =>
       runner.run(
-        { command: 'age', args: ['-r', config.ageRecipient, '-o', archivePath, tarPath] },
+        { command: 'age', args: ['-r', config.ageRecipient, '-o', archivePath, tarPath], env: commandEnv },
         signal,
       ),
     );
@@ -207,7 +227,6 @@ export async function runBackupAttempt(
 
     // 11. Upload. An existing prefix is never overwritten.
     const archiveKey = archiveKeyFor(recoveryPoint);
-    const manifestKey = manifestKeyFor(recoveryPoint);
     await enter('upload', 'Upload to storage failed', async () => {
       const existing = (await storage.head(archiveKey, signal)) ?? (await storage.head(manifestKey, signal));
       if (existing) throw new BackupStepError('upload', 'The backup prefix already exists in storage');
@@ -242,6 +261,7 @@ export async function runBackupAttempt(
     const manifestBytes = Buffer.byteLength(manifestText, 'utf8');
     await enter('manifest', 'Writing the manifest failed', async () => {
       await fsp.writeFile(path.join(localDir, MANIFEST_NAME), manifestText, { mode: 0o600 });
+      manifestRequested = true;
       await storage.put(manifestKey, Readable.from([Buffer.from(manifestText, 'utf8')]), manifestBytes, signal);
     });
 
@@ -255,13 +275,16 @@ export async function runBackupAttempt(
 
     return { recoveryPoint, manifest };
   } catch (error) {
+    // An aborted or failed request can still commit on the server, so a failed
+    // attempt that sent the manifest must withdraw it and confirm it is gone (#2106).
+    const failure = manifestRequested ? await withdrawOrFail(storage, manifestKey, error) : error;
     if (localDirCreated) {
       // Best effort: a failed attempt keeps no local copy. Any failure to
       // remove it is left for the retention pass, which is not in this ticket.
       await fsp.rm(localDir, { recursive: true, force: true }).catch(() => undefined);
     }
-    if (error instanceof BackupStepError) throw error;
-    throw new BackupStepError(currentStep, 'Unexpected error during the Backup', error);
+    if (failure instanceof BackupStepError) throw failure;
+    throw new BackupStepError(currentStep, 'Unexpected error during the Backup', failure);
   } finally {
     if (attemptDir) await fsp.rm(attemptDir, { recursive: true, force: true }).catch(() => undefined);
   }
@@ -312,6 +335,29 @@ async function prepareAttemptDir(localCopyDir: string, recoveryPoint: string): P
   await fsp.mkdir(attemptDir, { mode: 0o700 });
   await fsp.chmod(attemptDir, 0o700);
   return attemptDir;
+}
+
+/**
+ * Deletes a manifest whose request was sent, then confirms it is absent. A delete
+ * on the versioned bucket leaves the manifest version recoverable by an operator,
+ * but the listing shows nothing once the delete marker is set. Returns false when
+ * absence cannot be confirmed: storage errors are never treated as absence.
+ */
+async function withdrawManifest(storage: BackupStorage, key: string): Promise<boolean> {
+  const signal = AbortSignal.timeout(MANIFEST_WITHDRAW_TIMEOUT_MS);
+  try {
+    await storage.delete(key, signal);
+    return (await storage.head(key, signal)) === null;
+  } catch {
+    return false;
+  }
+}
+
+/** Keeps the attempt's failure, unless the manifest cannot be confirmed removed, which becomes the failure. */
+async function withdrawOrFail(storage: BackupStorage, key: string, failure: unknown): Promise<unknown> {
+  if (await withdrawManifest(storage, key)) return failure;
+  logger.error('The manifest of a failed Backup could not be confirmed removed from storage');
+  return new BackupStepError('manifest', 'The manifest of this failed Backup could not be confirmed removed');
 }
 
 async function makeEmptyDir(parent: string): Promise<string> {

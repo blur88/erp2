@@ -1,8 +1,18 @@
 import { jest } from '@jest/globals';
-import { ConflictException, ServiceUnavailableException } from '@nestjs/common';
+import { ConflictException, Logger, ServiceUnavailableException } from '@nestjs/common';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import { AGE_RECIPIENT, DB_PASSWORD, Harness, makeHarness, makeReadyHarness, S3_SECRET, waitFor, waitForIdle } from './backup-test-fixtures';
+import {
+  AGE_RECIPIENT,
+  DB_PASSWORD,
+  fakeDataSource,
+  Harness,
+  makeHarness,
+  makeReadyHarness,
+  S3_SECRET,
+  waitFor,
+  waitForIdle,
+} from './backup-test-fixtures';
 import { buildManifest, archiveKeyFor, manifestKeyFor } from './backup-manifest';
 import { BACKUP_TIMEOUT_MS } from './backup.types';
 import { AuditLogService } from '../audit-logs/services/audit-log.service';
@@ -104,6 +114,27 @@ describe('BackupService (#2111)', () => {
       await expect(h.service.start(actor)).rejects.toBeInstanceOf(ServiceUnavailableException);
       expect(h.service.getStatus().missingSettings).toEqual(['BACKUP_S3_BUCKET']);
     });
+
+    it('refuses a manual start in a recovery environment, names the flag, and starts nothing (#2113)', async () => {
+      h = await makeReadyHarness({ recovery: loadRecoveryHold({ BACKUP_RECOVERY_ENVIRONMENT: 'true' }) });
+      const attempt = h.service.start(actor);
+      await expect(attempt).rejects.toBeInstanceOf(ServiceUnavailableException);
+      await expect(attempt).rejects.toThrow('BACKUP_RECOVERY_ALLOW_SCHEDULING_AND_RETENTION');
+      expect(h.runner.calls).toEqual([]);
+      expect(h.client.objects.size).toBe(0);
+      expect(h.pings).not.toHaveBeenCalled();
+      expect(h.auditLog.log).not.toHaveBeenCalled();
+      expect(h.service.getStatus()).toMatchObject({ running: null, lastAttempt: null, recoveryHold: { held: true } });
+    });
+
+    it('starts a manual Backup once the operator sets the allow flag', async () => {
+      h = await makeReadyHarness({
+        recovery: loadRecoveryHold({ BACKUP_RECOVERY_ENVIRONMENT: 'true', BACKUP_RECOVERY_ALLOW_SCHEDULING_AND_RETENTION: 'true' }),
+      });
+      await h.service.start(actor);
+      await waitForIdle(h.service);
+      expect(h.service.getStatus().lastAttempt).toMatchObject({ result: 'succeeded' });
+    });
   });
 
   describe('a successful Backup', () => {
@@ -169,6 +200,42 @@ describe('BackupService (#2111)', () => {
     });
   });
 
+  describe('child process environment (#2106)', () => {
+    it('gives every child process an explicit environment, and none inherits the S3 secret', async () => {
+      const saved = process.env.BACKUP_S3_SECRET_ACCESS_KEY;
+      process.env.BACKUP_S3_SECRET_ACCESS_KEY = S3_SECRET;
+      try {
+        await h.service.start(actor);
+        await waitForIdle(h.service);
+      } finally {
+        if (saved === undefined) delete process.env.BACKUP_S3_SECRET_ACCESS_KEY;
+        else process.env.BACKUP_S3_SECRET_ACCESS_KEY = saved;
+      }
+
+      expect(h.runner.calls.length).toBeGreaterThan(0);
+      for (const call of h.runner.calls) {
+        // An undefined env would make the child inherit the backend's environment (the check fails for any command that does).
+        expect(call.env).toBeDefined();
+        expect(Object.keys(call.env)).not.toContain('BACKUP_S3_SECRET_ACCESS_KEY');
+        expect(JSON.stringify(call.env)).not.toContain(S3_SECRET);
+      }
+    });
+  });
+
+  describe('uploads directory (#2106, #2111)', () => {
+    it('archives an empty uploads set, with a logged warning, when the directory is missing and no logo refers to it', async () => {
+      h = await makeReadyHarness({ dataSource: fakeDataSource([{ logoUrl: null }], [{ logoUrl: null }]) });
+      fs.rmSync(h.uploadsDir, { recursive: true, force: true });
+      const warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+
+      await h.service.start(actor);
+      await waitForIdle(h.service);
+
+      expect(h.service.getStatus().lastAttempt).toMatchObject({ result: 'succeeded' });
+      expect(warn).toHaveBeenCalledWith(expect.stringContaining('uploads directory does not exist'));
+    });
+  });
+
   describe('failures publish nothing', () => {
     const failures: Array<{
       name: string;
@@ -230,6 +297,11 @@ describe('BackupService (#2111)', () => {
         name: 'a failed uploads archive',
         step: 'uploads-archive',
         arrange: (x) => x.runner.fail('tar-uploads', 2),
+      },
+      {
+        name: 'a missing uploads directory that a logo refers to',
+        step: 'uploads-archive',
+        arrange: (x) => fs.rmSync(x.uploadsDir, { recursive: true, force: true }),
       },
       {
         name: 'a manifest that disappears before it is confirmed',
@@ -349,6 +421,49 @@ describe('BackupService (#2111)', () => {
       expect(h.service.getStatus().lastAttempt).toMatchObject({ result: 'failed', failedStep: 'upload' });
       expect(h.service.getStatus().running).toBeNull();
       expect([...h.client.objects.keys()]).toEqual([]);
+    });
+
+    it('withdraws a manifest that commits after the attempt was aborted, and reports the attempt failed (#2106)', async () => {
+      h = await makeReadyHarness({ timeoutMs: 300 });
+      let landed = false;
+      h.client.hook = (operation, key) => {
+        if (operation === 'put' && key.endsWith('manifest.json') && !landed) {
+          landed = true;
+          // The server commits the request although the client has stopped waiting for it.
+          h.client.objects.set(key, Buffer.from('{}'));
+          return new Promise(() => undefined);
+        }
+      };
+      await h.service.start(actor);
+      await waitForIdle(h.service, 5000);
+
+      expect(landed).toBe(true);
+      expect(h.service.getStatus().lastAttempt).toMatchObject({ result: 'failed', failedStep: 'manifest' });
+      expect(h.service.getStatus().running).toBeNull();
+      expect([...h.client.objects.keys()].some((key) => key.endsWith('manifest.json'))).toBe(false);
+      expect(h.client.deleteOrder).toContain(manifestKeyFor(h.service.getStatus().lastAttempt!.recoveryPoint));
+      expect(await h.service.listBackups()).toMatchObject({ state: 'ok', backups: [] });
+    });
+
+    it('reports the attempt failed at manifest when a withdrawn manifest cannot be confirmed gone (#2106)', async () => {
+      h = await makeReadyHarness({ timeoutMs: 300 });
+      h.client.hook = (operation, key) => {
+        if (operation === 'put' && key.endsWith('manifest.json')) {
+          h.client.objects.set(key, Buffer.from('{}'));
+          return new Promise(() => undefined);
+        }
+        if (operation === 'delete' && key.endsWith('manifest.json')) throw new Error('storage refused the delete');
+      };
+      await h.service.start(actor);
+      await waitForIdle(h.service, 5000);
+
+      expect(h.service.getStatus().lastAttempt).toMatchObject({
+        result: 'failed',
+        failedStep: 'manifest',
+        error: 'The manifest of this failed Backup could not be confirmed removed',
+      });
+      // The status tells the operator, but the module does not pretend the manifest is gone.
+      expect([...h.client.objects.keys()].some((key) => key.endsWith('manifest.json'))).toBe(true);
     });
 
     it('uses the 20-minute hard timeout', () => {
@@ -507,20 +622,19 @@ describe('BackupService (#2111)', () => {
     });
 
     it('holds retention in a recovery environment: no storage calls for it, and the hold is recorded', async () => {
-      const hold = loadRecoveryHold({ BACKUP_RECOVERY_ENVIRONMENT: 'true' });
-      h = await makeReadyHarness({ recovery: hold });
-      let retentionCalls = 0;
-      h.client.hook = (operation) => {
-        if (operation === 'list' || operation === 'delete') retentionCalls += 1;
+      h = await makeReadyHarness({ recovery: loadRecoveryHold({ BACKUP_RECOVERY_ENVIRONMENT: 'true' }) });
+      let storageCalls = 0;
+      h.client.hook = () => {
+        storageCalls += 1;
       };
 
-      await h.service.start(actor);
-      await waitForIdle(h.service);
+      // A manual start is refused in this environment (#2113), so the retention guard is exercised directly.
+      // Retention deletes, so it refuses on its own account rather than relying on how it was reached.
+      await (h.service as unknown as { runRetention(): Promise<void> }).runRetention();
 
-      expect(h.service.getStatus().lastAttempt?.result).toBe('succeeded');
       expect(h.service.getStatus().lastRetention).toMatchObject({ result: 'skipped' });
       expect(h.service.getStatus().lastRetention?.message).toContain('recovery environment');
-      expect(retentionCalls).toBe(0);
+      expect(storageCalls).toBe(0);
     });
 
     it('runs retention once the recovery hold is released by the operator', async () => {

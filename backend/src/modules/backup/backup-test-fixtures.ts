@@ -108,6 +108,8 @@ export function makeHarness(
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'backup-test-'));
   const localCopyDir = path.join(root, 'local-copy');
   const uploadsDir = path.join(root, 'uploads');
+  // A deployment has an uploads directory. Tests that need it missing remove it.
+  fs.mkdirSync(uploadsDir, { recursive: true });
   const client = new InMemoryS3Client();
   const storage = new S3BackupStorage(client, 'test-bucket');
   const runner = new ScriptedProcessRunner();
