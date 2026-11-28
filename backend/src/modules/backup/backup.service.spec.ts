@@ -405,7 +405,7 @@ describe('BackupService (#2111)', () => {
 
   describe('timeout and cancellation ordering', () => {
     it('kills the child and only releases the lock after it has closed', async () => {
-      h = await makeReadyHarness({ timeoutMs: 50 });
+      h = await makeReadyHarness({ timeoutMs: 400 });
       let closed = false;
       let lockHeldWhileKilling = false;
       h.runner.on('pg_dump', (_spec, signal) => {
@@ -431,7 +431,7 @@ describe('BackupService (#2111)', () => {
     });
 
     it('aborts an in-flight storage request at the timeout, then releases the lock', async () => {
-      h = await makeReadyHarness({ timeoutMs: 50 });
+      h = await makeReadyHarness({ timeoutMs: 400 });
       h.client.hook = (operation, key) => {
         if (operation === 'put' && key.endsWith('backup.tar.age')) return new Promise(() => undefined);
       };
