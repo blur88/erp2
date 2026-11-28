@@ -84,8 +84,8 @@ function checksSummary(checks: BackupCheckResults): string {
 export default function BackupPage() {
   const isAdmin = useAppSelector((state) => state.auth?.user?.role) === 'admin'
 
-  /** Set after an accepted start (recoveryPoint) or a conflict (null). */
-  const [watching, setWatching] = useState<{ recoveryPoint: string | null } | null>(null)
+  /** Set after an accepted start (its start time) or a conflict (null). */
+  const [watching, setWatching] = useState<{ startedAt: string | null } | null>(null)
   const [startMessage, setStartMessage] = useState<string | null>(null)
   const [conflict, setConflict] = useState(false)
 
@@ -115,7 +115,7 @@ export default function BackupPage() {
     if (!watching || !status) return
     const finished =
       !status.running &&
-      (watching.recoveryPoint === null || status.lastAttempt?.recoveryPoint === watching.recoveryPoint)
+      (watching.startedAt === null || status.lastAttempt?.startedAt === watching.startedAt)
     if (finished) setWatching(null)
   }, [watching, status])
 
@@ -140,13 +140,13 @@ export default function BackupPage() {
     setStartMessage(null)
     try {
       const accepted = await startBackup().unwrap()
-      setWatching({ recoveryPoint: accepted.recoveryPoint })
+      setWatching({ startedAt: accepted.startedAt })
     } catch (error: any) {
       if (error?.status === 409) {
         setConflict(true)
         // A 409 means a run is in progress. Read it from the server before watching, so a stale "idle" is not taken as the end of the run.
         await refetchStatus().catch(() => undefined)
-        setWatching({ recoveryPoint: null })
+        setWatching({ startedAt: null })
       } else if (error?.status === 503) {
         setStartMessage('Backups are not configured or not ready yet.')
       } else {

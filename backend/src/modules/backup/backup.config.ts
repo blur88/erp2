@@ -146,24 +146,19 @@ function isHttpUrl(value: string): boolean {
 }
 
 /**
- * Environment for pg_dump, pg_dumpall and pg_restore. Only the variables the
- * PostgreSQL tools need: the S3 credentials never reach a child process.
+ * Connection environment for pg_dump, pg_dumpall and pg_restore. Only the database settings: the S3 credentials
+ * never reach a child process. TLS is not part of it. The attempt adds the TLS files it writes for this run
+ * (backup-postgres-tls.ts), so the tools and the application read one policy (database-tls.ts).
  */
 export function buildPostgresToolEnv(env: NodeJS.ProcessEnv = process.env): NodeJS.ProcessEnv {
-  const sslEnabled = env.DB_SSL === 'true';
-  const toolEnv: NodeJS.ProcessEnv = {
+  return {
     PATH: env.PATH,
     PGHOST: env.DB_HOST,
     PGPORT: env.DB_PORT || '5432',
     PGUSER: env.DB_USERNAME,
     PGPASSWORD: env.DB_PASSWORD,
     PGDATABASE: env.DB_DATABASE,
-    PGSSLMODE: sslEnabled ? 'verify-full' : 'disable',
   };
-  if (sslEnabled && env.DB_SSL_CA) toolEnv.PGSSLROOTCERT = env.DB_SSL_CA;
-  if (sslEnabled && env.DB_SSL_CERT) toolEnv.PGSSLCERT = env.DB_SSL_CERT;
-  if (sslEnabled && env.DB_SSL_KEY) toolEnv.PGSSLKEY = env.DB_SSL_KEY;
-  return toolEnv;
 }
 
 /**

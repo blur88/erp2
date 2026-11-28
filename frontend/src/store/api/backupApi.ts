@@ -19,7 +19,9 @@ export type BackupStepName =
   | 'publish'
 
 export interface BackupAttemptRecord {
-  recoveryPoint: string
+  /** The snapshot's Recovery point. Null when the attempt failed before the snapshot was taken. */
+  recoveryPoint: string | null
+  /** When the attempt started. Operational status only. */
   startedAt: string
   endedAt: string | null
   result: 'succeeded' | 'failed'
@@ -99,7 +101,7 @@ export interface BackupRecoveryHold {
 export interface BackupStatus {
   configured: boolean
   missingSettings: string[]
-  running: { recoveryPoint: string; startedAt: string } | null
+  running: { attemptId: string; startedAt: string } | null
   lastAttempt: BackupAttemptRecord | null
   noAttemptSinceRestart: boolean
   lastRetention: BackupRetentionRecord | null
@@ -160,7 +162,7 @@ export type BackupListResponse =
   | { state: 'unavailable'; reason: string; rpo: BackupRpoStatus; localCopy: BackupLocalCopy }
 
 export interface BackupStartAccepted {
-  recoveryPoint: string
+  attemptId: string
   startedAt: string
 }
 

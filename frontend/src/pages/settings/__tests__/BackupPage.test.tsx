@@ -290,7 +290,7 @@ describe('BackupPage (#2111)', () => {
   it('202 starts a Backup, then polls status until the run is recorded, then lists once', async () => {
     const user = userEvent.setup()
     hooks.trigger.mockReturnValue({
-      unwrap: () => Promise.resolve({ recoveryPoint: '20261128T101500123Z', startedAt: '2026-11-28T10:15:00.123Z' }),
+      unwrap: () => Promise.resolve({ attemptId: '20261128T101500000Z', startedAt: '2026-11-28T10:15:00.123Z' }),
     })
     setHooks()
     const { rerender } = render(<BackupPage />)
@@ -330,7 +330,7 @@ describe('BackupPage (#2111)', () => {
     hooks.refetchStatus.mockImplementation(() => {
       hooks.status.mockReturnValue({
         data: status({
-          running: { recoveryPoint: '20261128T101500123Z', startedAt: '2026-11-28T10:15:00.123Z' },
+          running: { attemptId: '20261128T101500000Z', startedAt: '2026-11-28T10:15:00.123Z' },
         }),
         isError: false,
         refetch: hooks.refetchStatus,

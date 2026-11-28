@@ -252,7 +252,7 @@ describe('BackupScheduleService (#2112)', () => {
 
       await expect(
         h.backupStart({ kind: 'manual', userId: 'admin-1', username: 'admin' }),
-      ).resolves.toMatchObject({ recoveryPoint: expect.any(String) });
+      ).resolves.toMatchObject({ attemptId: expect.any(String) });
     });
   });
 

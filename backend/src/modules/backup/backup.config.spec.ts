@@ -47,7 +47,9 @@ describe('buildPostgresToolEnv (#2111)', () => {
       DB_DATABASE: 'erp',
       DB_SSL: 'false',
     });
-    expect(env).toMatchObject({ PGHOST: 'postgres', PGUSER: 'erp_app', PGPASSWORD: 'db-pass', PGSSLMODE: 'disable' });
+    expect(env).toMatchObject({ PGHOST: 'postgres', PGUSER: 'erp_app', PGPASSWORD: 'db-pass' });
+    // TLS is not part of the connection settings: each attempt adds the TLS files it writes (backup-postgres-tls.ts).
+    expect(Object.keys(env).some((key) => key.startsWith('PGSSL'))).toBe(false);
     expect(JSON.stringify(env)).not.toContain('super-secret-key');
     expect(JSON.stringify(env)).not.toContain('AKIA-SECRET-ID');
   });

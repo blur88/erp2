@@ -38,7 +38,9 @@ const SHA256_HEX = /^[0-9a-f]{64}$/;
 const RELEASE = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$|^unreleased$/;
 
 /**
- * Recovery point: the UTC time an attempt starts, as `YYYYMMDDTHHMMSSmmmZ`.
+ * Recovery point: the UTC time the snapshot's data is as of, as `YYYYMMDDTHHMMSSmmmZ`. The attempt takes its
+ * snapshot after it has started (version check first), so this is not the attempt's start time. It is the Node clock
+ * reading taken just before the snapshot is requested, and the snapshot exists no earlier than that reading.
  * Fixed width, so lexical order is time order.
  */
 export function formatRecoveryPoint(date: Date): string {

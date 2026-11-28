@@ -8,17 +8,20 @@ import type { DataSource, QueryRunner } from 'typeorm';
 import { CompanySettings } from '../../database/entities/company-settings.entity';
 import { PrintSettings } from '../../database/entities/print-settings.entity';
 import { PostgresClientStatus } from '../postgres-client/postgres-client-status.service';
+import type { DatabaseTlsPolicy } from '../../config/database-tls';
 import { BackupConfig } from './backup.config';
 import {
   ARCHIVE_NAME,
   archiveKeyFor,
   buildManifest,
   BackupManifest,
+  formatRecoveryPoint,
   manifestKeyFor,
   MANIFEST_NAME,
 } from './backup-manifest';
 import { BackupStorage } from './backup-storage';
 import { ProcessRunner } from './backup-process-runner';
+import { writeLibpqTlsEnv } from './backup-postgres-tls';
 import {
   BACKUP_WITHDRAW_RESERVE_MS,
   BackupStep,
@@ -35,8 +38,12 @@ export interface BackupAttemptDeps {
   runner: ProcessRunner;
   storage: BackupStorage;
   config: BackupConfig;
-  /** Environment for pg_dump, pg_dumpall and pg_restore. */
+  /** Connection settings for pg_dump, pg_dumpall and pg_restore, without TLS. */
   toolEnv: NodeJS.ProcessEnv;
+  /** The application's database TLS policy, written for each attempt as libpq files (database-tls.ts). */
+  tls: DatabaseTlsPolicy;
+  /** The clock for the Recovery point. Defaults to the system clock. */
+  now?: () => Date;
   /** The application database role, which must appear in the globals. */
   appRole: string;
   /** Directory served at /uploads/, read at the time of the attempt. */
@@ -61,19 +68,24 @@ const logger = new Logger('BackupAttempt');
  */
 export async function runBackupAttempt(
   deps: BackupAttemptDeps,
-  recoveryPoint: string,
+  attemptId: string,
   signal: AbortSignal,
+  onRecoveryPoint: (recoveryPoint: string) => void,
 ): Promise<BackupAttemptResult> {
-  const { config, runner, storage, toolEnv } = deps;
-  const localDir = path.join(config.localCopyDir, recoveryPoint);
-  const manifestKey = manifestKeyFor(recoveryPoint);
+  const { config, runner, storage } = deps;
   // tar and age need only PATH. Neither is given the database or the S3 credentials (#2106).
-  const commandEnv: NodeJS.ProcessEnv = { PATH: toolEnv.PATH };
+  const commandEnv: NodeJS.ProcessEnv = { PATH: deps.toolEnv.PATH };
+  const now = deps.now ?? (() => new Date());
+  // Set once the snapshot is taken. Every storage key and the Local copy directory are derived from it.
+  let recoveryPoint = '';
+  let localDir = '';
+  let manifestKey = '';
   let localDirCreated = false;
   /** Set just before the manifest request is sent: from then on the manifest may exist even if the attempt fails. */
   let manifestRequested = false;
   let currentStep: BackupStep = 'prepare';
   let attemptDir = '';
+  let pgEnv: NodeJS.ProcessEnv = {};
 
   /** Runs one step. Errors leave as BackupStepError with a fixed, safe message. */
   const enter = async <T>(step: BackupStep, safeMessage: string, work: () => Promise<T>): Promise<T> => {
@@ -90,8 +102,12 @@ export async function runBackupAttempt(
 
   try {
     attemptDir = await enter('prepare', 'Could not create the temporary directory', () =>
-      prepareAttemptDir(config.localCopyDir, recoveryPoint),
+      prepareAttemptDir(config.localCopyDir, attemptId),
     );
+    pgEnv = await enter('prepare', 'Could not write the database TLS files', async () => ({
+      ...deps.toolEnv,
+      ...(await writeLibpqTlsEnv(deps.tls, attemptDir)),
+    }));
 
     // 1. Version check, before any dump.
     const status = await enter('version-check', 'The PostgreSQL version check could not complete', () =>
@@ -109,15 +125,25 @@ export async function runBackupAttempt(
     let references: string[] = [];
     const dumpPath = path.join(attemptDir, 'erp_db.dump');
     try {
-      const snapshotId = await enter('snapshot', 'Could not export a consistent database snapshot', async () => {
+      const snapshot = await enter('snapshot', 'Could not export a consistent database snapshot', async () => {
         // Every database call is bounded by the deadline, so none can hold the lock past it (#2106).
         await untilAborted(queryRunner.connect(), signal);
         await untilAborted(queryRunner.startTransaction('REPEATABLE READ'), signal);
+        // The snapshot is taken by the first statement of the transaction, so it exists no earlier than this
+        // reading. Every transaction committed before the reading is therefore in the Backup. The Recovery point
+        // is this reading, not the attempt's start: it can be earlier than the snapshot, never later, so it never
+        // claims data the Backup lacks. Its precision is the millisecond of the Node clock.
+        const requestedAt = now();
         const rows = await untilAborted(queryRunner.query('SELECT pg_export_snapshot() AS id'), signal);
         const id = String(rows?.[0]?.id ?? '');
         if (!SNAPSHOT_ID.test(id)) throw new Error('unexpected snapshot identifier');
-        return id;
+        return { id, requestedAt };
       });
+      const snapshotId = snapshot.id;
+      recoveryPoint = formatRecoveryPoint(snapshot.requestedAt);
+      localDir = path.join(config.localCopyDir, recoveryPoint);
+      manifestKey = manifestKeyFor(recoveryPoint);
+      onRecoveryPoint(recoveryPoint);
 
       references = await enter('snapshot', 'Could not read the upload references', () =>
         untilAborted(readUploadReferences(queryRunner), signal),
@@ -128,7 +154,7 @@ export async function runBackupAttempt(
           {
             command: 'pg_dump',
             args: ['--format=custom', `--snapshot=${snapshotId}`],
-            env: toolEnv,
+            env: pgEnv,
             stdoutPath: dumpPath,
           },
           signal,
@@ -158,7 +184,7 @@ export async function runBackupAttempt(
     // 4. Globals.
     const globalsPath = path.join(attemptDir, 'globals.sql');
     await enter('globals', 'pg_dumpall --globals-only failed', () =>
-      runner.run({ command: 'pg_dumpall', args: ['--globals-only'], env: toolEnv, stdoutPath: globalsPath }, signal),
+      runner.run({ command: 'pg_dumpall', args: ['--globals-only'], env: pgEnv, stdoutPath: globalsPath }, signal),
     );
 
     // 5. Uploads archive. A missing uploads directory is acceptable only when no
@@ -197,7 +223,7 @@ export async function runBackupAttempt(
 
     await enter('checks', 'The database dump could not be read by pg_restore', () =>
       runner.run(
-        { command: 'pg_restore', args: ['--exit-on-error', '--file=/dev/null', dumpPath], env: toolEnv },
+        { command: 'pg_restore', args: ['--exit-on-error', '--file=/dev/null', dumpPath], env: pgEnv },
         signal,
       ),
     );
@@ -236,7 +262,9 @@ export async function runBackupAttempt(
 
     // 10. Local copy, outside .tmp/.
     await enter('local-copy', 'Could not move the encrypted archive into the local copy', async () => {
-      await fsp.mkdir(localDir, { recursive: true, mode: 0o700 });
+      await fsp.mkdir(config.localCopyDir, { recursive: true, mode: 0o700 });
+      // Not recursive: a Recovery point names one Backup, so an existing directory is refused, never reused.
+      await fsp.mkdir(localDir, { mode: 0o700 });
       localDirCreated = true;
       await fsp.rename(archivePath, path.join(localDir, ARCHIVE_NAME));
     });
@@ -345,21 +373,15 @@ export function hasRoleStatement(globals: string, role: string): boolean {
   return new RegExp(`^CREATE ROLE ${escaped};$`, 'm').test(globals);
 }
 
-async function prepareAttemptDir(localCopyDir: string, recoveryPoint: string): Promise<string> {
+async function prepareAttemptDir(localCopyDir: string, attemptId: string): Promise<string> {
   const tmpRoot = path.join(localCopyDir, '.tmp');
   await fsp.mkdir(tmpRoot, { recursive: true, mode: 0o700 });
-  const attemptDir = path.join(tmpRoot, recoveryPoint);
+  const attemptDir = path.join(tmpRoot, attemptId);
   await fsp.mkdir(attemptDir, { mode: 0o700 });
   await fsp.chmod(attemptDir, 0o700);
   return attemptDir;
 }
 
-/**
- * Deletes a manifest whose request was sent, then confirms it is absent. A delete
- * on the versioned bucket leaves the manifest version recoverable by an operator,
- * but the listing shows nothing once the delete marker is set. Returns false when
- * absence cannot be confirmed: storage errors are never treated as absence.
- */
 /**
  * Destroys the pooled connection behind a query runner, so a database call that is still running is stopped.
  * TypeORM's public release() takes no error and returns a healthy connection to the pool, so this uses
@@ -371,6 +393,12 @@ function destroyConnection(queryRunner: unknown, reason: unknown): Promise<void>
   return runner.releasePostgresConnection ? runner.releasePostgresConnection(reason) : runner.release();
 }
 
+/**
+ * Deletes a manifest whose request was sent, then confirms it is absent. A delete
+ * on the versioned bucket leaves the manifest version recoverable by an operator,
+ * but the listing shows nothing once the delete marker is set. Returns false when
+ * absence cannot be confirmed: storage errors are never treated as absence.
+ */
 async function withdrawManifest(storage: BackupStorage, key: string): Promise<boolean> {
   // A fresh signal, because the attempt's own signal is already aborted (#2106).
   const signal = AbortSignal.timeout(BACKUP_WITHDRAW_RESERVE_MS);

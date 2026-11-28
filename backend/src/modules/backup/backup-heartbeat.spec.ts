@@ -1,5 +1,7 @@
 import { jest } from '@jest/globals';
 import { Logger } from '@nestjs/common';
+import * as fs from 'node:fs';
+import * as path from 'node:path';
 import { completeHeartbeat, HEARTBEAT_PRIMARY_URL, HEARTBEAT_SECONDARY_URL, Harness, makeHarness, makeReadyHarness, waitForIdle } from './backup-test-fixtures';
 
 const actor = { kind: 'manual' as const, userId: 'admin-1', username: 'admin' };
@@ -110,6 +112,10 @@ describe('Backup heartbeats (#2115)', () => {
       await h.service.start(actor);
       await waitForIdle(h.service);
       expect(h.pings).toHaveBeenCalledTimes(2);
+
+      // The Local copy of the first Backup is removed, so the storage check refuses the repeated prefix.
+      const rp = h.service.getStatus().lastAttempt!.recoveryPoint!;
+      fs.rmSync(path.join(h.localCopyDir, rp), { recursive: true, force: true });
 
       await h.service.start(actor);
       await waitForIdle(h.service);

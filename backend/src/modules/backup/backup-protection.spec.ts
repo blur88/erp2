@@ -4,7 +4,7 @@ import * as path from 'node:path';
 import { computeRpo, readLocalCopy, RPO_BREACH_MINUTES, RPO_WARNING_MINUTES } from './backup-protection';
 
 describe('computeRpo (#2115)', () => {
-  // Recovery point 10:15:00.123 UTC, as the attempt started at that instant.
+  // Recovery point 10:15:00.123 UTC: the moment its snapshot was requested.
   const recoveryPoint = '20261128T101500123Z';
   const at = (minutes: number, extraMs = 0) =>
     new Date(new Date('2026-11-28T10:15:00.123Z').getTime() + minutes * 60_000 + extraMs);

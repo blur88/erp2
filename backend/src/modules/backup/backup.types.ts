@@ -59,13 +59,16 @@ export class WithdrawalUnconfirmedError extends BackupStepError {
 /** The reason an attempt's AbortController was aborted by the hard timeout. */
 export class BackupTimeoutError extends Error {
   constructor() {
-    super('Timed out after 20 minutes');
+    // Derived from the authoritative limit, so the message cannot drift from the enforced deadline.
+    super(`Timed out after ${Math.round(BACKUP_TIMEOUT_MS / 60_000)} minutes`);
     this.name = 'BackupTimeoutError';
   }
 }
 
 export interface BackupAttemptRecord {
-  recoveryPoint: string;
+  /** The snapshot's Recovery point. Null when the attempt failed before the snapshot was taken. */
+  recoveryPoint: string | null;
+  /** When the attempt started. Operational status only; the Recovery point is not this time. */
   startedAt: string;
   endedAt: string | null;
   result: 'succeeded' | 'failed';

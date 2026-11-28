@@ -12,8 +12,9 @@ import { DataSource } from 'typeorm';
 import { AuditLogService } from '../audit-logs/services/audit-log.service';
 import { PostgresClientStatus, PostgresClientStatusService } from '../postgres-client/postgres-client-status.service';
 import { AppRelease } from '../../config/app-release.factory';
+import type { DatabaseTlsPolicy } from '../../config/database-tls';
 import { BackupConfigResult, HeartbeatConfigResult, RecoveryHold } from './backup.config';
-import { runBackupAttempt, BackupAttemptDeps } from './backup-attempt';
+import { runBackupAttempt, BackupAttemptDeps, BackupAttemptResult } from './backup-attempt';
 import { formatRecoveryPoint, isVerifiedRelease } from './backup-manifest';
 import { computeRpo, LocalCopyStatus, readLocalCopy } from './backup-protection';
 import { ProcessRunner } from './backup-process-runner';
@@ -53,7 +54,10 @@ export interface BackupServiceOptions {
   /** Null when configuration is incomplete. */
   storage: BackupStorage | null;
   runner: ProcessRunner;
+  /** Connection settings for the PostgreSQL tools, without TLS. */
   toolEnv: NodeJS.ProcessEnv;
+  /** The database TLS policy, shared with the application (database-tls.ts). */
+  tls: DatabaseTlsPolicy;
   appRole: string;
   uploadsDir: string;
   release: AppRelease;
@@ -67,8 +71,13 @@ export interface BackupServiceOptions {
   now?: () => Date;
 }
 
+/**
+ * A started attempt. `attemptId` is the start time in compact UTC form. It names the attempt's workspace and
+ * its audit entry. The Recovery point is only known once the snapshot is taken, so it is recorded on the
+ * attempt record instead.
+ */
 export interface BackupStartAccepted {
-  recoveryPoint: string;
+  attemptId: string;
   startedAt: string;
 }
 
@@ -182,13 +191,13 @@ export class BackupService implements OnApplicationBootstrap {
 
     const now = this.now();
     const accepted: BackupStartAccepted = {
-      recoveryPoint: formatRecoveryPoint(now),
+      attemptId: formatRecoveryPoint(now),
       startedAt: now.toISOString(),
     };
     this.running = accepted;
     void this.execute(accepted);
 
-    if (trigger.kind === 'manual') await this.audit(trigger, accepted.recoveryPoint);
+    if (trigger.kind === 'manual') await this.audit(trigger, accepted.attemptId);
     return accepted;
   }
 
@@ -296,36 +305,40 @@ export class BackupService implements OnApplicationBootstrap {
   private async runAttempt(accepted: BackupStartAccepted, signal: AbortSignal): Promise<void> {
     let failure: unknown = null;
     let failed = false;
+    // Set when the snapshot is taken. A failed attempt that got that far still reports its Recovery point.
+    let recoveryPoint: string | null = null;
+    let published: string | null = null;
     try {
-      await this.attempt(accepted.recoveryPoint, signal);
+      published = (await this.attempt(accepted.attemptId, signal, (point) => (recoveryPoint = point))).recoveryPoint;
     } catch (error) {
       failed = true;
       failure = error;
     }
     const endedAt = this.now().toISOString();
     this.lastAttempt = failed
-      ? this.failureRecord(accepted, endedAt, failure)
+      ? this.failureRecord(accepted, recoveryPoint, endedAt, failure)
       : {
-          recoveryPoint: accepted.recoveryPoint,
+          recoveryPoint: published,
           startedAt: accepted.startedAt,
           endedAt,
           result: 'succeeded',
           failedStep: null,
           error: null,
         };
+    const label = recoveryPoint ? `Backup ${recoveryPoint}` : `Attempt ${accepted.attemptId}`;
     if (failed && failure instanceof WithdrawalUnconfirmedError) {
-      this.withdrawalWarning = `Backup ${accepted.recoveryPoint}: its manifest could not be confirmed removed. It may stay listed until retention handles it. No heartbeat was sent for it.`;
+      this.withdrawalWarning = `${label}: its manifest could not be confirmed removed. It may stay listed until retention handles it. No heartbeat was sent for it.`;
       this.logger.error(this.withdrawalWarning);
     } else if (!failed) {
       this.withdrawalWarning = null;
     }
     if (failed) {
-      this.logger.warn(`Backup ${accepted.recoveryPoint} failed at ${this.lastAttempt.failedStep}${causeSummary(failure)}`);
+      this.logger.warn(`${label} failed at ${this.lastAttempt.failedStep}${causeSummary(failure)}`);
     }
     else {
-      this.logger.log(`Backup ${accepted.recoveryPoint} published`);
+      this.logger.log(`Backup ${published} published`);
       // Only after the manifest is confirmed. A failed ping never changes the Backup result (#2115).
-      await this.sendHeartbeat(accepted.recoveryPoint, endedAt, signal);
+      await this.sendHeartbeat(published, endedAt, signal);
     }
   }
 
@@ -413,7 +426,11 @@ export class BackupService implements OnApplicationBootstrap {
     }
   }
 
-  private async attempt(recoveryPoint: string, signal: AbortSignal): Promise<void> {
+  private async attempt(
+    attemptId: string,
+    signal: AbortSignal,
+    onRecoveryPoint: (recoveryPoint: string) => void,
+  ): Promise<BackupAttemptResult> {
     const { storage } = this.options;
     const deployment = this.options.config.config;
     if (!deployment || !storage) throw new Error('Backup storage is not configured');
@@ -424,20 +441,27 @@ export class BackupService implements OnApplicationBootstrap {
       storage,
       config: deployment,
       toolEnv: this.options.toolEnv,
+      tls: this.options.tls,
+      now: () => this.now(),
       appRole: this.options.appRole,
       uploadsDir: this.options.uploadsDir,
       release: this.options.release.version,
     };
-    await runBackupAttempt(deps, recoveryPoint, signal);
+    return runBackupAttempt(deps, attemptId, signal, onRecoveryPoint);
   }
 
-  private failureRecord(accepted: BackupStartAccepted, endedAt: string, error: unknown): BackupAttemptRecord {
+  private failureRecord(
+    accepted: BackupStartAccepted,
+    recoveryPoint: string | null,
+    endedAt: string,
+    error: unknown,
+  ): BackupAttemptRecord {
     const stepError =
       error instanceof BackupStepError
         ? error
         : new BackupStepError('prepare', 'Unexpected error during the Backup', error);
     return {
-      recoveryPoint: accepted.recoveryPoint,
+      recoveryPoint,
       startedAt: accepted.startedAt,
       endedAt,
       result: 'failed',
@@ -447,13 +471,13 @@ export class BackupService implements OnApplicationBootstrap {
   }
 
   /** Audit failures never block a Backup. The entry holds no secrets. */
-  private async audit(actor: { userId: string; username?: string }, recoveryPoint: string): Promise<void> {
+  private async audit(actor: { userId: string; username?: string }, attemptId: string): Promise<void> {
     try {
       await this.auditLog.log('BACKUP_INITIATED', 'Backup', 'Backup initiated manually', {
-        // entityId is a uuid column; the recovery point is not one, so it lives in metadata.
+        // entityId is a uuid column; the attempt identifier is not one, so it lives in metadata.
         userId: actor.userId,
         username: actor.username,
-        metadata: { recoveryPoint, trigger: 'manual' },
+        metadata: { attemptId, trigger: 'manual' },
       });
     } catch {
       // Audit must not block the Backup.

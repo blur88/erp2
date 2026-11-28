@@ -4,6 +4,7 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import { CompanySettings } from '../../database/entities/company-settings.entity';
 import { PrintSettings } from '../../database/entities/print-settings.entity';
+import { readDatabaseTlsPolicy } from '../../config/database-tls';
 import { BackupConfig, HeartbeatConfigResult, loadRecoveryHold, RecoveryHold } from './backup.config';
 import { S3BackupStorage } from './backup-storage';
 import { BackupService, BackupServiceOptions, HeartbeatPinger } from './backup.service';
@@ -94,7 +95,7 @@ export function completeHeartbeat(): HeartbeatConfigResult {
 }
 
 export function makeHarness(
-  overrides: Partial<Pick<BackupServiceOptions, 'timeoutMs' | 'now'>> & {
+  overrides: Partial<Pick<BackupServiceOptions, 'timeoutMs' | 'now' | 'tls'>> & {
     heartbeat?: HeartbeatConfigResult;
     heartbeatTimeoutMs?: number;
     pingHeartbeat?: HeartbeatPinger;
@@ -134,6 +135,8 @@ export function makeHarness(
     storage,
     runner,
     toolEnv: { PATH: process.env.PATH },
+    // Tests run without database TLS, which is the plaintext shape every gate uses.
+    tls: overrides.tls ?? readDatabaseTlsPolicy(() => undefined),
     appRole: APP_ROLE,
     uploadsDir,
     release: overrides.release ?? { version: '1.2.3', status: 'released', configurationError: null },

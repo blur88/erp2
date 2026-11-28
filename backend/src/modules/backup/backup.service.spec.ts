@@ -14,7 +14,7 @@ import {
   waitForIdle,
 } from './backup-test-fixtures';
 import { buildManifest, archiveKeyFor, manifestKeyFor } from './backup-manifest';
-import { BACKUP_TIMEOUT_MS } from './backup.types';
+import { BACKUP_TIMEOUT_MS, BackupTimeoutError } from './backup.types';
 import { AuditLogService } from '../audit-logs/services/audit-log.service';
 import { BackupService } from './backup.service';
 import { loadRecoveryHold } from './backup.config';
@@ -72,7 +72,7 @@ describe('BackupService (#2111)', () => {
       await waitForIdle(h.service);
     });
 
-    it('writes the accepted start to the audit log with the recovery point in metadata, not in the uuid entityId', async () => {
+    it('writes the accepted start to the audit log with the attempt identifier in metadata, not in the uuid entityId', async () => {
       const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
       const saved: any[] = [];
       const repository = {
@@ -97,14 +97,14 @@ describe('BackupService (#2111)', () => {
         action: 'BACKUP_INITIATED',
         entityType: 'Backup',
         userId: 'admin-1',
-        metadata: { recoveryPoint: accepted.recoveryPoint, trigger: 'manual' },
+        metadata: { attemptId: accepted.attemptId, trigger: 'manual' },
       });
       expect(saved[0].entityId).toBeUndefined();
     });
 
     it('does not let an audit failure block an accepted Backup', async () => {
       h.auditLog.log.mockRejectedValueOnce(new Error('audit table unavailable'));
-      await expect(h.service.start(actor)).resolves.toMatchObject({ recoveryPoint: expect.any(String) });
+      await expect(h.service.start(actor)).resolves.toMatchObject({ attemptId: expect.any(String) });
       await waitForIdle(h.service);
       expect(h.service.getStatus().lastAttempt?.result).toBe('succeeded');
     });
@@ -223,10 +223,28 @@ describe('BackupService (#2111)', () => {
       await h.service.start(actor);
       await waitForIdle(h.service);
       const first = new Map(h.client.objects);
+      // The Local copy of the first Backup is gone, so the storage check is what refuses the repeated prefix.
+      const rp = h.service.getStatus().lastAttempt!.recoveryPoint!;
+      fs.rmSync(path.join(h.localCopyDir, rp), { recursive: true, force: true });
 
       await h.service.start(actor);
       await waitForIdle(h.service);
       expect(h.service.getStatus().lastAttempt).toMatchObject({ result: 'failed', failedStep: 'upload' });
+      expect([...h.client.objects.entries()]).toEqual([...first.entries()]);
+    });
+
+    it('refuses a repeated Recovery point at the Local copy and keeps the first Local copy', async () => {
+      h = await makeReadyHarness({ now: () => new Date('2026-11-28T10:15:00.123Z') });
+      await h.service.start(actor);
+      await waitForIdle(h.service);
+      const rp = h.service.getStatus().lastAttempt!.recoveryPoint!;
+      const firstCopy = fs.readFileSync(path.join(h.localCopyDir, rp, 'backup.tar.age'));
+      const first = new Map(h.client.objects);
+
+      await h.service.start(actor);
+      await waitForIdle(h.service);
+      expect(h.service.getStatus().lastAttempt).toMatchObject({ result: 'failed', failedStep: 'local-copy' });
+      expect(fs.readFileSync(path.join(h.localCopyDir, rp, 'backup.tar.age'))).toEqual(firstCopy);
       expect([...h.client.objects.entries()]).toEqual([...first.entries()]);
     });
   });
@@ -644,6 +662,11 @@ describe('BackupService (#2111)', () => {
 
     it('uses the 20-minute hard timeout', () => {
       expect(BACKUP_TIMEOUT_MS).toBe(20 * 60 * 1000);
+    });
+
+    it('states the enforced timeout in its message, derived from the same constant', () => {
+      expect(new BackupTimeoutError().message).toBe('Timed out after 20 minutes');
+      expect(new BackupTimeoutError().message).toBe(`Timed out after ${BACKUP_TIMEOUT_MS / 60_000} minutes`);
     });
   });
 
