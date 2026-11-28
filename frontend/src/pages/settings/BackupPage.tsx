@@ -156,7 +156,7 @@ export default function BackupPage() {
           primaryAction={{
             label: 'Back up now',
             onClick: onBackUp,
-            disabled: starting || polling || (status ? !status.configured : true),
+            disabled: starting || polling || (status ? !status.configured || status.recoveryHold.held : true),
           }}
         />
 
@@ -202,6 +202,12 @@ function StatusSection({ status, statusError }: { status: BackupStatus | undefin
   return (
     <Stack spacing={2} data-testid="backup-status">
       <SchedulingLine scheduling={status.scheduling} />
+
+      {status.recoveryHold.held && (
+        <Alert severity="warning" data-testid="backup-recovery-hold">
+          {status.recoveryHold.reason}
+        </Alert>
+      )}
 
       {!status.configured && (
         <Alert severity="warning">

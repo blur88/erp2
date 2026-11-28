@@ -89,6 +89,13 @@ export interface BackupHeartbeatStatus {
   lastPing: BackupHeartbeatRecord | null
 }
 
+/** A recovery environment holds Backups, heartbeat pings and retention until the operator allows them (#2113). */
+export interface BackupRecoveryHold {
+  recovery: boolean
+  held: boolean
+  reason: string | null
+}
+
 export interface BackupStatus {
   configured: boolean
   missingSettings: string[]
@@ -96,6 +103,7 @@ export interface BackupStatus {
   lastAttempt: BackupAttemptRecord | null
   noAttemptSinceRestart: boolean
   lastRetention: BackupRetentionRecord | null
+  recoveryHold: BackupRecoveryHold
   postgresClient: PostgresClientView
   release: { version: string; status: 'released' | 'development' | 'misconfigured'; configurationError: string | null }
   startup: 'starting' | 'ready' | 'failed'

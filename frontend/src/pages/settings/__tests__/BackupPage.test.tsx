@@ -46,6 +46,7 @@ function status(overrides: Partial<Status> = {}): Status {
     startupError: null,
     scheduling: { state: 'scheduled', intervalMinutes: 30, nextRunAt: '2026-11-28T10:30:00.000Z' },
     heartbeat: { urlCount: 2, missingSettings: [], lastPing: null },
+    recoveryHold: { recovery: false, held: false, reason: null },
     ...overrides,
   }
 }
@@ -447,6 +448,30 @@ describe('BackupPage scheduling and settings (#2112)', () => {
   })
 })
 
+
+describe('BackupPage recovery environment (#2113)', () => {
+  const reason =
+    'This is a recovery environment, so Backups (manual and scheduled), heartbeat pings and retention are held to protect the Backup bucket.'
+
+  it('shows why Backups are held and disables Back up now', () => {
+    setHooks({
+      statusValue: status({
+        recoveryHold: { recovery: true, held: true, reason },
+        scheduling: { state: 'unavailable', reason },
+      }),
+    })
+    render(<BackupPage />)
+    expect(screen.getByTestId('backup-recovery-hold')).toHaveTextContent(reason)
+    expect(screen.getByRole('button', { name: 'Back up now' })).toBeDisabled()
+  })
+
+  it('shows no hold, and keeps Back up now enabled, outside a recovery environment', () => {
+    setHooks({ statusValue: status() })
+    render(<BackupPage />)
+    expect(screen.queryByTestId('backup-recovery-hold')).toBeNull()
+    expect(screen.getByRole('button', { name: 'Back up now' })).toBeEnabled()
+  })
+})
 
 describe('BackupPage protection (#2115)', () => {
   const RP = '20261128T101500123Z'
