@@ -198,7 +198,8 @@ export interface RecoveryHold {
 
 /** Pure: reads the activation marker and the allow flag, and reports what is held. */
 export function loadRecoveryHold(env: NodeJS.ProcessEnv = process.env): RecoveryHold {
-  const marker = (env[RECOVERY_ENV.recoveryEnvironment] ?? '').trim().toLowerCase();
+  // Exact values only: no trimming and no case folding, so `FALSE` or ` false ` is not production (#2106).
+  const marker = env[RECOVERY_ENV.recoveryEnvironment] ?? '';
   if (marker === 'false') return { production: true, recovery: false, held: false, reason: null };
 
   if (marker !== 'true') {
@@ -212,7 +213,7 @@ export function loadRecoveryHold(env: NodeJS.ProcessEnv = process.env): Recovery
     };
   }
 
-  const allowed = (env[RECOVERY_ENV.allowScheduleAndRetention] ?? '').trim() === 'true';
+  const allowed = (env[RECOVERY_ENV.allowScheduleAndRetention] ?? '') === 'true';
   if (allowed) return { production: false, recovery: true, held: false, reason: null };
 
   return {

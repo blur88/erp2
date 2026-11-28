@@ -91,9 +91,30 @@ describe('loadRecoveryHold (activation guard, #2106, #2113)', () => {
   const allow = RECOVERY_ENV.allowScheduleAndRetention;
   const mark = RECOVERY_ENV.recoveryEnvironment;
 
-  it('activates production only when the marker is explicitly false', () => {
-    for (const env of [{ [mark]: 'false' }, { [mark]: ' FALSE ' }]) {
-      expect(loadRecoveryHold(env)).toEqual({ production: true, recovery: false, held: false, reason: null });
+  it('activates production only when the marker is exactly false', () => {
+    expect(loadRecoveryHold({ [mark]: 'false' })).toEqual({ production: true, recovery: false, held: false, reason: null });
+  });
+
+  it('does not treat FALSE or padded false as production: the marker is compared exactly (#2106)', () => {
+    for (const value of ['FALSE', ' false ', 'False', 'false\n']) {
+      expect(loadRecoveryHold({ [mark]: value })).toMatchObject({ production: false, held: true });
+    }
+  });
+
+  it('does not treat padded true as a recovery environment, and holds on it', () => {
+    for (const value of [' true ', 'TRUE']) {
+      expect(loadRecoveryHold({ [mark]: value })).toMatchObject({ production: false, recovery: false, held: true });
+    }
+  });
+
+  it('holds on an empty marker, and never releases it with the allow flag', () => {
+    expect(loadRecoveryHold({ [mark]: '' })).toMatchObject({ production: false, held: true });
+    expect(loadRecoveryHold({ [mark]: '', [allow]: 'true' })).toMatchObject({ production: false, held: true });
+  });
+
+  it('releases a recovery environment only for the exact allow value true', () => {
+    for (const value of [' true ', 'TRUE', 'yes', '1']) {
+      expect(loadRecoveryHold({ [mark]: 'true', [allow]: value })).toMatchObject({ recovery: true, held: true });
     }
   });
 
