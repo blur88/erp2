@@ -84,20 +84,20 @@ that no Backup is running on the source host. A running Backup is visible at
 
 ## Keep the existing data
 
-If the existing database still answers, take a Backup of it before you overwrite
-anything, so that a wrong choice can be undone:
+Do this before you stop the writers in [Stop writers and scheduled jobs](#stop-writers-and-scheduled-jobs).
+Take a Backup of the existing data on the production host, while the host and its
+database are still reachable. Only a production host can take a Backup: the recovery
+hold refuses Backups in a recovery environment, and that is deliberate.
 
-1. Start the backend for the existing data only, with `BACKUP_RECOVERY_ENVIRONMENT=true`
-   so that it cannot schedule or prune while you work.
-2. Sign in as an administrator and start a Backup from the Backup page (or
-   `POST /api/backups`).
-3. Confirm the new Backup is listed as complete in the Backup page or
-   `GET /api/backups`. Note its recovery point.
-4. Stop the backend again.
+1. On the production host, confirm `BACKUP_RECOVERY_ENVIRONMENT=false` and that the
+   Backup & Restore page shows no recovery hold.
+2. Start a Backup from the Backup page, or with `POST /api/backups`. Wait until
+   `GET /api/backups` lists it as complete, and note its recovery point.
+3. Keep that recovery point with the restore notes.
 
-If the database cannot be reached, the existing data is not reachable through
-ERP2. Keep the host's PostgreSQL data directory and uploads directory as they
-are, and copy them aside before you overwrite them.
+If the production host is gone, or its database cannot be reached, record that the
+pre-restore Backup could not be taken. Keep the host's PostgreSQL data directory and
+uploads directory as they are, and copy them aside before you overwrite them.
 
 ## Restore commands
 
@@ -250,6 +250,11 @@ printf 'restore: uploads restored to %s\n' "$RESTORE_UPLOADS_DIR"
 ```
 
 ## Boot the recovery environment
+
+If you copied the production `.env` to this host, set `BACKUP_RECOVERY_ENVIRONMENT=true`
+in the copy before you start the backend. Then open the Backup & Restore page and check
+that it shows the recovery hold with its reason. Nothing stops a copied `.env` that still
+says `false`, so this check is manual.
 
 Start ERP2 from the Release you chose, with the restored database and uploads,
 the Backup settings it inherits, and the recovery marker. On a Compose host, set
