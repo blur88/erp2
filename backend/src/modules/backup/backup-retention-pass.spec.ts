@@ -117,17 +117,30 @@ describe('runRetentionPass (#2114)', () => {
   });
 
   describe('Backup expiry', () => {
-    it('keeps the newest Verified Backup and expires an unverified one outside the window', async () => {
+    it('keeps the newest Verified Backup and keeps an unreleased complete Backup outside the window (#2106)', async () => {
       seed(env, OLD, { release: '1.0.0', lastModified: hoursAgo(700) });
       seed(env, '20261105T000000000Z', { release: 'unreleased', lastModified: hoursAgo(600) });
 
       const record = await runRetentionPass(depsFor(env), new AbortController().signal);
 
-      expect(record).toMatchObject({ result: 'succeeded', expiredBackups: 1 });
+      expect(record).toMatchObject({ result: 'succeeded', expiredBackups: 0 });
       expect(env.client.objects.has(manifestKeyFor(OLD))).toBe(true);
       expect(env.client.objects.has(archiveKeyFor(OLD))).toBe(true);
-      expect(env.client.objects.has(manifestKeyFor('20261105T000000000Z'))).toBe(false);
-      expect(env.client.objects.has(archiveKeyFor('20261105T000000000Z'))).toBe(false);
+      expect(env.client.objects.has(manifestKeyFor('20261105T000000000Z'))).toBe(true);
+      expect(env.client.objects.has(archiveKeyFor('20261105T000000000Z'))).toBe(true);
+    });
+
+    it('still expires a verified Backup outside the window and keeps the unreleased one beside it (#2106)', async () => {
+      seed(env, OLD, { release: '1.0.0', lastModified: hoursAgo(700) });
+      seed(env, '20261105T000000000Z', { release: 'unreleased', lastModified: hoursAgo(600) });
+      seed(env, '20261120T000000000Z', { release: '1.0.0', lastModified: hoursAgo(200) });
+
+      const record = await runRetentionPass(depsFor(env), new AbortController().signal);
+
+      expect(record).toMatchObject({ result: 'succeeded', expiredBackups: 1 });
+      expect(env.client.objects.has(manifestKeyFor(OLD))).toBe(false);
+      expect(env.client.objects.has(manifestKeyFor('20261105T000000000Z'))).toBe(true);
+      expect(env.client.objects.has(manifestKeyFor('20261120T000000000Z'))).toBe(true);
     });
 
     it('deletes an expired Backup manifest before its archive, with DeleteObject and no version ID', async () => {

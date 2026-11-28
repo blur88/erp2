@@ -109,13 +109,90 @@ describe('selectRetention (#2114)', () => {
     expect(selection.expire).toEqual(['20261127T090000000Z']);
   });
 
-  it('never lets an unverified Backup take the place of the newest verified one in a tier', () => {
+  it('never lets an unverified Backup take the place of the newest verified one in a tier, and never expires it', () => {
     const selection = selectRetention(
       [backup('20261127T090000000Z'), backup('20261127T180000000Z', false)],
       policy('2026-11-28T12:00:00.000Z', { windowHours: 1, dailyCount: 1, weeklyCount: 1, monthlyCount: 1 }),
     );
 
-    expect(selection.keep).toEqual(['20261127T090000000Z']);
-    expect(selection.expire).toEqual(['20261127T180000000Z']);
+    expect(selection.keep.sort()).toEqual(['20261127T090000000Z', '20261127T180000000Z']);
+    expect(selection.expire).toEqual([]);
+  });
+
+  it('keeps a complete Backup with an unknown Release however old it is, and still expires verified Backups', () => {
+    const selection = selectRetention(
+      [
+        backup('20190101T000000000Z', false),
+        backup('20200101T000000000Z'),
+        backup('20261127T180000000Z'),
+      ],
+      policy('2026-11-28T12:00:00.000Z', { windowHours: 1, dailyCount: 1, weeklyCount: 1, monthlyCount: 1 }),
+    );
+
+    expect(selection.keep.sort()).toEqual(['20190101T000000000Z', '20261127T180000000Z']);
+    expect(selection.expire).toEqual(['20200101T000000000Z']);
+  });
+  describe('complete Backups with an unknown Release (#2106)', () => {
+    const tight = { windowHours: 1, dailyCount: 1, weeklyCount: 1, monthlyCount: 1 };
+
+    it('applies the tiers to unknown-Release Backups on their own, so a long-missing Release expires like any overflow', () => {
+      const selection = selectRetention(
+        [backup('20190101T000000000Z', false), backup('20200101T000000000Z', false)],
+        policy('2026-11-28T12:00:00.000Z', tight),
+      );
+
+      expect(selection.keep).toEqual(['20200101T000000000Z']);
+      expect(selection.expire).toEqual(['20190101T000000000Z']);
+    });
+
+    it('keeps an unknown-Release Backup that is the only one in its day, week and month, however old', () => {
+      const selection = selectRetention(
+        [backup('20190101T000000000Z', false)],
+        policy('2026-11-28T12:00:00.000Z', tight),
+      );
+
+      expect(selection.keep).toEqual(['20190101T000000000Z']);
+      expect(selection.expire).toEqual([]);
+    });
+
+    it('never lets an unknown-Release Backup take the tier slot of a Verified Backup on the same day', () => {
+      const selection = selectRetention(
+        [backup('20261127T100000000Z'), backup('20261127T120000000Z', false)],
+        policy('2026-11-28T12:00:00.000Z', { windowHours: 1, dailyCount: 1, weeklyCount: 1, monthlyCount: 1 }),
+      );
+
+      expect(selection.keep.sort()).toEqual(['20261127T100000000Z', '20261127T120000000Z']);
+      expect(selection.expire).toEqual([]);
+    });
+
+    it('still expires an older Verified Backup while a newer unknown-Release Backup is kept', () => {
+      const selection = selectRetention(
+        [backup('20261126T100000000Z'), backup('20261127T100000000Z'), backup('20261127T120000000Z', false)],
+        policy('2026-11-28T12:00:00.000Z', tight),
+      );
+
+      expect(selection.keep.sort()).toEqual(['20261127T100000000Z', '20261127T120000000Z']);
+      expect(selection.expire).toEqual(['20261126T100000000Z']);
+    });
+
+    it('treats the window boundary the same for unknown-Release Backups as for Verified ones', () => {
+      const selection = selectRetention(
+        [backup('20261128T105959999Z', false), backup('20261128T110000000Z', false)],
+        policy('2026-11-28T12:00:00.000Z', tight),
+      );
+
+      expect(selection.keep).toEqual(['20261128T110000000Z']);
+      expect(selection.expire).toEqual(['20261128T105959999Z']);
+    });
+
+    it('keeps the newest Verified Backup even when every other Backup has an unknown Release', () => {
+      const selection = selectRetention(
+        [backup('20190101T000000000Z'), backup('20190201T000000000Z', false), backup('20190301T000000000Z', false)],
+        policy('2026-11-28T12:00:00.000Z', tight),
+      );
+
+      expect(selection.keep).toContain('20190101T000000000Z');
+      expect(selection.expire).toEqual(['20190201T000000000Z']);
+    });
   });
 });

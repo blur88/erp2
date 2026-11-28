@@ -8,7 +8,7 @@ import {
   MANIFEST_NAME,
   manifestKeyFor,
   recoveryPointTime,
-  UNRELEASED,
+  isVerifiedRelease,
 } from './backup-manifest';
 import { listStoredBackups, StorageListing } from './backup-listing';
 import { RetentionCandidate, selectRetention } from './backup-retention';
@@ -78,7 +78,7 @@ export async function runRetentionPass(deps: RetentionPassDeps, signal: AbortSig
 
   const candidates: RetentionCandidate[] = listing.backups.map((backup) => ({
     recoveryPoint: backup.recoveryPoint,
-    verified: backup.release !== UNRELEASED,
+    verified: isVerifiedRelease(backup.release),
   }));
   const { expire } = selectRetention(candidates, {
     now,

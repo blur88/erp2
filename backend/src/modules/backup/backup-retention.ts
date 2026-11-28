@@ -52,24 +52,42 @@ function newestPerPeriod(newestFirst: readonly string[], periodOf: (rp: string) 
   return chosen;
 }
 
-/** Pure: decides which candidate Backups to keep under the policy. Performs no I/O. */
-export function selectRetention(candidates: readonly RetentionCandidate[], policy: RetentionPolicy): RetentionSelection {
+/**
+ * The recovery points one tier group keeps: every Backup inside the window, the newest per day, week and
+ * month up to the configured counts. `protectNewest` also keeps the group's newest Backup, which is how the
+ * newest Verified Backup is always protected (#2106).
+ */
+function keptByTiers(group: readonly string[], policy: RetentionPolicy, protectNewest: boolean): Set<string> {
   const cutoff = policy.now.getTime() - policy.windowHours * HOUR_MS;
   const kept = new Set<string>();
-  for (const candidate of candidates) {
-    if (recoveryPointTime(candidate.recoveryPoint).getTime() >= cutoff) kept.add(candidate.recoveryPoint);
+  for (const rp of group) {
+    if (recoveryPointTime(rp).getTime() >= cutoff) kept.add(rp);
   }
-  const verifiedNewestFirst = candidates
-    .filter((candidate) => candidate.verified)
-    .map((candidate) => candidate.recoveryPoint)
-    .sort()
-    .reverse();
-  // The newest Verified Backup is first in the newest-first list.
-  if (verifiedNewestFirst.length > 0) kept.add(verifiedNewestFirst[0]);
+  // Recovery points are ISO-like strings, so sorting them sorts them by time.
+  const newestFirst = [...group].sort().reverse();
+  if (protectNewest && newestFirst.length > 0) kept.add(newestFirst[0]);
+  for (const rp of newestPerPeriod(newestFirst, dayKey, policy.dailyCount)) kept.add(rp);
+  for (const rp of newestPerPeriod(newestFirst, weekKey, policy.weeklyCount)) kept.add(rp);
+  for (const rp of newestPerPeriod(newestFirst, monthKey, policy.monthlyCount)) kept.add(rp);
+  return kept;
+}
 
-  for (const rp of newestPerPeriod(verifiedNewestFirst, dayKey, policy.dailyCount)) kept.add(rp);
-  for (const rp of newestPerPeriod(verifiedNewestFirst, weekKey, policy.weeklyCount)) kept.add(rp);
-  for (const rp of newestPerPeriod(verifiedNewestFirst, monthKey, policy.monthlyCount)) kept.add(rp);
+/**
+ * Pure: decides which candidate Backups to keep under the policy. Performs no I/O.
+ *
+ * The configured tiers apply independently to two groups, and the retained set is their union (#2106):
+ * - Verified Backups, where the newest Verified Backup is always kept;
+ * - complete Backups whose Release is unknown. They stay visible and restorable and are expired like any
+ *   other tier overflow, but they never take a tier slot from a Verified Backup, and the tiers never count
+ *   them as Verified.
+ */
+export function selectRetention(candidates: readonly RetentionCandidate[], policy: RetentionPolicy): RetentionSelection {
+  const verified = candidates.filter((c) => c.verified).map((c) => c.recoveryPoint);
+  const unknownRelease = candidates.filter((c) => !c.verified).map((c) => c.recoveryPoint);
+  const kept = new Set([
+    ...keptByTiers(verified, policy, true),
+    ...keptByTiers(unknownRelease, policy, false),
+  ]);
 
   const keep = candidates.map((c) => c.recoveryPoint).filter((rp) => kept.has(rp));
   const expire = candidates.map((c) => c.recoveryPoint).filter((rp) => !kept.has(rp));

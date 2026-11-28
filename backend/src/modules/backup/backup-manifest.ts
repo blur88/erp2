@@ -7,6 +7,14 @@ export const BACKUPS_PREFIX = 'backups/';
 export const UNRELEASED = 'unreleased';
 
 /**
+ * The one definition of a Verified Backup's Release: a known Release. A complete
+ * Backup whose Release is unknown stays visible and restorable, but it is not
+ * Verified, so it never sends a success ping, counts towards the RPO, or takes the
+ * place of a Verified Backup in retention (#2106, #2115).
+ */
+export const isVerifiedRelease = (release: string): boolean => release !== UNRELEASED;
+
+/**
  * The plaintext manifest published last. It holds only what the spec lists:
  * no credentials, password hashes, keys, or heartbeat URLs.
  */
