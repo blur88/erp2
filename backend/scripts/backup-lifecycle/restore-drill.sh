@@ -312,10 +312,11 @@ if [ "${DRILL_EXPECT_TLS_REFUSAL:-}" = 1 ]; then
   [ "$restore_status" != 0 ] || fail "the restore commands ran over a connection that should have been refused"
   grep -q 'could not connect to the target with PGSSLMODE=verify-full' "$WORK/restore.err" \
     || fail "the restore stopped for another reason"
-  # Plaintext on purpose. This query only counts databases on the disposable target, so it must not depend on the
-  # trust store that the case under test checks: with verify-full, the wrong-root case would fail here too, and the
-  # drill would report a failed probe instead of a changed target. The restore's own connection is the verified one,
-  # and this query does not weaken it. If the target required TLS, the query would fail and the drill would stop.
+  # Plaintext, stated explicitly. The query counts databases on the disposable target and needs no verification, so
+  # it must not depend on the trust store that the case under test checks: verify-full would fail here in the
+  # wrong-root case, and the drill would then report a failed probe instead of the target's state. prefer would also
+  # skip verification, but it would pick the transport silently. The restore's own connection is the verified one.
+  # If the target required TLS, this query would fail and the drill would stop.
   user_databases="$(docker run --rm --network "$NET" -e PGPASSWORD="$PG_PASSWORD" -e PGSSLMODE=disable "$PG_CLIENT_IMAGE" \
     psql -h "$RESTORE_PG_HOST" -p "$RESTORE_PG_PORT" -U "$PG_USER" -d postgres -Atc \
     "SELECT count(*) FROM pg_database WHERE datname NOT IN ('postgres', 'template0', 'template1')")"
