@@ -483,17 +483,9 @@ log "status measures the newest Verified Backup against the 24-hour target"
 [ "$(jq_body .rpo.recoveryPoint)" = "$RP_NEW" ] || fail "the status is not measured from the newest Verified Backup: $HTTP_BODY"
 
 # ---- Catch-up on startup (#2112): controlled fixtures, no real waits -----------
-# Each restart is checked against the backend's own log of its startup decision, which the scheduler writes whether
-# or not it takes a catch-up. A check that expects no catch-up waits for that decision, so it cannot pass early.
-catch_up_decisions() { docker logs "$BACKEND" 2>&1 | grep -c 'Catch-up Backup started\|Catch-up not needed\|Catch-up Backup for .* skipped' || true; }
-wait_for_catch_up_decision() { # BEFORE : the count before the restart
-  local i
-  for i in $(seq 1 90); do
-    [ "$(catch_up_decisions)" -gt "$1" ] && return 0
-    sleep 1
-  done
-  fail "the backend logged no startup catch-up decision after a restart"
-}
+# Each restart is checked against the backend's own log of its startup decision (catch_up_decisions and
+# wait_for_catch_up_decision in lib.sh, tested with Bats). A check that expects no catch-up waits for the decision
+# first, so it cannot pass before the decision is made.
 
 # The occurrence is one hour in the past, so a Backup taken now is after it. The Backups from the checks above are
 # removed first, so only the case under test decides whether a catch-up is taken.

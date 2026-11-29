@@ -49,6 +49,21 @@ expect_code() {
 # jq_body FILTER : evaluates a filter against HTTP_BODY.
 jq_body() { printf '%s' "$HTTP_BODY" | jq -r "$1"; }
 
+# catch_up_decisions : how many startup catch-up decisions the backend has logged (#2112). The scheduler logs one
+# whenever it can decide: settings valid, storage available and no hold. Otherwise it logs why it cannot.
+catch_up_decisions() { docker logs "$BACKEND" 2>&1 | grep -c 'Catch-up Backup started\|Catch-up not needed\|Catch-up Backup for .* skipped' || true; }
+
+# wait_for_catch_up_decision BEFORE : waits, bounded, until the count exceeds BEFORE, which is a restart's decision.
+wait_for_catch_up_decision() {
+  local i limit="${CATCH_UP_WAIT_SECONDS:-90}"
+  for i in $(seq 1 "$limit"); do
+    [ "$(catch_up_decisions)" -gt "$1" ] && return 0
+    sleep 1
+  done
+  docker logs "$BACKEND" 2>&1 | tail -n 20 >&2 || true
+  fail "the backend logged no startup catch-up decision after a restart (scheduling may be unavailable; the log tail is above)"
+}
+
 # wait_for_backend : waits for /api/health from inside the container.
 wait_for_backend() {
   local i
