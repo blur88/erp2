@@ -34,7 +34,8 @@
    run `node scripts/report-lockfile-changes.cjs staged` immediately before each
    commit and check the staged resolutions again. The report lists
    semantic-version downgrades first as `DOWNGRADED` and does not fail on
-   them.
+   them. The process that rewrote the lockfiles
+   around 01:10 (+0800) on 2026-11-20 remains unidentified.
 
    For a security fix that changes a dependency resolution, verify each affected
    version against the advisory range on the PR head. Dependabot alert status
