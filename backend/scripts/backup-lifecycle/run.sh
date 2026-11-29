@@ -12,6 +12,7 @@
 #   - an overlapping start returns 409;
 #   - a missing upload leaves no manifest;
 #   - unwritable Backup storage is reported as unavailable, refused, and written to not at all;
+#     so is storage whose path is missing or is not a directory (each checked by its own probe backend);
 #   - an interrupted publish leaves nothing listed;
 #   - Backup settings (#2112) are admin-only, an invalid update is refused and
 #     leaves the stored row alone, a changed Backup time re-arms scheduling and
@@ -31,6 +32,8 @@ set -euo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=lib.sh
 . "$HERE/lib.sh"
+# The gate's own backend. storage_path_probe swaps BACKEND for its probe, so cleanup removes this name.
+MAIN_BACKEND="$BACKEND"
 
 require_env IMAGE NET PG_HOST PG_PASSWORD REDIS_HOST
 
@@ -57,7 +60,9 @@ cleanup() {
     printf '[backup-lifecycle] last backend log lines:\n' >&2
     docker logs --tail 60 "$BACKEND" 2>&1 | tail -n 60 >&2 || true
   fi
-  docker rm -f "$BACKEND" >/dev/null 2>&1 || true
+  docker rm -f "$MAIN_BACKEND" >/dev/null 2>&1 || true
+  # A probe that failed before it removed itself (see storage_path_probe).
+  if [ -n "${PROBE:-}" ]; then docker rm -f "$PROBE" >/dev/null 2>&1 || true; fi
   remove_work_dir "$WORK"
 }
 trap cleanup EXIT
@@ -272,6 +277,44 @@ docker exec -u 0 "$BACKEND" chmod 0777 "$STORAGE"
 api GET /backups "$ADMIN_TOKEN"; expect_code 200 "listing after storage is writable again"
 [ "$(jq_body '.backups | map(.recoveryPoint) | join(",")')" = "$RP1" ] \
   || fail "listing does not show exactly ${RP1}: $HTTP_BODY"
+
+# ---- A missing or non-directory storage path is reported as unavailable, and nothing is written (#2111) ----
+# Each probe is its own backend whose BACKUP_STORAGE_DIR is not a directory: nothing is mounted there. Its state
+# before and after the refused start is compared, so a write would show.
+storage_path_state() { # NAME PATH : what the path is and holds, read inside the probe container
+  docker exec "$1" sh -c "stat -c '%F %s %Y' '$2' 2>&1; sha256sum '$2' 2>&1; true"
+}
+
+storage_path_probe() { # NAME PATH
+  local name=$1 path=$2 saved=$BACKEND before after token
+  PROBE="$name"
+  docker run -d --name "$name" --network "$NET" -e NODE_ENV=development "${DB_TLS_FLAGS[@]}" \
+    -e DB_HOST="$PG_HOST" -e DB_PORT=5432 -e DB_USERNAME="$PG_USER" -e DB_PASSWORD="$PG_PASSWORD" \
+    -e DB_DATABASE="$PG_DATABASE" -e DB_SYNCHRONIZE=false \
+    -e REDIS_HOST="$REDIS_HOST" -e REDIS_PORT=6379 \
+    -e JWT_SECRET="$JWT_SECRET" -e PORT="$API_PORT" -e ADMIN_PASSWORD="$ADMIN_PASSWORD" \
+    -e BACKUP_STORAGE_DIR="$path" -e BACKUP_AGE_RECIPIENT="$RECIPIENT" \
+    -e BACKUP_RECOVERY_ENVIRONMENT=false \
+    "$IMAGE" >/dev/null
+  BACKEND="$name"
+  wait_for_backend
+  api POST /auth/login "" "$(jq -nc --arg u admin --arg p "$ADMIN_PASSWORD" '{username:$u,password:$p}')"
+  expect_code 200 "admin login on a probe with storage at ${path}"
+  token="$(jq_body .accessToken)"
+  before="$(storage_path_state "$name" "$path")"
+  api GET /backups "$token"; expect_code 200 "list with storage at ${path}"
+  [ "$(jq_body .state)" = "unavailable" ] || fail "storage at ${path} was not reported as unavailable: $HTTP_BODY"
+  api POST /backups "$token"; expect_code 503 "start with storage at ${path}"
+  after="$(storage_path_state "$name" "$path")"
+  [ "$before" = "$after" ] || fail "a refused Backup changed ${path}"
+  log "ok: storage at ${path} is unavailable, refused, and unchanged"
+  BACKEND="$saved"
+  docker rm -f "$name" >/dev/null 2>&1 || true
+  PROBE=""
+}
+
+storage_path_probe erp_ci_probe_missing "/var/lib/erp-backups-missing"
+storage_path_probe erp_ci_probe_not_directory "/etc/hostname"
 
 # ---- Settings (#2112): validated, admin-only, and scheduling follows them ------
 # Runs after the single-Backup listing checks above, which it would otherwise change.

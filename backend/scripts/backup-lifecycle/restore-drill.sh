@@ -22,6 +22,8 @@
 #   restores with PGSSLMODE=verify-full. DRILL_RESTORE_TRUST=system trusts the CA through the OS store instead of PGSSLROOTCERT.
 #   DRILL_RESTORE_ROOT_CERT names another client root certificate, and DRILL_EXPECT_TLS_REFUSAL=1 expects the restore
 #   to stop at its connection check, with the target unchanged.
+# DRILL_UNRELEASED=1 drills an unreleased Backup: the source has no version, and the restore sets
+#   RESTORE_ALLOW_UNRELEASED=1 (#2113).
 # Never prints a credential or a key.
 set -euo pipefail
 
@@ -105,8 +107,16 @@ start_backend() { # NAME STORAGE_DIR DB_HOST DB_PORT DB UPLOADS [extra -e flags.
 }
 
 mkdir -m 0777 "$WORK/source-storage" "$WORK/source-uploads"
+# DRILL_UNRELEASED=1 makes the source a build without a version (APP_VERSION empty), so its Backup is
+# "unreleased". The restore then needs RESTORE_ALLOW_UNRELEASED=1, as the runbook describes (#2113).
+EXPECTED_RELEASE=1.0.0
+SOURCE_VERSION_FLAGS=()
+if [ "${DRILL_UNRELEASED:-}" = 1 ]; then
+  EXPECTED_RELEASE=unreleased
+  SOURCE_VERSION_FLAGS=(-e APP_VERSION=)
+fi
 start_backend "$SOURCE" "$WORK/source-storage" "$PG_HOST" 5432 "$PG_DATABASE" "$WORK/source-uploads" \
-  -e BACKUP_RECOVERY_ENVIRONMENT=false
+  -e BACKUP_RECOVERY_ENVIRONMENT=false ${SOURCE_VERSION_FLAGS[@]+"${SOURCE_VERSION_FLAGS[@]}"}
 wait_for_backend
 
 # ---- Seeded state before the Backup ----------------------------------------------
@@ -207,6 +217,9 @@ mkdir -m 0755 "$RESTORE_STORAGE/$RP_DRILL"
 for file in backup.tar.age manifest.json; do
   docker exec "$SOURCE" cat "/var/lib/erp-backups/${RP_DRILL}/${file}" > "$RESTORE_STORAGE/$RP_DRILL/$file"
 done
+# The drill must exercise the path it claims: the Backup's own Release is the one the restore expects.
+[ "$(jq -r .release "$RESTORE_STORAGE/$RP_DRILL/manifest.json")" = "$EXPECTED_RELEASE" ] \
+  || fail "the drill Backup is not from a ${EXPECTED_RELEASE} build: $(jq -r .release "$RESTORE_STORAGE/$RP_DRILL/manifest.json")"
 log "stopping the source backend, the only writer"
 docker rm -f "$SOURCE" >/dev/null
 if [ "$(docker ps -q --filter "name=^${SOURCE}$" | wc -l)" != 0 ]; then fail "the source backend is still running"; fi
@@ -284,6 +297,7 @@ restore_status=0
     if [ "$RESTORE_ROOT_CERT" = system ]; then export SSL_CERT_FILE="$WORK/root.crt"; fi
   fi
   unset RESTORE_CONFIRM RESTORE_ALLOW_UNRELEASED
+  if [ "${DRILL_UNRELEASED:-}" = 1 ]; then export RESTORE_ALLOW_UNRELEASED=1; fi
   bash "$WORK/restore-commands.sh"
 ) 2>"$WORK/restore.err" || restore_status=$?
 cat "$WORK/restore.err" >&2

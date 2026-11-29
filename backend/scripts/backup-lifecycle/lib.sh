@@ -7,12 +7,9 @@ API_PORT="${API_PORT:-3001}"
 
 log() { printf '[backup-lifecycle] %s\n' "$*"; }
 
+# The EXIT trap of each script prints the container logs on a failed run, so fail() only names the failure.
 fail() {
   printf '::error::%s\n' "$*" >&2
-  if docker inspect "$BACKEND" >/dev/null 2>&1; then
-    printf '[backup-lifecycle] last backend log lines:\n' >&2
-    docker logs "$BACKEND" 2>&1 | tail -n 60 >&2 || true
-  fi
   exit 1
 }
 
