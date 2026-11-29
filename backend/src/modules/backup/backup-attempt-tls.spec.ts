@@ -3,6 +3,7 @@ import { readDatabaseTlsPolicy } from '../../config/database-tls';
 import { APP_ROLE, makeReadyHarness, waitForIdle } from './backup-test-fixtures';
 import { ProcessSpec } from './backup-process-runner';
 import { stagingRootFor } from './backup-storage';
+import { loadRecoveryHold } from './backup.config';
 
 /** Every file name under a directory, recursively. Used to show what Backup storage holds at a point in time. */
 function filesUnder(dir: string): string[] {
@@ -121,6 +122,82 @@ describe('Backup attempt: database TLS for the PostgreSQL tools (#2106, #1159)',
       expect(filesUnder(stagingRootFor(h.storageDir))).toEqual([]);
       expect(filesUnder(h.storageDir).filter((name) => PLAINTEXT_NAMES.includes(name))).toEqual([]);
     } finally {
+      h.cleanup();
+    }
+  });
+
+  it('stages the client certificate and key outside Backup storage, mode 0600, and removes them with the attempt', async () => {
+    const pem = (label: string) => `-----BEGIN ${label}-----\nTLS-TEST-${label}\n-----END ${label}-----`;
+    const env = {
+      DB_SSL: 'true',
+      DB_SSL_CA: CA_PEM,
+      DB_SSL_CERT: pem('CERTIFICATE'),
+      DB_SSL_KEY: pem('PRIVATE KEY'),
+    };
+    const tls = readDatabaseTlsPolicy((name) => (env as Record<string, string>)[name]);
+    const h = await makeReadyHarness({ tls });
+    const seen: Array<{ cert: string; key: string }> = [];
+    h.runner.on('pg_dump', (spec) => {
+      const cert = spec.env.PGSSLCERT as string;
+      const key = spec.env.PGSSLKEY as string;
+      for (const file of [cert, key]) {
+        expect(file.startsWith(`${stagingRootFor(h.storageDir)}/`)).toBe(true);
+        expect(fs.statSync(file).mode & 0o777).toBe(0o600);
+      }
+      expect(fs.readFileSync(cert, 'utf8')).toBe(`${env.DB_SSL_CERT}\n`);
+      expect(fs.readFileSync(key, 'utf8')).toBe(`${env.DB_SSL_KEY}\n`);
+      expect(filesUnder(h.storageDir)).not.toContain('client-key.pem');
+      seen.push({ cert, key });
+      if (spec.stdoutPath) fs.writeFileSync(spec.stdoutPath, 'SCRIPTED-DUMP', { mode: 0o600 });
+      return { stdout: '' };
+    });
+    try {
+      await h.service.prepareStartup();
+      await h.service.start(actor);
+      await waitForIdle(h.service);
+
+      expect(h.service.getStatus().lastAttempt?.result).toBe('succeeded');
+      expect(seen).toHaveLength(1);
+      for (const file of [seen[0].cert, seen[0].key]) expect(fs.existsSync(file)).toBe(false);
+      expect(filesUnder(stagingRootFor(h.storageDir))).toEqual([]);
+    } finally {
+      h.cleanup();
+    }
+  });
+
+  it('clears plaintext residue from staging at startup even while the environment is held', async () => {
+    const h = await makeReadyHarness();
+    try {
+      const residue = `${stagingRootFor(h.storageDir)}/crashed-attempt`;
+      fs.mkdirSync(residue, { recursive: true, mode: 0o700 });
+      fs.writeFileSync(`${residue}/erp_db.dump`, 'PLAINTEXT-LEFT-BY-A-CRASH');
+      h.options.recovery = loadRecoveryHold({ BACKUP_RECOVERY_ENVIRONMENT: 'true' });
+
+      await h.service.prepareStartup();
+
+      expect(fs.existsSync(stagingRootFor(h.storageDir))).toBe(false);
+    } finally {
+      h.cleanup();
+    }
+  });
+
+  it('refuses a staging directory that another user could read, and writes no plaintext', async () => {
+    const h = await makeReadyHarness();
+    const base = stagingRootFor(h.storageDir);
+    try {
+      await h.service.prepareStartup();
+      // Created after startup cleanup, which would otherwise remove it, and before the attempt that needs it.
+      fs.mkdirSync(base, { recursive: true, mode: 0o755 });
+      fs.chmodSync(base, 0o755);
+
+      await h.service.start(actor);
+      await waitForIdle(h.service);
+
+      expect(h.service.getStatus().lastAttempt?.result).toBe('failed');
+      expect(h.runner.calls.some((call) => call.command === 'pg_dump')).toBe(false);
+      expect(filesUnder(h.storageDir).filter((name) => PLAINTEXT_NAMES.includes(name))).toEqual([]);
+    } finally {
+      fs.rmSync(base, { recursive: true, force: true });
       h.cleanup();
     }
   });

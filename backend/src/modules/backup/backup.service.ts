@@ -157,17 +157,25 @@ export class BackupService implements OnApplicationBootstrap {
    */
   async prepareStartup(): Promise<void> {
     const root = this.storageRoot();
-    if (root === null || this.options.recovery.held) {
+    if (root === null) {
       this.startup = 'ready';
       return;
     }
     try {
-      // Plaintext staging is outside Backup storage, so it is cleared even when storage is unavailable (#2111).
+      // Removing plaintext residue writes no Backup, so it runs whether or not the environment is held or storage is
+      // available (#2106, #2111). Without a configured storage root no staging path is known.
       await clearStagingFiles(root);
-      if (!storageAvailability(root).available) {
-        this.startup = 'ready';
-        return;
-      }
+    } catch (error) {
+      this.startup = 'failed';
+      this.startupError = 'Temporary Backup files could not be cleared at startup';
+      this.logger.error(`${this.startupError} (${(error as Error)?.name ?? 'error'})`);
+      return;
+    }
+    if (this.options.recovery.held || !storageAvailability(root).available) {
+      this.startup = 'ready';
+      return;
+    }
+    try {
       await clearTemporaryFiles(root);
       this.startup = 'ready';
     } catch (error) {

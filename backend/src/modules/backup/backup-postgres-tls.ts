@@ -5,14 +5,14 @@ import type { DatabaseTlsPolicy } from '../../config/database-tls';
 /**
  * Turns the application's TLS policy (database-tls.ts) into the environment the PostgreSQL command-line
  * tools need. libpq reads certificates and keys from file paths only, so the PEM content is written into the
- * attempt's own workspace, mode 0600, and removed with it when the attempt ends. Nothing is logged and nothing
- * is written into a manifest.
+ * private staging directory outside Backup storage, mode 0600, and removed when the attempt ends. Nothing is
+ * logged and nothing is written into a manifest.
  *
  * Verification is never weakened. `verify-full` checks the certificate chain and the host name, the same as
  * `rejectUnauthorized: true` in Node. A missing CA selects the system trust store explicitly, because libpq
  * otherwise looks for a root certificate file that does not exist.
  *
- * @param dir - The attempt's workspace, which already has mode 0700
+ * @param dir - The attempt's private staging directory, which already has mode 0700
  */
 export async function writeLibpqTlsEnv(policy: DatabaseTlsPolicy, dir: string): Promise<NodeJS.ProcessEnv> {
   if (!policy.enabled) {

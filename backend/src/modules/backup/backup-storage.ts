@@ -78,7 +78,12 @@ export async function createStagingDir(root: string, attemptId: string): Promise
     if (error.code !== 'EEXIST') throw error;
   });
   const baseEntry = await fsp.lstat(base);
-  if (!baseEntry.isDirectory()) throw new Error('the staging directory is not a real directory');
+  // Only a directory this process owns, with no group or other access, can hold plaintext. A directory another local
+  // user could create or read is refused, never used (#2106).
+  const ownedHere = typeof process.getuid !== 'function' || baseEntry.uid === process.getuid();
+  if (!baseEntry.isDirectory() || !ownedHere || (baseEntry.mode & 0o077) !== 0) {
+    throw new Error('the staging directory is not a private directory owned by this process');
+  }
   const dir = path.join(base, attemptId);
   await fsp.mkdir(dir, { mode: 0o700 });
   await fsp.chmod(dir, 0o700);
