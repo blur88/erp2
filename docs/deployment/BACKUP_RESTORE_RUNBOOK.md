@@ -91,6 +91,21 @@ Stop any other ERP2 backend that shares the database or Backup storage, and conf
 that no Backup is running on the source host. A running Backup is visible at
 `GET /api/backups/status` as `running` (not `null`) until it finishes.
 
+## A Backup that could not be confirmed
+
+If `GET /api/backups/status` shows a `withdrawalWarning`, or Backups are refused with a message about an unconfirmed
+manifest or an unfinished publication, a failed Backup's manifest could not be confirmed as removed. That Backup is not
+listed, and Backups and retention stay refused until the backend restarts. Check Backup storage first: it must be
+mounted, writable, and not full. Then restart:
+
+```bash
+docker compose -f docker-compose.prod.yml restart backend
+```
+
+At startup, the manifest of each unfinished publication is withdrawn. If `startup` in the status is `failed`, startup
+could not withdraw one, and Backups stay refused. Fix Backup storage and restart again. Do not delete a Backup's
+directory by hand without checking that it is not a Verified Backup you need.
+
 ## Keep the existing data
 
 Do this before you stop the writers in [Stop writers and scheduled jobs](#stop-writers-and-scheduled-jobs).

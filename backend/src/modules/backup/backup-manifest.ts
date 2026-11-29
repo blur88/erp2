@@ -5,6 +5,11 @@ export const ARCHIVE_NAME = 'backup.tar.age';
 export const MANIFEST_NAME = 'manifest.json';
 /** Written first under this name, then renamed to MANIFEST_NAME, which publishes the Backup (#2111). */
 export const MANIFEST_TEMP_NAME = 'manifest.json.tmp';
+/**
+ * Written into a Backup's directory before its manifest, and removed only after the manifest reads back. A directory
+ * that still holds it is an unresolved publication: never listed, never Verified, and withdrawn at startup (#2106).
+ */
+export const PUBLISHING_MARKER = 'publishing';
 export const UNRELEASED = 'unreleased';
 
 /**

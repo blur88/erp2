@@ -46,8 +46,8 @@ export class BackupStorageUnavailableError extends Error {
 }
 
 /**
- * A failed attempt whose manifest withdrawal could not be confirmed. The manifest may stay listed
- * until normal retention handles it. The warning is kept in memory and logged.
+ * A failed attempt whose manifest withdrawal could not be confirmed. The directory keeps its publishing marker, so it is
+ * never listed. The lock is kept until the process restarts and startup withdraws the manifest (#2106).
  */
 export class WithdrawalUnconfirmedError extends BackupStepError {
   constructor() {
@@ -115,8 +115,8 @@ export type BackupListResult =
   | { state: 'unavailable'; reason: string; rpo: RpoStatus; storage: StorageAvailability };
 
 /**
- * Time kept back from the Backup deadline so a failed attempt can withdraw its manifest inside the
- * same hard limit (#2106). The attempt and retention both end before the deadline.
+ * Time kept back from the Backup deadline for the work that follows an abort: withdrawing a manifest, and the alarm that
+ * reports an operation still running after the deadline (#2106). Reporting never releases the lock.
  */
 export const BACKUP_WITHDRAW_RESERVE_MS = 60 * 1000;
 

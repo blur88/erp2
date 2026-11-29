@@ -1,4 +1,5 @@
 import * as fs from 'node:fs';
+import * as net from 'node:net';
 import * as path from 'node:path';
 import { Logger } from '@nestjs/common';
 import type { DataSource, QueryRunner } from 'typeorm';
@@ -15,21 +16,15 @@ import {
   MANIFEST_NAME,
   MANIFEST_TEMP_NAME,
   parseManifest,
+  PUBLISHING_MARKER,
 } from './backup-manifest';
-import { createStagingDir, fsyncPath, hashFile, storageAvailability } from './backup-storage';
+import { createStagingDir, fsyncPath, hashFile, storageAvailability, withdrawManifest } from './backup-storage';
 import { ProcessRunner } from './backup-process-runner';
 import { writeLibpqTlsEnv } from './backup-postgres-tls';
-import {
-  BACKUP_WITHDRAW_RESERVE_MS,
-  BackupStep,
-  BackupStepError,
-  untilAborted,
-  withTimeout,
-  WithdrawalUnconfirmedError,
-} from './backup.types';
+import { BACKUP_WITHDRAW_RESERVE_MS, BackupStep, BackupStepError, untilAborted, withTimeout, WithdrawalUnconfirmedError } from './backup.types';
 
 export interface BackupAttemptDeps {
-  /** How long a failed attempt may wait for an in-flight manifest write or rename before it withdraws (#2106). */
+  /** How long an operation may run past the deadline before it is reported. Reporting never releases the lock (#2106). */
   withdrawReserveMs: number;
   /** The shared parent of the staging directory. Unset means the system temporary directory (#2106). */
   stagingParent?: string;
@@ -64,9 +59,10 @@ const SNAPSHOT_ID = /^[0-9A-F]+-[0-9A-F]+-\d+$/;
 const logger = new Logger('BackupAttempt');
 
 /**
- * Runs one Backup attempt in the spec's order (#2111). Every awaited operation settles before this function
- * returns or throws, so a caller that releases the lock afterwards knows no child process or file operation is
- * still running. A failed attempt leaves no manifest: the Backup is published only by the final rename.
+ * Runs one Backup attempt in the spec's order (#2111). Every operation the attempt starts is awaited to settlement
+ * before this function returns or throws, even after the deadline has aborted the attempt. A caller that releases the
+ * Backup lock afterwards therefore knows no child process, file operation or database connection is still running
+ * (#2106). A failed attempt leaves no published manifest: the Backup is published only by the final rename.
  */
 export async function runBackupAttempt(
   deps: BackupAttemptDeps,
@@ -83,22 +79,30 @@ export async function runBackupAttempt(
   let recoveryPoint = '';
   let recoveryDir = '';
   let recoveryDirCreated = false;
-  /** Set just before the manifest is renamed into place: from then on the manifest may exist even if the attempt fails. */
+  /** Set before the publishing marker is first written: from then on a manifest may exist even if the attempt fails. */
   let manifestRequested = false;
-  /** The manifest write and rename. It can still be running after the deadline has aborted the attempt (#2106). */
-  let manifestWork: Promise<unknown> | null = null;
+  /** The operation started last. It is awaited again before the attempt is decided, even after an abort (#2106). */
+  let inFlight: Promise<unknown> | null = null;
+  /** The attempt's database connection, once it has been created. */
+  let queryRunner: QueryRunner | null = null;
   let currentStep: BackupStep = 'storage';
   let attemptDir = '';
   /** Private plaintext staging, outside Backup storage (#2106, #2111). Removed when the attempt ends. */
   let stagingDir = '';
   let pgEnv: NodeJS.ProcessEnv = {};
 
-  /** Runs one step. Errors leave as BackupStepError with a fixed, safe message. */
+  /**
+   * Runs one step. The step is tracked as in flight until it settles, so a step that outlives the deadline is still
+   * awaited before the attempt is decided. Errors leave as BackupStepError with a fixed, safe message.
+   */
   const enter = async <T>(step: BackupStep, safeMessage: string, work: () => Promise<T>): Promise<T> => {
     currentStep = step;
     if (signal.aborted) throw abortFailure(step, signal);
+    // A synchronous throw from the step becomes a rejection here, so it is mapped to the step's safe message below.
+    const operation = (async () => work())();
+    inFlight = operation;
     try {
-      return await work();
+      return await untilAborted(operation, signal);
     } catch (error) {
       if (error instanceof BackupStepError) throw error;
       if (signal.aborted) throw abortFailure(step, signal, error);
@@ -123,9 +127,7 @@ export async function runBackupAttempt(
     }));
 
     // 2. Version check, before any dump.
-    const status = await enter('version-check', 'The PostgreSQL version check could not complete', () =>
-      untilAborted(deps.versionCheck(), signal),
-    );
+    const status = await enter('version-check', 'The PostgreSQL version check could not complete', () => deps.versionCheck());
     if (status.state === 'mismatch') {
       throw new BackupStepError('version-check', 'The PostgreSQL client and server major versions do not match');
     }
@@ -134,20 +136,20 @@ export async function runBackupAttempt(
     }
 
     // 3 and 4. Snapshot transaction, references, and the dump inside it.
-    const queryRunner = deps.dataSource.createQueryRunner();
+    const db: QueryRunner = deps.dataSource.createQueryRunner();
+    queryRunner = db;
     let references: string[] = [];
     const dumpPath = path.join(stagingDir, 'erp_db.dump');
     try {
       const snapshot = await enter('snapshot', 'Could not export a consistent database snapshot', async () => {
-        // Every database call is bounded by the deadline, so none can hold the lock past it (#2106).
-        await untilAborted(queryRunner.connect(), signal);
-        await untilAborted(queryRunner.startTransaction('REPEATABLE READ'), signal);
+        await db.connect();
+        await db.startTransaction('REPEATABLE READ');
         // The snapshot is taken by the first statement of the transaction, so it exists no earlier than this
         // reading. Every transaction committed before the reading is therefore in the Backup. The Recovery point is
         // this reading, not the attempt's start: it can be earlier than the snapshot, never later, so it never claims
         // data the Backup lacks. Its precision is the millisecond of the Node clock.
         const requestedAt = now();
-        const rows = await untilAborted(queryRunner.query('SELECT pg_export_snapshot() AS id'), signal);
+        const rows = await db.query('SELECT pg_export_snapshot() AS id');
         const id = String(rows?.[0]?.id ?? '');
         if (!SNAPSHOT_ID.test(id)) throw new Error('unexpected snapshot identifier');
         return { id, requestedAt };
@@ -156,9 +158,7 @@ export async function runBackupAttempt(
       recoveryDir = path.join(root, recoveryPoint);
       onRecoveryPoint(recoveryPoint);
 
-      references = await enter('snapshot', 'Could not read the upload references', () =>
-        untilAborted(readUploadReferences(queryRunner), signal),
-      );
+      references = await enter('snapshot', 'Could not read the upload references', () => readUploadReferences(db));
 
       await enter('dump', 'pg_dump failed', () =>
         runner.run(
@@ -172,23 +172,17 @@ export async function runBackupAttempt(
         ),
       );
 
-      await enter('snapshot', 'Could not close the snapshot transaction', () =>
-        untilAborted(queryRunner.commitTransaction(), signal),
-      );
+      await enter('snapshot', 'Could not close the snapshot transaction', () => db.commitTransaction());
     } finally {
       if (signal.aborted) {
-        // The deadline fired while a database call may still hold the connection. Destroying the connection
-        // confirms the stop, and the destroy is bounded. A destroy that also hangs is logged (#2106).
-        const stopped = await withTimeout(destroyConnection(queryRunner, signal.reason), BACKUP_WITHDRAW_RESERVE_MS).then(
-          () => true,
-          () => false,
-        );
-        if (!stopped) logger.error('A database connection could not be confirmed closed after the Backup deadline');
+        // Asks the pool to end the connection, which unblocks a query that is still running. Whether the connection has
+        // closed is confirmed later, once every operation has settled (#2106).
+        requestConnectionEnd(db, signal.reason);
       } else {
-        if (queryRunner.isTransactionActive) {
-          await withTimeout(queryRunner.rollbackTransaction(), BACKUP_WITHDRAW_RESERVE_MS).catch(() => undefined);
+        if (db.isTransactionActive) {
+          await withTimeout(db.rollbackTransaction(), BACKUP_WITHDRAW_RESERVE_MS).catch(() => undefined);
         }
-        await withTimeout(queryRunner.release(), BACKUP_WITHDRAW_RESERVE_MS).catch(() => undefined);
+        await withTimeout(db.release(), BACKUP_WITHDRAW_RESERVE_MS).catch(() => undefined);
       }
     }
 
@@ -261,35 +255,39 @@ export async function runBackupAttempt(
       // Created with mode 0600 before age writes it, whatever the process umask.
       await fsp.writeFile(archivePath, '', { mode: 0o600 });
       await fsp.chmod(archivePath, 0o600);
-      await runner.run(
-        { command: 'age', args: ['-r', config.ageRecipient, '-o', archivePath, tarPath], env: commandEnv },
-        signal,
-      );
     });
-    await removeFiles(stagingDir, ['erp_db.dump', 'globals.sql', 'uploads.tar', 'backup.tar']);
+    await enter('encrypt', 'Encryption with age failed', () =>
+      runner.run({ command: 'age', args: ['-r', config.ageRecipient, '-o', archivePath, tarPath], env: commandEnv }, signal),
+    );
+    await enter('encrypt', 'Could not remove the plaintext parts', () =>
+      removeFiles(stagingDir, ['erp_db.dump', 'globals.sql', 'uploads.tar', 'backup.tar']),
+    );
 
     // Recorded here; the store step must reproduce exactly these values from the final location.
     const archive = await enter('encrypt', 'Could not read the encrypted archive', () => hashFile(archivePath));
 
     // 11. Move the archive into the Backup's own directory. An existing directory is refused, never reused.
+    const storedArchive = path.join(recoveryDir, ARCHIVE_NAME);
     await enter('store', 'Could not store the encrypted archive', async () => {
-      await untilAborted(fsp.mkdir(recoveryDir, { mode: 0o700 }), signal);
+      await fsp.mkdir(recoveryDir, { mode: 0o700 });
       recoveryDirCreated = true;
       await fsp.chmod(recoveryDir, 0o700);
-      const storedArchive = path.join(recoveryDir, ARCHIVE_NAME);
-      // Bounded by the deadline like every other step, so a stalled disk cannot hold the lock (#2106).
-      await untilAborted(fsp.rename(archivePath, storedArchive), signal);
+    });
+    await enter('store', 'Could not store the encrypted archive', async () => {
+      await fsp.rename(archivePath, storedArchive);
       await fsyncPath(storedArchive);
       await fsyncPath(recoveryDir);
+    });
 
-      // 12. Read the archive again from its final location and compare it with the values recorded above.
+    // 12. Read the archive again from its final location and compare it with the values recorded above.
+    await enter('store', 'Could not store the encrypted archive', async () => {
       const stored = await hashFile(storedArchive);
       if (stored.size !== archive.size || stored.sha256 !== archive.sha256) {
         throw new BackupStepError('store', 'The stored archive did not match the encrypted archive');
       }
     });
 
-    // 13. Manifest: written under a temporary name, then renamed into place. The rename is what publishes the Backup.
+    // 13. Manifest: written under a temporary name, then renamed into place. The rename makes the manifest exist.
     const manifest = buildManifest({
       recoveryPoint,
       release: deps.release,
@@ -301,48 +299,93 @@ export async function runBackupAttempt(
     });
     const manifestText = `${JSON.stringify(manifest, null, 2)}\n`;
     const manifestPath = path.join(recoveryDir, MANIFEST_NAME);
+    const tempPath = path.join(recoveryDir, MANIFEST_TEMP_NAME);
+    const markerPath = path.join(recoveryDir, PUBLISHING_MARKER);
     await enter('manifest', 'Writing the manifest failed', async () => {
+      // Set before the first write, so a withdrawal covers whatever that write leaves behind (#2106).
       manifestRequested = true;
-      // The file operations are not cancelled by the abort, so the attempt keeps their promise: a withdrawal must see
-      // their final state, never a state a late rename then changes.
-      manifestWork = (async () => {
-        await writeFileDurable(path.join(recoveryDir, MANIFEST_TEMP_NAME), manifestText);
-        await fsp.rename(path.join(recoveryDir, MANIFEST_TEMP_NAME), manifestPath);
-        await fsyncPath(recoveryDir);
-      })();
-      await untilAborted(manifestWork, signal);
+      // The marker is written first and removed only once the manifest reads back. Until then the directory is never
+      // listed, even after a restart (#2106).
+      await writeFileDurable(markerPath, '');
+    });
+    await enter('manifest', 'Writing the manifest failed', () => writeFileDurable(tempPath, manifestText));
+    await enter('manifest', 'Writing the manifest failed', async () => {
+      await fsp.rename(tempPath, manifestPath);
+      await fsyncPath(recoveryDir);
     });
 
-    // 14. The published manifest must read back and parse, and name this Backup.
+    // 14. The published manifest must read back and parse, and name this Backup. Removing the marker is the last part of
+    // publication. If the marker cannot be removed, the attempt fails and is withdrawn.
     await enter('publish', 'The manifest could not be confirmed in storage', async () => {
       const text = await fsp.readFile(manifestPath, 'utf8');
       if (parseManifest(text, recoveryPoint).manifest === null) {
         throw new BackupStepError('publish', 'The manifest could not be confirmed in storage');
       }
+      await fsp.rm(markerPath);
+      await fsyncPath(recoveryDir);
     });
 
     return { recoveryPoint, manifest };
   } catch (error) {
-    // A failed attempt that reached the manifest rename must withdraw the manifest and confirm it is gone (#2106).
-    // Its directory is removed only once that is confirmed, so an unconfirmed manifest is never left unlisted by accident.
+    // Nothing is decided while an operation is still running. Each one is awaited however long it takes; the deadline
+    // only reports it. The lock is released only after this returns (#2106).
+    if (inFlight) await untilSettled(inFlight, 'A Backup file operation', deps.withdrawReserveMs);
+    // A cancelled attempt's database connection is confirmed closed, not assumed closed, before anything is withdrawn.
+    if (signal.aborted && queryRunner) {
+      await untilSettled(closeConnection(queryRunner), 'A database connection', deps.withdrawReserveMs);
+    }
+    // A failed attempt that reached the manifest withdraws it and confirms it is gone. Its directory is removed only then.
     let withdrawn = true;
-    if (manifestRequested) {
-      // An in-flight manifest write or rename gets the withdrawal reserve to settle. If it is still running after that,
-      // the withdrawal runs anyway, and only a confirmed absence counts as withdrawn (#2106).
-      if (manifestWork) await withTimeout(manifestWork.catch(() => undefined), deps.withdrawReserveMs).catch(() => undefined);
-      withdrawn = await withdrawManifest(recoveryDir);
-    }
-    if (recoveryDirCreated && withdrawn) {
-      await fsp.rm(recoveryDir, { recursive: true, force: true }).catch(() => undefined);
-    }
-    const failure = withdrawn ? error : new WithdrawalUnconfirmedError();
+    if (manifestRequested) withdrawn = await withdrawManifest(recoveryDir);
+    if (recoveryDirCreated && withdrawn) await fsp.rm(recoveryDir, { recursive: true, force: true }).catch(() => undefined);
     if (!withdrawn) logger.error('The manifest of a failed Backup could not be confirmed removed');
+    const failure = withdrawn ? error : new WithdrawalUnconfirmedError();
     if (failure instanceof BackupStepError) throw failure;
     throw new BackupStepError(currentStep, 'Unexpected error during the Backup', failure);
   } finally {
     if (stagingDir) await fsp.rm(stagingDir, { recursive: true, force: true }).catch(() => undefined);
     if (attemptDir) await fsp.rm(attemptDir, { recursive: true, force: true }).catch(() => undefined);
   }
+}
+
+/**
+ * Waits until an operation has settled, however long that takes. The alarm after `reportAfterMs` only reports: an
+ * overdue operation has not stopped, so the Backup lock stays held until it settles or the process restarts (#2106).
+ */
+async function untilSettled(work: Promise<unknown>, what: string, reportAfterMs: number): Promise<void> {
+  const alarm = setTimeout(
+    () => logger.error(`${what} has not settled after the Backup deadline. Backups are held until it does.`),
+    reportAfterMs,
+  );
+  try {
+    await work.catch(() => undefined);
+  } finally {
+    clearTimeout(alarm);
+  }
+}
+
+/**
+ * Asks the pool to end the attempt's connection. That unblocks a query still running, but TypeORM resolves before the
+ * socket has closed, so it proves nothing about the socket (#2106). A runner without the method falls back to release.
+ */
+function requestConnectionEnd(queryRunner: QueryRunner, reason: unknown): void {
+  const runner = queryRunner as unknown as { releasePostgresConnection?: (error: unknown) => Promise<void> };
+  const ended = runner.releasePostgresConnection ? runner.releasePostgresConnection(reason) : queryRunner.release();
+  ended.catch(() => undefined);
+}
+
+/**
+ * Confirms the attempt's database connection has closed: its socket is destroyed and its close awaited. A connection
+ * that never opened has nothing to close. Needs the pg client that TypeORM keeps on `databaseConnection` (verified
+ * against the installed typeorm version).
+ */
+async function closeConnection(queryRunner: QueryRunner): Promise<void> {
+  const client = (queryRunner as unknown as { databaseConnection?: { connection?: { stream?: unknown } } }).databaseConnection;
+  const socket = client?.connection?.stream;
+  if (!(socket instanceof net.Socket) || socket.closed) return;
+  const closed = new Promise<void>((resolve) => socket.once('close', () => resolve()));
+  socket.destroy();
+  await closed;
 }
 
 /**
@@ -412,40 +455,6 @@ async function writeFileDurable(filePath: string, text: string): Promise<void> {
     await handle.sync();
   } finally {
     await handle.close();
-  }
-}
-
-/**
- * Destroys the pooled connection behind a query runner, so a database call that is still running is stopped.
- * TypeORM's public release() takes no error and returns a healthy connection to the pool, so this uses
- * PostgresQueryRunner's releasePostgresConnection(error), which the typings do not expose. Verified against the
- * installed typeorm version; a runner without it falls back to release().
- */
-function destroyConnection(queryRunner: unknown, reason: unknown): Promise<void> {
-  const runner = queryRunner as { releasePostgresConnection?: (error: unknown) => Promise<void>; release: () => Promise<void> };
-  return runner.releasePostgresConnection ? runner.releasePostgresConnection(reason) : runner.release();
-}
-
-/**
- * Removes a failed attempt's manifest (and its temporary name), then confirms neither remains. Returns false when
- * absence cannot be confirmed; a failure to remove is never treated as absence.
- */
-async function withdrawManifest(recoveryDir: string): Promise<boolean> {
-  try {
-    await fsp.rm(path.join(recoveryDir, MANIFEST_NAME), { force: true });
-    await fsp.rm(path.join(recoveryDir, MANIFEST_TEMP_NAME), { force: true });
-    await fsyncPath(recoveryDir);
-    await fsp.lstat(path.join(recoveryDir, MANIFEST_NAME)).then(
-      () => {
-        throw new Error('manifest still present');
-      },
-      (error: NodeJS.ErrnoException) => {
-        if (error.code !== 'ENOENT') throw error;
-      },
-    );
-    return true;
-  } catch {
-    return false;
   }
 }
 

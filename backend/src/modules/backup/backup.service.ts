@@ -21,7 +21,7 @@ import { ProcessRunner } from './backup-process-runner';
 import { listStoredBackups } from './backup-listing';
 import { runRetentionPass } from './backup-retention-pass';
 import { BackupSettingsService } from './backup-settings.service';
-import { clearStagingFiles, storageAvailability, StorageAvailability } from './backup-storage';
+import { clearStagingFiles, clearUnfinishedPublications, storageAvailability, StorageAvailability } from './backup-storage';
 import {
   BackupAttemptRecord,
   BackupListResult,
@@ -86,7 +86,7 @@ export interface BackupStatusView {
   release: { version: string; status: AppRelease['status']; configurationError: string | null };
   startup: 'starting' | 'ready' | 'failed';
   startupError: string | null;
-  /** Set when a failed attempt's manifest withdrawal could not be confirmed. Cleared by the next success. */
+  /** Set when a failed attempt's manifest withdrawal could not be confirmed. Cleared only by a restart (#2106). */
   withdrawalWarning: string | null;
 }
 
@@ -108,6 +108,11 @@ export class BackupService implements OnApplicationBootstrap {
   private lastAttempt: BackupAttemptRecord | null = null;
   private lastRetention: RetentionRecord | null = null;
   private withdrawalWarning: string | null = null;
+  /**
+   * Set when a failed publication could not be confirmed withdrawn. The lock is then kept, so no Backup or retention
+   * runs until the process restarts and startup has checked Backup storage (#2106).
+   */
+  private unresolved: string | null = null;
   private startup: 'starting' | 'ready' | 'failed' = 'starting';
   private startupError: string | null = null;
   /** Resolves once startup cleanup has finished, so the catch-up Backup never races the clearing of `.tmp/` (#2112). */
@@ -181,6 +186,14 @@ export class BackupService implements OnApplicationBootstrap {
     }
     try {
       await clearTemporaryFiles(root);
+      // An unfinished publication is withdrawn before any Backup can start. If that cannot be confirmed, Backups stay
+      // refused, so the directory can never become a successful Backup after a restart (#2106).
+      if (!(await clearUnfinishedPublications(root))) {
+        this.startup = 'failed';
+        this.startupError = 'An unfinished Backup publication could not be withdrawn. Check Backup storage, then restart.';
+        this.logger.error(this.startupError);
+        return;
+      }
       this.startup = 'ready';
     } catch (error) {
       this.startup = 'failed';
@@ -206,6 +219,7 @@ export class BackupService implements OnApplicationBootstrap {
     if (this.startup === 'failed') {
       throw new ServiceUnavailableException('Backups are disabled until temporary files can be cleared');
     }
+    if (this.unresolved) throw new ServiceUnavailableException(this.unresolved);
     // Refused before anything is written, so a missing or unwritable directory never receives files (#2111).
     const storage = storageAvailability(this.storageRoot() ?? '');
     if (!storage.available) throw new ServiceUnavailableException('Backup storage is unavailable');
@@ -285,11 +299,12 @@ export class BackupService implements OnApplicationBootstrap {
   }
 
   /**
-   * Runs one attempt under the hard timeout. The lock is released only after the attempt has settled, and the
-   * attempt settles only after its child processes and file operations have stopped (#2111).
+   * Runs one attempt. The 20-minute deadline aborts the attempt's work and the retention pass, but it does not release
+   * the lock: the lock is released only once every operation the attempt started has settled (#2111, #2106). An
+   * unresolved publication keeps the lock until restart.
    */
   private async execute(accepted: BackupStartAccepted): Promise<void> {
-    // One deadline covers the attempt and the retention pass, so the lock is held for at most the whole budget
+    // One deadline covers the attempt and the retention pass, so the attempt's work is stopped at the whole budget
     // (#2106). The reserve at the end is for withdrawing an unpublished manifest.
     const reserve = this.withdrawReserveMs();
     const budget = this.options.timeoutMs ?? BACKUP_TIMEOUT_MS;
@@ -298,10 +313,10 @@ export class BackupService implements OnApplicationBootstrap {
     try {
       await this.runAttempt(accepted, deadline.signal);
       // Retention runs after every attempt, success or failure, under the same lock and deadline (#2114).
-      await this.runRetention(deadline.signal);
+      if (!this.unresolved) await this.runRetention(deadline.signal);
     } finally {
       clearTimeout(timer);
-      this.running = null;
+      if (!this.unresolved) this.running = null;
     }
   }
 
@@ -330,7 +345,8 @@ export class BackupService implements OnApplicationBootstrap {
         };
     const label = recoveryPoint ? `Backup ${recoveryPoint}` : `Attempt ${accepted.attemptId}`;
     if (failed && failure instanceof WithdrawalUnconfirmedError) {
-      this.withdrawalWarning = `${label}: its manifest could not be confirmed removed. It may stay listed until retention handles it.`;
+      this.withdrawalWarning = `${label}: its manifest could not be confirmed removed. The Backup is not listed. Backups and retention stay refused until the backend restarts after Backup storage is checked.`;
+      this.unresolved = this.withdrawalWarning;
       this.logger.error(this.withdrawalWarning);
     } else if (!failed) {
       this.withdrawalWarning = null;

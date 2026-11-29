@@ -1,6 +1,6 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import { ARCHIVE_NAME, isRecoveryPoint, MANIFEST_NAME, parseManifest } from './backup-manifest';
+import { ARCHIVE_NAME, isRecoveryPoint, MANIFEST_NAME, parseManifest, PUBLISHING_MARKER } from './backup-manifest';
 import { readText } from './backup-storage';
 import { BackupListItem, BackupStorageUnavailableError, MalformedBackupItem } from './backup.types';
 
@@ -36,6 +36,9 @@ export async function listStoredBackups(root: string): Promise<StorageListing> {
   const malformed: MalformedBackupItem[] = [];
   for (const name of names) {
     const dir = path.join(root, name);
+    // An unfinished publication is never listed, even with a manifest, and nothing here may read it as a Backup (#2106).
+    // Anything other than a confirmed absence of the marker counts as present.
+    if ((await entryState(path.join(dir, PUBLISHING_MARKER))) !== 'missing') continue;
     const manifestPath = path.join(dir, MANIFEST_NAME);
     const manifestState = await entryState(manifestPath);
     if (manifestState === 'missing') continue; // incomplete attempt: never listed

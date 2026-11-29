@@ -2,6 +2,7 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { createHash } from 'node:crypto';
+import { MANIFEST_NAME, MANIFEST_TEMP_NAME, PUBLISHING_MARKER } from './backup-manifest';
 
 /** Read through the object: ESM named imports of built-ins are snapshots, so tests can intercept these calls. */
 const fsp = fs.promises;
@@ -110,4 +111,58 @@ export async function createStagingDir(root: string, attemptId: string, parent?:
 /** Removes the whole staging area for a storage root. Missing is nothing to clear. */
 export async function clearStagingFiles(root: string, parent?: string): Promise<void> {
   await fsp.rm(stagingRootFor(root, parent), { recursive: true, force: true });
+}
+
+/**
+ * Removes a Backup's manifest and its temporary name, then confirms neither remains. Returns false when absence cannot
+ * be confirmed; a failure to remove is never treated as absence (#2106).
+ */
+export async function withdrawManifest(recoveryDir: string): Promise<boolean> {
+  try {
+    await fsp.rm(path.join(recoveryDir, MANIFEST_NAME), { force: true });
+    await fsp.rm(path.join(recoveryDir, MANIFEST_TEMP_NAME), { force: true });
+    await fsyncPath(recoveryDir);
+    await fsp.lstat(path.join(recoveryDir, MANIFEST_NAME)).then(
+      () => {
+        throw new Error('manifest still present');
+      },
+      (error: NodeJS.ErrnoException) => {
+        if (error.code !== 'ENOENT') throw error;
+      },
+    );
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Withdraws the manifests of Backup directories whose publication never finished (#2106). Each is recognised by its
+ * publishing marker. Its manifest is withdrawn and confirmed gone, then the marker is removed, which leaves an
+ * incomplete attempt: never listed, and cleaned up by retention like any other. Returns false when any of that
+ * cannot be confirmed, so the caller refuses Backups rather than list or overlook it.
+ */
+export async function clearUnfinishedPublications(root: string): Promise<boolean> {
+  try {
+    const entries = await fsp.readdir(root, { withFileTypes: true });
+    for (const entry of entries) {
+      if (!entry.isDirectory() || entry.name.startsWith('.')) continue;
+      const dir = path.join(root, entry.name);
+      const marker = path.join(dir, PUBLISHING_MARKER);
+      const marked = await fsp
+        .lstat(marker)
+        .then(() => true)
+        .catch((error: NodeJS.ErrnoException) => {
+          if (error.code === 'ENOENT') return false;
+          throw error;
+        });
+      if (!marked) continue;
+      if (!(await withdrawManifest(dir))) return false;
+      await fsp.rm(marker, { force: true });
+      await fsyncPath(dir);
+    }
+    return true;
+  } catch {
+    return false;
+  }
 }
