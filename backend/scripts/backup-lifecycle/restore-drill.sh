@@ -37,6 +37,13 @@ if [ -n "${DRILL_RESTORE_TLS_DIR:-}" ]; then
   [ -r "$DRILL_RESTORE_TLS_DIR/ca.crt" ] && [ -r "$DRILL_RESTORE_TLS_DIR/server.crt" ] && [ -r "$DRILL_RESTORE_TLS_DIR/server.key" ] \
     || fail "DRILL_RESTORE_TLS_DIR must hold ca.crt, server.crt and server.key"
 fi
+case "${DRILL_BOOT_TLS:-}" in
+  ""|ca|system) ;;
+  *) fail "DRILL_BOOT_TLS must be ca or system" ;;
+esac
+if [ -n "${DRILL_BOOT_TLS:-}" ] && [ -z "${DRILL_RESTORE_TLS_DIR:-}" ]; then
+  fail "DRILL_BOOT_TLS needs DRILL_RESTORE_TLS_DIR, which holds the CA and server certificate"
+fi
 
 PG_USER="${PG_USER:-erp_ci}"
 PG_DATABASE="erp_drill_source"
@@ -97,7 +104,7 @@ start_backend() { # NAME STORAGE_DIR DB_HOST DB_PORT DB UPLOADS [extra -e flags.
   shift 6
   docker run -d --name "$name" --network "$NET" \
     -v "$storage:/var/lib/erp-backups" -v "$uploads:/app/uploads" \
-    -e NODE_ENV=development -e DB_SSL="${START_DB_SSL:-false}" \
+    -e NODE_ENV=development -e DB_SSL=false \
     -e DB_HOST="$db_host" -e DB_PORT="$db_port" -e DB_USERNAME="$PG_USER" -e DB_PASSWORD="$PG_PASSWORD" \
     -e DB_DATABASE="$db" -e DB_SYNCHRONIZE=false \
     -e REDIS_HOST="$REDIS_HOST" -e REDIS_PORT=6379 \
@@ -347,31 +354,27 @@ if grep -Eq '<[a-z][a-z-]*>' "$WORK/boot-block.sh"; then
   fail "the boot block still has an unfilled placeholder: $(grep -Eo '<[a-z][a-z-]*>' "$WORK/boot-block.sh" | sort -u | tr '\n' ' ')"
 fi
 # The runbook's TLS alternative for a restore that used verify-full: DB_SSL=true in place of DB_SSL=false, with
-# DB_SSL_CA set to the CA's PEM content for a private CA, or unset for a system-trusted certificate (#2106).
-# DRILL_BOOT_TLS=ca or system runs that alternative; nothing else in the block changes. For system, the test CA
-# reaches the application through NODE_EXTRA_CA_CERTS, which is this drill's stand-in for the system store.
-START_DB_SSL_FLAGS=()
+# DB_SSL_CA set to the CA's PEM content for a private CA, or unset for a certificate that Node trusts by default (#2106).
+# DRILL_BOOT_TLS=ca or system applies that alternative to the rendered block, and nothing else in the block changes.
+# system needs the test CA trusted by Node, which this drill does with NODE_EXTRA_CA_CERTS: a stand-in for a
+# certificate that Node trusts by default. The rendered variant is checked, so a changed runbook cannot pass silently.
 case "${DRILL_BOOT_TLS:-}" in
   "") ;;
   ca)
-    [ -n "${DRILL_RESTORE_TLS_DIR:-}" ] || fail "DRILL_BOOT_TLS=ca needs DRILL_RESTORE_TLS_DIR"
     DB_SSL_CA_VALUE="$(cat "$WORK/tls/ca.crt")"
     export DB_SSL_CA_VALUE
     # shellcheck disable=SC2016 # the sed program writes shell text that the boot block expands when it runs
     sed -i -e 's|-e DB_SSL=false|-e DB_SSL=true -e "DB_SSL_CA=$DB_SSL_CA_VALUE"|' "$WORK/boot-block.sh"
-    START_DB_SSL_FLAGS=(-e "DB_SSL_CA=$DB_SSL_CA_VALUE")
     ;;
   system)
-    [ -n "${DRILL_RESTORE_TLS_DIR:-}" ] || fail "DRILL_BOOT_TLS=system needs DRILL_RESTORE_TLS_DIR"
     BOOT_TLS_DIR="$WORK/tls"
     export BOOT_TLS_DIR
     # shellcheck disable=SC2016 # the sed program writes shell text that the boot block expands when it runs
     sed -i -e 's|-e DB_SSL=false|-e DB_SSL=true -v "$BOOT_TLS_DIR:/tls:ro" -e NODE_EXTRA_CA_CERTS=/tls/ca.crt|' "$WORK/boot-block.sh"
-    START_DB_SSL_FLAGS=(-v "$WORK/tls:/tls:ro" -e NODE_EXTRA_CA_CERTS=/tls/ca.crt)
     ;;
-  *) fail "DRILL_BOOT_TLS must be ca or system" ;;
 esac
 if [ -n "${DRILL_BOOT_TLS:-}" ]; then
+  grep -q -- '-e DB_SSL=true' "$WORK/boot-block.sh" || fail "the boot block's DB_SSL line did not change for DRILL_BOOT_TLS=${DRILL_BOOT_TLS}"
   log "boot block variant ${DRILL_BOOT_TLS}: sha256 $(sha256sum "$WORK/boot-block.sh" | cut -d' ' -f1)"
 fi
 # shellcheck disable=SC2031
@@ -408,6 +411,10 @@ log "ok: the user's e-mail is the snapshot value; the post-snapshot change is ab
 [ "$(psql_restore 'SELECT "logoUrl" FROM "company_settings" LIMIT 1')" = "$PRE_LOGO" ] \
   || fail "the restored logo reference is not the snapshot value"
 log "ok: the logo reference is the snapshot value"
+
+[ "$(psql_restore "SELECT role FROM users WHERE username = '${VIEWER_USERNAME}'")" = "sales_staff" ] \
+  || fail "the restored user's ERP2 role is not the snapshot value"
+log "ok: the user's ERP2 role is the snapshot value"
 
 [ "$(psql_restore "SELECT count(*) FROM pg_roles WHERE rolname = '${RESTORE_ROLE}'")" = 1 ] \
   || fail "the role ${RESTORE_ROLE} is missing from the restore"
@@ -457,12 +464,13 @@ log "ok: manual Backup refused, no attempt and no retention"
 # ---- Allow scheduling and retention, as the runbook describes --------------------
 log "allowing scheduling and retention, then checking that scheduling resumes"
 docker rm -f "$RESTORED" >/dev/null
-# The restart keeps the boot block's TLS choice (DRILL_BOOT_TLS), so the same connection settings are used throughout.
-START_DB_SSL=false
-if [ -n "${DRILL_BOOT_TLS:-}" ]; then START_DB_SSL=true; fi
-START_DB_SSL="$START_DB_SSL" start_backend "$RESTORED" "$RESTORED_STORAGE" "$RESTORE_PG_HOST" "$RESTORE_PG_PORT" "$PG_DATABASE" "$UPLOADS_DIR" \
-  ${START_DB_SSL_FLAGS[@]+"${START_DB_SSL_FLAGS[@]}"} \
-  -e BACKUP_RECOVERY_ENVIRONMENT=true -e BACKUP_RECOVERY_ALLOW_SCHEDULING_AND_RETENTION=true
+# The runbook's boot block again, with the allow flag added to its docker run and nothing else changed. It carries the
+# same TLS choice as the first boot, because it is the same rendered block.
+sed -e 's|-e BACKUP_RECOVERY_ENVIRONMENT=true|-e BACKUP_RECOVERY_ENVIRONMENT=true -e BACKUP_RECOVERY_ALLOW_SCHEDULING_AND_RETENTION=true|' \
+  "$WORK/boot-block.sh" > "$WORK/boot-block-allow.sh"
+grep -q -- '-e BACKUP_RECOVERY_ALLOW_SCHEDULING_AND_RETENTION=true' "$WORK/boot-block-allow.sh" \
+  || fail "the allow flag was not added to the boot block's docker run"
+bash "$WORK/boot-block-allow.sh" || fail "the boot block with the allow flag failed"
 wait_for_backend
 api POST /auth/login "" "$(jq -nc --arg u admin --arg p "$ADMIN_PASSWORD" '{username:$u,password:$p}')"
 ADMIN_TOKEN="$(jq_body .accessToken)"

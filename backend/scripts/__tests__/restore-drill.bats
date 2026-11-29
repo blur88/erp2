@@ -47,3 +47,28 @@ setup() {
   [[ "$output" != *"pg-secret-value-0002"* ]]
   ! grep -Eq '^(run|create|pull|build|network|volume) ' "$BATS_TEST_TMPDIR/docker.calls" 2>/dev/null
 }
+
+# Both TLS-boot refusals stop in the entry guard, before any container call (#2113, #2106).
+@test "DRILL_BOOT_TLS names only ca or system, and starts no container" {
+  mkdir -p "$BATS_TEST_TMPDIR/stub"
+  printf '#!/usr/bin/env bash\necho "$*" >> "%s/docker.calls"\nexit 0\n' "$BATS_TEST_TMPDIR" > "$BATS_TEST_TMPDIR/stub/docker"
+  chmod +x "$BATS_TEST_TMPDIR/stub/docker"
+  run env -i PATH="$BATS_TEST_TMPDIR/stub:$PATH" HOME="$HOME" IMAGE=erp-backend:ci NET=erp-net PG_HOST=pg PG_PASSWORD=pg-secret-value-0003 \
+    REDIS_HOST=redis PG_CLIENT_IMAGE=postgres:19 RESTORE_PG_HOST=restore RESTORE_PG_PORT=5432 DRILL_BOOT_TLS=bogus \
+    bash "$drill"
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"DRILL_BOOT_TLS must be ca or system"* ]]
+  [ ! -e "$BATS_TEST_TMPDIR/docker.calls" ]
+}
+
+@test "DRILL_BOOT_TLS needs the TLS directory, and starts no container" {
+  mkdir -p "$BATS_TEST_TMPDIR/stub"
+  printf '#!/usr/bin/env bash\necho "$*" >> "%s/docker.calls"\nexit 0\n' "$BATS_TEST_TMPDIR" > "$BATS_TEST_TMPDIR/stub/docker"
+  chmod +x "$BATS_TEST_TMPDIR/stub/docker"
+  run env -i PATH="$BATS_TEST_TMPDIR/stub:$PATH" HOME="$HOME" IMAGE=erp-backend:ci NET=erp-net PG_HOST=pg PG_PASSWORD=pg-secret-value-0004 \
+    REDIS_HOST=redis PG_CLIENT_IMAGE=postgres:19 RESTORE_PG_HOST=restore RESTORE_PG_PORT=5432 DRILL_BOOT_TLS=ca \
+    bash "$drill"
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"DRILL_BOOT_TLS needs DRILL_RESTORE_TLS_DIR"* ]]
+  [ ! -e "$BATS_TEST_TMPDIR/docker.calls" ]
+}
