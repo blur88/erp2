@@ -115,8 +115,8 @@ export type BackupListResult =
   | { state: 'unavailable'; reason: string; rpo: RpoStatus; storage: StorageAvailability };
 
 /**
- * Time kept back from the Backup deadline for the work that follows an abort: withdrawing a manifest, and the alarm that
- * reports an operation still running after the deadline (#2106). Reporting never releases the lock.
+ * Time after the deadline before an operation that is still running is reported (#2106). It never shortens the deadline
+ * and never releases the lock: an overdue operation keeps the lock until it settles.
  */
 export const BACKUP_WITHDRAW_RESERVE_MS = 60 * 1000;
 
@@ -136,9 +136,8 @@ export interface RetentionRecord {
 }
 
 /**
- * Rejects as soon as `signal` aborts, so a database or storage call that does not take the signal
- * cannot hold the Backup lock past the deadline (#2106). The underlying call is not cancelled, but
- * the Backup no longer waits for it.
+ * Rejects as soon as `signal` aborts, so the caller can report and stop. The underlying call is not cancelled, and
+ * it is still running: nothing may be decided, and the Backup lock may not be released, until it settles (#2106).
  */
 export function untilAborted<T>(work: Promise<T>, signal: AbortSignal): Promise<T> {
   if (signal.aborted) {

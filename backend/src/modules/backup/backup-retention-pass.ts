@@ -5,7 +5,7 @@ import { listStoredBackups } from './backup-listing';
 import { RetentionCandidate, selectRetention } from './backup-retention';
 import type { StoredBackupSettings } from './backup-settings.service';
 import { fsyncPath } from './backup-storage';
-import { BackupStorageUnavailableError, RetentionRecord, RetentionStep, untilAborted } from './backup.types';
+import { BackupStorageUnavailableError, RetentionRecord, RetentionStep } from './backup.types';
 
 /** Read through the object: ESM named imports of built-ins are snapshots, so tests can intercept these calls. */
 const fsp = fs.promises;
@@ -24,7 +24,8 @@ export interface RetentionPassDeps {
 /**
  * One retention pass (#2111). It never throws: every outcome is in the returned record. An expired Backup's
  * manifest is removed first, so an interrupted deletion leaves an incomplete directory, never a listed Backup
- * without its archive.
+ * without its archive. Each storage operation is awaited to settlement; the deadline stops the pass between steps,
+ * and the caller holds the Backup lock until the pass returns (#2106).
  */
 export async function runRetentionPass(deps: RetentionPassDeps, signal: AbortSignal): Promise<RetentionRecord> {
   const startedAt = deps.now();
@@ -41,7 +42,7 @@ export async function runRetentionPass(deps: RetentionPassDeps, signal: AbortSig
 
   let stored: StoredBackupSettings;
   try {
-    stored = await untilAborted(deps.readSettings(), signal);
+    stored = await deps.readSettings();
   } catch {
     failure = { step: 'settings', message: 'Backup settings could not be read' };
     return finish('failed');
@@ -54,7 +55,7 @@ export async function runRetentionPass(deps: RetentionPassDeps, signal: AbortSig
 
   let listing: Awaited<ReturnType<typeof listStoredBackups>>;
   try {
-    listing = await untilAborted(listStoredBackups(deps.root), signal);
+    listing = await listStoredBackups(deps.root);
   } catch (error) {
     failure = { step: 'list', message: storageMessage(error, signal) };
     return finish('failed');
@@ -102,7 +103,7 @@ async function removeBackup(root: string, recoveryPoint: string): Promise<void> 
  * old. A read error on the manifest is never treated as a missing manifest, so only a confirmed absence qualifies.
  */
 async function removeIncompleteAttempts(root: string, now: Date, signal: AbortSignal): Promise<number> {
-  const entries = await untilAborted(fsp.readdir(root, { withFileTypes: true }), signal);
+  const entries = await fsp.readdir(root, { withFileTypes: true });
   let removed = 0;
   for (const entry of entries) {
     if (!entry.isDirectory() || !isRecoveryPoint(entry.name)) continue;

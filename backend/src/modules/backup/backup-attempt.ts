@@ -21,7 +21,7 @@ import {
 import { createStagingDir, fsyncPath, hashFile, storageAvailability, withdrawManifest } from './backup-storage';
 import { ProcessRunner } from './backup-process-runner';
 import { writeLibpqTlsEnv } from './backup-postgres-tls';
-import { BACKUP_WITHDRAW_RESERVE_MS, BackupStep, BackupStepError, untilAborted, withTimeout, WithdrawalUnconfirmedError } from './backup.types';
+import { BackupStep, BackupStepError, untilAborted, WithdrawalUnconfirmedError } from './backup.types';
 
 export interface BackupAttemptDeps {
   /** How long an operation may run past the deadline before it is reported. Reporting never releases the lock (#2106). */
@@ -179,10 +179,11 @@ export async function runBackupAttempt(
         // closed is confirmed later, once every operation has settled (#2106).
         requestConnectionEnd(db, signal.reason);
       } else {
+        // The normal path waits for the rollback and the release too. A connection that is still open is not released (#2106).
         if (db.isTransactionActive) {
-          await withTimeout(db.rollbackTransaction(), BACKUP_WITHDRAW_RESERVE_MS).catch(() => undefined);
+          await untilSettled(db.rollbackTransaction(), 'A database rollback', deps.withdrawReserveMs);
         }
-        await withTimeout(db.release(), BACKUP_WITHDRAW_RESERVE_MS).catch(() => undefined);
+        await untilSettled(db.release(), 'A database connection release', deps.withdrawReserveMs);
       }
     }
 
@@ -352,7 +353,7 @@ export async function runBackupAttempt(
  * Waits until an operation has settled, however long that takes. The alarm after `reportAfterMs` only reports: an
  * overdue operation has not stopped, so the Backup lock stays held until it settles or the process restarts (#2106).
  */
-async function untilSettled(work: Promise<unknown>, what: string, reportAfterMs: number): Promise<void> {
+export async function untilSettled(work: Promise<unknown>, what: string, reportAfterMs: number): Promise<void> {
   const alarm = setTimeout(
     () => logger.error(`${what} has not settled after the Backup deadline. Backups are held until it does.`),
     reportAfterMs,

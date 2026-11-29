@@ -14,7 +14,7 @@ import { PostgresClientStatus, PostgresClientStatusService } from '../postgres-c
 import { AppRelease } from '../../config/app-release.factory';
 import type { DatabaseTlsPolicy } from '../../config/database-tls';
 import { BackupConfigResult, RecoveryHold } from './backup.config';
-import { runBackupAttempt, BackupAttemptDeps, BackupAttemptResult } from './backup-attempt';
+import { runBackupAttempt, BackupAttemptDeps, BackupAttemptResult, untilSettled } from './backup-attempt';
 import { formatRecoveryPoint, isVerifiedRelease, recoveryPointTime } from './backup-manifest';
 import { computeRpo } from './backup-protection';
 import { ProcessRunner } from './backup-process-runner';
@@ -113,6 +113,8 @@ export class BackupService implements OnApplicationBootstrap {
    * runs until the process restarts and startup has checked Backup storage (#2106).
    */
   private unresolved: string | null = null;
+  /** Set once a startup has checked Backup storage for unfinished publications. */
+  private publicationsChecked = false;
   private startup: 'starting' | 'ready' | 'failed' = 'starting';
   private startupError: string | null = null;
   /** Resolves once startup cleanup has finished, so the catch-up Backup never races the clearing of `.tmp/` (#2112). */
@@ -165,6 +167,8 @@ export class BackupService implements OnApplicationBootstrap {
    * unavailable (#2111).
    */
   async prepareStartup(): Promise<void> {
+    // Every startup begins unchecked. Only a startup that reaches the publication check sets the flag again (#2106).
+    this.publicationsChecked = false;
     const root = this.storageRoot();
     if (root === null) {
       this.startup = 'ready';
@@ -194,6 +198,7 @@ export class BackupService implements OnApplicationBootstrap {
         this.logger.error(this.startupError);
         return;
       }
+      this.publicationsChecked = true;
       this.startup = 'ready';
     } catch (error) {
       this.startup = 'failed';
@@ -223,6 +228,11 @@ export class BackupService implements OnApplicationBootstrap {
     // Refused before anything is written, so a missing or unwritable directory never receives files (#2111).
     const storage = storageAvailability(this.storageRoot() ?? '');
     if (!storage.available) throw new ServiceUnavailableException('Backup storage is unavailable');
+    // Storage that was unavailable at startup was not checked for unfinished publications, so Backups wait for a restart
+    // that checks them (#2106).
+    if (!this.publicationsChecked) {
+      throw new ServiceUnavailableException('Unfinished Backup publications have not been checked since startup. Restart the backend.');
+    }
     if (this.running) throw new ConflictException('A Backup is already running');
 
     const now = this.now();
@@ -304,12 +314,11 @@ export class BackupService implements OnApplicationBootstrap {
    * unresolved publication keeps the lock until restart.
    */
   private async execute(accepted: BackupStartAccepted): Promise<void> {
-    // One deadline covers the attempt and the retention pass, so the attempt's work is stopped at the whole budget
-    // (#2106). The reserve at the end is for withdrawing an unpublished manifest.
-    const reserve = this.withdrawReserveMs();
+    // One deadline covers the attempt and the retention pass, so their work is stopped at the whole budget (#2106).
+    // The deadline is the full budget. The reserve only sets when an overdue operation is reported.
     const budget = this.options.timeoutMs ?? BACKUP_TIMEOUT_MS;
     const deadline = new AbortController();
-    const timer = setTimeout(() => deadline.abort(new BackupTimeoutError()), budget - reserve);
+    const timer = setTimeout(() => deadline.abort(new BackupTimeoutError()), budget);
     try {
       await this.runAttempt(accepted, deadline.signal);
       // Retention runs after every attempt, success or failure, under the same lock and deadline (#2114).
@@ -371,7 +380,7 @@ export class BackupService implements OnApplicationBootstrap {
       return;
     }
     try {
-      this.lastRetention = await runRetentionPass(
+      const pass = runRetentionPass(
         {
           root,
           readSettings: () => this.settings.readStored(),
@@ -379,6 +388,9 @@ export class BackupService implements OnApplicationBootstrap {
         },
         signal,
       );
+      // The lock is held until the pass has settled, however long that takes. The deadline only reports (#2106).
+      await untilSettled(pass, 'Retention', this.withdrawReserveMs());
+      this.lastRetention = await pass;
       if (this.lastRetention.result === 'failed') {
         this.logger.warn(`Retention failed at ${this.lastRetention.failedStep}`);
       }
@@ -387,7 +399,7 @@ export class BackupService implements OnApplicationBootstrap {
     }
   }
 
-  /** The withdrawal reserve, scaled down for a short budget. It is the time left at the end for withdrawing (#2106). */
+  /** The reporting threshold for an overdue operation, scaled down for a short budget (#2106). It never shortens the deadline. */
   private withdrawReserveMs(): number {
     return Math.min(BACKUP_WITHDRAW_RESERVE_MS, Math.floor((this.options.timeoutMs ?? BACKUP_TIMEOUT_MS) / 5));
   }

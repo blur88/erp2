@@ -569,8 +569,7 @@ describe('BackupService (#2111)', () => {
     });
 
     it('does not report the attempt finished while its manifest rename is still in flight (#2106)', async () => {
-      // A 3-second budget gives a 600 ms withdrawal reserve. The abort falls at 2.4 s, and the rename lands at 2.6 s,
-      // inside the reserve, after the abort.
+      // A 3-second budget. The rename is called early in the attempt and lands at about 3.3 s, after the abort at 3 s.
       h = await makeReadyHarness({ timeoutMs: 3000 });
       const realRename = fs.promises.rename;
       // Unset until the rename completes. An attempt that reports done before then fails the ordering check below.
@@ -579,7 +578,7 @@ describe('BackupService (#2111)', () => {
         if (String(to).endsWith(MANIFEST_NAME)) {
           // The rename starts before the deadline and completes after the abort, inside the reserve.
           return new Promise<void>((resolve, reject) => {
-            setTimeout(() => realRename(from, to).then(() => { renamedAt = Date.now(); resolve(); }, reject), 2600);
+            setTimeout(() => realRename(from, to).then(() => { renamedAt = Date.now(); resolve(); }, reject), 3300);
           });
         }
         return realRename(from, to);
@@ -591,6 +590,40 @@ describe('BackupService (#2111)', () => {
       expect(h.service.getStatus().lastAttempt).toMatchObject({ result: 'failed', failedStep: 'manifest' });
       // The withdrawal confirms the final state only after the rename settled, so the attempt cannot report earlier.
       expect(idleAt).toBeGreaterThanOrEqual(renamedAt);
+      expect(manifestsIn(h.storageDir)).toEqual([]);
+    });
+
+    it('withdraws a published manifest when its publishing marker cannot be removed, and fails at publish (#2106)', async () => {
+      h = await makeReadyHarness();
+      const realRm = fs.promises.rm;
+      jest.spyOn(fs.promises, 'rm').mockImplementation(async (target: any, options: any) => {
+        if (String(target).endsWith(PUBLISHING_MARKER)) throw new Error('storage refused the delete');
+        return realRm(target, options);
+      });
+      await h.service.start(actor);
+      await waitForIdle(h.service);
+
+      expect(h.service.getStatus().lastAttempt).toMatchObject({ result: 'failed', failedStep: 'publish' });
+      expect(manifestsIn(h.storageDir)).toEqual([]);
+      expect(backupDirs(h.storageDir)).toEqual([]);
+      expect(await h.service.listBackups()).toMatchObject({ state: 'ok', backups: [] });
+    });
+
+    it('fails at encrypt when the plaintext parts cannot be removed, and publishes nothing (#2106)', async () => {
+      h = await makeReadyHarness();
+      const realRm = fs.promises.rm;
+      jest.spyOn(fs.promises, 'rm').mockImplementation(async (target: any, options: any) => {
+        if (String(target).endsWith('backup.tar')) throw new Error('storage refused the delete');
+        return realRm(target, options);
+      });
+      await h.service.start(actor);
+      await waitForIdle(h.service);
+
+      expect(h.service.getStatus().lastAttempt).toMatchObject({
+        result: 'failed',
+        failedStep: 'encrypt',
+        error: 'Could not remove the plaintext parts',
+      });
       expect(manifestsIn(h.storageDir)).toEqual([]);
     });
 
@@ -685,17 +718,28 @@ describe('BackupService (#2111)', () => {
       expect(error).toHaveBeenCalledWith(expect.stringContaining('could not be confirmed removed'));
     });
 
-    it('bounds the lock by the whole budget: a hung retention listing is cut off by the same deadline (#2106)', async () => {
+    it('holds the lock while a retention listing has not settled, then releases it once the listing settles (#2106)', async () => {
       h = await makeReadyHarness({ timeoutMs: 400 });
-      jest.spyOn(fs.promises, 'readdir').mockImplementation(() => new Promise(() => undefined) as never);
-      const started = Date.now();
+      const realReaddir = fs.promises.readdir;
+      let finishListing: () => void = () => undefined;
+      const held = new Promise<void>((resolve) => {
+        finishListing = resolve;
+      });
+      jest.spyOn(fs.promises, 'readdir').mockImplementation((async (...args: any[]) => {
+        await held;
+        return (realReaddir as any)(...args);
+      }) as any);
       await h.service.start(actor);
-      await waitForIdle(h.service, 5000);
-      const held = Date.now() - started;
+      await new Promise((resolve) => setTimeout(resolve, 600));
 
-      expect(held).toBeLessThan(400 + 150);
+      // Past the deadline the listing has not settled, so the lock is still held and nothing else can start.
       expect(h.service.getStatus().lastAttempt).toMatchObject({ result: 'succeeded' });
-      expect(h.service.getStatus().lastRetention).toMatchObject({ result: 'failed', failedStep: 'list' });
+      expect(h.service.getStatus().running).not.toBeNull();
+      await expect(h.service.start(actor)).rejects.toBeInstanceOf(ConflictException);
+
+      finishListing();
+      await waitForIdle(h.service, 5000);
+      expect(h.service.getStatus().lastRetention).toMatchObject({ result: 'failed' });
       expect(h.service.getStatus().running).toBeNull();
     });
 
@@ -711,7 +755,7 @@ describe('BackupService (#2111)', () => {
       expect(h.runner.calls.some((call) => call.command === 'pg_dump')).toBe(false);
     });
 
-    it('destroys a database connection that is still busy at the deadline, to confirm the stop', async () => {
+    it('asks a database connection that is still busy at the deadline to end, which stops its query', async () => {
       const destroyed: unknown[] = [];
       h = await makeReadyHarness({ dataSource: hangingDataSource((reason) => destroyed.push(reason)), timeoutMs: 400 });
       await h.service.start(actor);
@@ -725,7 +769,7 @@ describe('BackupService (#2111)', () => {
     it('holds the lock until a cancelled database connection has closed, and alarms while it has not (#2106)', async () => {
       // A real socket that stays open until the test closes it. Destroy is stubbed so only the close releases it.
       const socket = new net.Socket();
-      jest.spyOn(socket, 'destroy').mockImplementation(() => socket as any);
+      const destroy = jest.spyOn(socket, 'destroy').mockImplementation(() => socket as any);
       const error = jest.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
       h = await makeReadyHarness({
         dataSource: hangingDataSource(undefined, { databaseConnection: { connection: { stream: socket } } }),
@@ -740,7 +784,40 @@ describe('BackupService (#2111)', () => {
 
       socket.emit('close');
       await waitForIdle(h.service, 5000);
+      expect(destroy).toHaveBeenCalled();
       expect(h.service.getStatus().lastAttempt).toMatchObject({ result: 'failed', failedStep: 'snapshot' });
+      expect(h.service.getStatus().running).toBeNull();
+    });
+
+    it('holds the lock until a completed attempt releases its database connection, and alarms while it has not (#2106)', async () => {
+      const error = jest.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+      let finishRelease: () => void = () => undefined;
+      const released = new Promise<void>((resolve) => {
+        finishRelease = resolve;
+      });
+      const dataSource = {
+        createQueryRunner: () => ({
+          isTransactionActive: false,
+          connect: async () => undefined,
+          startTransaction: async () => undefined,
+          query: async (sql: string) => (sql.includes('pg_export_snapshot') ? [{ id: '00000003-0000001B-1' }] : []),
+          commitTransaction: async () => undefined,
+          rollbackTransaction: async () => undefined,
+          release: () => released,
+          manager: { find: async () => [] },
+        }),
+      };
+      h = await makeReadyHarness({ dataSource, timeoutMs: 2000 });
+      await h.service.start(actor);
+      await waitFor(() => error.mock.calls.some(([message]) => String(message).includes('A database connection release has not settled')), 5000);
+
+      // The attempt has finished its work, but the connection has not been released, so the lock is still held.
+      expect(h.service.getStatus().running).not.toBeNull();
+      expect(h.service.getStatus().lastAttempt).toBeNull();
+
+      finishRelease();
+      await waitForIdle(h.service, 5000);
+      expect(h.service.getStatus().lastAttempt).toMatchObject({ result: 'succeeded' });
       expect(h.service.getStatus().running).toBeNull();
     });
 
@@ -986,6 +1063,21 @@ describe('BackupService (#2111)', () => {
   });
 
   describe('an unfinished publication at restart (#2106)', () => {
+    it('refuses Backups after a startup that found storage unavailable, until a later startup has checked publications (#2106)', async () => {
+      const away = `${h.storageDir}-away`;
+      fs.renameSync(h.storageDir, away);
+      await h.service.prepareStartup();
+      fs.renameSync(away, h.storageDir);
+
+      await expect(h.service.start(actor)).rejects.toBeInstanceOf(ServiceUnavailableException);
+
+      await h.service.prepareStartup();
+      await h.service.start(actor);
+      await waitForIdle(h.service);
+      expect(h.service.getStatus().lastAttempt).toMatchObject({ result: 'succeeded' });
+    });
+
+
     // A crash after the manifest rename leaves a complete-looking Backup, with the publishing marker still in place.
     const leaveUnfinishedPublication = (recoveryPoint: string): void => {
       seedBackup(h.storageDir, recoveryPoint);
