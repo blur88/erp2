@@ -1,6 +1,6 @@
 # PostgreSQL 19 backup and restore tooling
 
-Research input for [#2067](https://github.com/blur88/erp2/issues/2067) ("Redesign Backup & Restore before production"). Facts only. The design decision is left to the maintainer.
+Research input for [#2067](https://github.com/blur88/erp2/issues/2067) ("Redesign Backup & Restore before production"). Facts only. The design decision is left to the maintainer. The resulting design is [ADR-0004](../adr/0004-integrated-backup-and-independent-restore.md).
 
 **Checked on:** 2026-11-27 to 2026-11-28. Versions checked: PostgreSQL 19.0 (released 2026-11-19), pgBackRest 2.60.1 (2026-11-16), WAL-G v3.0.10 (2026-11-17), Barman 3.21.0 (2026-11-17), Redis 8.6.8 (`redis.conf` at tag `8.6.8`).
 
@@ -161,6 +161,8 @@ Redis: [key eviction](https://redis.io/docs/latest/develop/reference/eviction/),
 
 ## Off-host object storage providers
 
+> **Historical (2026-11-29).** Cloud Backup and Healthchecks.io monitoring are deferred ([#2106](https://github.com/blur88/erp2/issues/2106), [ADR-0004](../adr/0004-integrated-backup-and-independent-restore.md)). This section is kept as research for reconsidering them; its 30-minute schedule is the earlier design, not the current one.
+
 **Checked on:** 2026-11-28. Sources are each provider's own documentation, pricing pages and API references, the AWS S3 docs for reference semantics, and the AWS price list API for AWS rates. Where a page carries a `stale` marker or an old date, that is noted.
 
 Context for the questions: one encrypted backup of a few MB (growing) every 30 minutes. The backend expires backups with a plain S3 `DeleteObject` (no `versionId`), which creates delete markers. The design needs versioning plus Object Lock with about 14 days of default retention, a production credential that cannot permanently delete versions or change bucket protection, a lifecycle rule that removes noncurrent versions N days after they become noncurrent, and a way to recover a version hidden by a delete marker.
@@ -244,6 +246,8 @@ Assumptions: 1 GB = 1,000 MB and a 30-day month. Retained current backups are 50
 | Wasabi | The 1 TB minimum dominates. With the 90-day minimum, each upload is billed about 90 days, or roughly 0.96 GB × 90 = 86 GB in steady state, still under 1 TB | **$7.99** |
 
 ### Healthchecks.io
+
+> **Historical (2026-11-29).** Cloud Backup and Healthchecks.io monitoring are deferred ([#2106](https://github.com/blur88/erp2/issues/2106), [ADR-0004](../adr/0004-integrated-backup-and-independent-restore.md)). This section is kept as research for reconsidering them; its 30-minute schedule is the earlier design, not the current one.
 
 - **Free tier.** The Hobbyist plan ($0) is "Monitor 20 jobs, 100 log entries per job". SMS, WhatsApp and phone-call credits appear only on Business ($20/month: 100 jobs, 50 SMS and WhatsApp, 20 calls) and Business Plus ([pricing](https://healthchecks.io/pricing/)). Companies may use Hobbyist commercially, but Healthchecks.io expects them "to eventually upgrade" ([FAQ](https://healthchecks.io/faq/)). No limit on the number of notification integrations, or on team members, is stated on the pricing page or the docs checked. Unconfirmed. Integrations belong to a project ([configuring notifications](https://healthchecks.io/docs/configuring_notifications/)).
 - **Period and Grace.** Period "is the expected time between pings". Grace Time "is the additional time to wait before sending an alert when a check is late" ([configuring checks](https://healthchecks.io/docs/configuring_checks/)). A simple-schedule check is Late once the period has passed since the last ping, and Down (alerts sent) once the period plus grace has passed. For example, with a 1 h period, 5 min grace and last ping at 12:00, it is late at 13:00 and down at 13:05 ([docs intro](https://healthchecks.io/docs/)). After a `/start` signal, success is expected within Grace Time, or the check fails ([configuring checks](https://healthchecks.io/docs/configuring_checks/)). Cron and OnCalendar schedules are also available.
