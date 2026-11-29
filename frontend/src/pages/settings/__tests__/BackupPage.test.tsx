@@ -45,7 +45,6 @@ function status(overrides: Partial<Status> = {}): Status {
     startup: 'ready',
     startupError: null,
     scheduling: { state: 'scheduled', intervalMinutes: 30, nextRunAt: '2026-11-28T10:30:00.000Z' },
-    heartbeat: { urlCount: 2, missingSettings: [], lastPing: null },
     recoveryHold: { recovery: false, held: false, reason: null },
     ...overrides,
   }
@@ -73,7 +72,7 @@ const listOk = {
   malformed: [],
   unreleasedCount: 0,
   rpo: { state: 'healthy', ageMinutes: 12, recoveryPoint: '20261128T101500123Z' },
-  localCopy: { state: 'present', recoveryPoint: '20261128T101500123Z' },
+  storage: { available: true },
 }
 
 function setHooks({
@@ -186,13 +185,13 @@ describe('BackupPage (#2111)', () => {
           startedAt: '2026-11-28T10:15:00.123Z',
           endedAt: '2026-11-28T10:16:00.000Z',
           result: 'failed',
-          failedStep: 'upload',
-          error: 'Upload to storage failed',
+          failedStep: 'store',
+          error: 'Could not store the encrypted archive',
         },
       }),
     })
     render(<BackupPage />)
-    expect(screen.getByTestId('backup-last-attempt')).toHaveTextContent('Failed at Upload: Upload to storage failed')
+    expect(screen.getByTestId('backup-last-attempt')).toHaveTextContent('Failed at Storing the archive: Could not store the encrypted archive')
   })
 
   it('shows a failed retention pass separately from a successful last attempt', () => {
@@ -212,8 +211,7 @@ describe('BackupPage (#2111)', () => {
           endedAt: '2026-11-28T10:16:02.000Z',
           result: 'failed',
           expiredBackups: 0,
-          orphanArchives: 0,
-          prunedLocalCopies: 0,
+          incompleteAttempts: 0,
           failedStep: 'list',
           message: 'Backup storage is unavailable',
         },
@@ -234,8 +232,7 @@ describe('BackupPage (#2111)', () => {
           endedAt: '2026-11-28T10:16:02.000Z',
           result: 'succeeded',
           expiredBackups: 2,
-          orphanArchives: 1,
-          prunedLocalCopies: 3,
+          incompleteAttempts: 1,
           failedStep: null,
           message: null,
         },
@@ -243,7 +240,7 @@ describe('BackupPage (#2111)', () => {
     })
     render(<BackupPage />)
     expect(screen.getByTestId('backup-retention')).toHaveTextContent(
-      'Expired Backups deleted: 2. Abandoned archives deleted: 1. Local copies pruned: 3.',
+      'Expired Backups deleted: 2. Incomplete attempts removed: 1.',
     )
   })
 
@@ -255,8 +252,7 @@ describe('BackupPage (#2111)', () => {
           endedAt: '2026-11-28T10:16:00.000Z',
           result: 'skipped',
           expiredBackups: 0,
-          orphanArchives: 0,
-          prunedLocalCopies: 0,
+          incompleteAttempts: 0,
           failedStep: null,
           message: 'Backup settings are missing or invalid, so retention was skipped',
         },
@@ -273,9 +269,9 @@ describe('BackupPage (#2111)', () => {
   })
 
   it('names missing settings without showing values', () => {
-    setHooks({ statusValue: status({ configured: false, missingSettings: ['BACKUP_S3_BUCKET'] }) })
+    setHooks({ statusValue: status({ configured: false, missingSettings: ['BACKUP_STORAGE_DIR'] }) })
     render(<BackupPage />)
-    expect(screen.getByText(/Missing or invalid settings: BACKUP_S3_BUCKET/)).toBeInTheDocument()
+    expect(screen.getByText(/Missing or invalid settings: BACKUP_STORAGE_DIR/)).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Back up now' })).toBeDisabled()
   })
 
@@ -461,7 +457,7 @@ describe('BackupPage scheduling and settings (#2112)', () => {
 
 describe('BackupPage recovery environment (#2113)', () => {
   const reason =
-    'This is a recovery environment, so Backups (manual and scheduled), heartbeat pings and retention are held to protect the Backup bucket.'
+    'This is a recovery environment, so Backups (manual, scheduled and catch-up), startup cleanup and retention are held to protect the Backup storage.'
 
   it('shows why Backups are held and disables Back up now', () => {
     setHooks({
@@ -529,7 +525,7 @@ describe('BackupPage protection (#2115)', () => {
 
   it('shows Unknown when storage is unreachable, and the storage warning', () => {
     setHooks({
-      listValue: { state: 'unavailable', reason: 'Backup storage is unavailable', rpo: rpo('unknown', null, null), localCopy: { state: 'absent', recoveryPoint: null } },
+      listValue: { state: 'unavailable', reason: 'Backup storage is unavailable', rpo: rpo('unknown', null, null), storage: { available: false, reason: 'Backup storage directory is missing' } },
     })
     render(<BackupPage />)
     expect(screen.getByTestId('backup-rpo')).toHaveAttribute('data-state', 'unknown')
@@ -577,100 +573,35 @@ describe('BackupPage protection (#2115)', () => {
     expect(screen.getByText(/APP_VERSION must be X.Y.Z in production/)).toBeInTheDocument()
   })
 
-  it('warns when a heartbeat URL is not configured, by variable name only', () => {
-    setHooks({
-      statusValue: status({ heartbeat: { urlCount: 1, missingSettings: ['BACKUP_HEARTBEAT_URL_SECONDARY'], lastPing: null } }),
-    })
-    render(<BackupPage />)
-    expect(screen.getByTestId('backup-heartbeat-config')).toHaveTextContent(
-      'Heartbeat not configured: BACKUP_HEARTBEAT_URL_SECONDARY',
-    )
-  })
-
-  it('reports a failed heartbeat as a monitoring problem, and says the Backup is still valid', () => {
-    setHooks({
-      statusValue: status({
-        lastAttempt: {
-          recoveryPoint: RP,
-          startedAt: '2026-11-28T10:15:00.000Z',
-          endedAt: '2026-11-28T10:20:00.000Z',
-          result: 'succeeded',
-          failedStep: null,
-          error: null,
-        },
-        noAttemptSinceRestart: false,
-        heartbeat: {
-          urlCount: 2,
-          missingSettings: [],
-          lastPing: {
-            recoveryPoint: RP,
-            sentAt: '2026-11-28T10:20:00.000Z',
-            result: 'failed',
-            message: 'BACKUP_HEARTBEAT_URL_PRIMARY was not delivered (HTTP 503)',
-          },
-        },
-      }),
-    })
-    render(<BackupPage />)
-    expect(screen.getByTestId('backup-monitoring')).toHaveTextContent(
-      'Monitoring problem: BACKUP_HEARTBEAT_URL_PRIMARY was not delivered (HTTP 503)',
-    )
-    expect(screen.getByTestId('backup-monitoring')).toHaveTextContent('The Backup itself is valid')
-    expect(screen.getByTestId('backup-last-attempt')).toHaveTextContent('Succeeded.')
-  })
-
-  it('shows no monitoring problem after a heartbeat was sent', () => {
-    setHooks({
-      statusValue: status({
-        heartbeat: {
-          urlCount: 2,
-          missingSettings: [],
-          lastPing: { recoveryPoint: RP, sentAt: '2026-11-28T10:20:00.000Z', result: 'sent', message: null },
-        },
-      }),
-    })
-    render(<BackupPage />)
-    expect(screen.queryByTestId('backup-monitoring')).not.toBeInTheDocument()
-  })
-
   it('shows every configuration warning at once', () => {
     setHooks({
       statusValue: status({
         configured: false,
-        missingSettings: ['BACKUP_S3_BUCKET'],
+        missingSettings: ['BACKUP_STORAGE_DIR'],
         postgresClient: { state: 'mismatch', clientMajor: 18, serverMajor: 19 },
         release: { version: 'unreleased', status: 'misconfigured', configurationError: 'APP_VERSION missing' },
-        heartbeat: { urlCount: 1, missingSettings: ['BACKUP_HEARTBEAT_URL_SECONDARY'], lastPing: null },
       }),
-      listValue: { state: 'unavailable', reason: 'Backup storage is unavailable', rpo: rpo('unknown', null, null), localCopy: { state: 'unconfigured' } },
+      listValue: { state: 'unavailable', reason: 'Backup storage is unavailable', rpo: rpo('unknown', null, null), storage: { available: false, reason: 'Backup storage is not configured' } },
       settingsValue: { state: 'invalid', errors: [{ field: 'intervalMinutes', message: 'Interval must be 15 or 30 minutes' }], values: { intervalMinutes: 20 } },
     })
     render(<BackupPage />)
-    expect(screen.getByText(/Missing or invalid settings: BACKUP_S3_BUCKET/)).toBeInTheDocument()
+    expect(screen.getByText(/Missing or invalid settings: BACKUP_STORAGE_DIR/)).toBeInTheDocument()
     expect(screen.getByText(/does not match the database server major 19/)).toBeInTheDocument()
     expect(screen.getByText('APP_VERSION missing')).toBeInTheDocument()
-    expect(screen.getByTestId('backup-heartbeat-config')).toBeInTheDocument()
+    expect(screen.getByTestId('backup-storage')).toHaveTextContent('Backup storage is unavailable: Backup storage is not configured.')
     expect(screen.getByTestId('backup-unavailable')).toBeInTheDocument()
     expect(screen.getByTestId('backup-settings-invalid')).toBeInTheDocument()
   })
 
-  it('shows the Local copy status: present with its Recovery point', () => {
+  it('shows Backup storage as available', () => {
     setHooks({ listValue: okList() })
     render(<BackupPage />)
-    expect(screen.getByTestId('backup-local-copy')).toHaveTextContent(`Local copy: present for ${RP}`)
+    expect(screen.getByTestId('backup-storage')).toHaveTextContent('Backup storage: available.')
   })
 
-  it('shows the Local copy as absent, unavailable or not configured', () => {
-    const cases: Array<[Record<string, unknown>, string]> = [
-      [{ state: 'absent', recoveryPoint: null }, 'Local copy: none kept on this machine.'],
-      [{ state: 'unavailable', recoveryPoint: null }, 'Local copy: the directory could not be read.'],
-      [{ state: 'unconfigured' }, 'Local copy: not configured.'],
-    ]
-    for (const [localCopy, text] of cases) {
-      setHooks({ listValue: okList({ localCopy }) })
-      const { unmount } = render(<BackupPage />)
-      expect(screen.getByTestId('backup-local-copy')).toHaveTextContent(text)
-      unmount()
-    }
+  it('shows Backup storage as unavailable with its fixed reason', () => {
+    setHooks({ listValue: okList({ storage: { available: false, reason: 'Backup storage is not a directory' } }) })
+    render(<BackupPage />)
+    expect(screen.getByTestId('backup-storage')).toHaveTextContent('Backup storage is unavailable: Backup storage is not a directory.')
   })
 })

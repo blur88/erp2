@@ -3,7 +3,8 @@ import { createHash } from 'node:crypto';
 export const MANIFEST_FORMAT_VERSION = 1;
 export const ARCHIVE_NAME = 'backup.tar.age';
 export const MANIFEST_NAME = 'manifest.json';
-export const BACKUPS_PREFIX = 'backups/';
+/** Written first under this name, then renamed to MANIFEST_NAME, which publishes the Backup (#2111). */
+export const MANIFEST_TEMP_NAME = 'manifest.json.tmp';
 export const UNRELEASED = 'unreleased';
 
 /**
@@ -16,7 +17,7 @@ export const isVerifiedRelease = (release: string): boolean => release !== UNREL
 
 /**
  * The plaintext manifest published last. It holds only what the spec lists:
- * no credentials, password hashes, keys, or heartbeat URLs.
+ * no credentials, password hashes or keys.
  */
 export interface BackupManifest {
   format_version: number;
@@ -50,18 +51,6 @@ export function formatRecoveryPoint(date: Date): string {
 
 export function isRecoveryPoint(value: string): boolean {
   return RECOVERY_POINT.test(value);
-}
-
-export function prefixFor(recoveryPoint: string): string {
-  return `${BACKUPS_PREFIX}${recoveryPoint}/`;
-}
-
-export function archiveKeyFor(recoveryPoint: string): string {
-  return `${prefixFor(recoveryPoint)}${ARCHIVE_NAME}`;
-}
-
-export function manifestKeyFor(recoveryPoint: string): string {
-  return `${prefixFor(recoveryPoint)}${MANIFEST_NAME}`;
 }
 
 /** SHA-256 of the recipient string, so the manifest identifies the key without holding it. */

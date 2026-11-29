@@ -6,22 +6,22 @@ import {
   OnApplicationBootstrap,
   ServiceUnavailableException,
 } from '@nestjs/common';
-import * as fsp from 'node:fs/promises';
+import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { DataSource } from 'typeorm';
 import { AuditLogService } from '../audit-logs/services/audit-log.service';
 import { PostgresClientStatus, PostgresClientStatusService } from '../postgres-client/postgres-client-status.service';
 import { AppRelease } from '../../config/app-release.factory';
 import type { DatabaseTlsPolicy } from '../../config/database-tls';
-import { BackupConfigResult, HeartbeatConfigResult, RecoveryHold } from './backup.config';
+import { BackupConfigResult, RecoveryHold } from './backup.config';
 import { runBackupAttempt, BackupAttemptDeps, BackupAttemptResult } from './backup-attempt';
 import { formatRecoveryPoint, isVerifiedRelease } from './backup-manifest';
-import { computeRpo, LocalCopyStatus, readLocalCopy } from './backup-protection';
+import { computeRpo } from './backup-protection';
 import { ProcessRunner } from './backup-process-runner';
-import { BackupStorage } from './backup-storage';
 import { listStoredBackups } from './backup-listing';
 import { runRetentionPass } from './backup-retention-pass';
 import { BackupSettingsService } from './backup-settings.service';
+import { storageAvailability, StorageAvailability } from './backup-storage';
 import {
   BackupAttemptRecord,
   BackupListResult,
@@ -30,29 +30,17 @@ import {
   BackupTimeoutError,
   BACKUP_TIMEOUT_MS,
   BACKUP_WITHDRAW_RESERVE_MS,
-  untilAborted,
   WithdrawalUnconfirmedError,
-  HeartbeatRecord,
-  HEARTBEAT_TIMEOUT_MS,
   RetentionRecord,
 } from './backup.types';
 
-/** Sends one heartbeat ping and resolves with the HTTP status. Injected so tests never reach the network. */
-export type HeartbeatPinger = (url: string, signal: AbortSignal) => Promise<number>;
-
-/** The production pinger: a plain GET. No /start or /fail signal is ever sent. */
-export const fetchHeartbeatPinger: HeartbeatPinger = async (url, signal) => {
-  const response = await fetch(url, { method: 'GET', signal, redirect: 'error' });
-  await response.body?.cancel().catch(() => undefined);
-  return response.status;
-};
+/** Read through the object: ESM named imports of built-ins are snapshots, so tests can intercept these calls. */
+const fsp = fs.promises;
 
 export const BACKUP_OPTIONS = Symbol('BACKUP_OPTIONS');
 
 export interface BackupServiceOptions {
   config: BackupConfigResult;
-  /** Null when configuration is incomplete. */
-  storage: BackupStorage | null;
   runner: ProcessRunner;
   /** Connection settings for the PostgreSQL tools, without TLS. */
   toolEnv: NodeJS.ProcessEnv;
@@ -61,12 +49,8 @@ export interface BackupServiceOptions {
   appRole: string;
   uploadsDir: string;
   release: AppRelease;
-  /** Healthchecks.io heartbeat URLs from deployment configuration (#2115). */
-  heartbeat: HeartbeatConfigResult;
-  /** Recovery environment hold on scheduling and retention (#2113). */
+  /** Recovery environment hold on Backups, startup cleanup and retention (#2113). */
   recovery: RecoveryHold;
-  pingHeartbeat?: HeartbeatPinger;
-  heartbeatTimeoutMs?: number;
   timeoutMs?: number;
   now?: () => Date;
 }
@@ -94,23 +78,14 @@ export interface BackupStatusView {
   noAttemptSinceRestart: boolean;
   /** The last retention pass, shown apart from Backup results (#2114). Null means none since restart. */
   lastRetention: RetentionRecord | null;
-  /** Whether this copy is a recovery environment whose scheduling and retention are held (#2113). */
+  /** Whether this copy is a recovery environment whose Backups and retention are held (#2113). */
   recoveryHold: RecoveryHold;
-  heartbeat: HeartbeatStatusView;
   postgresClient: PostgresClientView;
   release: { version: string; status: AppRelease['status']; configurationError: string | null };
   startup: 'starting' | 'ready' | 'failed';
   startupError: string | null;
   /** Set when a failed attempt's manifest withdrawal could not be confirmed. Cleared by the next success. */
   withdrawalWarning: string | null;
-}
-
-export interface HeartbeatStatusView {
-  /** How many heartbeat URLs are configured, 0 to 2. Their values are never shown. */
-  urlCount: number;
-  /** Names of heartbeat variables that are missing or invalid. */
-  missingSettings: string[];
-  lastPing: HeartbeatRecord | null;
 }
 
 export type PostgresClientView =
@@ -120,11 +95,9 @@ export type PostgresClientView =
   | { state: 'unavailable'; reason: string };
 
 /**
- * Owns Backup behaviour: starting attempts under one in-process lock, running
- * retention after each attempt, sending the heartbeat for a Verified Backup,
- * in-memory status, listing from storage, and the audit entry for accepted
- * manual starts (#2111, #2114, #2115). BackupScheduleService starts scheduled
- * runs through start(), so they share this lock and its refusals.
+ * Owns Backup behaviour: starting attempts under one in-process lock, running retention after each attempt,
+ * in-memory status, listing from Backup storage, and the audit entry for accepted manual starts (#2111).
+ * BackupScheduleService starts scheduled runs through start(), so they share this lock and its refusals.
  */
 @Injectable()
 export class BackupService implements OnApplicationBootstrap {
@@ -132,7 +105,6 @@ export class BackupService implements OnApplicationBootstrap {
   private running: BackupStartAccepted | null = null;
   private lastAttempt: BackupAttemptRecord | null = null;
   private lastRetention: RetentionRecord | null = null;
-  private lastHeartbeat: HeartbeatRecord | null = null;
   private withdrawalWarning: string | null = null;
   private startup: 'starting' | 'ready' | 'failed' = 'starting';
   private startupError: string | null = null;
@@ -150,17 +122,17 @@ export class BackupService implements OnApplicationBootstrap {
   }
 
   /**
-   * Clears `.tmp/` before any Backup can start. Completed Backups live beside
-   * it, not inside it, so they are never touched.
+   * Clears `.tmp/` before any Backup can start. Completed Backups live beside it, not inside it, so they are never
+   * touched. Skipped, with Backups still refused, while the environment is held or storage is unavailable (#2111).
    */
   async prepareStartup(): Promise<void> {
-    const localCopyDir = this.localCopyDir();
-    if (localCopyDir === null) {
+    const root = this.storageRoot();
+    if (root === null || this.options.recovery.held || !storageAvailability(root).available) {
       this.startup = 'ready';
       return;
     }
     try {
-      await clearTemporaryFiles(localCopyDir);
+      await clearTemporaryFiles(root);
       this.startup = 'ready';
     } catch (error) {
       this.startup = 'failed';
@@ -170,16 +142,15 @@ export class BackupService implements OnApplicationBootstrap {
   }
 
   /**
-   * Accepts one Backup or throws. The lock is taken synchronously, before any
-   * await, so two requests cannot both be accepted. Manual and scheduled starts
-   * share this path (#2112). Only an accepted manual start is audited.
+   * Accepts one Backup or throws. The lock is taken synchronously, before any await, so two requests cannot both be
+   * accepted. Manual and scheduled starts share this path (#2112). Only an accepted manual start is audited.
    */
   async start(trigger: BackupTrigger): Promise<BackupStartAccepted> {
     if (!this.options.config.configured) {
       throw new ServiceUnavailableException('Backups are not configured');
     }
-    // A recovery environment writes nothing to the bucket until the operator allows it (#2113).
-    // This is the only way an attempt starts, so no Backup, retention or heartbeat runs there.
+    // A recovery environment writes nothing to Backup storage until the operator allows it (#2113).
+    // This is the only way an attempt starts, so no Backup or retention runs there.
     if (this.options.recovery.held) {
       throw new ServiceUnavailableException(this.options.recovery.reason ?? 'Backups are held in this recovery environment');
     }
@@ -187,6 +158,9 @@ export class BackupService implements OnApplicationBootstrap {
     if (this.startup === 'failed') {
       throw new ServiceUnavailableException('Backups are disabled until temporary files can be cleared');
     }
+    // Refused before anything is written, so a missing or unwritable directory never receives files (#2111).
+    const storage = storageAvailability(this.storageRoot() ?? '');
+    if (!storage.available) throw new ServiceUnavailableException('Backup storage is unavailable');
     if (this.running) throw new ConflictException('A Backup is already running');
 
     const now = this.now();
@@ -212,11 +186,6 @@ export class BackupService implements OnApplicationBootstrap {
       noAttemptSinceRestart: this.lastAttempt === null,
       lastRetention: this.lastRetention,
       recoveryHold: this.options.recovery,
-      heartbeat: {
-        urlCount: this.options.heartbeat.urls.length,
-        missingSettings: [...this.options.heartbeat.missing, ...this.options.heartbeat.invalid],
-        lastPing: this.lastHeartbeat,
-      },
       postgresClient: toClientView(client),
       release: {
         version: this.options.release.version,
@@ -230,22 +199,20 @@ export class BackupService implements OnApplicationBootstrap {
   }
 
   /**
-   * Lists complete Backups straight from storage. A prefix counts only when its
-   * manifest and archive both exist and the manifest parses. Any storage failure
-   * is "unavailable", never an empty list.
+   * Lists complete Backups straight from Backup storage. Any storage failure is "unavailable", never an empty list.
    */
   async listBackups(): Promise<BackupListResult> {
-    const localCopy = await this.localCopyStatus();
-    if (!this.options.config.configured || !this.options.storage) {
-      return {
-        state: 'unavailable',
-        reason: 'Backup storage is not configured',
-        rpo: computeRpo(null, this.now()),
-        localCopy,
-      };
+    const root = this.storageRoot();
+    if (root === null) {
+      const storage: StorageAvailability = { available: false, reason: 'Backup storage is not configured' };
+      return { state: 'unavailable', reason: storage.reason, rpo: computeRpo(null, this.now()), storage };
+    }
+    const storage = storageAvailability(root);
+    if (storage.available === false) {
+      return { state: 'unavailable', reason: storage.reason, rpo: computeRpo(null, this.now()), storage };
     }
     try {
-      const listing = await listStoredBackups(this.options.storage);
+      const listing = await listStoredBackups(root);
       // Only released Backups are Verified, so only they count towards the RPO (#2115).
       const verified = listing.backups.find((backup) => isVerifiedRelease(backup.release));
       return {
@@ -254,40 +221,28 @@ export class BackupService implements OnApplicationBootstrap {
         malformed: listing.malformed,
         unreleasedCount: listing.backups.filter((backup) => !isVerifiedRelease(backup.release)).length,
         rpo: computeRpo(verified?.recoveryPoint ?? null, this.now()),
-        localCopy,
+        storage,
       };
     } catch (error) {
       if (error instanceof BackupStorageUnavailableError) {
-        return {
-          state: 'unavailable',
-          reason: 'Backup storage is unavailable',
-          rpo: computeRpo(null, this.now()),
-          localCopy,
-        };
+        return { state: 'unavailable', reason: 'Backup storage is unavailable', rpo: computeRpo(null, this.now()), storage: { available: false, reason: 'Backup storage cannot be read' } };
       }
       throw error;
     }
   }
 
-  /** The Local copy directory from deployment configuration, or null when configuration is incomplete. */
-  private localCopyDir(): string | null {
-    return this.options.config.config?.localCopyDir ?? null;
-  }
-
-  private async localCopyStatus(): Promise<LocalCopyStatus> {
-    const localCopyDir = this.localCopyDir();
-    if (localCopyDir === null) return { state: 'unconfigured' };
-    return readLocalCopy(localCopyDir);
+  /** The Backup storage root from deployment configuration, or null when configuration is incomplete. */
+  private storageRoot(): string | null {
+    return this.options.config.config?.storageDir ?? null;
   }
 
   /**
-   * Runs one attempt under the hard timeout. The lock is released only after
-   * the attempt has settled, and the attempt settles only after its child
-   * processes and storage requests have stopped (#2111).
+   * Runs one attempt under the hard timeout. The lock is released only after the attempt has settled, and the
+   * attempt settles only after its child processes and file operations have stopped (#2111).
    */
   private async execute(accepted: BackupStartAccepted): Promise<void> {
-    // One deadline covers the attempt, its heartbeat and the retention pass, so the lock is held for at
-    // most the whole budget (#2106). The reserve at the end is for withdrawing an unpublished manifest.
+    // One deadline covers the attempt and the retention pass, so the lock is held for at most the whole budget
+    // (#2106). The reserve at the end is for withdrawing an unpublished manifest.
     const budget = this.options.timeoutMs ?? BACKUP_TIMEOUT_MS;
     const reserve = Math.min(BACKUP_WITHDRAW_RESERVE_MS, Math.floor(budget / 5));
     const deadline = new AbortController();
@@ -327,71 +282,15 @@ export class BackupService implements OnApplicationBootstrap {
         };
     const label = recoveryPoint ? `Backup ${recoveryPoint}` : `Attempt ${accepted.attemptId}`;
     if (failed && failure instanceof WithdrawalUnconfirmedError) {
-      this.withdrawalWarning = `${label}: its manifest could not be confirmed removed. It may stay listed until retention handles it. No heartbeat was sent for it.`;
+      this.withdrawalWarning = `${label}: its manifest could not be confirmed removed. It may stay listed until retention handles it.`;
       this.logger.error(this.withdrawalWarning);
     } else if (!failed) {
       this.withdrawalWarning = null;
     }
     if (failed) {
       this.logger.warn(`${label} failed at ${this.lastAttempt.failedStep}${causeSummary(failure)}`);
-    }
-    else {
+    } else {
       this.logger.log(`Backup ${published} published`);
-      // Only after the manifest is confirmed. A failed ping never changes the Backup result (#2115).
-      await this.sendHeartbeat(published, endedAt, signal);
-    }
-  }
-
-  /**
-   * Pings every configured heartbeat once for a newly published Backup (#2115).
-   * Skipped when the Release is unknown in any environment (a Backup that is not
-   * Verified sends no ping, #2106), for invalid or unreadable stored settings, and
-   * for missing URLs. Never throws, and never changes the Backup result.
-   */
-  private async sendHeartbeat(recoveryPoint: string, sentAt: string, signal: AbortSignal): Promise<void> {
-    // Only a production host pings (#2106, #2113), and only for a Backup whose Release is known: the same Verified
-    // definition as the listing and RPO decides.
-    if (!this.options.recovery.production) return;
-    if (!isVerifiedRelease(this.options.release.version)) return;
-    const { urls } = this.options.heartbeat;
-    if (urls.length === 0) return;
-    if (!(await this.storedSettingsAreValid(signal))) return;
-
-    const failures = (
-      await Promise.all(urls.map(({ name, url }) => this.pingOne(name, url, signal)))
-    ).filter((failure): failure is string => failure !== null);
-    if (failures.length === 0) {
-      this.lastHeartbeat = { recoveryPoint, sentAt, result: 'sent', message: null };
-      this.logger.log(`Heartbeat sent for Backup ${recoveryPoint}`);
-      return;
-    }
-    const message = failures.join('; ');
-    this.lastHeartbeat = { recoveryPoint, sentAt, result: 'failed', message };
-    this.logger.warn(`Heartbeat for Backup ${recoveryPoint} was not delivered: ${message}`);
-  }
-
-  /** Returns a failure description, or null when the ping got a 2xx answer. Never includes the URL. */
-  /** A ping stops at the Backup deadline as well as at its own limit, so it cannot hold the lock past it (#2106). */
-  private async pingOne(name: string, url: string, deadline: AbortSignal): Promise<string | null> {
-    const pinger = this.options.pingHeartbeat ?? fetchHeartbeatPinger;
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), this.options.heartbeatTimeoutMs ?? HEARTBEAT_TIMEOUT_MS);
-    try {
-      const status = await pinger(url, AbortSignal.any([controller.signal, deadline]));
-      if (status >= 200 && status < 300) return null;
-      return `${name} was not delivered (HTTP ${status})`;
-    } catch (error) {
-      return `${name} was not delivered (${(error as Error)?.name ?? 'error'})`;
-    } finally {
-      clearTimeout(timer);
-    }
-  }
-
-  private async storedSettingsAreValid(signal: AbortSignal): Promise<boolean> {
-    try {
-      return (await untilAborted(this.settings.readStored(), signal)).state === 'valid';
-    } catch {
-      return false;
     }
   }
 
@@ -401,18 +300,16 @@ export class BackupService implements OnApplicationBootstrap {
       this.lastRetention = retentionRecord(this.now().toISOString(), 'skipped', this.options.recovery.reason ?? 'Retention is held');
       return;
     }
+    const root = this.storageRoot();
+    if (root === null || !storageAvailability(root).available) {
+      const now = this.now().toISOString();
+      this.lastRetention = retentionRecord(now, 'skipped', 'Backup storage is unavailable, so retention was skipped');
+      return;
+    }
     try {
-      const { storage } = this.options;
-      const localCopyDir = this.localCopyDir();
-      if (localCopyDir === null || !storage) {
-        const now = this.now().toISOString();
-        this.lastRetention = retentionRecord(now, 'skipped', 'Backup storage is not configured, so retention was skipped');
-        return;
-      }
       this.lastRetention = await runRetentionPass(
         {
-          storage,
-          localCopyDir,
+          root,
           readSettings: () => this.settings.readStored(),
           now: () => this.now(),
         },
@@ -431,14 +328,12 @@ export class BackupService implements OnApplicationBootstrap {
     signal: AbortSignal,
     onRecoveryPoint: (recoveryPoint: string) => void,
   ): Promise<BackupAttemptResult> {
-    const { storage } = this.options;
     const deployment = this.options.config.config;
-    if (!deployment || !storage) throw new Error('Backup storage is not configured');
+    if (!deployment) throw new Error('Backups are not configured');
     const deps: BackupAttemptDeps = {
       dataSource: this.dataSource,
       versionCheck: () => this.postgresClient.check(),
       runner: this.options.runner,
-      storage,
       config: deployment,
       toolEnv: this.options.toolEnv,
       tls: this.options.tls,
@@ -459,7 +354,7 @@ export class BackupService implements OnApplicationBootstrap {
     const stepError =
       error instanceof BackupStepError
         ? error
-        : new BackupStepError('prepare', 'Unexpected error during the Backup', error);
+        : new BackupStepError('storage', 'Unexpected error during the Backup', error);
     return {
       recoveryPoint,
       startedAt: accepted.startedAt,
@@ -490,8 +385,8 @@ export class BackupService implements OnApplicationBootstrap {
 }
 
 /**
- * Names the cause of a failed step for the log, without endpoints, keys or request details. A storage
- * failure carries only the SDK's error name in its message; any other cause is named by its class only.
+ * Names the cause of a failed step for the log, without paths, keys or request details. Only the class name of
+ * any other cause is named.
  */
 function causeSummary(error: unknown): string {
   const cause = error instanceof BackupStepError ? error.cause : undefined;
@@ -512,8 +407,7 @@ function retentionRecord(
     endedAt: now,
     result,
     expiredBackups: 0,
-    orphanArchives: 0,
-    prunedLocalCopies: 0,
+    incompleteAttempts: 0,
     failedStep,
     message,
   };
@@ -532,13 +426,12 @@ function toClientView(status: PostgresClientStatus): PostgresClientView {
 }
 
 /**
- * Removes `<localCopyDir>/.tmp` and nothing else (#2106). The name is fixed, and the
- * path is refused unless `.tmp` is a real directory: a symlink is never followed, so
- * cleanup cannot reach a completed Backup or anything outside the temporary area.
- * A missing `.tmp` is nothing to clear.
+ * Removes `<storageDir>/.tmp` and nothing else (#2106). The name is fixed, and the path is refused unless `.tmp`
+ * is a real directory: a symlink is never followed, so cleanup cannot reach a completed Backup or anything outside
+ * the temporary area. A missing `.tmp` is nothing to clear.
  */
-export async function clearTemporaryFiles(localCopyDir: string): Promise<void> {
-  const tmpRoot = path.join(path.resolve(localCopyDir), '.tmp');
+export async function clearTemporaryFiles(storageDir: string): Promise<void> {
+  const tmpRoot = path.join(path.resolve(storageDir), '.tmp');
   const entry = await fsp.lstat(tmpRoot).catch((error: NodeJS.ErrnoException) => {
     if (error.code === 'ENOENT') return null;
     throw error;

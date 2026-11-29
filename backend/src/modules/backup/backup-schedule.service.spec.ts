@@ -29,7 +29,7 @@ async function makeHarness(
   const stored = { current: options.stored ?? { state: 'valid' as const, settings: { ...BACKUP_SETTINGS_DEFAULTS } } };
   const configuredStatus = {
     configured: options.configured ?? true,
-    missingSettings: options.configured === false ? ['BACKUP_S3_BUCKET'] : [],
+    missingSettings: options.configured === false ? ['BACKUP_STORAGE_DIR'] : [],
     startup: 'ready',
     startupError: null,
   };
@@ -236,7 +236,7 @@ describe('BackupScheduleService (#2112)', () => {
       const h = await makeHarness({ configured: false });
       await h.schedule.onApplicationBootstrap();
       const status = h.schedule.getSchedulingStatus();
-      expect(status.state === 'unavailable' && status.reason).toContain('BACKUP_S3_BUCKET');
+      expect(status.state === 'unavailable' && status.reason).toContain('BACKUP_STORAGE_DIR');
     });
 
     it('does not schedule when scheduled runs are disabled for this environment', async () => {

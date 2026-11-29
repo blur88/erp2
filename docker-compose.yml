@@ -121,19 +121,9 @@ services:
       - JWT_AUDIENCE=${JWT_AUDIENCE:-erp-app}
       - JWT_ISSUER=${JWT_ISSUER:-erp-backend}
 
-      # Backups (#2111). All empty by default, so Backups stay unconfigured
-      # until .env sets them. Secrets are passed through, never printed.
-      - BACKUP_LOCAL_COPY_DIR=${BACKUP_LOCAL_COPY_DIR:-}
-      - BACKUP_S3_ENDPOINT=${BACKUP_S3_ENDPOINT:-}
-      - BACKUP_S3_REGION=${BACKUP_S3_REGION:-}
-      - BACKUP_S3_BUCKET=${BACKUP_S3_BUCKET:-}
-      - BACKUP_S3_ACCESS_KEY_ID=${BACKUP_S3_ACCESS_KEY_ID:-}
-      - BACKUP_S3_SECRET_ACCESS_KEY=${BACKUP_S3_SECRET_ACCESS_KEY:-}
-      - BACKUP_S3_FORCE_PATH_STYLE=${BACKUP_S3_FORCE_PATH_STYLE:-false}
+      # Backups (#2111). Empty by default, so Backups stay unconfigured until .env sets them.
+      - BACKUP_STORAGE_DIR=${BACKUP_STORAGE_DIR:-}
       - BACKUP_AGE_RECIPIENT=${BACKUP_AGE_RECIPIENT:-}
-      # Healthchecks.io heartbeat URLs (#2115). Secrets: passed through, never printed.
-      - BACKUP_HEARTBEAT_URL_PRIMARY=${BACKUP_HEARTBEAT_URL_PRIMARY:-}
-      - BACKUP_HEARTBEAT_URL_SECONDARY=${BACKUP_HEARTBEAT_URL_SECONDARY:-}
       # Recovery environment guard (#2106, #2113). Missing or empty holds Backups, pings and retention. Set
       # BACKUP_RECOVERY_ENVIRONMENT=false in .env to run Backups locally.
       - BACKUP_RECOVERY_ENVIRONMENT=${BACKUP_RECOVERY_ENVIRONMENT:-true}

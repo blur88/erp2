@@ -1,12 +1,5 @@
 import { createHash } from 'node:crypto';
-import {
-  archiveKeyFor,
-  buildManifest,
-  fingerprintOf,
-  formatRecoveryPoint,
-  manifestKeyFor,
-  parseManifest,
-} from './backup-manifest';
+import { buildManifest, fingerprintOf, formatRecoveryPoint, parseManifest } from './backup-manifest';
 
 const RP = '20261128T101500123Z';
 const RECIPIENT = `age1${'q'.repeat(58)}`;
@@ -16,11 +9,6 @@ describe('backup manifest (#2111)', () => {
   it('formats the recovery point as fixed-width UTC that sorts by time', () => {
     expect(formatRecoveryPoint(new Date('2026-11-28T10:15:00.123Z'))).toBe(RP);
     expect(formatRecoveryPoint(new Date('2026-11-28T10:15:00.124Z')) > RP).toBe(true);
-  });
-
-  it('builds the two object keys under the recovery point prefix', () => {
-    expect(archiveKeyFor(RP)).toBe(`backups/${RP}/backup.tar.age`);
-    expect(manifestKeyFor(RP)).toBe(`backups/${RP}/manifest.json`);
   });
 
   it('holds only the spec fields and fingerprints the recipient rather than including it', () => {

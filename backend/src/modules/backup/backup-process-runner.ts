@@ -7,7 +7,7 @@ export interface ProcessSpec {
   args: string[];
   /**
    * The complete environment of the child. Required, so no child inherits the
-   * backend's environment, which holds the S3 credentials (#2106).
+   * backend's environment, which holds the database and application secrets (#2106).
    */
   env: NodeJS.ProcessEnv;
   /** Write stdout to this file, created with mode 0600. */

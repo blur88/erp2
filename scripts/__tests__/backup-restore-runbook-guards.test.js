@@ -363,10 +363,10 @@ test('setup.sh writes an explicit BACKUP_RECOVERY_ENVIRONMENT=false for the prod
   assert.match(setup, /^BACKUP_RECOVERY_ENVIRONMENT=false$/m);
 });
 
-// The installer also creates the Local copy directory. The Compose file reads its path from BACKUP_LOCAL_COPY_HOST_DIR,
+// The installer also creates the Backup storage directory. The Compose file reads its path from BACKUP_STORAGE_HOST_DIR,
 // so this test checks the installer's default literal only.
-test('setup.sh writes the default Local copy directory and creates it', () => {
+test('setup.sh writes the default Backup storage directory and creates it', () => {
   const setup = readFileSync(join(repo, 'setup.sh'), 'utf8');
-  assert.match(setup, /^BACKUP_LOCAL_COPY_HOST_DIR=\.\/data\/backup-local$/m);
-  assert.match(setup, /mkdir -p data\/postgres data\/backup-local /);
+  assert.match(setup, /^BACKUP_STORAGE_HOST_DIR=\.\/data\/backup-storage$/m);
+  assert.match(setup, /mkdir -p data\/postgres data\/backup-storage /);
 });

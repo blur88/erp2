@@ -78,7 +78,7 @@ import { AppService } from './app.service';
     SearchModule,
     MonitoringModule, // Redis memory-pressure sampling and state
     PostgresClientModule, // pg_dump and server major-version check at startup (#2110)
-    BackupModule, // Backup now, to S3-compatible storage (#2111)
+    BackupModule, // Backups to local Backup storage (#2111)
     AccountingModule,
     OwnerEquityModule,
     ProviderSettlementsModule,

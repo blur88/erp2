@@ -1,25 +1,8 @@
 import { jest } from '@jest/globals';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import { AGE_RECIPIENT, Harness, makeHarness, makeReadyHarness, waitForIdle } from './backup-test-fixtures';
-import { archiveKeyFor, buildManifest, manifestKeyFor } from './backup-manifest';
-
-/** Seeds a complete Backup directly in the in-memory bucket with the given release. */
-async function seed(h: Harness, recoveryPoint: string, release = '1.2.3'): Promise<void> {
-  const { createHash } = await import('node:crypto');
-  const archive = Buffer.from(`ciphertext-${recoveryPoint}`);
-  const manifest = buildManifest({
-    recoveryPoint,
-    release,
-    serverMajor: 19,
-    clientMajor: 19,
-    archiveSize: archive.length,
-    archiveSha256: createHash('sha256').update(archive).digest('hex'),
-    ageRecipient: AGE_RECIPIENT,
-  });
-  h.client.objects.set(archiveKeyFor(recoveryPoint), archive);
-  h.client.objects.set(manifestKeyFor(recoveryPoint), Buffer.from(JSON.stringify(manifest)));
-}
+import { Harness, makeReadyHarness, seedBackup } from './backup-test-fixtures';
+import { loadBackupConfig } from './backup.config';
 
 describe('listBackups protection view (#2115)', () => {
   let h: Harness;
@@ -31,7 +14,7 @@ describe('listBackups protection view (#2115)', () => {
   describe('RPO from the newest Verified Backup', () => {
     it('is healthy when the newest released Backup is under 45 minutes old', async () => {
       h = await makeReadyHarness({ now: () => new Date('2026-11-28T10:50:00.000Z') });
-      await seed(h, '20261128T101500123Z');
+      seedBackup(h.storageDir, '20261128T101500123Z');
       const listing = await h.service.listBackups();
       expect(listing.rpo).toMatchObject({ state: 'healthy', ageMinutes: 34, recoveryPoint: '20261128T101500123Z' });
     });
@@ -43,21 +26,21 @@ describe('listBackups protection view (#2115)', () => {
       ['2026-11-28T11:15:00.123Z', 'breach', 60],
     ])('at %s the state is %s with age %i minutes', async (now, state, ageMinutes) => {
       h = await makeReadyHarness({ now: () => new Date(now) });
-      await seed(h, '20261128T101500123Z');
+      seedBackup(h.storageDir, '20261128T101500123Z');
       expect((await h.service.listBackups()).rpo).toMatchObject({ state, ageMinutes });
     });
 
     it('measures from the newest Verified Backup, not from an older one', async () => {
       h = await makeReadyHarness({ now: () => new Date('2026-11-28T11:00:00.000Z') });
-      await seed(h, '20261128T090000000Z');
-      await seed(h, '20261128T103000000Z');
+      seedBackup(h.storageDir, '20261128T090000000Z');
+      seedBackup(h.storageDir, '20261128T103000000Z');
       expect((await h.service.listBackups()).rpo).toMatchObject({ state: 'healthy', recoveryPoint: '20261128T103000000Z' });
     });
 
     it('does not count an unreleased Backup towards the RPO, but still lists it', async () => {
       h = await makeReadyHarness({ now: () => new Date('2026-11-28T11:00:00.000Z') });
-      await seed(h, '20261128T103000000Z', 'unreleased');
-      await seed(h, '20261128T090000000Z', '1.2.3');
+      seedBackup(h.storageDir, '20261128T103000000Z', 'unreleased');
+      seedBackup(h.storageDir, '20261128T090000000Z', '1.2.3');
       const listing = await h.service.listBackups();
       expect(listing.state === 'ok' && listing.backups.map((b) => b.recoveryPoint)).toEqual([
         '20261128T103000000Z',
@@ -69,48 +52,48 @@ describe('listBackups protection view (#2115)', () => {
 
     it('has no Verified Backup, and so is unknown, when only unreleased Backups exist', async () => {
       h = await makeReadyHarness({ now: () => new Date('2026-11-28T11:00:00.000Z') });
-      await seed(h, '20261128T103000000Z', 'unreleased');
+      seedBackup(h.storageDir, '20261128T103000000Z', 'unreleased');
       expect((await h.service.listBackups()).rpo).toEqual({ state: 'unknown', ageMinutes: null, recoveryPoint: null });
     });
 
-    it('is unknown when storage is unreachable, and never empty-looking', async () => {
+    it('is unknown when Backup storage cannot be read, and never empty-looking', async () => {
       h = await makeReadyHarness();
-      h.client.hook = (operation) => {
-        if (operation === 'list') throw new Error('connect ECONNREFUSED 10.0.0.5:9000');
-      };
+      fs.rmSync(h.storageDir, { recursive: true, force: true });
       const listing = await h.service.listBackups();
       expect(listing.state).toBe('unavailable');
       expect(listing.rpo).toEqual({ state: 'unknown', ageMinutes: null, recoveryPoint: null });
     });
   });
 
-  describe('Local copy status', () => {
-    it('is present with the newest complete local copy', async () => {
+  describe('Backup storage availability', () => {
+    it('is available for a writable directory', async () => {
       h = await makeReadyHarness();
-      fs.mkdirSync(path.join(h.localCopyDir, '20261128T101500123Z'), { recursive: true });
-      fs.writeFileSync(path.join(h.localCopyDir, '20261128T101500123Z', 'backup.tar.age'), 'x');
-      expect((await h.service.listBackups()).localCopy).toEqual({ state: 'present', recoveryPoint: '20261128T101500123Z' });
+      expect((await h.service.listBackups()).storage).toEqual({ available: true });
     });
 
-    it('is absent when no local copy exists', async () => {
+    it('is unavailable when the directory is missing, and the listing says so', async () => {
       h = await makeReadyHarness();
-      expect((await h.service.listBackups()).localCopy).toEqual({ state: 'absent', recoveryPoint: null });
-    });
-
-    it('is unconfigured when deployment configuration is incomplete, and the listing says so', async () => {
-      h = await makeReadyHarness();
-      h.options.config = { configured: false, config: null, missing: ['BACKUP_S3_BUCKET'], invalid: [] };
+      fs.rmSync(h.storageDir, { recursive: true, force: true });
       const listing = await h.service.listBackups();
       expect(listing.state).toBe('unavailable');
-      expect(listing.localCopy).toEqual({ state: 'unconfigured' });
+      expect(listing.storage).toEqual({ available: false, reason: 'Backup storage directory is missing' });
     });
 
-    it('is reported even when storage is unreachable', async () => {
+    it('is unavailable when the path is a symlink, so Backups can never be redirected', async () => {
       h = await makeReadyHarness();
-      h.client.hook = (operation) => {
-        if (operation === 'list') throw new Error('down');
-      };
-      expect((await h.service.listBackups()).localCopy).toEqual({ state: 'absent', recoveryPoint: null });
+      const target = path.join(h.root, 'elsewhere');
+      fs.mkdirSync(target);
+      fs.rmSync(h.storageDir, { recursive: true, force: true });
+      fs.symlinkSync(target, h.storageDir);
+      expect((await h.service.listBackups()).storage).toEqual({ available: false, reason: 'Backup storage is not a directory' });
+    });
+
+    it('is unavailable when the deployment configuration is incomplete, and the listing says so', async () => {
+      h = await makeReadyHarness();
+      h.options.config = loadBackupConfig({});
+      const listing = await h.service.listBackups();
+      expect(listing.state).toBe('unavailable');
+      expect(listing.storage).toEqual({ available: false, reason: 'Backup storage is not configured' });
     });
   });
 });

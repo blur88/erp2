@@ -1,6 +1,6 @@
 import * as fs from 'node:fs';
 import { readDatabaseTlsPolicy } from '../../config/database-tls';
-import { APP_ROLE, makeReadyHarness, S3_SECRET, waitForIdle } from './backup-test-fixtures';
+import { APP_ROLE, makeReadyHarness, waitForIdle } from './backup-test-fixtures';
 import { ProcessSpec } from './backup-process-runner';
 
 const actor = { kind: 'manual' as const, userId: 'admin-1', username: 'admin' };
@@ -45,14 +45,12 @@ describe('Backup attempt: database TLS for the PostgreSQL tools (#2106, #1159)',
         expect(call.env.PGSSLMODE).toBe('verify-full');
         expect(call.caContent).toBe(`${CA_PEM}\n`);
         expect(call.mode).toBe(0o600);
-        // The CA file is inside the attempt's own workspace, never the uploads or the Local copy.
-        expect(call.caFile.startsWith(`${h.localCopyDir}/.tmp/`)).toBe(true);
-        // Nothing secret leaves through the tool environment except the database password the tools need.
-        expect(JSON.stringify(call.env)).not.toContain(S3_SECRET);
+        // The CA file is inside the attempt's own workspace, never the uploads or the Backup storage directories.
+        expect(call.caFile.startsWith(`${h.storageDir}/.tmp/`)).toBe(true);
       }
-      // Removed with the attempt, so no key material is left in the Local copy or the workspace.
+      // Removed with the attempt, so no key material is left in Backup storage or the workspace.
       for (const call of seen) expect(fs.existsSync(call.caFile)).toBe(false);
-      expect(fs.existsSync(`${h.localCopyDir}/.tmp`) ? fs.readdirSync(`${h.localCopyDir}/.tmp`) : []).toEqual([]);
+      expect(fs.existsSync(`${h.storageDir}/.tmp`) ? fs.readdirSync(`${h.storageDir}/.tmp`) : []).toEqual([]);
     } finally {
       h.cleanup();
     }

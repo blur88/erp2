@@ -1,7 +1,9 @@
-import type { LocalCopyStatus, RpoStatus } from './backup-protection';
+import type { RpoStatus } from './backup-protection';
+import type { StorageAvailability } from './backup-storage';
 
 /** Every step of a Backup attempt, in the order it runs (#2111). */
 export const BACKUP_STEPS = [
+  'storage',
   'prepare',
   'version-check',
   'snapshot',
@@ -10,9 +12,7 @@ export const BACKUP_STEPS = [
   'uploads-archive',
   'checks',
   'encrypt',
-  'local-copy',
-  'upload',
-  'read-back',
+  'store',
   'manifest',
   'publish',
 ] as const;
@@ -37,7 +37,7 @@ export class BackupStepError extends Error {
   }
 }
 
-/** Thrown inside the storage adapter when the bucket cannot be reached or refuses a request. */
+/** Thrown when Backup storage cannot be read. Listing reports it as "unavailable", never as an empty list. */
 export class BackupStorageUnavailableError extends Error {
   constructor(message = 'Backup storage is unavailable') {
     super(message);
@@ -47,7 +47,7 @@ export class BackupStorageUnavailableError extends Error {
 
 /**
  * A failed attempt whose manifest withdrawal could not be confirmed. The manifest may stay listed
- * until normal retention handles it. The warning is kept in memory and logged; no ping is sent.
+ * until normal retention handles it. The warning is kept in memory and logged.
  */
 export class WithdrawalUnconfirmedError extends BackupStepError {
   constructor() {
@@ -99,8 +99,8 @@ export interface MalformedBackupItem {
 }
 
 /**
- * The storage view. `rpo` and `localCopy` are on both variants: when storage is
- * unreachable the RPO is "unknown", and the Local copy is still reported (#2115).
+ * The storage view. `rpo` and `storage` are on both variants: when storage is unreadable the RPO is
+ * "unknown", and the storage availability is still reported (#2115).
  */
 export type BackupListResult =
   | {
@@ -110,18 +110,18 @@ export type BackupListResult =
       /** Backups listed but not counted as Verified (unreleased). They never count towards the RPO. */
       unreleasedCount: number;
       rpo: RpoStatus;
-      localCopy: LocalCopyStatus;
+      storage: StorageAvailability;
     }
-  | { state: 'unavailable'; reason: string; rpo: RpoStatus; localCopy: LocalCopyStatus };
+  | { state: 'unavailable'; reason: string; rpo: RpoStatus; storage: StorageAvailability };
 
 /**
  * Time kept back from the Backup deadline so a failed attempt can withdraw its manifest inside the
- * same hard limit (#2106). The attempt, its heartbeat and retention all end before the deadline.
+ * same hard limit (#2106). The attempt and retention both end before the deadline.
  */
 export const BACKUP_WITHDRAW_RESERVE_MS = 60 * 1000;
 
 /** The part of a retention pass that failed. Each part is independent except the storage steps, which run in order. */
-export type RetentionStep = 'settings' | 'local-copy' | 'list' | 'expire' | 'orphans' | 'unexpected';
+export type RetentionStep = 'settings' | 'list' | 'expire' | 'incomplete' | 'unexpected';
 
 /** The last retention pass. Shown separately from Backup results; a failure here never changes an attempt. */
 export interface RetentionRecord {
@@ -129,24 +129,11 @@ export interface RetentionRecord {
   endedAt: string;
   result: 'succeeded' | 'failed' | 'skipped';
   expiredBackups: number;
-  orphanArchives: number;
-  prunedLocalCopies: number;
+  incompleteAttempts: number;
   failedStep: RetentionStep | null;
-  /** A fixed, safe phrase: never raw SDK or filesystem text. */
+  /** A fixed, safe phrase: never raw filesystem text. */
   message: string | null;
 }
-
-/** The last heartbeat round, sent after a Verified Backup (#2115). Never holds a URL. */
-export interface HeartbeatRecord {
-  recoveryPoint: string;
-  sentAt: string;
-  result: 'sent' | 'failed';
-  /** A fixed phrase naming the failing variable and HTTP status or error name. Null when sent. */
-  message: string | null;
-}
-
-/** Hard limit for one heartbeat ping. A ping is not part of the Backup result. */
-export const HEARTBEAT_TIMEOUT_MS = 10 * 1000;
 
 /**
  * Rejects as soon as `signal` aborts, so a database or storage call that does not take the signal

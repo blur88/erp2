@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Shared helpers for the Backup lifecycle CI job (#2111). Sourced by run.sh and
-# by the Bats tests. Nothing here prints a credential, key, or heartbeat URL.
+# by the Bats tests. Nothing here prints a credential or a key.
 
 BACKEND="${BACKEND:-erp_ci_backend}"
 API_PORT="${API_PORT:-3001}"
@@ -12,12 +12,6 @@ fail() {
   if docker inspect "$BACKEND" >/dev/null 2>&1; then
     printf '[backup-lifecycle] last backend log lines:\n' >&2
     docker logs "$BACKEND" 2>&1 | tail -n 60 >&2 || true
-  fi
-  # The storage server's own log is the only record of why it refused a write. The
-  # cleanup trap removes the container after this exits, so it is captured here (stdout and stderr).
-  if [ -n "${S3C:-}" ] && docker inspect "$S3C" >/dev/null 2>&1; then
-    printf '[backup-lifecycle] last storage server log lines (%s):\n' "$S3C" >&2
-    docker logs "$S3C" 2>&1 | tail -n 200 >&2 || true
   fi
   exit 1
 }
@@ -76,7 +70,7 @@ wait_for_backend() {
   fail "backend never became healthy"
 }
 
-# wait_until_idle TIMEOUT_SECONDS : polls in-memory status (never the bucket) until no attempt runs.
+# wait_until_idle TIMEOUT_SECONDS : polls in-memory status (never storage) until no attempt runs.
 wait_until_idle() {
   local timeout=$1 i
   for i in $(seq 1 "$timeout"); do
@@ -88,24 +82,11 @@ wait_until_idle() {
   fail "a Backup was still running after ${timeout}s"
 }
 
-# s3 COMMAND ... : runs the storage helper inside the backend container.
-s3() {
-  docker exec -e S3_BUCKET="$S3_BUCKET" -e S3_REGION="$S3_REGION" -e S3_ENDPOINT="$S3_ENDPOINT_IN_CONTAINER" \
-    -e S3_ACCESS_KEY_ID="$S3_ACCESS_KEY_ID" -e S3_SECRET_ACCESS_KEY="$S3_SECRET_ACCESS_KEY" \
-    "$BACKEND" node /app/ci-s3-helper.cjs "$@"
-}
-
 # psql_ci SQL : runs one statement against the CI database, with the image's own psql.
 psql_ci() {
   docker run --rm --network "$NET" -e PGPASSWORD="$PG_PASSWORD" "$PG_CLIENT_IMAGE" \
     psql -h "$PG_HOST" -U "$PG_USER" -d "$PG_DATABASE" -v ON_ERROR_STOP=1 -tAc "$1"
 }
-
-# list_keys PREFIX : prints the object keys under a prefix, one per line.
-list_keys() { s3 list "$1" | jq -r '.[].key'; }
-
-# count_manifests : how many prefixes under backups/ hold a manifest.
-count_manifests() { list_keys "backups/" | grep -c '/manifest\.json$' || true; }
 
 # assert_manifest FILE RECOVERY_POINT RELEASE : the published shape and values, per the spec.
 assert_manifest() {
@@ -129,11 +110,11 @@ assert_manifest() {
   log "ok: manifest shape and values for ${rp}"
 }
 
-# assert_no_secrets FILE... : no database password, storage secret, JWT secret, or age private key.
+# assert_no_secrets FILE... : no database password, JWT secret, or age private key.
 assert_no_secrets() {
   local file pattern
   for file in "$@"; do
-    for pattern in "$PG_PASSWORD" "$S3_SECRET_ACCESS_KEY" "$JWT_SECRET" 'AGE-SECRET-KEY-'; do
+    for pattern in "$PG_PASSWORD" "$JWT_SECRET" 'AGE-SECRET-KEY-'; do
       if [ -n "$pattern" ] && grep -qF -- "$pattern" "$file"; then
         fail "a secret value appeared in ${file}"
       fi
@@ -151,29 +132,6 @@ new_age_identity() {
   RECIPIENT="$(sed -n 's/^Public key: //p' "$dir/keygen.log" "$dir/age-identity.txt" | head -n 1)"
   case "$RECIPIENT" in age1*) ;; *) fail "could not read the age recipient" ;; esac
   export RECIPIENT
-}
-
-# start_s3_server NAME NETWORK DIR : starts the pinned S3-compatible server with versioning and
-# Object Lock available. It accepts the CI credential in S3_ACCESS_KEY_ID and S3_SECRET_ACCESS_KEY,
-# and writes its identity file into DIR. Uses S3_IMAGE and S3_PORT.
-start_s3_server() {
-  local name=$1 network=$2 dir=$3
-  cat > "$dir/s3.json" <<JSON
-{"identities":[{"name":"ci","credentials":[{"accessKey":"${S3_ACCESS_KEY_ID}","secretKey":"${S3_SECRET_ACCESS_KEY}"}],"actions":["Admin","Read","Write","List","Tagging"]}]}
-JSON
-  docker run -d --name "$name" --network "$network" -v "$dir/s3.json:/cfg/s3.json:ro" "$S3_IMAGE" \
-    server -dir=/data -s3 -s3.port="$S3_PORT" -s3.config=/cfg/s3.json >/dev/null
-}
-
-# create_bucket_when_ready : creates the CI bucket through the storage helper, retrying until the
-# storage answers. Fails when it never does.
-create_bucket_when_ready() {
-  local i created=""
-  for i in $(seq 1 60); do
-    if s3 create-bucket >/dev/null 2>&1; then created=1; break; fi
-    sleep 1
-  done
-  [ -n "$created" ] || fail "storage never answered, or the bucket could not be created"
 }
 
 # remove_work_dir DIR : removes a scratch directory. The backend writes as its own user, which the

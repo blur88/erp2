@@ -4,6 +4,7 @@ import { axiosBaseQuery } from './baseQuery'
 
 /** Mirrors the backend's sanitised Backup status (#2111). No secrets are ever sent. */
 export type BackupStepName =
+  | 'storage'
   | 'prepare'
   | 'version-check'
   | 'snapshot'
@@ -12,9 +13,7 @@ export type BackupStepName =
   | 'uploads-archive'
   | 'checks'
   | 'encrypt'
-  | 'local-copy'
-  | 'upload'
-  | 'read-back'
+  | 'store'
   | 'manifest'
   | 'publish'
 
@@ -30,7 +29,7 @@ export interface BackupAttemptRecord {
 }
 
 /** Mirrors the backend's retention step names (#2114). */
-export type BackupRetentionStep = 'settings' | 'local-copy' | 'list' | 'expire' | 'orphans' | 'unexpected'
+export type BackupRetentionStep = 'settings' | 'list' | 'expire' | 'incomplete' | 'unexpected'
 
 /** The last retention pass, reported separately from Backup attempts (#2114). */
 export interface BackupRetentionRecord {
@@ -38,8 +37,7 @@ export interface BackupRetentionRecord {
   endedAt: string
   result: 'succeeded' | 'failed' | 'skipped'
   expiredBackups: number
-  orphanArchives: number
-  prunedLocalCopies: number
+  incompleteAttempts: number
   failedStep: BackupRetentionStep | null
   message: string | null
 }
@@ -76,22 +74,7 @@ export type StoredBackupSettings =
   | { state: 'missing' }
   | { state: 'invalid'; errors: BackupSettingsFieldError[]; values: Record<string, unknown> }
 
-/** The last heartbeat round for a Verified Backup (#2115). Never holds a URL. */
-export interface BackupHeartbeatRecord {
-  recoveryPoint: string
-  sentAt: string
-  result: 'sent' | 'failed'
-  message: string | null
-}
-
-export interface BackupHeartbeatStatus {
-  urlCount: number
-  /** Names of heartbeat variables that are missing or invalid. */
-  missingSettings: string[]
-  lastPing: BackupHeartbeatRecord | null
-}
-
-/** A recovery environment holds Backups, heartbeat pings and retention until the operator allows them (#2113). */
+/** A recovery environment holds Backups, startup cleanup and retention until the operator allows them (#2113). */
 export interface BackupRecoveryHold {
   recovery: boolean
   held: boolean
@@ -111,7 +94,6 @@ export interface BackupStatus {
   startup: 'starting' | 'ready' | 'failed'
   startupError: string | null
   scheduling: BackupSchedulingStatus
-  heartbeat: BackupHeartbeatStatus
 }
 
 export type BackupRpoState = 'healthy' | 'warning' | 'breach' | 'unknown'
@@ -123,11 +105,8 @@ export interface BackupRpoStatus {
   recoveryPoint: string | null
 }
 
-export type BackupLocalCopy =
-  | { state: 'unconfigured' }
-  | { state: 'present'; recoveryPoint: string }
-  | { state: 'absent'; recoveryPoint: null }
-  | { state: 'unavailable'; recoveryPoint: null }
+/** Whether Backup storage can be written, with a fixed reason when it cannot. Names no paths (#2111). */
+export type BackupStorageAvailability = { available: true } | { available: false; reason: string }
 
 /** The check results recorded in a Backup's manifest. Decryption is never verified by a Backup (spec story 38). */
 export interface BackupCheckResults {
@@ -157,9 +136,9 @@ export type BackupListResponse =
       malformed: MalformedBackupItem[]
       unreleasedCount: number
       rpo: BackupRpoStatus
-      localCopy: BackupLocalCopy
+      storage: BackupStorageAvailability
     }
-  | { state: 'unavailable'; reason: string; rpo: BackupRpoStatus; localCopy: BackupLocalCopy }
+  | { state: 'unavailable'; reason: string; rpo: BackupRpoStatus; storage: BackupStorageAvailability }
 
 export interface BackupStartAccepted {
   attemptId: string

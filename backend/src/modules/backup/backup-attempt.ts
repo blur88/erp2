@@ -1,7 +1,4 @@
-import { createHash } from 'node:crypto';
 import * as fs from 'node:fs';
-import * as fsp from 'node:fs/promises';
-import { Readable } from 'node:stream';
 import * as path from 'node:path';
 import { Logger } from '@nestjs/common';
 import type { DataSource, QueryRunner } from 'typeorm';
@@ -12,14 +9,14 @@ import type { DatabaseTlsPolicy } from '../../config/database-tls';
 import { BackupConfig } from './backup.config';
 import {
   ARCHIVE_NAME,
-  archiveKeyFor,
   buildManifest,
   BackupManifest,
   formatRecoveryPoint,
-  manifestKeyFor,
   MANIFEST_NAME,
+  MANIFEST_TEMP_NAME,
+  parseManifest,
 } from './backup-manifest';
-import { BackupStorage } from './backup-storage';
+import { fsyncPath, hashFile, storageAvailability } from './backup-storage';
 import { ProcessRunner } from './backup-process-runner';
 import { writeLibpqTlsEnv } from './backup-postgres-tls';
 import {
@@ -36,7 +33,6 @@ export interface BackupAttemptDeps {
   /** Re-runs the PostgreSQL major-version check and returns its status (#2110). */
   versionCheck: () => Promise<PostgresClientStatus>;
   runner: ProcessRunner;
-  storage: BackupStorage;
   config: BackupConfig;
   /** Connection settings for pg_dump, pg_dumpall and pg_restore, without TLS. */
   toolEnv: NodeJS.ProcessEnv;
@@ -56,15 +52,17 @@ export interface BackupAttemptResult {
   manifest: BackupManifest;
 }
 
+/** Read through the object: ESM named imports of built-ins are snapshots, so tests can intercept these calls. */
+const fsp = fs.promises;
+
 const LOCAL_UPLOAD_PREFIX = '/uploads/';
 const SNAPSHOT_ID = /^[0-9A-F]+-[0-9A-F]+-\d+$/;
 const logger = new Logger('BackupAttempt');
 
 /**
- * Runs one Backup attempt in the spec's order (#2111). Every awaited operation
- * settles before this function returns or throws, so a caller that releases the
- * lock afterwards knows no child process or storage request is still running.
- * On failure no manifest has been published.
+ * Runs one Backup attempt in the spec's order (#2111). Every awaited operation settles before this function
+ * returns or throws, so a caller that releases the lock afterwards knows no child process or file operation is
+ * still running. A failed attempt leaves no manifest: the Backup is published only by the final rename.
  */
 export async function runBackupAttempt(
   deps: BackupAttemptDeps,
@@ -72,18 +70,18 @@ export async function runBackupAttempt(
   signal: AbortSignal,
   onRecoveryPoint: (recoveryPoint: string) => void,
 ): Promise<BackupAttemptResult> {
-  const { config, runner, storage } = deps;
-  // tar and age need only PATH. Neither is given the database or the S3 credentials (#2106).
+  const { config, runner } = deps;
+  const root = config.storageDir;
+  // tar and age need only PATH. Neither is given the database connection settings (#2106).
   const commandEnv: NodeJS.ProcessEnv = { PATH: deps.toolEnv.PATH };
   const now = deps.now ?? (() => new Date());
-  // Set once the snapshot is taken. Every storage key and the Local copy directory are derived from it.
+  // Set once the snapshot is taken. Every path below the storage root is derived from it.
   let recoveryPoint = '';
-  let localDir = '';
-  let manifestKey = '';
-  let localDirCreated = false;
-  /** Set just before the manifest request is sent: from then on the manifest may exist even if the attempt fails. */
+  let recoveryDir = '';
+  let recoveryDirCreated = false;
+  /** Set just before the manifest is renamed into place: from then on the manifest may exist even if the attempt fails. */
   let manifestRequested = false;
-  let currentStep: BackupStep = 'prepare';
+  let currentStep: BackupStep = 'storage';
   let attemptDir = '';
   let pgEnv: NodeJS.ProcessEnv = {};
 
@@ -101,15 +99,18 @@ export async function runBackupAttempt(
   };
 
   try {
-    attemptDir = await enter('prepare', 'Could not create the temporary directory', () =>
-      prepareAttemptDir(config.localCopyDir, attemptId),
-    );
+    // 1. Storage must be a writable real directory. Nothing is created here: a missing root is refused, never made.
+    await enter('storage', 'Backup storage is unavailable', async () => {
+      if (!storageAvailability(root).available) throw new BackupStepError('storage', 'Backup storage is unavailable');
+    });
+
+    attemptDir = await enter('prepare', 'Could not create the temporary directory', () => prepareAttemptDir(root, attemptId));
     pgEnv = await enter('prepare', 'Could not write the database TLS files', async () => ({
       ...deps.toolEnv,
       ...(await writeLibpqTlsEnv(deps.tls, attemptDir)),
     }));
 
-    // 1. Version check, before any dump.
+    // 2. Version check, before any dump.
     const status = await enter('version-check', 'The PostgreSQL version check could not complete', () =>
       untilAborted(deps.versionCheck(), signal),
     );
@@ -120,7 +121,7 @@ export async function runBackupAttempt(
       throw new BackupStepError('version-check', 'The PostgreSQL version check could not complete');
     }
 
-    // 2 and 3. Snapshot transaction, references, and the dump inside it.
+    // 3 and 4. Snapshot transaction, references, and the dump inside it.
     const queryRunner = deps.dataSource.createQueryRunner();
     let references: string[] = [];
     const dumpPath = path.join(attemptDir, 'erp_db.dump');
@@ -130,19 +131,17 @@ export async function runBackupAttempt(
         await untilAborted(queryRunner.connect(), signal);
         await untilAborted(queryRunner.startTransaction('REPEATABLE READ'), signal);
         // The snapshot is taken by the first statement of the transaction, so it exists no earlier than this
-        // reading. Every transaction committed before the reading is therefore in the Backup. The Recovery point
-        // is this reading, not the attempt's start: it can be earlier than the snapshot, never later, so it never
-        // claims data the Backup lacks. Its precision is the millisecond of the Node clock.
+        // reading. Every transaction committed before the reading is therefore in the Backup. The Recovery point is
+        // this reading, not the attempt's start: it can be earlier than the snapshot, never later, so it never claims
+        // data the Backup lacks. Its precision is the millisecond of the Node clock.
         const requestedAt = now();
         const rows = await untilAborted(queryRunner.query('SELECT pg_export_snapshot() AS id'), signal);
         const id = String(rows?.[0]?.id ?? '');
         if (!SNAPSHOT_ID.test(id)) throw new Error('unexpected snapshot identifier');
         return { id, requestedAt };
       });
-      const snapshotId = snapshot.id;
       recoveryPoint = formatRecoveryPoint(snapshot.requestedAt);
-      localDir = path.join(config.localCopyDir, recoveryPoint);
-      manifestKey = manifestKeyFor(recoveryPoint);
+      recoveryDir = path.join(root, recoveryPoint);
       onRecoveryPoint(recoveryPoint);
 
       references = await enter('snapshot', 'Could not read the upload references', () =>
@@ -153,7 +152,7 @@ export async function runBackupAttempt(
         runner.run(
           {
             command: 'pg_dump',
-            args: ['--format=custom', `--snapshot=${snapshotId}`],
+            args: ['--format=custom', `--snapshot=${snapshot.id}`],
             env: pgEnv,
             stdoutPath: dumpPath,
           },
@@ -181,14 +180,13 @@ export async function runBackupAttempt(
       }
     }
 
-    // 4. Globals.
+    // 5. Globals.
     const globalsPath = path.join(attemptDir, 'globals.sql');
     await enter('globals', 'pg_dumpall --globals-only failed', () =>
       runner.run({ command: 'pg_dumpall', args: ['--globals-only'], env: pgEnv, stdoutPath: globalsPath }, signal),
     );
 
-    // 5. Uploads archive. A missing uploads directory is acceptable only when no
-    // logo refers to it, and then the empty archive is logged rather than silent.
+    // 6. Uploads archive. A missing uploads directory is acceptable only when no logo refers to it.
     const uploadsTarPath = path.join(attemptDir, 'uploads.tar');
     await enter('uploads-archive', 'Could not archive the uploads directory', async () => {
       let uploadsSource = deps.uploadsDir;
@@ -205,7 +203,7 @@ export async function runBackupAttempt(
       );
     });
 
-    // 6, 7, 8. Checks.
+    // 7, 8, 9. Checks.
     await enter('checks', 'A referenced upload is missing from the uploads archive', async () => {
       const listing = await runner.run(
         { command: 'tar', args: ['-tf', uploadsTarPath], env: commandEnv, captureStdout: true },
@@ -233,7 +231,7 @@ export async function runBackupAttempt(
       if (!hasRoleStatement(globals, deps.appRole)) throw new Error('role missing from globals');
     });
 
-    // 9. Package the three parts once, then encrypt. The plaintext is removed here.
+    // 10. Package the three parts once, then encrypt. The plaintext is removed here.
     const tarPath = path.join(attemptDir, 'backup.tar');
     await enter('encrypt', 'Could not package the backup', () =>
       runner.run(
@@ -248,7 +246,7 @@ export async function runBackupAttempt(
     );
     const archivePath = path.join(attemptDir, ARCHIVE_NAME);
     await enter('encrypt', 'Encryption with age failed', async () => {
-      // The encrypted output is created with mode 0600 before age writes it, whatever the process umask (spec: .tmp is 0600).
+      // Created with mode 0600 before age writes it, whatever the process umask.
       await fsp.writeFile(archivePath, '', { mode: 0o600 });
       await fsp.chmod(archivePath, 0o600);
       await runner.run(
@@ -258,41 +256,28 @@ export async function runBackupAttempt(
     });
     await removeFiles(attemptDir, ['erp_db.dump', 'globals.sql', 'uploads.tar', 'backup.tar']);
 
+    // Recorded here; the store step must reproduce exactly these values from the final location.
     const archive = await enter('encrypt', 'Could not read the encrypted archive', () => hashFile(archivePath));
 
-    // 10. Local copy, outside .tmp/.
-    await enter('local-copy', 'Could not move the encrypted archive into the local copy', async () => {
-      await fsp.mkdir(config.localCopyDir, { recursive: true, mode: 0o700 });
-      // Not recursive: a Recovery point names one Backup, so an existing directory is refused, never reused.
-      await fsp.mkdir(localDir, { mode: 0o700 });
-      localDirCreated = true;
-      await fsp.rename(archivePath, path.join(localDir, ARCHIVE_NAME));
-    });
-    const localArchive = path.join(localDir, ARCHIVE_NAME);
+    // 11. Move the archive into the Backup's own directory. An existing directory is refused, never reused.
+    await enter('store', 'Could not store the encrypted archive', async () => {
+      await untilAborted(fsp.mkdir(recoveryDir, { mode: 0o700 }), signal);
+      recoveryDirCreated = true;
+      await fsp.chmod(recoveryDir, 0o700);
+      const storedArchive = path.join(recoveryDir, ARCHIVE_NAME);
+      // Bounded by the deadline like every other step, so a stalled disk cannot hold the lock (#2106).
+      await untilAborted(fsp.rename(archivePath, storedArchive), signal);
+      await fsyncPath(storedArchive);
+      await fsyncPath(recoveryDir);
 
-    // 11. Upload. An existing prefix is never overwritten.
-    const archiveKey = archiveKeyFor(recoveryPoint);
-    await enter('upload', 'Upload to storage failed', async () => {
-      const existing = (await storage.head(archiveKey, signal)) ?? (await storage.head(manifestKey, signal));
-      if (existing) throw new BackupStepError('upload', 'The backup prefix already exists in storage');
-      await storage.put(archiveKey, fs.createReadStream(localArchive), archive.size, signal);
-    });
-
-    // 12. Read back and compare.
-    await enter('read-back', 'Read-back from storage failed', async () => {
-      const body = await storage.get(archiveKey, signal);
-      const hash = createHash('sha256');
-      let size = 0;
-      for await (const chunk of body) {
-        hash.update(chunk as Buffer);
-        size += (chunk as Buffer).length;
-      }
-      if (size !== archive.size || hash.digest('hex') !== archive.sha256) {
-        throw new BackupStepError('read-back', 'Read-back did not match the encrypted archive');
+      // 12. Read the archive again from its final location and compare it with the values recorded above.
+      const stored = await hashFile(storedArchive);
+      if (stored.size !== archive.size || stored.sha256 !== archive.sha256) {
+        throw new BackupStepError('store', 'The stored archive did not match the encrypted archive');
       }
     });
 
-    // 13. Manifest, uploaded last.
+    // 13. Manifest: written under a temporary name, then renamed into place. The rename is what publishes the Backup.
     const manifest = buildManifest({
       recoveryPoint,
       release: deps.release,
@@ -303,31 +288,33 @@ export async function runBackupAttempt(
       ageRecipient: config.ageRecipient,
     });
     const manifestText = `${JSON.stringify(manifest, null, 2)}\n`;
-    const manifestBytes = Buffer.byteLength(manifestText, 'utf8');
+    const manifestPath = path.join(recoveryDir, MANIFEST_NAME);
     await enter('manifest', 'Writing the manifest failed', async () => {
-      await fsp.writeFile(path.join(localDir, MANIFEST_NAME), manifestText, { mode: 0o600 });
       manifestRequested = true;
-      await storage.put(manifestKey, Readable.from([Buffer.from(manifestText, 'utf8')]), manifestBytes, signal);
+      await untilAborted(writeFileDurable(path.join(recoveryDir, MANIFEST_TEMP_NAME), manifestText), signal);
+      await untilAborted(fsp.rename(path.join(recoveryDir, MANIFEST_TEMP_NAME), manifestPath), signal);
+      await untilAborted(fsyncPath(recoveryDir), signal);
     });
 
-    // 14. The manifest must be visible in storage.
+    // 14. The published manifest must read back and parse, and name this Backup.
     await enter('publish', 'The manifest could not be confirmed in storage', async () => {
-      const head = await storage.head(manifestKey, signal);
-      if (!head || head.size !== manifestBytes) {
+      const text = await fsp.readFile(manifestPath, 'utf8');
+      if (parseManifest(text, recoveryPoint).manifest === null) {
         throw new BackupStepError('publish', 'The manifest could not be confirmed in storage');
       }
     });
 
     return { recoveryPoint, manifest };
   } catch (error) {
-    // An aborted or failed request can still commit on the server, so a failed
-    // attempt that sent the manifest must withdraw it and confirm it is gone (#2106).
-    const failure = manifestRequested ? await withdrawOrFail(storage, manifestKey, error) : error;
-    if (localDirCreated) {
-      // Best effort: a failed attempt keeps no local copy. If this removal fails, the
-      // retention pass prunes the copy once it is 24 hours old.
-      await fsp.rm(localDir, { recursive: true, force: true }).catch(() => undefined);
+    // A failed attempt that reached the manifest rename must withdraw the manifest and confirm it is gone (#2106).
+    // Its directory is removed only once that is confirmed, so an unconfirmed manifest is never left unlisted by accident.
+    let withdrawn = true;
+    if (manifestRequested) withdrawn = await withdrawManifest(recoveryDir);
+    if (recoveryDirCreated && withdrawn) {
+      await fsp.rm(recoveryDir, { recursive: true, force: true }).catch(() => undefined);
     }
+    const failure = withdrawn ? error : new WithdrawalUnconfirmedError();
+    if (!withdrawn) logger.error('The manifest of a failed Backup could not be confirmed removed');
     if (failure instanceof BackupStepError) throw failure;
     throw new BackupStepError(currentStep, 'Unexpected error during the Backup', failure);
   } finally {
@@ -373,13 +360,36 @@ export function hasRoleStatement(globals: string, role: string): boolean {
   return new RegExp(`^CREATE ROLE ${escaped};$`, 'm').test(globals);
 }
 
-async function prepareAttemptDir(localCopyDir: string, attemptId: string): Promise<string> {
-  const tmpRoot = path.join(localCopyDir, '.tmp');
-  await fsp.mkdir(tmpRoot, { recursive: true, mode: 0o700 });
+/**
+ * Creates `<root>/.tmp/<attemptId>` (0700). `.tmp` must be a real directory when it exists: a symlink is refused,
+ * so work can never be written outside Backup storage.
+ */
+async function prepareAttemptDir(root: string, attemptId: string): Promise<string> {
+  const tmpRoot = path.join(root, '.tmp');
+  const existing = await fsp.lstat(tmpRoot).catch((error: NodeJS.ErrnoException) => {
+    if (error.code === 'ENOENT') return null;
+    throw error;
+  });
+  if (existing === null) {
+    await fsp.mkdir(tmpRoot, { mode: 0o700 });
+  } else if (!existing.isDirectory()) {
+    throw new Error('.tmp is not a real directory');
+  }
   const attemptDir = path.join(tmpRoot, attemptId);
   await fsp.mkdir(attemptDir, { mode: 0o700 });
   await fsp.chmod(attemptDir, 0o700);
   return attemptDir;
+}
+
+/** Writes a new file (never overwriting), mode 0600, flushed to disk. */
+async function writeFileDurable(filePath: string, text: string): Promise<void> {
+  const handle = await fsp.open(filePath, 'wx', 0o600);
+  try {
+    await handle.writeFile(text, 'utf8');
+    await handle.sync();
+  } finally {
+    await handle.close();
+  }
 }
 
 /**
@@ -394,33 +404,26 @@ function destroyConnection(queryRunner: unknown, reason: unknown): Promise<void>
 }
 
 /**
- * Deletes a manifest whose request was sent, then confirms it is absent. A delete
- * on the versioned bucket leaves the manifest version recoverable by an operator,
- * but the listing shows nothing once the delete marker is set. Returns false when
- * absence cannot be confirmed: storage errors are never treated as absence.
+ * Removes a failed attempt's manifest (and its temporary name), then confirms neither remains. Returns false when
+ * absence cannot be confirmed; a failure to remove is never treated as absence.
  */
-async function withdrawManifest(storage: BackupStorage, key: string): Promise<boolean> {
-  // A fresh signal, because the attempt's own signal is already aborted (#2106).
-  const signal = AbortSignal.timeout(BACKUP_WITHDRAW_RESERVE_MS);
+async function withdrawManifest(recoveryDir: string): Promise<boolean> {
   try {
-    await storage.delete(key, signal);
-    return (await storage.head(key, signal)) === null;
+    await fsp.rm(path.join(recoveryDir, MANIFEST_NAME), { force: true });
+    await fsp.rm(path.join(recoveryDir, MANIFEST_TEMP_NAME), { force: true });
+    await fsyncPath(recoveryDir);
+    await fsp.lstat(path.join(recoveryDir, MANIFEST_NAME)).then(
+      () => {
+        throw new Error('manifest still present');
+      },
+      (error: NodeJS.ErrnoException) => {
+        if (error.code !== 'ENOENT') throw error;
+      },
+    );
+    return true;
   } catch {
     return false;
   }
-}
-
-/** Keeps the attempt's failure, unless the manifest cannot be confirmed removed, which becomes the failure. */
-async function withdrawOrFail(storage: BackupStorage, key: string, failure: unknown): Promise<unknown> {
-  if (await withdrawManifest(storage, key)) return failure;
-  logger.error('The manifest of a failed Backup could not be confirmed removed from storage');
-  return new WithdrawalUnconfirmedError();
-}
-
-async function makeEmptyDir(parent: string): Promise<string> {
-  const dir = path.join(parent, 'empty-uploads');
-  await fsp.mkdir(dir, { mode: 0o700 });
-  return dir;
 }
 
 async function isDirectory(dir: string): Promise<boolean> {
@@ -431,14 +434,10 @@ async function isDirectory(dir: string): Promise<boolean> {
   }
 }
 
-async function hashFile(filePath: string): Promise<{ size: number; sha256: string }> {
-  const hash = createHash('sha256');
-  let size = 0;
-  for await (const chunk of fs.createReadStream(filePath)) {
-    hash.update(chunk as Buffer);
-    size += (chunk as Buffer).length;
-  }
-  return { size, sha256: hash.digest('hex') };
+async function makeEmptyDir(parent: string): Promise<string> {
+  const dir = path.join(parent, 'empty-uploads');
+  await fsp.mkdir(dir, { mode: 0o700 });
+  return dir;
 }
 
 async function removeFiles(dir: string, names: string[]): Promise<void> {

@@ -1,6 +1,11 @@
 import { jest } from '@jest/globals';
+import * as fs from 'node:fs';
+import * as path from 'node:path';
 import { makeReadyHarness, waitForIdle } from './backup-test-fixtures';
-import { archiveKeyFor, manifestKeyFor } from './backup-manifest';
+import { ARCHIVE_NAME, MANIFEST_NAME } from './backup-manifest';
+
+/** Names of the Backup directories in storage, excluding `.tmp`. */
+const backupDirs = (storageDir: string): string[] => fs.readdirSync(storageDir).filter((name) => !name.startsWith('.'));
 
 const actor = { kind: 'manual' as const, userId: 'admin-1', username: 'admin' };
 
@@ -11,7 +16,7 @@ const actor = { kind: 'manual' as const, userId: 'admin-1', username: 'admin' };
  * request time, and the attempt keeps its start time.
  */
 describe('Recovery point is the snapshot moment, not the attempt start (#2106)', () => {
-  it('names the storage prefix, Local copy and manifest by the snapshot time, and keeps the start time for status', async () => {
+  it('names the Backup directory and manifest by the snapshot time, and keeps the start time for status', async () => {
     let clock = new Date('2026-11-28T10:00:00.000Z');
     const h = await makeReadyHarness({ now: () => clock });
     // The version check runs before the snapshot. Three minutes later the snapshot is requested.
@@ -35,10 +40,10 @@ describe('Recovery point is the snapshot moment, not the attempt start (#2106)',
       expect(status.lastAttempt?.endedAt).toBeTruthy();
 
       const rp = '20261128T100300500Z';
-      expect(h.client.objects.has(archiveKeyFor(rp))).toBe(true);
-      expect(h.client.objects.has(manifestKeyFor(rp))).toBe(true);
-      expect(h.client.objects.has(manifestKeyFor('20261128T100000000Z'))).toBe(false);
-      expect(JSON.parse(h.client.objects.get(manifestKeyFor(rp))!.toString('utf8')).recovery_point).toBe(rp);
+      expect(fs.existsSync(path.join(h.storageDir, rp, ARCHIVE_NAME))).toBe(true);
+      expect(fs.existsSync(path.join(h.storageDir, rp, MANIFEST_NAME))).toBe(true);
+      expect(fs.existsSync(path.join(h.storageDir, '20261128T100000000Z'))).toBe(false);
+      expect(JSON.parse(fs.readFileSync(path.join(h.storageDir, rp, MANIFEST_NAME), 'utf8')).recovery_point).toBe(rp);
     } finally {
       h.cleanup();
     }
@@ -91,7 +96,7 @@ describe('Recovery point is the snapshot moment, not the attempt start (#2106)',
         failedStep: 'version-check',
         recoveryPoint: null,
       });
-      expect(h.client.objects.size).toBe(0);
+      expect(backupDirs(h.storageDir)).toEqual([]);
     } finally {
       h.cleanup();
     }
@@ -116,7 +121,7 @@ describe('Recovery point is the snapshot moment, not the attempt start (#2106)',
         recoveryPoint: '20261128T100100000Z',
         startedAt: '2026-11-28T10:00:00.000Z',
       });
-      expect(h.client.objects.size).toBe(0);
+      expect(backupDirs(h.storageDir)).toEqual([]);
     } finally {
       h.cleanup();
     }

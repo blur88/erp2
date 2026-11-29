@@ -31,7 +31,7 @@ import {
 import type {
   BackupCheckResults,
   BackupListResponse,
-  BackupLocalCopy,
+  BackupStorageAvailability,
   BackupRpoStatus,
   BackupSettingsRejection,
   BackupSettingsValues,
@@ -46,6 +46,7 @@ import type {
 export const BACKUP_POLL_INTERVAL_MS = 2000
 
 const STEP_LABELS: Record<BackupStepName, string> = {
+  storage: 'Storage check',
   prepare: 'Preparing',
   'version-check': 'PostgreSQL version check',
   snapshot: 'Database snapshot',
@@ -54,19 +55,16 @@ const STEP_LABELS: Record<BackupStepName, string> = {
   'uploads-archive': 'Uploads archive',
   checks: 'Checks',
   encrypt: 'Encryption',
-  'local-copy': 'Local copy',
-  upload: 'Upload',
-  'read-back': 'Read-back check',
+  store: 'Storing the archive',
   manifest: 'Manifest',
   publish: 'Publishing',
 }
 
 const RETENTION_STEP_LABELS: Record<BackupRetentionStep, string> = {
   settings: 'Reading settings',
-  'local-copy': 'Pruning local copies',
   list: 'Listing storage',
   expire: 'Deleting expired Backups',
-  orphans: 'Deleting abandoned archives',
+  incomplete: 'Removing incomplete attempts',
   unexpected: 'Retention',
 }
 
@@ -240,17 +238,6 @@ function StatusSection({ status, statusError }: { status: BackupStatus | undefin
       {client.state === 'unavailable' && (
         <Alert severity="warning">PostgreSQL version check could not run: {client.reason}</Alert>
       )}
-      {status.heartbeat.missingSettings.length > 0 && (
-        <Alert severity="warning" data-testid="backup-heartbeat-config">
-          Heartbeat not configured: {status.heartbeat.missingSettings.join(', ')}. Off-site alerts are not sent for these.
-        </Alert>
-      )}
-      {status.heartbeat.lastPing?.result === 'failed' && (
-        <Alert severity="warning" data-testid="backup-monitoring">
-          Monitoring problem: {status.heartbeat.lastPing.message ?? 'a heartbeat was not delivered'}. The Backup itself is
-          valid; only the off-site alert ping failed.
-        </Alert>
-      )}
 
       <Box>
         <Typography variant="subtitle1" gutterBottom>
@@ -305,8 +292,7 @@ function RetentionResult({ retention }: { retention: BackupRetentionRecord | nul
   }
   return (
     <Typography data-testid="backup-retention">
-      Expired Backups deleted: {retention.expiredBackups}. Abandoned archives deleted: {retention.orphanArchives}.
-      Local copies pruned: {retention.prunedLocalCopies}.
+      Expired Backups deleted: {retention.expiredBackups}. Incomplete attempts removed: {retention.incompleteAttempts}.
     </Typography>
   )
 }
@@ -327,10 +313,10 @@ const RPO_SEVERITY: Record<BackupRpoStatus['state'], 'success' | 'warning' | 'er
   unknown: 'info',
 }
 
-/** The RPO state, the Local copy, and the warnings about whether a Verified Backup exists (#2115). */
+/** The RPO state, Backup storage availability, and the warnings about whether a Verified Backup exists (#2115). */
 function ProtectionSection({ list }: { list: BackupListResponse | undefined }) {
   const rpo = list?.rpo ?? UNKNOWN_RPO
-  const localCopy: BackupLocalCopy | null = list?.localCopy ?? null
+  const storage: BackupStorageAvailability | null = list?.storage ?? null
   const unreleased = list?.state === 'ok' ? list.unreleasedCount : 0
   const noVerified = list?.state === 'ok' && rpo.recoveryPoint === null
 
@@ -376,19 +362,17 @@ function ProtectionSection({ list }: { list: BackupListResponse | undefined }) {
             {unreleased === 1 ? 'does' : 'do'} not count towards the RPO.
           </Typography>
         )}
-        {localCopy && <LocalCopyLine localCopy={localCopy} />}
+        {storage && <StorageLine storage={storage} />}
       </Stack>
     </Paper>
   )
 }
 
-function LocalCopyLine({ localCopy }: { localCopy: BackupLocalCopy }) {
-  let text: string
-  if (localCopy.state === 'present') text = `Local copy: present for ${localCopy.recoveryPoint}.`
-  else if (localCopy.state === 'absent') text = 'Local copy: none kept on this machine.'
-  else if (localCopy.state === 'unavailable') text = 'Local copy: the directory could not be read.'
-  else text = 'Local copy: not configured.'
-  return <Typography data-testid="backup-local-copy">{text}</Typography>
+function StorageLine({ storage }: { storage: BackupStorageAvailability }) {
+  if (storage.available === true) return <Typography data-testid="backup-storage">Backup storage: available.</Typography>
+  return (
+    <Typography data-testid="backup-storage">Backup storage is unavailable: {storage.reason}.</Typography>
+  )
 }
 
 function BackupListSection({
