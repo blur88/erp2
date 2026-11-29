@@ -344,6 +344,18 @@ describe('BackupService (#2111)', () => {
       },
     ];
 
+    it('keeps the newest existing valid Backup listed when an attempt fails (#2111)', async () => {
+      seedBackup(h.storageDir, '20261127T180000000Z');
+      h.runner.fail('pg_dump', 1);
+      await h.service.start(actor);
+      await waitForIdle(h.service);
+
+      expect(h.service.getStatus().lastAttempt).toMatchObject({ result: 'failed', failedStep: 'dump' });
+      expect(manifestsIn(h.storageDir)).toEqual(['20261127T180000000Z']);
+      const listing = await h.service.listBackups();
+      expect(listing).toMatchObject({ state: 'ok', backups: [expect.objectContaining({ recoveryPoint: '20261127T180000000Z' })] });
+    });
+
     it.each(failures)('$name fails at $step, publishes no manifest, and lists nothing', async ({ step, arrange }) => {
       arrange(h);
       await h.service.start(actor);

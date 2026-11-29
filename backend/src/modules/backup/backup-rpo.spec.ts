@@ -87,6 +87,13 @@ describe('listBackups protection view (#2115)', () => {
       expect((await h.service.listBackups()).storage).toEqual({ available: false, reason: 'Backup storage is not a directory' });
     });
 
+    it('is unavailable when the path is a file, not a directory, and the listing says so', async () => {
+      h = await makeReadyHarness();
+      fs.rmSync(h.storageDir, { recursive: true, force: true });
+      fs.writeFileSync(h.storageDir, 'not a directory', { mode: 0o600 });
+      expect((await h.service.listBackups()).storage).toEqual({ available: false, reason: 'Backup storage is not a directory' });
+    });
+
     it('is unavailable when the deployment configuration is incomplete, and the listing says so', async () => {
       h = await makeReadyHarness();
       h.options.config = loadBackupConfig({});

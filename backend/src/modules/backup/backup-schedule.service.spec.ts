@@ -264,6 +264,21 @@ describe('BackupScheduleService (#2112)', () => {
       await h.schedule.onModuleDestroy();
     });
 
+    it('takes one catch-up across repeated starts: a later start finds the catch-up Backup and takes none', async () => {
+      const h = await makeHarness({ completeSince: false });
+      await h.schedule.onApplicationBootstrap();
+      await h.schedule.catchUpOnStartup;
+      expect(h.backupStart).toHaveBeenCalledTimes(1);
+      await h.schedule.onModuleDestroy();
+
+      // The catch-up Backup is now in storage, so the next start (a restart) finds the occurrence satisfied.
+      h.completeSince.current = true;
+      await h.schedule.onApplicationBootstrap();
+      await h.schedule.catchUpOnStartup;
+      expect(h.backupStart).toHaveBeenCalledTimes(1);
+      await h.schedule.onModuleDestroy();
+    });
+
     it('takes no catch-up when Backup storage cannot be read, and never treats it as empty', async () => {
       const h = await makeHarness({ completeSince: new Error('EACCES') });
       await h.schedule.onApplicationBootstrap();
