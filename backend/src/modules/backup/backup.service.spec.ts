@@ -821,6 +821,12 @@ describe('BackupService (#2111)', () => {
         finishRelease = resolve;
       });
       const endRequests: unknown[] = [];
+      // The socket closes when it is destroyed. A release that finishes after the deadline must not count as returned.
+      const socket = new net.Socket();
+      const destroy = jest.spyOn(socket, 'destroy').mockImplementation(() => {
+        socket.emit('close');
+        return socket as any;
+      });
       const dataSource = {
         createQueryRunner: () => ({
           isTransactionActive: false,
@@ -834,6 +840,7 @@ describe('BackupService (#2111)', () => {
             endRequests.push(reason);
           },
           manager: { find: async () => [] },
+          databaseConnection: { connection: { stream: socket } },
         }),
       };
       h = await makeReadyHarness({ dataSource, timeoutMs: 600 });
@@ -847,6 +854,7 @@ describe('BackupService (#2111)', () => {
 
       finishRelease();
       await waitForIdle(h.service, 5000);
+      expect(destroy).toHaveBeenCalled();
       // The deadline stopped the attempt before its next step.
       expect(h.service.getStatus().lastAttempt).toMatchObject({
         result: 'failed',

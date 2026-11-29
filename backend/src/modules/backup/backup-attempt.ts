@@ -189,9 +189,11 @@ export async function runBackupAttempt(
           if (db.isTransactionActive) {
             await untilSettled(db.rollbackTransaction(), 'A database rollback', signal, deps.withdrawReserveMs);
           }
+          // A release that finished after the deadline asked the connection to end, so it is not a returned connection:
+          // the socket is closed by closeConnection below.
           await untilSettled(
             db.release().then(() => {
-              connectionReturned = true;
+              if (!signal.aborted) connectionReturned = true;
             }),
             'A database connection release',
             signal,
