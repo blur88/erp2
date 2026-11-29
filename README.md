@@ -130,7 +130,9 @@ Key endpoint groups:
 ./deploy.sh clean    # remove all containers and volumes
 ```
 
-See [`docs/deployment/DEPLOYMENT_CHECKLIST.md`](docs/deployment/DEPLOYMENT_CHECKLIST.md) for production configuration and security hardening.
+### First production deployment
+
+The first production deployment is blocked until a successful, timed Local Restore drill has passed. The drill restores a Backup from Backup storage into a clean recovery environment, as described in [the Backup & Restore runbook](docs/deployment/BACKUP_RESTORE_RUNBOOK.md), which is also the procedure for every later restore. Record the drill as described in [runbook rehearsal evidence](CODING_STANDARDS.md#runbook-rehearsal-evidence). The runbook and its Restore drill are the only first-production gate.
 
 ## Contributing
 

@@ -1,0 +1,371 @@
+const assert = require('node:assert/strict');
+const { spawnSync } = require('node:child_process');
+const { createHash } = require('node:crypto');
+const { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } = require('node:fs');
+const { tmpdir } = require('node:os');
+const { join, resolve } = require('node:path');
+const { test } = require('node:test');
+
+const repo = resolve(__dirname, '../..');
+const runbookPath = join(repo, 'docs/deployment/BACKUP_RESTORE_RUNBOOK.md');
+const runbook = readFileSync(runbookPath, 'utf8');
+const { extractSection } = require(join(repo, 'backend/scripts/backup-lifecycle/runbook-blocks.cjs'));
+
+const restoreSection = extractSection(runbook, '## Restore commands');
+// The check block runs alone: from its first line to the line that reports success.
+const checkStart = restoreSection.lastIndexOf('set -euo pipefail', restoreSection.indexOf('manifest="$RESTORE_DIR/manifest.json"'));
+const checkEnd = restoreSection.indexOf("printf 'restore: manifest, checksum and Release", checkStart);
+const checkBlock = restoreSection.slice(checkStart, restoreSection.indexOf('\n', checkEnd) + 1);
+assert.ok(checkStart > 0 && checkEnd > checkStart, 'the check block is present');
+
+function fixtureDirectory(t) {
+  const dir = mkdtempSync(join(tmpdir(), 'erp-restore-guard-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  return dir;
+}
+
+// Writes a Backup's manifest and archive into `dir`, the way the Restore commands expect them.
+function writeBackup(dir, { release = '1.4.2', recoveryPoint = '20261128T100000000Z', archiveBytes = 'ciphertext' } = {}) {
+  const archive = Buffer.from(archiveBytes);
+  writeFileSync(join(dir, 'backup.tar.age'), archive);
+  const manifest = {
+    format_version: 1,
+    recovery_point: recoveryPoint,
+    release,
+    postgres: { server_major: 19, client_major: 19 },
+    archive: {
+      name: 'backup.tar.age',
+      size: archive.length,
+      sha256: createHash('sha256').update(archive).digest('hex'),
+    },
+    checks: {
+      uploads_references: 'passed',
+      dump_readable: 'passed',
+      application_role_in_globals: 'passed',
+      decryption: 'not verified',
+    },
+  };
+  writeFileSync(join(dir, 'manifest.json'), JSON.stringify(manifest, null, 2));
+  return manifest;
+}
+
+function runCheck(dir, env = {}) {
+  const script = `${checkBlock}\n`;
+  return spawnSync('bash', ['-c', script], {
+    env: {
+      PATH: process.env.PATH,
+      RESTORE_DIR: dir,
+      RESTORE_RECOVERY_POINT: '20261128T100000000Z',
+      RESTORE_RELEASE: '1.4.2',
+      ...env,
+    },
+    encoding: 'utf8',
+  });
+}
+
+test('the Restore commands section holds every step, in order, as bash blocks', () => {
+  for (const step of ['Fetch the Backup', 'Check the manifest', 'Decrypt and unpack', 'Confirm before overwriting', 'Restore globals, then the database, then uploads']) {
+    assert.ok(runbook.includes(`### ${step}`), `missing step: ${step}`);
+  }
+  const order = ['manifest="$RESTORE_DIR', 'age -d -i', 'psql -d postgres -Atc', 'pg_restore --exit-on-error --create', 'tar -xf "$RESTORE_DIR/parts/uploads.tar"'];
+  let at = -1;
+  for (const marker of order) {
+    const next = restoreSection.indexOf(marker, at + 1);
+    assert.ok(next > at, `out of order or missing: ${marker}`);
+    at = next;
+  }
+});
+
+test('the CI-executed section never calls docker or compose, which CI cannot run against the target', () => {
+  assert.doesNotMatch(restoreSection, /\bdocker\b/);
+  assert.doesNotMatch(restoreSection, /\bdocker compose\b/);
+});
+
+test('the check block accepts a Backup whose manifest, checksum and Release match', (t) => {
+  const dir = fixtureDirectory(t);
+  writeBackup(dir);
+  const result = runCheck(dir);
+  assert.equal(result.status, 0, result.stderr);
+  assert.match(result.stdout, /manifest, checksum and Release \(1\.4\.2\) checked/);
+});
+
+test('the check block refuses an archive whose bytes differ from the manifest checksum', (t) => {
+  const dir = fixtureDirectory(t);
+  writeBackup(dir);
+  writeFileSync(join(dir, 'backup.tar.age'), 'tampered-bytes-of-another-length');
+  const result = runCheck(dir);
+  assert.notEqual(result.status, 0);
+  assert.match(result.stderr, /does not match the manifest checksum or size/);
+});
+
+test('the check block refuses a Backup for another recovery point', (t) => {
+  const dir = fixtureDirectory(t);
+  writeBackup(dir, { recoveryPoint: '20261127T100000000Z' });
+  const result = runCheck(dir);
+  assert.notEqual(result.status, 0);
+  assert.match(result.stderr, /does not describe this Backup/);
+});
+
+test('the check block refuses a Backup from a different Release', (t) => {
+  const dir = fixtureDirectory(t);
+  writeBackup(dir, { release: '1.3.0' });
+  const result = runCheck(dir);
+  assert.notEqual(result.status, 0);
+  assert.match(result.stderr, /Backup is from Release 1\.3\.0, but this restore uses Release 1\.4\.2/);
+});
+
+test('an unreleased Backup needs RESTORE_ALLOW_UNRELEASED=1, and then restores', (t) => {
+  const dir = fixtureDirectory(t);
+  writeBackup(dir, { release: 'unreleased' });
+  const refused = runCheck(dir);
+  assert.notEqual(refused.status, 0);
+  assert.match(refused.stderr, /unreleased/);
+
+  const accepted = runCheck(dir, { RESTORE_ALLOW_UNRELEASED: '1' });
+  assert.equal(accepted.status, 0, accepted.stderr);
+  assert.match(accepted.stdout, /unreleased Backup accepted/);
+});
+
+test('the check block refuses a manifest whose checks did not all pass', (t) => {
+  const dir = fixtureDirectory(t);
+  const manifest = writeBackup(dir);
+  manifest.checks.dump_readable = 'failed';
+  writeFileSync(join(dir, 'manifest.json'), JSON.stringify(manifest));
+  const result = runCheck(dir);
+  assert.notEqual(result.status, 0);
+  assert.match(result.stderr, /checks did not pass/);
+});
+
+test('the runbook links to the rehearsal evidence rules and the README gate, and the old checklist is gone', () => {
+  assert.ok(runbook.includes('../../CODING_STANDARDS.md#runbook-rehearsal-evidence'));
+  // Built at runtime so that a repository-wide search for the retired path finds nothing.
+  assert.equal(existsSync(join(repo, ['docs/deployment', ['DEPLOYMENT', 'CHECKLIST.md'].join('_')].join('/'))), false);
+  const readme = readFileSync(join(repo, 'README.md'), 'utf8');
+  assert.ok(readme.includes('docs/deployment/BACKUP_RESTORE_RUNBOOK.md'), 'README links the runbook');
+});
+
+test('the extractor fails loudly for a missing heading or a section with no bash blocks', () => {
+  assert.throws(() => extractSection(runbook, '## Not a heading'), /heading not found/);
+  const prose = '## Empty section\n\nNo commands here.\n\n## Next\n```bash\necho later\n```\n';
+  assert.throws(() => extractSection(prose, '## Empty section'), /no bash blocks/);
+  assert.equal(extractSection(prose, '## Next'), 'echo later');
+});
+
+// The globals block runs alone, with fake psql and pg_restore that only record what they were given.
+function runGlobals(t, globalsText, bootstrapRole = 'erp_ci') {
+  const dir = fixtureDirectory(t);
+  const parts = join(dir, 'parts');
+  require('node:fs').mkdirSync(parts);
+  writeFileSync(join(parts, 'globals.sql'), globalsText);
+  const bin = join(dir, 'bin');
+  require('node:fs').mkdirSync(bin);
+  for (const name of ['psql', 'pg_restore']) {
+    writeFileSync(join(bin, name), `#!/usr/bin/env bash\nprintf '%s\\n' "$*" >> "${dir}/${name}.calls"\nif [ "${name}" = psql ]; then cat "${dir}/psql.stdin" 2>/dev/null >/dev/null; fi\nexit 0\n`, { mode: 0o755 });
+  }
+  const start = restoreSection.lastIndexOf('set -euo pipefail', restoreSection.indexOf('parts="$RESTORE_DIR/parts"'));
+  const end = restoreSection.indexOf('pg_restore --exit-on-error --create', start);
+  const block = restoreSection.slice(start, restoreSection.indexOf('\n', end) + 1);
+  const result = spawnSync('bash', ['-c', block], {
+    env: { PATH: `${bin}:${process.env.PATH}`, RESTORE_DIR: dir, PGUSER: bootstrapRole },
+    encoding: 'utf8',
+  });
+  return { result, filtered: existsSync(join(parts, 'globals.filtered.sql')) ? readFileSync(join(parts, 'globals.filtered.sql'), 'utf8') : null };
+}
+
+const PG19_GLOBALS = [
+  '\\restrict abc123',
+  'CREATE ROLE erp_ci;',
+  'ALTER ROLE erp_ci WITH SUPERUSER INHERIT CREATEROLE CREATEDB LOGIN REPLICATION BYPASSRLS PASSWORD \'SCRAM-SHA-256$4096\';',
+  'CREATE ROLE erp_drill_reader;',
+  'ALTER ROLE erp_drill_reader WITH NOSUPERUSER INHERIT NOCREATEROLE NOCREATEDB NOLOGIN NOREPLICATION NOBYPASSRLS;',
+  '\\unrestrict abc123',
+  '',
+].join('\n');
+
+test('the globals step drops the unquoted bootstrap CREATE ROLE that PostgreSQL 19 writes, and keeps the other roles', (t) => {
+  const { result, filtered } = runGlobals(t, PG19_GLOBALS);
+  assert.equal(result.status, 0, result.stderr);
+  assert.doesNotMatch(filtered, /^CREATE ROLE erp_ci;$/m);
+  assert.match(filtered, /^CREATE ROLE erp_drill_reader;$/m);
+  assert.match(filtered, /^ALTER ROLE erp_ci WITH SUPERUSER/m);
+});
+
+test('the globals step also drops the quoted form of the bootstrap CREATE ROLE', (t) => {
+  const quoted = PG19_GLOBALS.replace('CREATE ROLE erp_ci;', 'CREATE ROLE "erp_ci";');
+  const { result, filtered } = runGlobals(t, quoted);
+  assert.equal(result.status, 0, result.stderr);
+  assert.doesNotMatch(filtered, /CREATE ROLE "?erp_ci"?;/);
+});
+
+test('the globals step stops when the bootstrap CREATE ROLE is repeated', (t) => {
+  const repeated = `${PG19_GLOBALS}CREATE ROLE erp_ci;\n`;
+  const { result, filtered } = runGlobals(t, repeated);
+  assert.notEqual(result.status, 0);
+  assert.match(result.stderr, /expected exactly one CREATE ROLE/);
+  assert.equal(filtered, null);
+});
+
+// The restore commands run against a fixture Backup in a local copy. Each accepted TLS setting must reach
+// the next expected step, which the fixture stops with a recorded `age` call. Each refused setting must stop
+// in the fetch-and-check blocks, before any file is copied, `age` runs, or the target is contacted.
+function restoreFixture(t) {
+  const dir = fixtureDirectory(t);
+  const restoreDir = join(dir, 'restore');
+  mkdirSync(restoreDir, { mode: 0o700 });
+  const copy = join(dir, 'copy');
+  const recoveryDir = join(copy, '20261128T100000000Z');
+  mkdirSync(recoveryDir, { recursive: true });
+  writeBackup(recoveryDir);
+  const uploads = join(dir, 'uploads');
+  mkdirSync(uploads);
+  writeFileSync(join(uploads, 'sentinel.png'), 'do not touch');
+  const bin = join(dir, 'bin');
+  mkdirSync(bin);
+  // age stops the fixture where the decrypt step starts. Other tools record any call.
+  writeFileSync(join(bin, 'age'), `#!/usr/bin/env bash\nprintf '%s\\n' "$*" >> "${dir}/age.calls"\necho "fixture: age reached" >&2\nexit 7\n`, { mode: 0o755 });
+  for (const name of ['psql', 'pg_restore']) {
+    writeFileSync(join(bin, name), `#!/usr/bin/env bash\nprintf '%s\\n' "$*" >> "${dir}/${name}.calls"\nexit 0\n`, { mode: 0o755 });
+  }
+  const script = join(dir, 'restore-commands.sh');
+  writeFileSync(script, restoreSection);
+  const base = {
+    PATH: `${bin}:${process.env.PATH}`,
+    HOME: dir,
+    RESTORE_DIR: restoreDir,
+    RESTORE_RECOVERY_POINT: '20261128T100000000Z',
+    RESTORE_STORAGE_DIR: copy,
+    RESTORE_RELEASE: '1.4.2',
+    AGE_IDENTITY_FILE: join(dir, 'identity.txt'),
+    RESTORE_UPLOADS_DIR: uploads,
+    PGHOST: 'restored.example',
+    PGPORT: '5432',
+    PGUSER: 'postgres',
+    PGPASSWORD: 'not-a-secret-in-this-test',
+  };
+  const run = (tls = {}) => {
+    const env = { ...base, ...tls };
+    return spawnSync('bash', [script], { env, encoding: 'utf8' });
+  };
+  return { dir, restoreDir, uploads, run };
+}
+
+function expectRefused(fixture, result, pattern) {
+  assert.notEqual(result.status, 0);
+  assert.match(result.stderr, pattern);
+  assert.equal(existsSync(join(fixture.restoreDir, 'manifest.json')), false, 'nothing was copied');
+  assert.equal(existsSync(join(fixture.dir, 'age.calls')), false, 'age did not run');
+  assert.equal(readFileSync(join(fixture.uploads, 'sentinel.png'), 'utf8'), 'do not touch', 'the uploads are untouched');
+}
+
+function expectReachedDecrypt(fixture, result) {
+  assert.equal(result.status, 7, result.stderr);
+  assert.match(result.stderr, /fixture: age reached/);
+  assert.match(readFileSync(join(fixture.dir, 'age.calls'), 'utf8'), /^-d -i /m);
+  assert.equal(existsSync(join(fixture.dir, 'psql.calls')), false, 'the target was not contacted before the checks');
+  assert.equal(readFileSync(join(fixture.uploads, 'sentinel.png'), 'utf8'), 'do not touch', 'the uploads are untouched');
+}
+
+test('the restore commands refuse a PGSSLMODE that does not verify the server, before anything is copied', (t) => {
+  const fixture = restoreFixture(t);
+  for (const mode of ['prefer', 'allow', 'require']) {
+    expectRefused(fixture, fixture.run({ PGSSLMODE: mode }), /PGSSLMODE must be verify-full/);
+  }
+  expectRefused(fixture, fixture.run({}), /PGSSLMODE is not set/);
+});
+
+test('the restore commands accept disable, and move on to decryption', (t) => {
+  const fixture = restoreFixture(t);
+  expectReachedDecrypt(fixture, fixture.run({ PGSSLMODE: 'disable' }));
+});
+
+test('verify-full needs a PGSSLROOTCERT: refused when absent, when unreadable, and accepted for system or a CA file', (t) => {
+  const fixture = restoreFixture(t);
+  expectRefused(fixture, fixture.run({ PGSSLMODE: 'verify-full' }), /PGSSLROOTCERT is required with verify-full/);
+  expectRefused(
+    fixture,
+    fixture.run({ PGSSLMODE: 'verify-full', PGSSLROOTCERT: join(fixture.dir, 'missing-ca.pem') }),
+    /PGSSLROOTCERT is not a readable file/,
+  );
+  expectReachedDecrypt(fixture, fixture.run({ PGSSLMODE: 'verify-full', PGSSLROOTCERT: 'system' }));
+
+  // A second accepted run needs an empty restore directory, so it gets its own fixture.
+  const withCa = restoreFixture(t);
+  const ca = join(withCa.dir, 'ca.pem');
+  writeFileSync(ca, 'fixture CA file');
+  expectReachedDecrypt(withCa, withCa.run({ PGSSLMODE: 'verify-full', PGSSLROOTCERT: ca }));
+});
+
+// The confirm block is the first to contact the target. Under verify-full it must stop on a connection that
+// fails verification or is not encrypted, before any database or upload change. Its psql is a fixture that
+// answers the three queries the block makes, and records each call.
+const confirmStart = restoreSection.lastIndexOf('set -euo pipefail', restoreSection.indexOf('server_major="$('));
+const confirmEnd = restoreSection.indexOf('set -euo pipefail', confirmStart + 1);
+const confirmBlock = restoreSection.slice(confirmStart, confirmEnd === -1 ? undefined : confirmEnd);
+
+function runConfirm(t, env) {
+  const dir = fixtureDirectory(t);
+  const bin = join(dir, 'bin');
+  mkdirSync(bin);
+  const uploads = join(dir, 'uploads');
+  mkdirSync(uploads);
+  writeFileSync(
+    join(bin, 'psql'),
+    `#!/usr/bin/env bash\nprintf '%s\\n' "$*" >> "${dir}/psql.calls"\n` +
+      `case "$*" in\n` +
+      `  *server_version_num*) if [ -n "$FAKE_CONNECT_FAIL" ]; then echo "fixture: certificate verify failed" >&2; exit 2; fi; echo 190000 ;;\n` +
+      `  *pg_stat_ssl*) echo "$FAKE_SSL" ;;\n` +
+      `  *pg_database*) echo 0 ;;\n` +
+      `esac\nexit 0\n`,
+    { mode: 0o755 },
+  );
+  return spawnSync('bash', ['-c', confirmBlock], {
+    env: { PATH: `${bin}:${process.env.PATH}`, RESTORE_UPLOADS_DIR: uploads, RESTORE_RECOVERY_POINT: '20261128T100000000Z', ...env },
+    encoding: 'utf8',
+  });
+}
+
+test('the confirm block accepts verify-full over an encrypted, verified connection', (t) => {
+  const result = runConfirm(t, { PGSSLMODE: 'verify-full', PGSSLROOTCERT: 'system', FAKE_SSL: 't' });
+  assert.equal(result.status, 0, result.stderr);
+});
+
+test('the confirm block refuses verify-full when the connection is not encrypted, and says so', (t) => {
+  const result = runConfirm(t, { PGSSLMODE: 'verify-full', PGSSLROOTCERT: 'system', FAKE_SSL: 'f' });
+  assert.notEqual(result.status, 0);
+  assert.match(result.stderr, /PGSSLMODE=verify-full, but this connection is not encrypted/);
+});
+
+test('the confirm block names the TLS settings when the target cannot be verified', (t) => {
+  const result = runConfirm(t, { PGSSLMODE: 'verify-full', PGSSLROOTCERT: 'system', FAKE_CONNECT_FAIL: '1' });
+  assert.notEqual(result.status, 0);
+  assert.match(result.stderr, /could not connect to the target with PGSSLMODE=verify-full/);
+});
+
+test('the confirm block accepts disable without a TLS check', (t) => {
+  const result = runConfirm(t, { PGSSLMODE: 'disable', FAKE_SSL: 'f' });
+  assert.equal(result.status, 0, result.stderr);
+});
+
+// Production Compose must refuse to start without an explicit recovery marker. A default would run Backups on a
+// copy that never set it, so the production file uses the required-variable form and no default.
+test('production Compose requires BACKUP_RECOVERY_ENVIRONMENT and has no default for it', () => {
+  const compose = readFileSync(join(repo, 'docker-compose.prod.yml'), 'utf8');
+  assert.match(compose, /- BACKUP_RECOVERY_ENVIRONMENT=\$\{BACKUP_RECOVERY_ENVIRONMENT:\?set BACKUP_RECOVERY_ENVIRONMENT/);
+  assert.doesNotMatch(compose, /BACKUP_RECOVERY_ENVIRONMENT=\$\{BACKUP_RECOVERY_ENVIRONMENT:-/);
+  // Production never needs the allow flag, and passing it would let the shell or .env release a hold.
+  assert.doesNotMatch(compose, /BACKUP_RECOVERY_ALLOW_SCHEDULING_AND_RETENTION/);
+});
+
+// The installer writes the production .env that the production Compose file reads, so it must set the marker.
+test('setup.sh writes an explicit BACKUP_RECOVERY_ENVIRONMENT=false for the production host it installs', () => {
+  const setup = readFileSync(join(repo, 'setup.sh'), 'utf8');
+  assert.match(setup, /^BACKUP_RECOVERY_ENVIRONMENT=false$/m);
+});
+
+// The installer also creates the Backup storage directory. The Compose file reads its path from BACKUP_STORAGE_HOST_DIR,
+// so this test checks the installer's default literal only.
+test('setup.sh writes the default Backup storage directory and creates it', () => {
+  const setup = readFileSync(join(repo, 'setup.sh'), 'utf8');
+  assert.match(setup, /^BACKUP_STORAGE_HOST_DIR=\.\/data\/backup-storage$/m);
+  assert.match(setup, /mkdir -p data\/postgres data\/backup-storage /);
+});

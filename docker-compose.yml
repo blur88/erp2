@@ -37,9 +37,12 @@ services:
         max-file: "3"
 
   # Redis serves health checks and memory monitoring. The application stores no keys.
-  # Keep noeviction and persistence as conservative defaults. They preserve
-  # existing keys across memory pressure and restarts during the Major upgrade.
-  # Revisit these settings with the Backup & Restore redesign (#2067).
+  # Redis runs without persistence configured (#2108): the application never saves
+  # (RDB snapshots and AOF are off). A manual BGSAVE can write dump.rdb, and a
+  # restart of the same container reloads it, so keys can survive a restart when
+  # someone saves them by hand. Recreating the container discards its container
+  # layer. Monitoring history and alert state live in PostgreSQL. Existing
+  # ./data/redis files are never loaded or deleted; remove them by hand.
   redis:
     image: redis:8.6.8-alpine3.23
     container_name: erp_redis
@@ -49,12 +52,8 @@ services:
       --requirepass ${REDIS_PASSWORD}
       --maxmemory 256mb
       --maxmemory-policy noeviction
-      --save 900 1
-      --save 300 10
-      --save 60 10000
-      --appendonly yes
-    volumes:
-      - ./data/redis:/data
+      --save ""
+      --appendonly no
     networks:
       - erp_network
     healthcheck:
@@ -121,6 +120,13 @@ services:
       - JWT_REFRESH_EXPIRES_IN=${JWT_REFRESH_EXPIRES_IN:-7d}
       - JWT_AUDIENCE=${JWT_AUDIENCE:-erp-app}
       - JWT_ISSUER=${JWT_ISSUER:-erp-backend}
+
+      # Backups (#2111). Empty by default, so Backups stay unconfigured until .env sets them.
+      - BACKUP_STORAGE_DIR=${BACKUP_STORAGE_DIR:-}
+      - BACKUP_AGE_RECIPIENT=${BACKUP_AGE_RECIPIENT:-}
+      # Recovery environment guard (#2106, #2113). Missing or empty holds Backups, cleanup and retention. Set
+      # BACKUP_RECOVERY_ENVIRONMENT=false in .env to run Backups locally.
+      - BACKUP_RECOVERY_ENVIRONMENT=${BACKUP_RECOVERY_ENVIRONMENT:-true}
 
       # Security
       - ALLOWED_ORIGINS=${ALLOWED_ORIGINS:-http://localhost:3000}

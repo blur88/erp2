@@ -139,6 +139,11 @@ ENABLE_REQUEST_LOGGING=true
 ENABLE_METRICS=false
 ENABLE_SWAGGER=false
 DEBUG_MODE=false
+
+# Backups (#2106, #2111, #2113). This is a production host, so the recovery marker is false. Backups stay
+# unconfigured until the age recipient is added. The Backup storage directory must be owned by uid 1001.
+BACKUP_STORAGE_HOST_DIR=./data/backup-storage
+BACKUP_RECOVERY_ENVIRONMENT=false
 EOF
 
     print_success ".env file created"
@@ -147,8 +152,9 @@ EOF
 # Create required directories
 create_directories() {
     print_status "Creating required directories..."
-    mkdir -p data/postgres data/redis uploads logs
+    mkdir -p data/postgres data/backup-storage uploads logs
     print_success "Directories created"
+    print_warning "The Backup storage directory data/backup-storage must be owned by uid 1001 (sudo chown 1001:1001 data/backup-storage). Otherwise Backups are refused and shown as unavailable."
 }
 
 # Pull and start services

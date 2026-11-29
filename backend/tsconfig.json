@@ -40,6 +40,9 @@
   },
   "include": ["src"],
   "exclude": [
+    "src/**/*.spec.ts",
+    "src/**/backup-test-fixtures.ts",
+    "src/**/scripted-process-runner.ts",
     "src/modules/reports/**/*"
   ]
 }

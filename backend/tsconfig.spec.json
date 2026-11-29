@@ -6,5 +6,6 @@
     "isolatedModules": true,
     "rootDir": "."
   },
-  "include": ["src", "test"]
+  "include": ["src", "test"],
+  "exclude": ["src/modules/reports/**/*"]
 }

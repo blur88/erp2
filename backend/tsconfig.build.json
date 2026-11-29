@@ -4,8 +4,5 @@
     "rootDir": "./src",
     "incremental": false
   },
-  "include": ["src"],
-  "exclude": [
-    "src/modules/reports/**/*"
-  ]
+  "include": ["src"]
 }

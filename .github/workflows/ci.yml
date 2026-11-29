@@ -585,6 +585,66 @@ jobs:
         if: always()
         run: docker rm -f erp_ci_backend_tls erp_ci_postgres_tls || true
 
+  backup-lifecycle:
+    name: Production Image - Backup Lifecycle
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:19.0-alpine3.24
+        env:
+          POSTGRES_USER: erp_ci
+          POSTGRES_PASSWORD: erp_ci_password
+          POSTGRES_DB: erp_backup_ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U erp_ci -d erp_backup_ci"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 10
+      redis:
+        image: redis:8.6.8-alpine3.23
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 10
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Build the production image with a release version
+        run: docker build --build-arg APP_VERSION=1.0.0 -t erp-backend:ci ./backend
+
+      - name: Run the Backup lifecycle gate against the production image
+        env:
+          IMAGE: erp-backend:ci
+          NET: host
+          PG_HOST: localhost
+          PG_PASSWORD: erp_ci_password
+          REDIS_HOST: localhost
+        run: bash backend/scripts/backup-lifecycle/run.sh
+
+      - name: Run the Local Restore drill with the runbook's own commands
+        env:
+          IMAGE: erp-backend:ci
+          NET: host
+          PG_HOST: localhost
+          PG_PASSWORD: erp_ci_password
+          REDIS_HOST: localhost
+          PG_CLIENT_IMAGE: postgres:19.0-alpine3.24
+          RESTORE_PG_HOST: localhost
+          RESTORE_PG_PORT: 5433
+        run: bash backend/scripts/backup-lifecycle/restore-drill.sh
+
+      - name: Tear down
+        if: always()
+        run: docker rm -f erp_ci_backend || true
+
   validate-production-images:
     name: Production Images - Frontend and Reverse Proxy
     runs-on: ubuntu-latest
