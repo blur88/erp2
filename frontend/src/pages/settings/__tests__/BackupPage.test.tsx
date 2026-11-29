@@ -68,6 +68,8 @@ function status(overrides: Partial<Status> = {}): Status {
     startupError: null,
     scheduling: { state: 'scheduled', backupTime: '02:00', nextRunAt: '2026-11-28T18:00:00.000Z' },
     recoveryHold: { recovery: false, held: false, reason: null },
+    unresolvedWarning: null,
+    durabilityWarning: null,
     ...overrides,
   }
 }
@@ -512,6 +514,35 @@ describe('BackupPage recovery environment (#2113)', () => {
     renderPage()
     expect(screen.queryByTestId('backup-recovery-hold')).toBeNull()
     expect(screen.getByRole('button', { name: 'Back up now' })).toBeEnabled()
+  })
+})
+
+describe('BackupPage publication warnings (#2106)', () => {
+  const UNRESOLVED =
+    '20261128T101500123Z: its publishing marker could not be checked, so its publication is unknown. The Backup is not listed.'
+  const DURABILITY =
+    '20261128T101500123Z: it is published, but the storage did not confirm the flush to disk. A power loss before the disk does may leave it unlisted.'
+
+  it('shows an unresolved publication as an error, with its text', () => {
+    setHooks({ statusValue: status({ unresolvedWarning: UNRESOLVED }) })
+    renderPage()
+    expect(screen.getByTestId('backup-unresolved')).toHaveTextContent(UNRESOLVED)
+    expect(screen.queryByTestId('backup-durability')).toBeNull()
+  })
+
+  it('shows an unconfirmed flush as a warning, with its text, and does not refuse Backups', () => {
+    setHooks({ statusValue: status({ durabilityWarning: DURABILITY }) })
+    renderPage()
+    expect(screen.getByTestId('backup-durability')).toHaveTextContent(DURABILITY)
+    expect(screen.queryByTestId('backup-unresolved')).toBeNull()
+    expect(screen.getByRole('button', { name: 'Back up now' })).toBeEnabled()
+  })
+
+  it('shows neither warning when there is no unresolved or unconfirmed publication', () => {
+    setHooks({ statusValue: status() })
+    renderPage()
+    expect(screen.queryByTestId('backup-unresolved')).toBeNull()
+    expect(screen.queryByTestId('backup-durability')).toBeNull()
   })
 })
 

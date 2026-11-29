@@ -224,6 +224,16 @@ function StatusSection({ status, statusError }: { status: BackupStatus | undefin
       {status.startup === 'failed' && (
         <Alert severity="error">{status.startupError ?? 'Backups are disabled.'}</Alert>
       )}
+      {status.unresolvedWarning && (
+        <Alert severity="error" data-testid="backup-unresolved">
+          {status.unresolvedWarning}
+        </Alert>
+      )}
+      {status.durabilityWarning && (
+        <Alert severity="warning" data-testid="backup-durability">
+          {status.durabilityWarning}
+        </Alert>
+      )}
       {status.release.status === 'misconfigured' && (
         <Alert severity="error">{status.release.configurationError}</Alert>
       )}

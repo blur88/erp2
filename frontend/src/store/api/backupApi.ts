@@ -93,6 +93,10 @@ export interface BackupStatus {
   release: { version: string; status: 'released' | 'development' | 'misconfigured'; configurationError: string | null }
   startup: 'starting' | 'ready' | 'failed'
   startupError: string | null
+  /** A Backup whose outcome could not be settled. It is not listed, and Backups and retention are refused (#2106). */
+  unresolvedWarning: string | null
+  /** A published Backup whose directory flush storage did not confirm. It is listed (#2106). */
+  durabilityWarning: string | null
   scheduling: BackupSchedulingStatus
 }
 

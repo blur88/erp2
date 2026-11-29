@@ -93,8 +93,8 @@ that no Backup is running on the source host. A running Backup is visible at
 
 ## A Backup that could not be confirmed
 
-`GET /api/backups/status` shows an `unresolvedWarning` when a Backup's outcome could not be settled before the backend
-went on. Backups are then refused with a message about an unconfirmed manifest or an unknown publication, and retention
+The Backup & Restore page and `GET /api/backups/status` show an `unresolvedWarning` when a Backup's outcome could not be
+settled before the backend went on. Backups are then refused with a message about an unconfirmed manifest or an unknown publication, and retention
 stays refused too. There are two cases:
 
 - **Unconfirmed withdrawal.** A failed Backup's manifest could not be confirmed removed. Its directory keeps its
@@ -117,8 +117,8 @@ At startup each directory is judged from the disk, not from memory:
 
 Do not delete a Backup's directory by hand without checking that it is not a Verified Backup you need.
 
-A `durabilityWarning` means the most recent Backup is published and listed, but the storage did not confirm that its
-directory was flushed to disk. A power loss before the disk does could leave that Backup unlisted. Check the storage, and
+A `durabilityWarning` (also shown on the Backup & Restore page) means the most recent Backup is published and listed, but
+the storage did not confirm that its directory was flushed to disk. A power loss before the disk does could leave that Backup unlisted. Check the storage, and
 take a new Backup if the Backup is not listed after a restart.
 
 ## Keep the existing data
