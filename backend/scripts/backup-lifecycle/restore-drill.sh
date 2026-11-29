@@ -19,11 +19,13 @@
 #   cluster, reachable from NET).
 # Optional: DRILL_* container names (prefix them locally).
 # TLS restore (#2106): DRILL_RESTORE_TLS_DIR holds ca.crt, server.crt and server.key for the restore cluster, which then
-#   restores with PGSSLMODE=verify-full. DRILL_RESTORE_TRUST=system trusts the CA through the OS store instead of PGSSLROOTCERT.
+#   restores with PGSSLMODE=verify-full. DRILL_RESTORE_TRUST=system leaves PGSSLROOTCERT=system, and SSL_CERT_FILE stands in for the OS store.
 #   DRILL_RESTORE_ROOT_CERT names another client root certificate, and DRILL_EXPECT_TLS_REFUSAL=1 expects the restore
 #   to stop at its connection check, with the target unchanged.
 # DRILL_UNRELEASED=1 drills an unreleased Backup: the source has no version, and the restore sets
 #   RESTORE_ALLOW_UNRELEASED=1 (#2113).
+# DRILL_BOOT_TLS=ca or system runs the runbook's TLS boot alternative (boot-block-variant.sh). The scheduling
+#   restart runs the same rendered block with the allow flag added (#2106, #2113).
 # Never prints a credential or a key.
 set -euo pipefail
 
@@ -251,7 +253,7 @@ if [ -n "${DRILL_RESTORE_TLS_DIR:-}" ]; then
   # The client's root certificate: the CA that signed the server, unless a test names another file.
   cp "${DRILL_RESTORE_ROOT_CERT:-$DRILL_RESTORE_TLS_DIR/ca.crt}" "$WORK/root.crt"
   RESTORE_ROOT_CERT="$WORK/root.crt"
-  # DRILL_RESTORE_TRUST=system trusts that certificate through the operating system's store, not through PGSSLROOTCERT.
+  # DRILL_RESTORE_TRUST=system uses PGSSLROOTCERT=system; SSL_CERT_FILE below stands in for the operating system's store.
   if [ "${DRILL_RESTORE_TRUST:-ca}" = system ]; then RESTORE_ROOT_CERT=system; fi
 fi
 log "starting a fresh PostgreSQL 19 cluster for the restore (TLS: $([ "$RESTORE_PGSSLMODE" = verify-full ] && echo yes || echo no))"
@@ -300,7 +302,7 @@ restore_status=0
   export PGHOST="$RESTORE_PG_HOST" PGPORT="$RESTORE_PG_PORT" PGUSER="$PG_USER" PGPASSWORD="$PG_PASSWORD" PGSSLMODE="$RESTORE_PGSSLMODE"
   if [ "$RESTORE_PGSSLMODE" = verify-full ]; then
     export PGSSLROOTCERT="$RESTORE_ROOT_CERT"
-    # With system trust, the operating system store is the fixture bundle that holds the test CA.
+    # With system trust, SSL_CERT_FILE names the fixture bundle that holds the test CA, the drill's stand-in for the OS store.
     if [ "$RESTORE_ROOT_CERT" = system ]; then export SSL_CERT_FILE="$WORK/root.crt"; fi
   fi
   unset RESTORE_CONFIRM RESTORE_ALLOW_UNRELEASED
@@ -348,34 +350,29 @@ sed \
   -e 's|<host-directory-for-the-recovery-storage>|$RESTORED_STORAGE|' \
   -e 's|<age-public-recipient>|$RECIPIENT|' \
   -e 's|erp-backend:<release-version>|"$IMAGE"|' \
-  "$WORK/boot-block.raw.sh" > "$WORK/boot-block.sh" || fail "the runbook's boot block could not be filled"
-log "boot block: extracted section sha256 $(sha256sum "$WORK/boot-block.raw.sh" | cut -d' ' -f1); rendered sha256 $(sha256sum "$WORK/boot-block.sh" | cut -d' ' -f1)"
-if grep -Eq '<[a-z][a-z-]*>' "$WORK/boot-block.sh"; then
-  fail "the boot block still has an unfilled placeholder: $(grep -Eo '<[a-z][a-z-]*>' "$WORK/boot-block.sh" | sort -u | tr '\n' ' ')"
+  "$WORK/boot-block.raw.sh" > "$WORK/boot-block.rendered.sh" || fail "the runbook's boot block could not be filled"
+log "boot block: extracted section sha256 $(sha256sum "$WORK/boot-block.raw.sh" | cut -d' ' -f1); rendered sha256 $(sha256sum "$WORK/boot-block.rendered.sh" | cut -d' ' -f1)"
+if grep -Eq '<[a-z][a-z-]*>' "$WORK/boot-block.rendered.sh"; then
+  fail "the boot block still has an unfilled placeholder: $(grep -Eo '<[a-z][a-z-]*>' "$WORK/boot-block.rendered.sh" | sort -u | tr '\n' ' ')"
 fi
 # The runbook's TLS alternative for a restore that used verify-full: DB_SSL=true in place of DB_SSL=false, with
 # DB_SSL_CA set to the CA's PEM content for a private CA, or unset for a certificate that Node trusts by default (#2106).
-# DRILL_BOOT_TLS=ca or system applies that alternative to the rendered block, and nothing else in the block changes.
-# system needs the test CA trusted by Node, which this drill does with NODE_EXTRA_CA_CERTS: a stand-in for a
-# certificate that Node trusts by default. The rendered variant is checked, so a changed runbook cannot pass silently.
-case "${DRILL_BOOT_TLS:-}" in
-  "") ;;
-  ca)
-    DB_SSL_CA_VALUE="$(cat "$WORK/tls/ca.crt")"
-    export DB_SSL_CA_VALUE
-    # shellcheck disable=SC2016 # the sed program writes shell text that the boot block expands when it runs
-    sed -i -e 's|-e DB_SSL=false|-e DB_SSL=true -e "DB_SSL_CA=$DB_SSL_CA_VALUE"|' "$WORK/boot-block.sh"
-    ;;
-  system)
-    BOOT_TLS_DIR="$WORK/tls"
-    export BOOT_TLS_DIR
-    # shellcheck disable=SC2016 # the sed program writes shell text that the boot block expands when it runs
-    sed -i -e 's|-e DB_SSL=false|-e DB_SSL=true -v "$BOOT_TLS_DIR:/tls:ro" -e NODE_EXTRA_CA_CERTS=/tls/ca.crt|' "$WORK/boot-block.sh"
-    ;;
-esac
-if [ -n "${DRILL_BOOT_TLS:-}" ]; then
-  grep -q -- '-e DB_SSL=true' "$WORK/boot-block.sh" || fail "the boot block's DB_SSL line did not change for DRILL_BOOT_TLS=${DRILL_BOOT_TLS}"
-  log "boot block variant ${DRILL_BOOT_TLS}: sha256 $(sha256sum "$WORK/boot-block.sh" | cut -d' ' -f1)"
+# DRILL_BOOT_TLS=ca or system applies the runbook's TLS alternative to the rendered block (#2106). The variant script
+# changes only what the runbook says to change and asserts each change. system's CA reaches the application through
+# NODE_EXTRA_CA_CERTS, a stand-in for a certificate that Node trusts by default.
+BOOT_VARIANT="${DRILL_BOOT_TLS:-plain}"
+if [ "$BOOT_VARIANT" = ca ]; then
+  DB_SSL_CA_VALUE="$(cat "$WORK/tls/ca.crt")"
+  export DB_SSL_CA_VALUE
+fi
+if [ "$BOOT_VARIANT" = system ]; then
+  BOOT_TLS_DIR="$WORK/tls"
+  export BOOT_TLS_DIR
+fi
+bash "$HERE/boot-block-variant.sh" "$BOOT_VARIANT" "$WORK/boot-block.rendered.sh" "$WORK/boot-block.sh" \
+  || fail "the boot block variant ${BOOT_VARIANT} could not be made"
+if [ "$BOOT_VARIANT" != plain ]; then
+  log "boot block variant ${BOOT_VARIANT}: sha256 $(sha256sum "$WORK/boot-block.sh" | cut -d' ' -f1)"
 fi
 # shellcheck disable=SC2031
 export NET RESTORED IMAGE PG_DATABASE JWT_SECRET REDIS_HOST RECIPIENT RESTORED_STORAGE
@@ -466,10 +463,8 @@ log "allowing scheduling and retention, then checking that scheduling resumes"
 docker rm -f "$RESTORED" >/dev/null
 # The runbook's boot block again, with the allow flag added to its docker run and nothing else changed. It carries the
 # same TLS choice as the first boot, because it is the same rendered block.
-sed -e 's|-e BACKUP_RECOVERY_ENVIRONMENT=true|-e BACKUP_RECOVERY_ENVIRONMENT=true -e BACKUP_RECOVERY_ALLOW_SCHEDULING_AND_RETENTION=true|' \
-  "$WORK/boot-block.sh" > "$WORK/boot-block-allow.sh"
-grep -q -- '-e BACKUP_RECOVERY_ALLOW_SCHEDULING_AND_RETENTION=true' "$WORK/boot-block-allow.sh" \
-  || fail "the allow flag was not added to the boot block's docker run"
+bash "$HERE/boot-block-variant.sh" allow "$WORK/boot-block.sh" "$WORK/boot-block-allow.sh" \
+  || fail "the allow flag could not be added to the boot block"
 bash "$WORK/boot-block-allow.sh" || fail "the boot block with the allow flag failed"
 wait_for_backend
 api POST /auth/login "" "$(jq -nc --arg u admin --arg p "$ADMIN_PASSWORD" '{username:$u,password:$p}')"

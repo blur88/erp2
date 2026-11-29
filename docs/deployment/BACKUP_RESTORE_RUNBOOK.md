@@ -308,7 +308,7 @@ The block sends `DB_PASSWORD` with `DB_SSL=false`, which is plaintext. Use the s
 if the restore used `PGSSLMODE=verify-full`, set `DB_SSL=true` in place of `DB_SSL=false`, and for a private CA
 set `DB_SSL_CA` to the CA certificate's PEM content. Leave `DB_SSL_CA` unset only for a certificate that chains to a
 public root, which the application trusts by default. The application does not read the operating system's trust
-store, but the restore tools do when `PGSSLROOTCERT=system`. So a private CA that only the operating system trusts
+store by default, but the restore tools do when `PGSSLROOTCERT=system`. So a private CA that only the operating system trusts
 passes the restore and must still be given to the boot block as `DB_SSL_CA`.
 The application and the Backup tools read those settings the same way. Keep `DB_SSL=false` only where the
 restore used `PGSSLMODE=disable`.
