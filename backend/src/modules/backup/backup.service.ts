@@ -229,7 +229,8 @@ export class BackupService implements OnApplicationBootstrap {
     }
     if (this.startup === 'starting') throw new ServiceUnavailableException('Backups are starting');
     if (this.startup === 'failed') {
-      throw new ServiceUnavailableException('Backups are disabled until temporary files can be cleared');
+      // The refusal names the startup failure that was recorded, not a different one (#2106).
+      throw new ServiceUnavailableException(this.startupError ?? 'Backups are disabled until startup succeeds');
     }
     if (this.unresolved) throw new ServiceUnavailableException(this.unresolved);
     // Refused before anything is written, so a missing or unwritable directory never receives files (#2111).

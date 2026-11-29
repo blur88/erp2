@@ -1385,6 +1385,7 @@ describe('BackupService (#2111)', () => {
 
       expect(h.service.getStatus().startup).toBe('failed');
       expect(h.service.getStatus().startupError).toContain('could not be withdrawn or checked');
+      await expect(h.service.start(actor)).rejects.toThrow('could not be withdrawn or checked');
       await expect(h.service.start(actor)).rejects.toBeInstanceOf(ServiceUnavailableException);
       expect(await h.service.listBackups()).toMatchObject({ state: 'ok', backups: [] });
       // Nothing was withdrawn while the state was unknown.
