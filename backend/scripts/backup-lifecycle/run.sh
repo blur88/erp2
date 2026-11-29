@@ -13,6 +13,7 @@
 #   - a missing upload leaves no manifest;
 #   - unwritable Backup storage is reported as unavailable, refused, and written to not at all;
 #     so is storage whose path is missing or is not a directory (each checked by its own probe backend);
+#   - a production build without a release version logs a configuration error and keeps serving (#2109);
 #   - an interrupted publish leaves nothing listed;
 #   - Backup settings (#2112) are admin-only, an invalid update is refused and
 #     leaves the stored row alone, a changed Backup time re-arms scheduling and
@@ -290,10 +291,11 @@ storage_path_state() { # NAME PATH : what the path is and holds, read inside the
   docker exec "$1" sh -c "stat -c '%F %s %Y' '$2' 2>&1; sha256sum '$2' 2>&1; true"
 }
 
-storage_path_probe() { # NAME PATH PORT
+storage_path_probe() { # NAME PATH PORT REASON
   # The probe listens on its own PORT: the CI job shares the host network with the gate backend, so a probe on the
-  # gate's port would answer for the gate instead.
-  local name=$1 path=$2 port=$3 saved=$BACKEND saved_port=$API_PORT before after token
+  # gate's port would answer for the gate instead. REASON is a fragment the listing must give, so each probe fails
+  # for its own cause.
+  local name=$1 path=$2 port=$3 reason=$4 saved=$BACKEND saved_port=$API_PORT before after token
   PROBE="$name"
   API_PORT="$port"
   docker run -d --name "$name" --network "$NET" -e NODE_ENV=development "${DB_TLS_FLAGS[@]}" \
@@ -312,6 +314,7 @@ storage_path_probe() { # NAME PATH PORT
   before="$(storage_path_state "$name" "$path")"
   api GET /backups "$token"; expect_code 200 "list with storage at ${path}"
   [ "$(jq_body .state)" = "unavailable" ] || fail "storage at ${path} was not reported as unavailable: $HTTP_BODY"
+  [[ "$(jq_body .storage.reason)" == *"$reason"* ]] || fail "storage at ${path} gave another reason: $(jq_body .storage.reason)"
   api POST /backups "$token"; expect_code 503 "start with storage at ${path}"
   after="$(storage_path_state "$name" "$path")"
   [ "$before" = "$after" ] || fail "a refused Backup changed ${path}"
@@ -322,8 +325,39 @@ storage_path_probe() { # NAME PATH PORT
   PROBE=""
 }
 
-storage_path_probe erp_ci_probe_missing "/var/lib/erp-backups-missing" 3002
-storage_path_probe erp_ci_probe_not_directory "/etc/hostname" 3003
+storage_path_probe erp_ci_probe_missing "/var/lib/erp-backups-missing" 3002 "missing"
+storage_path_probe erp_ci_probe_not_directory "/etc/hostname" 3003 "not a directory"
+
+# ---- A production build without a release version logs a configuration error and keeps serving (#2109) ----
+# The probe runs the image as production with APP_VERSION empty, on its own port, against the same database.
+production_version_probe() { # NAME PORT
+  local name=$1 port=$2 saved=$BACKEND saved_port=$API_PORT token
+  PROBE="$name"
+  API_PORT="$port"
+  docker run -d --name "$name" --network "$NET" -e NODE_ENV=production -e APP_VERSION= "${DB_TLS_FLAGS[@]}" \
+    -e DB_HOST="$PG_HOST" -e DB_PORT=5432 -e DB_USERNAME="$PG_USER" -e DB_PASSWORD="$PG_PASSWORD" \
+    -e DB_DATABASE="$PG_DATABASE" -e DB_SYNCHRONIZE=false \
+    -e REDIS_HOST="$REDIS_HOST" -e REDIS_PORT=6379 \
+    -e JWT_SECRET="$JWT_SECRET" -e PORT="$API_PORT" \
+    -e BACKUP_STORAGE_DIR=/var/lib/erp-backups -e BACKUP_AGE_RECIPIENT="$RECIPIENT" \
+    -e BACKUP_RECOVERY_ENVIRONMENT=false \
+    "$IMAGE" >/dev/null
+  BACKEND="$name"
+  wait_for_backend
+  docker logs "$name" > "$WORK/production-probe.log" 2>&1
+  grep -q 'Configuration error: APP_VERSION must be a release version X.Y.Z in production' "$WORK/production-probe.log" \
+    || fail "a production build without a version logged no configuration error"
+  api POST /auth/login "" "$(jq -nc --arg u admin --arg p "$ADMIN_PASSWORD" '{username:$u,password:$p}')"
+  expect_code 200 "admin login on a production build without a version"
+  token="$(jq_body .accessToken)"
+  api GET /customers "$token"; expect_code 200 "a business read on a production build without a version"
+  log "ok: a production build without a version logs a configuration error and keeps serving"
+  BACKEND="$saved"
+  API_PORT="$saved_port"
+  docker rm -f "$name" >/dev/null 2>&1 || true
+  PROBE=""
+}
+production_version_probe erp_ci_probe_production 3004
 
 # ---- Settings (#2112): validated, admin-only, and scheduling follows them ------
 # Runs after the single-Backup listing checks above, which it would otherwise change.
@@ -449,6 +483,18 @@ log "status measures the newest Verified Backup against the 24-hour target"
 [ "$(jq_body .rpo.recoveryPoint)" = "$RP_NEW" ] || fail "the status is not measured from the newest Verified Backup: $HTTP_BODY"
 
 # ---- Catch-up on startup (#2112): controlled fixtures, no real waits -----------
+# Each restart is checked against the backend's own log of its startup decision, which the scheduler writes whether
+# or not it takes a catch-up. A check that expects no catch-up waits for that decision, so it cannot pass early.
+catch_up_decisions() { docker logs "$BACKEND" 2>&1 | grep -c 'Catch-up Backup started\|Catch-up not needed\|Catch-up Backup for .* skipped' || true; }
+wait_for_catch_up_decision() { # BEFORE : the count before the restart
+  local i
+  for i in $(seq 1 90); do
+    [ "$(catch_up_decisions)" -gt "$1" ] && return 0
+    sleep 1
+  done
+  fail "the backend logged no startup catch-up decision after a restart"
+}
+
 # The occurrence is one hour in the past, so a Backup taken now is after it. The Backups from the checks above are
 # removed first, so only the case under test decides whether a catch-up is taken.
 CATCH_TIME="$(malaysia_time_in -60)"
@@ -460,8 +506,10 @@ plant_verified_copy "$EXP_RP"
 api GET /backups "$ADMIN_TOKEN"; expect_code 200 "list with only an old Verified Backup"
 [ "$(jq_body .rpo.state)" = "overdue" ] || fail "an old Verified Backup is not overdue: $HTTP_BODY"
 
+BEFORE="$(catch_up_decisions)"
 docker restart "$BACKEND" >/dev/null
 wait_for_backend
+wait_for_catch_up_decision "$BEFORE"
 wait_until_idle 240
 [ "$(count_manifests)" = "2" ] || fail "expected the old Backup and one catch-up Backup, found $(count_manifests)"
 api GET /backups/status "$ADMIN_TOKEN"; expect_code 200 "status after the catch-up"
@@ -471,8 +519,10 @@ api GET /backups "$ADMIN_TOKEN"; expect_code 200 "list after the catch-up"
 [ "$(jq_body .rpo.state)" = "recent" ] || fail "the catch-up Backup is not a recent Verified Backup: $HTTP_BODY"
 [ "$(jq_body .rpo.recoveryPoint)" = "$CATCH_RP" ] || fail "the status is not measured from the catch-up Backup ${CATCH_RP}: $HTTP_BODY"
 
+BEFORE="$(catch_up_decisions)"
 docker restart "$BACKEND" >/dev/null
 wait_for_backend
+wait_for_catch_up_decision "$BEFORE"
 wait_until_idle 60
 [ "$(count_manifests)" = "2" ] || fail "a further restart took a catch-up Backup"
 
@@ -481,8 +531,10 @@ storage_sh "rm -rf ${STORAGE}/2*"
 api POST /backups "$ADMIN_TOKEN"; expect_code 202 "manual Backup after the occurrence"
 wait_until_idle 240
 [ "$(count_manifests)" = "1" ] || fail "expected one manual Backup, found $(count_manifests)"
+BEFORE="$(catch_up_decisions)"
 docker restart "$BACKEND" >/dev/null
 wait_for_backend
+wait_for_catch_up_decision "$BEFORE"
 wait_until_idle 60
 [ "$(count_manifests)" = "1" ] || fail "a catch-up was taken although a manual Backup followed the occurrence"
 
