@@ -24,6 +24,8 @@ export interface Harness {
   root: string;
   /** The Backup storage directory: a real directory inside the test root (#2111). */
   storageDir: string;
+  /** The shared parent of this harness's plaintext staging, inside its own temporary root. */
+  stagingParent: string;
   uploadsDir: string;
   runner: ScriptedProcessRunner;
   postgresClient: { getStatus: jest.Mock<AnyFn>; check: jest.Mock<AnyFn> };
@@ -78,6 +80,7 @@ export function makeHarness(
 ): Harness {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'backup-test-'));
   const storageDir = path.join(root, 'storage');
+  // Each harness stages under its own directory, passed in explicitly, so no test changes process-wide state.
   fs.mkdirSync(storageDir, { mode: 0o700 });
   const uploadsDir = path.join(root, 'uploads');
   // A deployment has an uploads directory. Tests that need it missing remove it.
@@ -96,8 +99,10 @@ export function makeHarness(
   const auditLog = { log: jest.fn<AnyFn>(async () => undefined) };
   const stored: StoredBackupSettings = overrides.stored ?? { state: 'valid', settings: { ...BACKUP_SETTINGS_DEFAULTS } };
   const settings = { readStored: jest.fn<AnyFn>(async () => stored) };
+  const stagingParent = path.join(root, 'staging');
   const options: BackupServiceOptions = {
     config: overrides.config ?? { configured: true, config: makeConfig(storageDir), missing: [], invalid: [] },
+    stagingParent,
     runner,
     toolEnv: { PATH: process.env.PATH },
     // Tests run without database TLS, which is the plaintext shape every gate uses.
@@ -120,6 +125,7 @@ export function makeHarness(
   return {
     root,
     storageDir,
+    stagingParent,
     uploadsDir,
     runner,
     postgresClient,
@@ -153,7 +159,11 @@ export function seedBackup(storageDir: string, recoveryPoint: string, release = 
 }
 
 /** Polls until the single Backup lock is free. */
-export async function waitForIdle(service: BackupService, maxMs = 5000): Promise<void> {
+/**
+ * Waits until the service is idle. It returns as soon as the attempt ends, so the bound only matters on a slow or
+ * loaded machine, where parallel test files can delay a real attempt.
+ */
+export async function waitForIdle(service: BackupService, maxMs = 20000): Promise<void> {
   const deadline = Date.now() + maxMs;
   while (service.getStatus().running && Date.now() < deadline) {
     await new Promise((resolve) => setTimeout(resolve, 5));

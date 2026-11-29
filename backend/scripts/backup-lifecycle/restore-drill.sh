@@ -66,6 +66,16 @@ mkdir -m 0755 "$SHIMS"
 export ADMIN_TOKEN=""
 
 cleanup() {
+  local status=$?
+  # The logs are printed here, before the containers are removed, so a failed run shows them in its own step output.
+  if [ "$status" -ne 0 ]; then
+    for c in "$SOURCE" "$RESTORED" "$RESTORE_PG"; do
+      if docker inspect "$c" >/dev/null 2>&1; then
+        printf '[backup-lifecycle] last log lines of %s:\n' "$c" >&2
+        docker logs --tail 60 "$c" 2>&1 | tail -n 60 >&2 || true
+      fi
+    done
+  fi
   docker rm -f "$SOURCE" "$RESTORED" "$LOCKER" "$RESTORE_PG" >/dev/null 2>&1 || true
   remove_work_dir "$WORK"
 }
@@ -256,6 +266,7 @@ chmod 0755 "$SHIMS"/*
 node "$HERE/runbook-blocks.cjs" "$REPO/docs/deployment/BACKUP_RESTORE_RUNBOOK.md" "## Restore commands" --markers > "$WORK/restore-commands.sh" \
   || fail "the runbook's restore commands could not be extracted"
 
+log "restore commands: extracted section sha256 $(sha256sum "$WORK/restore-commands.sh" | cut -d' ' -f1)"
 log "running the runbook's restore commands: fetch, check, decrypt, confirm, globals, database, uploads"
 log "restore connection: PGSSLMODE=$RESTORE_PGSSLMODE${RESTORE_ROOT_CERT:+, PGSSLROOTCERT=$([ "$RESTORE_ROOT_CERT" = system ] && echo system || echo CA-file)}"
 # The restore runs in a subshell so its exports stay local to it; the boot block below re-exports the same names on purpose.
@@ -317,6 +328,7 @@ sed \
   -e 's|<age-public-recipient>|$RECIPIENT|' \
   -e 's|erp-backend:<release-version>|"$IMAGE"|' \
   "$WORK/boot-block.raw.sh" > "$WORK/boot-block.sh" || fail "the runbook's boot block could not be filled"
+log "boot block: extracted section sha256 $(sha256sum "$WORK/boot-block.raw.sh" | cut -d' ' -f1); rendered sha256 $(sha256sum "$WORK/boot-block.sh" | cut -d' ' -f1)"
 if grep -Eq '<[a-z][a-z-]*>' "$WORK/boot-block.sh"; then
   fail "the boot block still has an unfilled placeholder: $(grep -Eo '<[a-z][a-z-]*>' "$WORK/boot-block.sh" | sort -u | tr '\n' ' ')"
 fi

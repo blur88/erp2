@@ -29,6 +29,10 @@ import {
 } from './backup.types';
 
 export interface BackupAttemptDeps {
+  /** How long a failed attempt may wait for an in-flight manifest write or rename before it withdraws (#2106). */
+  withdrawReserveMs: number;
+  /** The shared parent of the staging directory. Unset means the system temporary directory (#2106). */
+  stagingParent?: string;
   dataSource: Pick<DataSource, 'createQueryRunner'>;
   /** Re-runs the PostgreSQL major-version check and returns its status (#2110). */
   versionCheck: () => Promise<PostgresClientStatus>;
@@ -81,6 +85,8 @@ export async function runBackupAttempt(
   let recoveryDirCreated = false;
   /** Set just before the manifest is renamed into place: from then on the manifest may exist even if the attempt fails. */
   let manifestRequested = false;
+  /** The manifest write and rename. It can still be running after the deadline has aborted the attempt (#2106). */
+  let manifestWork: Promise<unknown> | null = null;
   let currentStep: BackupStep = 'storage';
   let attemptDir = '';
   /** Private plaintext staging, outside Backup storage (#2106, #2111). Removed when the attempt ends. */
@@ -107,7 +113,9 @@ export async function runBackupAttempt(
     });
 
     attemptDir = await enter('prepare', 'Could not create the temporary directory', () => prepareAttemptDir(root, attemptId));
-    stagingDir = await enter('prepare', 'Could not create the staging directory', () => createStagingDir(root, attemptId));
+    stagingDir = await enter('prepare', 'Could not create the staging directory', () =>
+      createStagingDir(root, attemptId, deps.stagingParent),
+    );
     // The TLS files are secrets, so they are staged with the plaintext, never written under Backup storage.
     pgEnv = await enter('prepare', 'Could not write the database TLS files', async () => ({
       ...deps.toolEnv,
@@ -295,9 +303,14 @@ export async function runBackupAttempt(
     const manifestPath = path.join(recoveryDir, MANIFEST_NAME);
     await enter('manifest', 'Writing the manifest failed', async () => {
       manifestRequested = true;
-      await untilAborted(writeFileDurable(path.join(recoveryDir, MANIFEST_TEMP_NAME), manifestText), signal);
-      await untilAborted(fsp.rename(path.join(recoveryDir, MANIFEST_TEMP_NAME), manifestPath), signal);
-      await untilAborted(fsyncPath(recoveryDir), signal);
+      // The file operations are not cancelled by the abort, so the attempt keeps their promise: a withdrawal must see
+      // their final state, never a state a late rename then changes.
+      manifestWork = (async () => {
+        await writeFileDurable(path.join(recoveryDir, MANIFEST_TEMP_NAME), manifestText);
+        await fsp.rename(path.join(recoveryDir, MANIFEST_TEMP_NAME), manifestPath);
+        await fsyncPath(recoveryDir);
+      })();
+      await untilAborted(manifestWork, signal);
     });
 
     // 14. The published manifest must read back and parse, and name this Backup.
@@ -313,7 +326,12 @@ export async function runBackupAttempt(
     // A failed attempt that reached the manifest rename must withdraw the manifest and confirm it is gone (#2106).
     // Its directory is removed only once that is confirmed, so an unconfirmed manifest is never left unlisted by accident.
     let withdrawn = true;
-    if (manifestRequested) withdrawn = await withdrawManifest(recoveryDir);
+    if (manifestRequested) {
+      // An in-flight manifest write or rename gets the withdrawal reserve to settle, so the withdrawal sees its final
+      // state rather than racing it. Then the withdrawal runs, and only a confirmed absence counts as withdrawn (#2106).
+      if (manifestWork) await withTimeout(manifestWork.then(() => true, () => true), deps.withdrawReserveMs).catch(() => undefined);
+      withdrawn = await withdrawManifest(recoveryDir);
+    }
     if (recoveryDirCreated && withdrawn) {
       await fsp.rm(recoveryDir, { recursive: true, force: true }).catch(() => undefined);
     }

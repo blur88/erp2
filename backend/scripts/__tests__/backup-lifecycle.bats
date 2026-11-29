@@ -104,3 +104,84 @@ JSON
   [ "$status" -eq 1 ]
   [[ "$output" == *"missing required environment: IMAGE NET PG_HOST PG_PASSWORD REDIS_HOST"* ]]
 }
+
+# assert_no_plaintext (#2111, #2106). A docker stub runs the container's commands on this host, with the container
+# paths mapped to a temporary storage directory and a temporary staging directory, so the function is exercised as
+# written. Each case is an outcome the gate must reach: pass only when the result is evidence, fail otherwise.
+plaintext_setup() {
+  mkdir -p "$BATS_TEST_TMPDIR/bin" "$BATS_TEST_TMPDIR/storage" "$BATS_TEST_TMPDIR/staging"
+  cat > "$BATS_TEST_TMPDIR/bin/docker" <<'STUB'
+#!/usr/bin/env bash
+# Only `docker exec <container> sh -c <command>` is supported. inspect and logs report nothing, as for a stopped container.
+if [ "$1" != exec ]; then exit 1; fi
+cmd=$5
+cmd=$(printf '%s' "$cmd" | sed "s|/tmp/erp-backup-staging|$BATS_TEST_TMPDIR/staging|g; s|/var/lib/erp-backups|$BATS_TEST_TMPDIR/storage|g")
+if [ "${STUB_FAIL_FIND:-}" = 1 ] && printf '%s' "$cmd" | grep -q '^find'; then exit 1; fi
+out=$(sh -c "$cmd" | sed "s|$BATS_TEST_TMPDIR/staging|/tmp/erp-backup-staging|g; s|$BATS_TEST_TMPDIR/storage|/var/lib/erp-backups|g"); rc=$?
+if [ "${STUB_HIDE_CONTROL:-}" = 1 ]; then out=$(printf '%s\n' "$out" | grep -v gate-control); fi
+[ -n "$out" ] && printf '%s\n' "$out"
+exit $rc
+STUB
+  chmod +x "$BATS_TEST_TMPDIR/bin/docker"
+}
+
+plaintext_check() {
+  run env -i PATH="$BATS_TEST_TMPDIR/bin:$PATH" HOME="$HOME" BATS_TEST_TMPDIR="$BATS_TEST_TMPDIR" BACKEND=erp_ci_backend \
+    STUB_FAIL_FIND="${STUB_FAIL_FIND:-}" STUB_HIDE_CONTROL="${STUB_HIDE_CONTROL:-}" \
+    bash -c "STORAGE=/var/lib/erp-backups; source '$lib'; assert_no_plaintext 'case'"
+}
+
+@test "assert_no_plaintext passes on empty storage and staging, having seen its planted control" {
+  plaintext_setup
+  plaintext_check
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"no unencrypted Backup content in Backup storage or staging"* ]]
+}
+
+@test "assert_no_plaintext passes when only the encrypted archive is in Backup storage" {
+  plaintext_setup
+  mkdir -p "$BATS_TEST_TMPDIR/storage/20261128T100000000Z"
+  touch "$BATS_TEST_TMPDIR/storage/20261128T100000000Z/backup.tar.age"
+  plaintext_check
+  [ "$status" -eq 0 ]
+}
+
+@test "assert_no_plaintext fails on a plaintext dump under .tmp in Backup storage" {
+  plaintext_setup
+  mkdir -p "$BATS_TEST_TMPDIR/storage/.tmp/attempt"
+  touch "$BATS_TEST_TMPDIR/storage/.tmp/attempt/erp_db.dump"
+  plaintext_check
+  [ "$status" -ne 0 ]
+  [[ "$output" == *"unencrypted Backup content is in Backup storage"* ]]
+}
+
+@test "assert_no_plaintext fails on a TLS client key in Backup storage" {
+  plaintext_setup
+  touch "$BATS_TEST_TMPDIR/storage/client-key.pem"
+  plaintext_check
+  [ "$status" -ne 0 ]
+  [[ "$output" == *"unencrypted Backup content is in Backup storage"* ]]
+}
+
+@test "assert_no_plaintext fails when plaintext is left in the staging area" {
+  plaintext_setup
+  mkdir -p "$BATS_TEST_TMPDIR/staging/key/attempt"
+  touch "$BATS_TEST_TMPDIR/staging/key/attempt/backup.tar"
+  plaintext_check
+  [ "$status" -ne 0 ]
+  [[ "$output" == *"plaintext is left in the staging area"* ]]
+}
+
+@test "assert_no_plaintext fails, rather than passing, when the storage search cannot run" {
+  plaintext_setup
+  STUB_FAIL_FIND=1 plaintext_check
+  [ "$status" -ne 0 ]
+  [[ "$output" == *"could not search Backup storage"* ]]
+}
+
+@test "assert_no_plaintext fails when the staging search cannot see the file it planted" {
+  plaintext_setup
+  STUB_HIDE_CONTROL=1 plaintext_check
+  [ "$status" -ne 0 ]
+  [[ "$output" == *"does not see a planted file"* ]]
+}

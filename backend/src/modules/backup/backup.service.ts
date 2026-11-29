@@ -52,6 +52,8 @@ export interface BackupServiceOptions {
   /** Recovery environment hold on Backups, startup cleanup and retention (#2113). */
   recovery: RecoveryHold;
   timeoutMs?: number;
+  /** Where plaintext staging lives. Unset means the system temporary directory. Tests give each harness its own (#2106). */
+  stagingParent?: string;
   now?: () => Date;
 }
 
@@ -166,7 +168,7 @@ export class BackupService implements OnApplicationBootstrap {
     try {
       // Removing plaintext residue writes no Backup, so it runs whether or not the environment is held or storage is
       // available (#2106, #2111). Without a configured storage root no staging path is known.
-      await clearStagingFiles(root);
+      await clearStagingFiles(root, this.options.stagingParent);
     } catch (error) {
       this.startup = 'failed';
       this.startupError = 'Temporary Backup files could not be cleared at startup';
@@ -289,8 +291,8 @@ export class BackupService implements OnApplicationBootstrap {
   private async execute(accepted: BackupStartAccepted): Promise<void> {
     // One deadline covers the attempt and the retention pass, so the lock is held for at most the whole budget
     // (#2106). The reserve at the end is for withdrawing an unpublished manifest.
+    const reserve = this.withdrawReserveMs();
     const budget = this.options.timeoutMs ?? BACKUP_TIMEOUT_MS;
-    const reserve = Math.min(BACKUP_WITHDRAW_RESERVE_MS, Math.floor(budget / 5));
     const deadline = new AbortController();
     const timer = setTimeout(() => deadline.abort(new BackupTimeoutError()), budget - reserve);
     try {
@@ -369,6 +371,11 @@ export class BackupService implements OnApplicationBootstrap {
     }
   }
 
+  /** The withdrawal reserve, scaled down for a short budget. It is the time left at the end for withdrawing (#2106). */
+  private withdrawReserveMs(): number {
+    return Math.min(BACKUP_WITHDRAW_RESERVE_MS, Math.floor((this.options.timeoutMs ?? BACKUP_TIMEOUT_MS) / 5));
+  }
+
   private async attempt(
     attemptId: string,
     signal: AbortSignal,
@@ -387,6 +394,8 @@ export class BackupService implements OnApplicationBootstrap {
       appRole: this.options.appRole,
       uploadsDir: this.options.uploadsDir,
       release: this.options.release.version,
+      withdrawReserveMs: this.withdrawReserveMs(),
+      stagingParent: this.options.stagingParent,
     };
     return runBackupAttempt(deps, attemptId, signal, onRecoveryPoint);
   }

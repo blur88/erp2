@@ -17,20 +17,7 @@ function filesUnder(dir: string): string[] {
 }
 const PLAINTEXT_NAMES = ['erp_db.dump', 'globals.sql', 'uploads.tar', 'backup.tar'];
 
-// The staging area lives under the system temporary directory. This file gets its own, so its tests never create or
-// change the shared path that other test files use.
-let savedTmpdir: string | undefined;
-let isolatedTmp = '';
-beforeAll(() => {
-  savedTmpdir = process.env.TMPDIR;
-  isolatedTmp = fs.mkdtempSync(path.join(os.tmpdir(), 'backup-tls-staging-'));
-  process.env.TMPDIR = isolatedTmp;
-});
-afterAll(() => {
-  if (savedTmpdir === undefined) delete process.env.TMPDIR;
-  else process.env.TMPDIR = savedTmpdir;
-  fs.rmSync(isolatedTmp, { recursive: true, force: true });
-});
+
 
 const actor = { kind: 'manual' as const, userId: 'admin-1', username: 'admin' };
 const CA_PEM = '-----BEGIN CERTIFICATE-----\nTLS-TEST-CA\n-----END CERTIFICATE-----';
@@ -80,12 +67,12 @@ describe('Backup attempt: database TLS for the PostgreSQL tools (#2106, #1159)',
         expect(call.caContent).toBe(`${CA_PEM}\n`);
         expect(call.mode).toBe(0o600);
         // The CA file is in the private staging area, outside Backup storage and never under the uploads directory.
-        expect(call.caFile.startsWith(`${stagingRootFor(h.storageDir)}/`)).toBe(true);
+        expect(call.caFile.startsWith(`${stagingRootFor(h.storageDir, h.stagingParent)}/`)).toBe(true);
         expect(call.caFile.startsWith(h.storageDir)).toBe(false);
       }
       // Removed with the attempt, so no key material is left in staging, Backup storage or .tmp.
       for (const call of seen) expect(fs.existsSync(call.caFile)).toBe(false);
-      expect(filesUnder(stagingRootFor(h.storageDir))).toEqual([]);
+      expect(filesUnder(stagingRootFor(h.storageDir, h.stagingParent))).toEqual([]);
       expect(filesUnder(`${h.storageDir}/.tmp`).filter((name) => PLAINTEXT_NAMES.includes(name))).toEqual([]);
     } finally {
       h.cleanup();
@@ -111,14 +98,14 @@ describe('Backup attempt: database TLS for the PostgreSQL tools (#2106, #1159)',
   it('removes plaintext left in staging by a crash at the next startup, even when Backup storage is unavailable', async () => {
     const h = await makeReadyHarness();
     try {
-      const residue = `${stagingRootFor(h.storageDir)}/crashed-attempt`;
+      const residue = `${stagingRootFor(h.storageDir, h.stagingParent)}/crashed-attempt`;
       fs.mkdirSync(residue, { recursive: true, mode: 0o700 });
       fs.writeFileSync(`${residue}/erp_db.dump`, 'PLAINTEXT-LEFT-BY-A-CRASH');
       fs.rmSync(h.storageDir, { recursive: true, force: true });
 
       await h.service.prepareStartup();
 
-      expect(fs.existsSync(stagingRootFor(h.storageDir))).toBe(false);
+      expect(fs.existsSync(stagingRootFor(h.storageDir, h.stagingParent))).toBe(false);
     } finally {
       h.cleanup();
     }
@@ -136,7 +123,7 @@ describe('Backup attempt: database TLS for the PostgreSQL tools (#2106, #1159)',
       await waitForIdle(h.service);
 
       expect(h.service.getStatus().lastAttempt?.result).toBe('failed');
-      expect(filesUnder(stagingRootFor(h.storageDir))).toEqual([]);
+      expect(filesUnder(stagingRootFor(h.storageDir, h.stagingParent))).toEqual([]);
       expect(filesUnder(h.storageDir).filter((name) => PLAINTEXT_NAMES.includes(name))).toEqual([]);
     } finally {
       h.cleanup();
@@ -158,7 +145,7 @@ describe('Backup attempt: database TLS for the PostgreSQL tools (#2106, #1159)',
       const cert = spec.env.PGSSLCERT as string;
       const key = spec.env.PGSSLKEY as string;
       for (const file of [cert, key]) {
-        expect(file.startsWith(`${stagingRootFor(h.storageDir)}/`)).toBe(true);
+        expect(file.startsWith(`${stagingRootFor(h.storageDir, h.stagingParent)}/`)).toBe(true);
         expect(fs.statSync(file).mode & 0o777).toBe(0o600);
       }
       expect(fs.readFileSync(cert, 'utf8')).toBe(`${env.DB_SSL_CERT}\n`);
@@ -176,7 +163,7 @@ describe('Backup attempt: database TLS for the PostgreSQL tools (#2106, #1159)',
       expect(h.service.getStatus().lastAttempt?.result).toBe('succeeded');
       expect(seen).toHaveLength(1);
       for (const file of [seen[0].cert, seen[0].key]) expect(fs.existsSync(file)).toBe(false);
-      expect(filesUnder(stagingRootFor(h.storageDir))).toEqual([]);
+      expect(filesUnder(stagingRootFor(h.storageDir, h.stagingParent))).toEqual([]);
     } finally {
       h.cleanup();
     }
@@ -185,14 +172,14 @@ describe('Backup attempt: database TLS for the PostgreSQL tools (#2106, #1159)',
   it('clears plaintext residue from staging at startup even while the environment is held', async () => {
     const h = await makeReadyHarness();
     try {
-      const residue = `${stagingRootFor(h.storageDir)}/crashed-attempt`;
+      const residue = `${stagingRootFor(h.storageDir, h.stagingParent)}/crashed-attempt`;
       fs.mkdirSync(residue, { recursive: true, mode: 0o700 });
       fs.writeFileSync(`${residue}/erp_db.dump`, 'PLAINTEXT-LEFT-BY-A-CRASH');
       h.options.recovery = loadRecoveryHold({ BACKUP_RECOVERY_ENVIRONMENT: 'true' });
 
       await h.service.prepareStartup();
 
-      expect(fs.existsSync(stagingRootFor(h.storageDir))).toBe(false);
+      expect(fs.existsSync(stagingRootFor(h.storageDir, h.stagingParent))).toBe(false);
     } finally {
       h.cleanup();
     }
@@ -200,7 +187,7 @@ describe('Backup attempt: database TLS for the PostgreSQL tools (#2106, #1159)',
 
   it('refuses a staging directory that another user could read, and writes no plaintext', async () => {
     const h = await makeReadyHarness();
-    const base = stagingRootFor(h.storageDir);
+    const base = stagingRootFor(h.storageDir, h.stagingParent);
     try {
       await h.service.prepareStartup();
       // Created after startup cleanup, which would otherwise remove it, and before the attempt that needs it.
@@ -224,7 +211,7 @@ describe('Backup attempt: database TLS for the PostgreSQL tools (#2106, #1159)',
 
   it('refuses a shared staging ancestor that another user could write, and writes no plaintext', async () => {
     const h = await makeReadyHarness();
-    const ancestor = path.dirname(stagingRootFor(h.storageDir));
+    const ancestor = path.dirname(stagingRootFor(h.storageDir, h.stagingParent));
     try {
       await h.service.prepareStartup();
       // Created after startup cleanup and before the attempt. chmod follows, because umask can change the mode mkdir gives.

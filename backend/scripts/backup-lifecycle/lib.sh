@@ -141,3 +141,24 @@ remove_work_dir() {
   rm -rf "$dir" 2>/dev/null || docker run --rm -v "$dir:$dir" --entrypoint sh "$IMAGE" -c "rm -rf '$dir'" >/dev/null 2>&1 || true
   rm -rf "$dir" 2>/dev/null || true
 }
+
+# storage_sh COMMAND : runs COMMAND inside the backend container, as the backend user, against Backup storage.
+storage_sh() { docker exec "$BACKEND" sh -c "$1"; }
+
+# assert_no_plaintext LABEL : no unencrypted Backup content under Backup storage (including .tmp), and none left in
+# the private staging area. Plaintext belongs only in staging, which an attempt removes when it ends (#2106, #2111).
+PLAINTEXT_NAMES='-name erp_db.dump -o -name globals.sql -o -name uploads.tar -o -name backup.tar -o -name server-ca.pem -o -name client-cert.pem -o -name client-key.pem'
+assert_no_plaintext() {
+  local found control=/tmp/erp-backup-staging/.gate-control
+  # A failed search fails the gate: an empty result is never taken from a command that could not run.
+  found="$(storage_sh "find ${STORAGE} ${PLAINTEXT_NAMES}")" || fail "$1: could not search Backup storage"
+  [ -z "$found" ] || fail "$1: unencrypted Backup content is in Backup storage"
+  # Positive control: the staging search must see a file planted for it, so an empty result is real evidence.
+  storage_sh "mkdir -p -m 0700 /tmp/erp-backup-staging && touch ${control}" || fail "$1: could not plant the staging control"
+  found="$(storage_sh "find /tmp/erp-backup-staging -type f")" || fail "$1: could not search the staging area"
+  printf '%s\n' "$found" | grep -qx "${control}" || fail "$1: the staging search does not see a planted file, so its result is not evidence"
+  storage_sh "rm -f ${control}" || fail "$1: could not remove the staging control"
+  found="$(storage_sh "find /tmp/erp-backup-staging -type f")" || fail "$1: could not search the staging area"
+  [ -z "$found" ] || fail "$1: plaintext is left in the staging area after the attempt ended"
+  log "ok: no unencrypted Backup content in Backup storage or staging ($1)"
+}

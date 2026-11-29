@@ -641,13 +641,6 @@ jobs:
           RESTORE_PG_PORT: 5433
         run: bash backend/scripts/backup-lifecycle/restore-drill.sh
 
-      - name: Container logs on failure
-        if: failure()
-        run: |
-          docker logs erp_ci_backend 2>&1 | tail -200 || true
-          docker logs erp_ci_drill_source 2>&1 | tail -200 || true
-          docker logs erp_ci_drill_restored 2>&1 | tail -200 || true
-
       - name: Tear down
         if: always()
         run: docker rm -f erp_ci_backend || true

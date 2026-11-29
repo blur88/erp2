@@ -431,6 +431,44 @@ describe('BackupService (#2111)', () => {
       expect(manifestsIn(h.storageDir)).toEqual([]);
     });
 
+    it('does not report the attempt finished while its manifest rename is still in flight (#2106)', async () => {
+      // A 3-second budget gives a 600 ms withdrawal reserve. The abort falls at 2.4 s, and the rename lands at 2.6 s,
+      // inside the reserve, after the abort.
+      h = await makeReadyHarness({ timeoutMs: 3000 });
+      const realRename = fs.promises.rename;
+      let renamedAt = 0;
+      jest.spyOn(fs.promises, 'rename').mockImplementation((from: any, to: any) => {
+        if (String(to).endsWith(MANIFEST_NAME)) {
+          // The rename starts before the deadline and completes after the abort, inside the reserve.
+          return new Promise<void>((resolve, reject) => {
+            setTimeout(() => realRename(from, to).then(() => { renamedAt = Date.now(); resolve(); }, reject), 2600);
+          });
+        }
+        return realRename(from, to);
+      });
+      await h.service.start(actor);
+      await waitForIdle(h.service, 20000);
+      const idleAt = Date.now();
+
+      expect(h.service.getStatus().lastAttempt).toMatchObject({ result: 'failed', failedStep: 'manifest' });
+      expect(renamedAt).toBeGreaterThan(0);
+      // The withdrawal confirms the final state only after the rename settled, so the attempt cannot report earlier.
+      expect(idleAt).toBeGreaterThanOrEqual(renamedAt);
+      expect(manifestsIn(h.storageDir)).toEqual([]);
+    });
+
+    it('publishes nothing when encryption fails, and names the encrypt step (#2111)', async () => {
+      h = await makeReadyHarness();
+      h.runner.on('age', () => {
+        throw new Error('scripted age failure');
+      });
+      await h.service.start(actor);
+      await waitForIdle(h.service);
+
+      expect(h.service.getStatus().lastAttempt).toMatchObject({ result: 'failed', failedStep: 'encrypt' });
+      expect(manifestsIn(h.storageDir)).toEqual([]);
+    });
+
     it('withdraws a manifest that commits after the attempt was aborted, and reports the attempt failed (#2106)', async () => {
       // The deadline must outlast the real file-system work before the manifest rename, which is slower under load.
       // The rename itself never settles, so the deadline is what aborts the attempt, whatever the budget.

@@ -65,9 +65,14 @@ export async function hashFile(filePath: string): Promise<{ size: number; sha256
  * system temporary directory, and each attempt uses its own subdirectory. The attempt removes its subdirectory when it
  * ends, and startup removes the whole staging area, so a crash leaves residue for at most one restart.
  */
-export function stagingRootFor(root: string): string {
+export function stagingRootFor(root: string, parent: string = defaultStagingParent()): string {
   const key = createHash('sha256').update(path.resolve(root)).digest('hex').slice(0, 16);
-  return path.join(os.tmpdir(), 'erp-backup-staging', key);
+  return path.join(parent, key);
+}
+
+/** The shared parent of every storage root's staging directory: the system temporary directory, unless a test gives one. */
+export function defaultStagingParent(): string {
+  return path.join(os.tmpdir(), 'erp-backup-staging');
 }
 
 /**
@@ -87,8 +92,8 @@ async function assertPrivateDirectory(dir: string): Promise<void> {
 }
 
 /** Creates `<staging>/<attemptId>` (0700). A symlink, or any directory that is not private, is refused. */
-export async function createStagingDir(root: string, attemptId: string): Promise<string> {
-  const base = stagingRootFor(root);
+export async function createStagingDir(root: string, attemptId: string, parent?: string): Promise<string> {
+  const base = stagingRootFor(root, parent);
   const ancestor = path.dirname(base);
   await fsp.mkdir(ancestor, { recursive: true, mode: 0o700 });
   await assertPrivateDirectory(ancestor);
@@ -103,6 +108,6 @@ export async function createStagingDir(root: string, attemptId: string): Promise
 }
 
 /** Removes the whole staging area for a storage root. Missing is nothing to clear. */
-export async function clearStagingFiles(root: string): Promise<void> {
-  await fsp.rm(stagingRootFor(root), { recursive: true, force: true });
+export async function clearStagingFiles(root: string, parent?: string): Promise<void> {
+  await fsp.rm(stagingRootFor(root, parent), { recursive: true, force: true });
 }
