@@ -107,6 +107,17 @@ async function makeHarness(
   };
 }
 
+/** Lets a Backup that is held open run to its end, yielding to the real event loop between steps. */
+async function finishRunningBackup(h: Harness, release: () => void): Promise<void> {
+  release();
+  const realSetImmediate = jest.requireActual<typeof import('node:timers')>('node:timers').setImmediate;
+  for (let i = 0; i < 20000 && h.backupHarness.service.getStatus().running; i += 1) {
+    await jest.advanceTimersByTimeAsync(1);
+    await new Promise<void>((resolve) => realSetImmediate(resolve));
+  }
+  expect(h.backupHarness.service.getStatus().running).toBeNull();
+}
+
 describe('BackupScheduleService (#2112)', () => {
   beforeEach(() => {
     jest.useFakeTimers({ now: START });
@@ -219,6 +230,37 @@ describe('BackupScheduleService (#2112)', () => {
       await jest.advanceTimersByTimeAsync(HOUR);
       expect(h.backupStart).toHaveBeenCalledTimes(2);
       expect(h.backupStart).toHaveBeenLastCalledWith({ kind: 'scheduled' });
+      await h.schedule.onModuleDestroy();
+    });
+
+    it('checks the occurrence of the Backup time stored at startup, after a restart that follows a time change', async () => {
+      const changed = { state: 'valid' as const, settings: { ...BACKUP_SETTINGS_DEFAULTS, backupTime: '19:00' } };
+      const missed = await makeHarness({ stored: changed, completeSince: false });
+      await missed.schedule.onApplicationBootstrap();
+      await missed.schedule.catchUpOnStartup;
+      // 01:00 Malaysia on 29 Nov: the latest 19:00 occurrence was 11:00 UTC on 28 Nov, not the 02:00 one.
+      expect(missed.hasSince).toHaveBeenCalledWith(new Date('2026-11-28T11:00:00.000Z'));
+      expect(missed.backupStart).toHaveBeenCalledTimes(1);
+      await missed.schedule.onModuleDestroy();
+
+      const satisfied = await makeHarness({ stored: changed, completeSince: true });
+      await satisfied.schedule.onApplicationBootstrap();
+      await satisfied.schedule.catchUpOnStartup;
+      expect(satisfied.backupStart).not.toHaveBeenCalled();
+      await satisfied.schedule.onModuleDestroy();
+    });
+
+    it('keeps a missed occurrence for its catch-up after a retention-only save', async () => {
+      const h = await makeHarness({ completeSince: false, settledAtStart: false });
+      await h.schedule.onApplicationBootstrap();
+      await h.schedule.updateSettings({ ...BACKUP_SETTINGS_DEFAULTS, retentionDailyCount: 9 }, { userId: 'a' });
+      expect(h.backupStart).not.toHaveBeenCalled();
+
+      h.startupSettled.resolve();
+      await h.schedule.catchUpOnStartup;
+      // A retention save leaves the 02:00 occurrence unchanged, and it is still unsatisfied, so it gets its catch-up.
+      expect(h.hasSince).toHaveBeenCalledWith(new Date('2026-11-27T18:00:00.000Z'));
+      expect(h.backupStart).toHaveBeenCalledTimes(1);
       await h.schedule.onModuleDestroy();
     });
 
@@ -431,6 +473,33 @@ describe('BackupScheduleService (#2112)', () => {
       await h.schedule.updateSettings({ ...BACKUP_SETTINGS_DEFAULTS, backupTime: '19:00' }, { userId: 'a' });
       expect(h.registry.doesExist('timeout', BACKUP_SCHEDULE_TIMER)).toBe(true);
       expect(h.schedule.getSchedulingStatus()).toMatchObject({ backupTime: '19:00', nextRunAt: '2026-11-29T11:00:00.000Z' });
+      await h.schedule.onModuleDestroy();
+    });
+
+    it('leaves a running Backup alone when settings are saved, and starts no second Backup', async () => {
+      const h = await makeHarness();
+      await h.schedule.onApplicationBootstrap();
+      await h.schedule.catchUpOnStartup;
+      // Start the manual run 5 minutes before the Backup time, as the overlap tests do.
+      await jest.advanceTimersByTimeAsync(55 * MINUTE);
+      let release!: () => void;
+      const gate = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      h.backupHarness.postgresClient.check.mockImplementation(async () => {
+        await gate;
+        return { state: 'compatible', clientMajor: 19, serverMajor: 19 };
+      });
+      await h.backupHarness.service.start({ kind: 'manual', userId: 'admin-1' });
+      const startsBefore = h.backupStart.mock.calls.length;
+
+      await h.schedule.updateSettings({ ...BACKUP_SETTINGS_DEFAULTS, backupTime: '19:00' }, { userId: 'a' });
+
+      expect(h.backupHarness.service.getStatus().running).not.toBeNull();
+      expect(h.backupStart).toHaveBeenCalledTimes(startsBefore);
+      expect(h.schedule.getSchedulingStatus()).toMatchObject({ backupTime: '19:00' });
+      await finishRunningBackup(h, release);
+      expect(h.backupHarness.service.getStatus().lastAttempt?.result).toBe('succeeded');
       await h.schedule.onModuleDestroy();
     });
 

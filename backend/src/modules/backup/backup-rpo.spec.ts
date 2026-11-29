@@ -109,6 +109,15 @@ describe('listBackups protection view (#2115)', () => {
       await expect(h.service.hasCompleteBackupSince(new Date('2026-11-28T18:00:00.000Z'))).resolves.toBe(false);
     });
 
+    it('does not count a failed attempt: an archive without a manifest is not a complete Backup', async () => {
+      h = await makeReadyHarness();
+      // An interrupted publish leaves the archive in its Recovery point directory and no manifest (#2111).
+      const dir = path.join(h.storageDir, '20261128T020000000Z');
+      fs.mkdirSync(dir, { mode: 0o700 });
+      fs.writeFileSync(path.join(dir, 'backup.tar.age'), 'interrupted publish', { mode: 0o600 });
+      await expect(h.service.hasCompleteBackupSince(new Date('2026-11-28T02:00:00.000Z'))).resolves.toBe(false);
+    });
+
     it('throws when Backup storage cannot be read, so an unreadable store is never taken as empty', async () => {
       h = await makeReadyHarness();
       fs.rmSync(h.storageDir, { recursive: true, force: true });
