@@ -4,7 +4,7 @@ import { BackupSettingsService } from './backup-settings.service';
 import { BACKUP_SETTINGS_DEFAULTS, BackupSettingsValues } from './backup-settings';
 
 const actor = { userId: 'admin-1', username: 'admin' };
-const CHANGED = { ...BACKUP_SETTINGS_DEFAULTS, intervalMinutes: 15, retentionMonthlyCount: 6 };
+const CHANGED = { ...BACKUP_SETTINGS_DEFAULTS, backupTime: '19:00', retentionMonthlyCount: 6 };
 
 /**
  * In-memory stand-in for the singleton row. A transaction works on a copy and
@@ -67,16 +67,16 @@ describe('BackupSettingsService (#2112)', () => {
     });
 
     it('reports stored values that fail validation as invalid, with the failing fields', async () => {
-      const h = makeHarness({ id: true, ...BACKUP_SETTINGS_DEFAULTS, intervalMinutes: 5 });
+      const h = makeHarness({ id: true, ...BACKUP_SETTINGS_DEFAULTS, backupTime: '24:00' });
       const result = await h.service.readStored();
       expect(result.state).toBe('invalid');
-      expect(result.state === 'invalid' && result.errors.map((error) => error.field)).toEqual(['intervalMinutes']);
+      expect(result.state === 'invalid' && result.errors.map((error) => error.field)).toEqual(['backupTime']);
     });
 
     it('keeps the stored values of an invalid row, so the page can show what is wrong', async () => {
-      const h = makeHarness({ id: true, ...BACKUP_SETTINGS_DEFAULTS, intervalMinutes: 5 });
+      const h = makeHarness({ id: true, ...BACKUP_SETTINGS_DEFAULTS, backupTime: '24:00' });
       const result = await h.service.readStored();
-      expect(result).toMatchObject({ state: 'invalid', values: { ...BACKUP_SETTINGS_DEFAULTS, intervalMinutes: 5 } });
+      expect(result).toMatchObject({ state: 'invalid', values: { ...BACKUP_SETTINGS_DEFAULTS, backupTime: '24:00' } });
     });
   });
 
@@ -108,13 +108,13 @@ describe('BackupSettingsService (#2112)', () => {
       const h = makeHarness();
       const before = { ...h.state.row };
 
-      await expect(h.service.update({ ...CHANGED, intervalMinutes: 20 }, actor)).rejects.toBeInstanceOf(
+      await expect(h.service.update({ ...CHANGED, backupTime: '24:00' }, actor)).rejects.toBeInstanceOf(
         BadRequestException,
       );
-      await expect(h.service.update({ ...CHANGED, intervalMinutes: 20 }, actor)).rejects.toMatchObject({
+      await expect(h.service.update({ ...CHANGED, backupTime: '24:00' }, actor)).rejects.toMatchObject({
         response: {
           code: 'BACKUP_SETTINGS_INVALID',
-          message: [expect.objectContaining({ field: 'intervalMinutes' })],
+          message: [expect.objectContaining({ field: 'backupTime' })],
         },
       });
       expect(h.state.row).toEqual(before);

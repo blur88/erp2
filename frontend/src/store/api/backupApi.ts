@@ -50,12 +50,12 @@ export type PostgresClientView =
 
 /** Mirrors the backend's scheduling state (#2112). */
 export type BackupSchedulingStatus =
-  | { state: 'scheduled'; intervalMinutes: number; nextRunAt: string }
+  | { state: 'scheduled'; backupTime: string; nextRunAt: string }
   | { state: 'unavailable'; reason: string }
 
+/** The daily Backup time is `HH:mm` in Malaysia time (#2112). */
 export interface BackupSettingsValues {
-  intervalMinutes: number
-  retentionWindowHours: number
+  backupTime: string
   retentionDailyCount: number
   retentionWeeklyCount: number
   retentionMonthlyCount: number
@@ -96,9 +96,10 @@ export interface BackupStatus {
   scheduling: BackupSchedulingStatus
 }
 
-export type BackupRpoState = 'healthy' | 'warning' | 'breach' | 'unknown'
+/** Recent and overdue are against the 24-hour RPO target; none and unknown are not measured ages (#2115). */
+export type BackupRpoState = 'recent' | 'overdue' | 'none' | 'unknown'
 
-/** The RPO, measured from the newest Verified Backup's Recovery point on the server clock (#2115). */
+/** The RPO status, measured from the newest Verified Backup's Recovery point on the server clock (#2115). */
 export interface BackupRpoStatus {
   state: BackupRpoState
   ageMinutes: number | null

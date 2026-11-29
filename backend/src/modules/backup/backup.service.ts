@@ -15,7 +15,7 @@ import { AppRelease } from '../../config/app-release.factory';
 import type { DatabaseTlsPolicy } from '../../config/database-tls';
 import { BackupConfigResult, RecoveryHold } from './backup.config';
 import { runBackupAttempt, BackupAttemptDeps, BackupAttemptResult } from './backup-attempt';
-import { formatRecoveryPoint, isVerifiedRelease } from './backup-manifest';
+import { formatRecoveryPoint, isVerifiedRelease, recoveryPointTime } from './backup-manifest';
 import { computeRpo } from './backup-protection';
 import { ProcessRunner } from './backup-process-runner';
 import { listStoredBackups } from './backup-listing';
@@ -108,6 +108,9 @@ export class BackupService implements OnApplicationBootstrap {
   private withdrawalWarning: string | null = null;
   private startup: 'starting' | 'ready' | 'failed' = 'starting';
   private startupError: string | null = null;
+  /** Resolves once startup cleanup has finished, so the catch-up Backup never races the clearing of `.tmp/` (#2112). */
+  private readonly startupSettled: Promise<void>;
+  private resolveStartupSettled: () => void = () => undefined;
 
   constructor(
     @Inject(BACKUP_OPTIONS) private readonly options: BackupServiceOptions,
@@ -115,10 +118,37 @@ export class BackupService implements OnApplicationBootstrap {
     private readonly postgresClient: PostgresClientStatusService,
     private readonly auditLog: AuditLogService,
     private readonly settings: BackupSettingsService,
-  ) {}
+  ) {
+    this.startupSettled = new Promise<void>((resolve) => {
+      this.resolveStartupSettled = resolve;
+    });
+  }
 
   async onApplicationBootstrap(): Promise<void> {
-    await this.prepareStartup();
+    try {
+      await this.prepareStartup();
+    } finally {
+      this.resolveStartupSettled();
+    }
+  }
+
+  /** Settles once startup cleanup has run, whatever its outcome. */
+  whenStartupSettled(): Promise<void> {
+    return this.startupSettled;
+  }
+
+  /**
+   * Whether storage holds a complete Backup (valid manifest, matching archive) whose Recovery point is at or after
+   * `at`, whatever its trigger or Release. Throws when Backup storage cannot be read, so the caller never treats an
+   * unreadable store as an empty one (#2112).
+   */
+  async hasCompleteBackupSince(at: Date): Promise<boolean> {
+    const root = this.storageRoot();
+    if (root === null) throw new BackupStorageUnavailableError('Backup storage is not configured');
+    const storage = storageAvailability(root);
+    if (storage.available === false) throw new BackupStorageUnavailableError(storage.reason);
+    const listing = await listStoredBackups(root);
+    return listing.backups.some((backup) => recoveryPointTime(backup.recoveryPoint).getTime() >= at.getTime());
   }
 
   /**
@@ -205,11 +235,11 @@ export class BackupService implements OnApplicationBootstrap {
     const root = this.storageRoot();
     if (root === null) {
       const storage: StorageAvailability = { available: false, reason: 'Backup storage is not configured' };
-      return { state: 'unavailable', reason: storage.reason, rpo: computeRpo(null, this.now()), storage };
+      return { state: 'unavailable', reason: storage.reason, rpo: computeRpo({ storageReadable: false, newestVerifiedRecoveryPoint: null, now: this.now() }), storage };
     }
     const storage = storageAvailability(root);
     if (storage.available === false) {
-      return { state: 'unavailable', reason: storage.reason, rpo: computeRpo(null, this.now()), storage };
+      return { state: 'unavailable', reason: storage.reason, rpo: computeRpo({ storageReadable: false, newestVerifiedRecoveryPoint: null, now: this.now() }), storage };
     }
     try {
       const listing = await listStoredBackups(root);
@@ -220,12 +250,12 @@ export class BackupService implements OnApplicationBootstrap {
         backups: listing.backups,
         malformed: listing.malformed,
         unreleasedCount: listing.backups.filter((backup) => !isVerifiedRelease(backup.release)).length,
-        rpo: computeRpo(verified?.recoveryPoint ?? null, this.now()),
+        rpo: computeRpo({ storageReadable: true, newestVerifiedRecoveryPoint: verified?.recoveryPoint ?? null, now: this.now() }),
         storage,
       };
     } catch (error) {
       if (error instanceof BackupStorageUnavailableError) {
-        return { state: 'unavailable', reason: 'Backup storage is unavailable', rpo: computeRpo(null, this.now()), storage: { available: false, reason: 'Backup storage cannot be read' } };
+        return { state: 'unavailable', reason: 'Backup storage is unavailable', rpo: computeRpo({ storageReadable: false, newestVerifiedRecoveryPoint: null, now: this.now() }), storage: { available: false, reason: 'Backup storage cannot be read' } };
       }
       throw error;
     }

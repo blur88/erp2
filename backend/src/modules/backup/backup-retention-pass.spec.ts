@@ -19,7 +19,6 @@ function validSettings(overrides: Partial<BackupSettingsValues> = {}): StoredBac
   return {
     state: 'valid',
     settings: {
-      retentionWindowHours: 1,
       retentionDailyCount: 1,
       retentionWeeklyCount: 1,
       retentionMonthlyCount: 1,

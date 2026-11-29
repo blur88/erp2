@@ -1,106 +1,106 @@
-import { validateBackupSettings, BACKUP_SETTINGS_DEFAULTS, nextScheduledRun } from './backup-settings';
+import {
+  BACKUP_SETTINGS_DEFAULTS,
+  latestBackupOccurrence,
+  nextBackupOccurrence,
+  validateBackupSettings,
+} from './backup-settings';
 
-const VALID = {
-  intervalMinutes: 30,
-  retentionWindowHours: 24,
+const valid = {
+  backupTime: '02:00',
   retentionDailyCount: 7,
   retentionWeeklyCount: 4,
-  retentionMonthlyCount: 12,
+  retentionMonthlyCount: 3,
 };
 
 describe('validateBackupSettings (#2112)', () => {
-  it('accepts the defaults and reports the spec values', () => {
-    expect(BACKUP_SETTINGS_DEFAULTS).toEqual(VALID);
-    expect(validateBackupSettings(VALID)).toEqual({ ok: true, settings: VALID });
+  it('accepts the defaults', () => {
+    expect(BACKUP_SETTINGS_DEFAULTS).toEqual(valid);
+    expect(validateBackupSettings(valid)).toEqual({ ok: true, settings: valid });
   });
 
-  it.each([15, 30])('accepts the interval %i', (intervalMinutes) => {
-    expect(validateBackupSettings({ ...VALID, intervalMinutes }).ok).toBe(true);
+  it.each(['00:00', '02:00', '09:30', '23:59'])('accepts the 24-hour Backup time %s', (backupTime) => {
+    expect(validateBackupSettings({ ...valid, backupTime }).ok).toBe(true);
   });
 
-  it.each([0, 10, 14, 16, 20, 45, 60, 29.5, -15, null, '30', undefined])(
-    'rejects the interval %p with a field error',
-    (intervalMinutes) => {
-      const result = validateBackupSettings({ ...VALID, intervalMinutes });
+  it.each(['24:00', '23:60', '2:00', '02:0', '0200', '02:00:00', '12am', '', ' 02:00', '02:00 ', 'noon'])(
+    'rejects the malformed Backup time %j, naming only the field',
+    (backupTime) => {
+      const result = validateBackupSettings({ ...valid, backupTime });
       expect(result.ok).toBe(false);
-      expect(result.errors).toEqual([expect.objectContaining({ field: 'intervalMinutes' })]);
+      expect(result.errors).toEqual([
+        { field: 'backupTime', message: 'Backup time must be a 24-hour time from 00:00 to 23:59, in HH:mm form' },
+      ]);
     },
   );
 
-  it.each([
-    ['retentionWindowHours', 1, true],
-    ['retentionWindowHours', 168, true],
-    ['retentionWindowHours', 0, false],
-    ['retentionWindowHours', 169, false],
-    ['retentionDailyCount', 1, true],
-    ['retentionDailyCount', 365, true],
-    ['retentionDailyCount', 0, false],
-    ['retentionDailyCount', 366, false],
-    ['retentionWeeklyCount', 1, true],
-    ['retentionWeeklyCount', 104, true],
-    ['retentionWeeklyCount', 105, false],
-    ['retentionMonthlyCount', 120, true],
-    ['retentionMonthlyCount', 121, false],
-    ['retentionMonthlyCount', 0, false],
-    ['retentionMonthlyCount', 1.5, false],
-    ['retentionMonthlyCount', NaN, false],
-  ] as const)('%s = %p is valid: %p', (field, value, valid) => {
-    const result = validateBackupSettings({ ...VALID, [field]: value });
-    expect(result.ok).toBe(valid);
-    if (!valid) expect(result.errors).toEqual([expect.objectContaining({ field })]);
+  it('rejects a non-string Backup time', () => {
+    expect(validateBackupSettings({ ...valid, backupTime: 200 }).errors?.map((e) => e.field)).toEqual(['backupTime']);
   });
 
-  it('reports every invalid field at once', () => {
-    const result = validateBackupSettings({
-      intervalMinutes: 5,
-      retentionWindowHours: 0,
-      retentionDailyCount: 7,
-      retentionWeeklyCount: 4,
-      retentionMonthlyCount: 999,
-    });
-    expect(result.ok).toBe(false);
-    expect(result.errors?.map((error) => error.field)).toEqual([
-      'intervalMinutes',
-      'retentionWindowHours',
-      'retentionMonthlyCount',
-    ]);
+  it('rejects the retired interval and window, as unknown settings', () => {
+    const result = validateBackupSettings({ ...valid, intervalMinutes: 30, retentionWindowHours: 24 });
+    expect(result.errors?.map((e) => e.field).sort()).toEqual(['intervalMinutes', 'retentionWindowHours']);
   });
 
-  it('rejects a missing body, and unknown keys are errors rather than ignored', () => {
-    expect(validateBackupSettings(undefined).ok).toBe(false);
-    const result = validateBackupSettings({ ...VALID, backupPath: '/tmp' });
-    expect(result.ok).toBe(false);
-    expect(result.errors).toEqual([expect.objectContaining({ field: 'backupPath' })]);
-  });
-});
-
-describe('retention lower bounds (#2112)', () => {
-  it('rejects a zero window and zero tiers, so the stored policy can never be zero', () => {
-    const result = validateBackupSettings({
-      intervalMinutes: 30,
-      retentionWindowHours: 0,
-      retentionDailyCount: 0,
-      retentionWeeklyCount: 0,
-      retentionMonthlyCount: 0,
-    });
-    expect(result.ok).toBe(false);
-    expect(result.ok === false && result.errors.map((error) => error.field)).toEqual([
-      'retentionWindowHours',
+  it('keeps the count bounds', () => {
+    expect(validateBackupSettings({ ...valid, retentionDailyCount: 0 }).errors?.map((e) => e.field)).toEqual([
       'retentionDailyCount',
+    ]);
+    expect(validateBackupSettings({ ...valid, retentionWeeklyCount: 105 }).errors?.map((e) => e.field)).toEqual([
       'retentionWeeklyCount',
+    ]);
+    expect(validateBackupSettings({ ...valid, retentionMonthlyCount: 1.5 }).errors?.map((e) => e.field)).toEqual([
       'retentionMonthlyCount',
     ]);
   });
+
+  it('rejects a missing object and a missing field', () => {
+    expect(validateBackupSettings(null).ok).toBe(false);
+    expect(validateBackupSettings([]).ok).toBe(false);
+    const { backupTime: _omit, ...partial } = valid;
+    expect(validateBackupSettings(partial).errors?.map((e) => e.field)).toEqual(['backupTime']);
+  });
 });
 
-describe('nextScheduledRun (#2112)', () => {
-  it('runs on the next wall-clock boundary of the interval, in UTC', () => {
-    expect(nextScheduledRun(new Date('2026-11-28T10:07:00Z'), 30).toISOString()).toBe('2026-11-28T10:30:00.000Z');
-    expect(nextScheduledRun(new Date('2026-11-28T10:31:00Z'), 30).toISOString()).toBe('2026-11-28T11:00:00.000Z');
-    expect(nextScheduledRun(new Date('2026-11-28T10:07:00Z'), 15).toISOString()).toBe('2026-11-28T10:15:00.000Z');
+describe('Backup occurrences in Malaysia time (#2112)', () => {
+  // Malaysia is UTC+8 with no daylight saving. The times below are written in UTC.
+  const utc = (iso: string) => new Date(iso);
+
+  it('takes the next day when today\'s occurrence has already passed', () => {
+    // 08:30 Malaysia on 29 Nov: today's 02:00 has passed, so the next run is 02:00 on 30 Nov (18:00 UTC on 29 Nov).
+    expect(nextBackupOccurrence(utc('2026-11-29T00:30:00.000Z'), '02:00')).toEqual(utc('2026-11-29T18:00:00.000Z'));
   });
 
-  it('moves strictly forward when the clock is exactly on a boundary', () => {
-    expect(nextScheduledRun(new Date('2026-11-28T10:30:00.000Z'), 30).toISOString()).toBe('2026-11-28T11:00:00.000Z');
+  it('takes the occurrence later today when it is still to come', () => {
+    // 01:00 Malaysia on 29 Nov: the 02:00 run is one hour away.
+    expect(nextBackupOccurrence(utc('2026-11-28T17:00:00.000Z'), '02:00')).toEqual(utc('2026-11-28T18:00:00.000Z'));
+  });
+
+  it('is strictly after the instant it is asked from', () => {
+    expect(nextBackupOccurrence(utc('2026-11-28T18:00:00.000Z'), '02:00')).toEqual(utc('2026-11-29T18:00:00.000Z'));
+  });
+
+  it('gives Malaysian midnight for 00:00, however the process timezone is set', () => {
+    // 00:00 Malaysia on 29 Nov is 16:00 UTC on 28 Nov.
+    expect(nextBackupOccurrence(utc('2026-11-28T15:59:59.999Z'), '00:00')).toEqual(utc('2026-11-28T16:00:00.000Z'));
+    expect(nextBackupOccurrence(utc('2026-11-28T16:00:00.000Z'), '00:00')).toEqual(utc('2026-11-29T16:00:00.000Z'));
+  });
+
+  it('gives 23:59 Malaysia as the last minute of the Malaysian day', () => {
+    expect(nextBackupOccurrence(utc('2026-11-28T15:58:00.000Z'), '23:59')).toEqual(utc('2026-11-28T15:59:00.000Z'));
+    expect(nextBackupOccurrence(utc('2026-11-28T15:59:00.000Z'), '23:59')).toEqual(utc('2026-11-29T15:59:00.000Z'));
+  });
+
+  it('gives the most recent occurrence at or before the instant', () => {
+    expect(latestBackupOccurrence(utc('2026-11-29T00:30:00.000Z'), '02:00')).toEqual(utc('2026-11-28T18:00:00.000Z'));
+    expect(latestBackupOccurrence(utc('2026-11-28T18:00:00.000Z'), '02:00')).toEqual(utc('2026-11-28T18:00:00.000Z'));
+    expect(latestBackupOccurrence(utc('2026-11-28T17:59:59.999Z'), '02:00')).toEqual(utc('2026-11-27T18:00:00.000Z'));
+  });
+
+  it('keeps the next and the latest occurrence one day apart', () => {
+    const at = utc('2026-11-29T12:00:00.000Z');
+    const latest = latestBackupOccurrence(at, '09:00');
+    const next = nextBackupOccurrence(at, '09:00');
+    expect(next.getTime() - latest.getTime()).toBe(24 * 60 * 60 * 1000);
   });
 });

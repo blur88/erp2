@@ -65,8 +65,6 @@ export async function runRetentionPass(deps: RetentionPassDeps, signal: AbortSig
     verified: isVerifiedRelease(backup.release),
   }));
   const { expire } = selectRetention(candidates, {
-    now,
-    windowHours: settings.retentionWindowHours,
     dailyCount: settings.retentionDailyCount,
     weeklyCount: settings.retentionWeeklyCount,
     monthlyCount: settings.retentionMonthlyCount,

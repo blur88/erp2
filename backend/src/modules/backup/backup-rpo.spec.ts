@@ -12,18 +12,17 @@ describe('listBackups protection view (#2115)', () => {
   });
 
   describe('RPO from the newest Verified Backup', () => {
-    it('is healthy when the newest released Backup is under 45 minutes old', async () => {
-      h = await makeReadyHarness({ now: () => new Date('2026-11-28T10:50:00.000Z') });
+    it('is recent when the newest released Backup is under 24 hours old', async () => {
+      h = await makeReadyHarness({ now: () => new Date('2026-11-28T11:15:00.123Z') });
       seedBackup(h.storageDir, '20261128T101500123Z');
       const listing = await h.service.listBackups();
-      expect(listing.rpo).toMatchObject({ state: 'healthy', ageMinutes: 34, recoveryPoint: '20261128T101500123Z' });
+      expect(listing.rpo).toMatchObject({ state: 'recent', ageMinutes: 60, recoveryPoint: '20261128T101500123Z' });
     });
 
     it.each([
-      ['2026-11-28T10:59:59.123Z', 'healthy', 44],
-      ['2026-11-28T11:00:00.123Z', 'warning', 45],
-      ['2026-11-28T11:14:59.123Z', 'warning', 59],
-      ['2026-11-28T11:15:00.123Z', 'breach', 60],
+      ['2026-11-29T10:15:00.122Z', 'recent', 1439],
+      ['2026-11-29T10:15:00.123Z', 'overdue', 1440],
+      ['2026-11-30T10:15:00.123Z', 'overdue', 2880],
     ])('at %s the state is %s with age %i minutes', async (now, state, ageMinutes) => {
       h = await makeReadyHarness({ now: () => new Date(now) });
       seedBackup(h.storageDir, '20261128T101500123Z');
@@ -34,11 +33,11 @@ describe('listBackups protection view (#2115)', () => {
       h = await makeReadyHarness({ now: () => new Date('2026-11-28T11:00:00.000Z') });
       seedBackup(h.storageDir, '20261128T090000000Z');
       seedBackup(h.storageDir, '20261128T103000000Z');
-      expect((await h.service.listBackups()).rpo).toMatchObject({ state: 'healthy', recoveryPoint: '20261128T103000000Z' });
+      expect((await h.service.listBackups()).rpo).toMatchObject({ state: 'recent', recoveryPoint: '20261128T103000000Z' });
     });
 
     it('does not count an unreleased Backup towards the RPO, but still lists it', async () => {
-      h = await makeReadyHarness({ now: () => new Date('2026-11-28T11:00:00.000Z') });
+      h = await makeReadyHarness({ now: () => new Date('2026-11-29T11:00:00.000Z') });
       seedBackup(h.storageDir, '20261128T103000000Z', 'unreleased');
       seedBackup(h.storageDir, '20261128T090000000Z', '1.2.3');
       const listing = await h.service.listBackups();
@@ -46,14 +45,14 @@ describe('listBackups protection view (#2115)', () => {
         '20261128T103000000Z',
         '20261128T090000000Z',
       ]);
-      expect(listing.rpo).toMatchObject({ state: 'breach', recoveryPoint: '20261128T090000000Z' });
+      expect(listing.rpo).toMatchObject({ state: 'overdue', recoveryPoint: '20261128T090000000Z' });
       expect(listing.state === 'ok' && listing.unreleasedCount).toBe(1);
     });
 
-    it('has no Verified Backup, and so is unknown, when only unreleased Backups exist', async () => {
+    it('has no Verified Backup, so the state is none, when only unreleased Backups exist', async () => {
       h = await makeReadyHarness({ now: () => new Date('2026-11-28T11:00:00.000Z') });
       seedBackup(h.storageDir, '20261128T103000000Z', 'unreleased');
-      expect((await h.service.listBackups()).rpo).toEqual({ state: 'unknown', ageMinutes: null, recoveryPoint: null });
+      expect((await h.service.listBackups()).rpo).toEqual({ state: 'none', ageMinutes: null, recoveryPoint: null });
     });
 
     it('is unknown when Backup storage cannot be read, and never empty-looking', async () => {
@@ -94,6 +93,41 @@ describe('listBackups protection view (#2115)', () => {
       const listing = await h.service.listBackups();
       expect(listing.state).toBe('unavailable');
       expect(listing.storage).toEqual({ available: false, reason: 'Backup storage is not configured' });
+    });
+  });
+
+  describe('catch-up storage check and startup settling (#2112)', () => {
+    it('reports a complete Backup at or after the occurrence, whatever its Release', async () => {
+      h = await makeReadyHarness();
+      seedBackup(h.storageDir, '20261128T020000000Z', 'unreleased');
+      await expect(h.service.hasCompleteBackupSince(new Date('2026-11-28T02:00:00.000Z'))).resolves.toBe(true);
+    });
+
+    it('reports no complete Backup when every one is older than the occurrence', async () => {
+      h = await makeReadyHarness();
+      seedBackup(h.storageDir, '20261127T180000000Z');
+      await expect(h.service.hasCompleteBackupSince(new Date('2026-11-28T18:00:00.000Z'))).resolves.toBe(false);
+    });
+
+    it('throws when Backup storage cannot be read, so an unreadable store is never taken as empty', async () => {
+      h = await makeReadyHarness();
+      fs.rmSync(h.storageDir, { recursive: true, force: true });
+      await expect(h.service.hasCompleteBackupSince(new Date('2026-11-28T02:00:00.000Z'))).rejects.toThrow(
+        'Backup storage directory is missing',
+      );
+    });
+
+    it('settles startup cleanup once bootstrap has run, and not before', async () => {
+      h = await makeReadyHarness();
+      let settled = false;
+      void h.service.whenStartupSettled().then(() => {
+        settled = true;
+      });
+      await Promise.resolve();
+      expect(settled).toBe(false);
+      await h.service.onApplicationBootstrap();
+      await h.service.whenStartupSettled();
+      expect(settled).toBe(true);
     });
   });
 });

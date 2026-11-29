@@ -16,6 +16,7 @@ import {
   TableRow,
   Typography,
 } from '@mui/material'
+import { TimePicker } from '@mui/x-date-pickers/TimePicker'
 import PageHeader from '@/components/common/PageHeader'
 
 /** The only restore procedure (#2113). It lives in the repository, so the link goes to the default branch. */
@@ -300,25 +301,32 @@ function RetentionResult({ retention }: { retention: BackupRetentionRecord | nul
 const UNKNOWN_RPO: BackupRpoStatus = { state: 'unknown', ageMinutes: null, recoveryPoint: null }
 
 const RPO_LABELS: Record<BackupRpoStatus['state'], string> = {
-  healthy: 'Healthy',
-  warning: 'Warning',
-  breach: 'RPO breach',
+  recent: 'Recent',
+  overdue: 'Overdue (RPO breach)',
+  none: 'No Verified Backup',
   unknown: 'Unknown',
 }
 
 const RPO_SEVERITY: Record<BackupRpoStatus['state'], 'success' | 'warning' | 'error' | 'info'> = {
-  healthy: 'success',
-  warning: 'warning',
-  breach: 'error',
+  recent: 'success',
+  overdue: 'error',
+  none: 'warning',
   unknown: 'info',
 }
 
-/** The RPO state, Backup storage availability, and the warnings about whether a Verified Backup exists (#2115). */
+/** An age in whole hours and minutes, for a 24-hour target (#2115). */
+function formatAge(minutes: number): string {
+  const hours = Math.floor(minutes / 60)
+  const rest = minutes % 60
+  return hours > 0 ? `${hours} h ${rest} min` : `${rest} min`
+}
+
+/** The 24-hour RPO status, Backup storage availability, and the warnings about Verified Backups (#2115). */
 function ProtectionSection({ list }: { list: BackupListResponse | undefined }) {
   const rpo = list?.rpo ?? UNKNOWN_RPO
   const storage: BackupStorageAvailability | null = list?.storage ?? null
   const unreleased = list?.state === 'ok' ? list.unreleasedCount : 0
-  const noVerified = list?.state === 'ok' && rpo.recoveryPoint === null
+  const age = formatAge(rpo.ageMinutes ?? 0)
 
   return (
     <Paper sx={{ p: 2 }} data-testid="backup-protection">
@@ -331,27 +339,24 @@ function ProtectionSection({ list }: { list: BackupListResponse | undefined }) {
             <Typography component="span" sx={{ fontWeight: 600 }}>
               {RPO_LABELS[rpo.state]}
             </Typography>
-            {rpo.state === 'unknown' ? (
+            {rpo.state === 'unknown' && (
               <Typography component="span"> The age of the newest Verified Backup cannot be established.</Typography>
-            ) : (
+            )}
+            {rpo.state === 'none' && <Typography component="span"> Backup storage holds no Verified Backup.</Typography>}
+            {(rpo.state === 'recent' || rpo.state === 'overdue') && (
               <Typography component="span">
                 {' '}
-                Newest Verified Backup: {rpo.recoveryPoint}, {rpo.ageMinutes} minutes ago.
+                Newest Verified Backup: {rpo.recoveryPoint}, {age} ago. Target: under 24 hours.
               </Typography>
             )}
           </Alert>
         </Box>
-        {rpo.state === 'warning' && (
-          <Alert severity="warning" data-testid="backup-rpo-warning">
-            The newest Verified Backup is {rpo.ageMinutes} minutes old. An RPO breach starts at 60 minutes.
-          </Alert>
-        )}
-        {rpo.state === 'breach' && (
+        {rpo.state === 'overdue' && (
           <Alert severity="error" data-testid="backup-rpo-warning">
-            The newest Verified Backup is {rpo.ageMinutes} minutes old, past the 60-minute RPO.
+            The newest Verified Backup is {age} old, past the 24-hour RPO target.
           </Alert>
         )}
-        {noVerified && (
+        {rpo.state === 'none' && (
           <Alert severity="warning" data-testid="backup-no-verified">
             No Verified Backup exists yet. Run a Backup and wait for it to publish.
           </Alert>
@@ -363,6 +368,10 @@ function ProtectionSection({ list }: { list: BackupListResponse | undefined }) {
           </Typography>
         )}
         {storage && <StorageLine storage={storage} />}
+        <Typography data-testid="backup-location" variant="body2" color="text.secondary">
+          Backups are stored inside this VM, on this machine. They do not protect against losing this machine or its
+          disk. This page makes no claim based on VM backups.
+        </Typography>
       </Stack>
     </Paper>
   )
@@ -448,28 +457,49 @@ function SchedulingLine({ scheduling }: { scheduling: BackupStatus['scheduling']
   }
   return (
     <Typography data-testid="backup-scheduling">
-      Next scheduled run: {formatDate(scheduling.nextRunAt)}. Runs every {scheduling.intervalMinutes} minutes.
+      Next scheduled Backup: {formatMalaysiaTime(scheduling.nextRunAt)} (Malaysia time). Runs daily at{' '}
+      {scheduling.backupTime}.
     </Typography>
   )
+}
+
+/** Scheduled times are shown in Malaysia time, whatever the browser's timezone is (#2112). */
+function formatMalaysiaTime(iso: string): string {
+  const date = new Date(iso)
+  if (Number.isNaN(date.getTime())) return '-'
+  return new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Kuala_Lumpur', dateStyle: 'medium', timeStyle: 'short' }).format(date)
+}
+
+const TIME_PATTERN = /^([01]\d|2[0-3]):[0-5]\d$/
+
+/** A Date carrying the time of day, for the picker. Null when the text is not a valid `HH:mm`. */
+function timeToDate(text: string): Date | null {
+  if (!TIME_PATTERN.test(text)) return null
+  const [hours, minutes] = text.split(':').map(Number)
+  return new Date(2000, 0, 1, hours, minutes)
+}
+
+/** The `HH:mm` text of a picker value. Empty when the picker has no valid time, so the save names it. */
+function dateToTime(date: Date | null): string {
+  if (!date || Number.isNaN(date.getTime())) return ''
+  return `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`
 }
 
 type SettingsField = keyof BackupSettingsValues
 
 /** Field order, labels and the names used in messages. Bounds are enforced by the backend. */
 const SETTINGS_FIELDS: { field: SettingsField; label: string; name: string; help?: string }[] = [
-  { field: 'intervalMinutes', label: 'Interval (minutes)', name: 'Interval', help: 'Either 15 or 30 minutes' },
-  { field: 'retentionWindowHours', label: 'Hours kept in full (24-hour window)', name: '24-hour window', help: 'Hours, 1 to 168' },
+  { field: 'backupTime', label: 'Backup time (Malaysia time)', name: 'Backup time', help: 'Daily, 24-hour time from 00:00 to 23:59' },
   { field: 'retentionDailyCount', label: 'Daily Backups kept', name: 'Daily count', help: '1 to 365' },
   { field: 'retentionWeeklyCount', label: 'Weekly Backups kept', name: 'Weekly count', help: '1 to 104' },
   { field: 'retentionMonthlyCount', label: 'Monthly Backups kept', name: 'Monthly count', help: '1 to 120' },
 ]
 
 const DEFAULT_SETTINGS: BackupSettingsValues = {
-  intervalMinutes: 30,
-  retentionWindowHours: 24,
+  backupTime: '02:00',
   retentionDailyCount: 7,
   retentionWeeklyCount: 4,
-  retentionMonthlyCount: 12,
+  retentionMonthlyCount: 3,
 }
 
 type FormValues = Record<SettingsField, string>
@@ -564,7 +594,10 @@ function SettingsSection({
     const payload = {} as BackupSettingsValues
     for (const { field, name } of SETTINGS_FIELDS) {
       const text = form[field].trim()
-      if (!/^\d+$/.test(text)) {
+      if (field === 'backupTime') {
+        if (TIME_PATTERN.test(text)) payload.backupTime = text
+        else nextClientErrors.backupTime = `${name} must be a 24-hour time, HH:mm`
+      } else if (!/^\d+$/.test(text)) {
         nextClientErrors[field] = `${name} must be a whole number`
       } else {
         payload[field] = Number(text)
@@ -606,26 +639,19 @@ function SettingsSection({
             <Box sx={{ display: 'grid', gap: 2, gridTemplateColumns: { xs: '1fr', sm: 'repeat(2, 1fr)' } }}>
               {SETTINGS_FIELDS.map(({ field, label, help }) => {
                 const message = clientErrors[field] ?? serverErrors[field]
-                const isInterval = field === 'intervalMinutes'
-                return isInterval ? (
-                  <TextField
-                    key={field}
-                    select
-                    label={label}
-                    value={form[field]}
-                    onChange={(event) => update(field, event.target.value)}
-                    error={Boolean(message)}
-                    helperText={message ?? help}
-                    slotProps={{ select: { native: true } }}
-                  >
-                    {/* A stored value outside 15 and 30 is shown as it is, so it is never silently replaced by the first option. */}
-                    {!['15', '30'].includes(form[field]) && (
-                      <option value={form[field]}>{form[field] || 'Not set'} (invalid)</option>
-                    )}
-                    <option value="15">15</option>
-                    <option value="30">30</option>
-                  </TextField>
-                ) : (
+                if (field === 'backupTime') {
+                  return (
+                    <TimePicker
+                      key={field}
+                      label={label}
+                      ampm={false}
+                      value={timeToDate(form[field])}
+                      onChange={(value) => update(field, dateToTime(value))}
+                      slotProps={{ textField: { name: field, error: Boolean(message), helperText: message ?? help } }}
+                    />
+                  )
+                }
+                return (
                   <TextField
                     key={field}
                     label={label}

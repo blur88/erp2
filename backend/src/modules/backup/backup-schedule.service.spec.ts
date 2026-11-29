@@ -7,26 +7,43 @@ import { BackupSettingsService, StoredBackupSettings } from './backup-settings.s
 import { makeReadyHarness } from './backup-test-fixtures';
 import { loadRecoveryHold, RecoveryHold } from './backup.config';
 
-/** 2026-11-28 10:07 UTC: the next 30-minute boundary is 10:30. */
-const START = new Date('2026-11-28T10:07:00.000Z');
+/**
+ * 28 Nov 2026 17:00 UTC is 01:00 on 29 Nov in Malaysia. With the default 02:00 Backup time the next run is
+ * 18:00 UTC on 28 Nov, one hour away, and the latest occurrence was 18:00 UTC on 27 Nov.
+ */
+const START = new Date('2026-11-28T17:00:00.000Z');
 const MINUTE = 60_000;
+const HOUR = 60 * MINUTE;
 
 interface Harness {
   schedule: BackupScheduleService;
   stored: { current: StoredBackupSettings | Error };
+  /** What hasCompleteBackupSince answers, or the error it throws (unreadable storage). */
+  completeSince: { current: boolean | Error };
+  hasSince: jest.Mock<(at: Date) => Promise<boolean>>;
   settingsUpdate: jest.Mock<(...args: unknown[]) => Promise<BackupSettingsValues>>;
   backupStart: jest.Mock<(...args: unknown[]) => Promise<unknown>>;
   registry: SchedulerRegistry;
   backupHarness: Awaited<ReturnType<typeof makeReadyHarness>>;
   configuredStatus: { configured: boolean; missingSettings: string[]; startup: string; startupError: string | null };
+  /** Resolves when startup cleanup has finished, which the catch-up waits for. */
+  startupSettled: { resolve: () => void };
   errorLog: jest.SpiedFunction<typeof Logger.prototype.error>;
   warnLog: jest.SpiedFunction<typeof Logger.prototype.warn>;
 }
 
 async function makeHarness(
-  options: { stored?: StoredBackupSettings | Error; enabled?: boolean; configured?: boolean; recovery?: RecoveryHold } = {},
+  options: {
+    stored?: StoredBackupSettings | Error;
+    enabled?: boolean;
+    configured?: boolean;
+    recovery?: RecoveryHold;
+    completeSince?: boolean | Error;
+    settledAtStart?: boolean;
+  } = {},
 ): Promise<Harness> {
   const stored = { current: options.stored ?? { state: 'valid' as const, settings: { ...BACKUP_SETTINGS_DEFAULTS } } };
+  const completeSince = { current: options.completeSince ?? true };
   const configuredStatus = {
     configured: options.configured ?? true,
     missingSettings: options.configured === false ? ['BACKUP_STORAGE_DIR'] : [],
@@ -46,15 +63,25 @@ async function makeHarness(
       return validation.settings;
     }),
   };
-  // A real Backup service harness supplies the start operation, so the scheduled path
-  // goes through exactly what "Back up now" runs.
+  // A real Backup service harness supplies the start operation, so the scheduled path goes through exactly what
+  // "Back up now" runs.
   const backupHarness = await makeReadyHarness();
   const backupStart = jest.fn<(...args: unknown[]) => Promise<unknown>>(async (...args: unknown[]) =>
     backupHarness.service.start(args[0] as any),
   );
+  let resolveSettled: () => void = () => undefined;
+  const settled = new Promise<void>((resolve) => {
+    resolveSettled = resolve;
+  });
+  if (options.settledAtStart !== false) resolveSettled();
   const backups = {
     getStatus: () => ({ ...configuredStatus, recoveryHold: options.recovery ?? loadRecoveryHold({ BACKUP_RECOVERY_ENVIRONMENT: 'false' }) }),
     start: backupStart,
+    whenStartupSettled: () => settled,
+    hasCompleteBackupSince: jest.fn<(at: Date) => Promise<boolean>>(async () => {
+      if (completeSince.current instanceof Error) throw completeSince.current;
+      return completeSince.current;
+    }),
   };
 
   const registry = new SchedulerRegistry();
@@ -67,11 +94,14 @@ async function makeHarness(
   return {
     schedule,
     stored,
+    completeSince,
+    hasSince: backups.hasCompleteBackupSince,
     settingsUpdate: settings.update,
     backupStart,
     registry,
     backupHarness,
     configuredStatus,
+    startupSettled: { resolve: resolveSettled },
     errorLog: jest.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined),
     warnLog: jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined),
   };
@@ -87,49 +117,151 @@ describe('BackupScheduleService (#2112)', () => {
     jest.restoreAllMocks();
   });
 
-  describe('startup with stored settings', () => {
-    it('schedules the next wall-clock run from the stored interval and reports it', async () => {
+  describe('the daily run', () => {
+    it('schedules the next run at the configured Backup time in Malaysia time, and reports it', async () => {
       const h = await makeHarness();
       await h.schedule.onApplicationBootstrap();
+      await h.schedule.catchUpOnStartup;
 
       expect(h.schedule.getSchedulingStatus()).toEqual({
         state: 'scheduled',
-        intervalMinutes: 30,
-        nextRunAt: '2026-11-28T10:30:00.000Z',
+        backupTime: '02:00',
+        nextRunAt: '2026-11-28T18:00:00.000Z',
       });
       expect(h.registry.doesExist('timeout', BACKUP_SCHEDULE_TIMER)).toBe(true);
+      await h.schedule.onModuleDestroy();
     });
 
-    it('starts a scheduled Backup through the same start operation at the boundary, and re-arms', async () => {
+    it('starts a scheduled Backup through the same start operation at the time, and re-arms for the next day', async () => {
       const h = await makeHarness();
       await h.schedule.onApplicationBootstrap();
+      await h.schedule.catchUpOnStartup;
 
-      await jest.advanceTimersByTimeAsync(22 * MINUTE);
+      await jest.advanceTimersByTimeAsync(HOUR - MINUTE);
       expect(h.backupStart).not.toHaveBeenCalled();
       await jest.advanceTimersByTimeAsync(MINUTE);
       expect(h.backupStart).toHaveBeenCalledTimes(1);
       expect(h.backupStart).toHaveBeenCalledWith({ kind: 'scheduled' });
-      expect(h.schedule.getSchedulingStatus()).toMatchObject({ nextRunAt: '2026-11-28T11:00:00.000Z' });
+      expect(h.schedule.getSchedulingStatus()).toMatchObject({ nextRunAt: '2026-11-29T18:00:00.000Z' });
       await h.schedule.onModuleDestroy();
     });
 
-    it('fires once per boundary, never twice for the same boundary', async () => {
+    it('fires once per occurrence, never twice for the same one', async () => {
       const h = await makeHarness();
       await h.schedule.onApplicationBootstrap();
-      await jest.advanceTimersByTimeAsync(23 * MINUTE);
+      await h.schedule.catchUpOnStartup;
+      await jest.advanceTimersByTimeAsync(HOUR + MINUTE);
       expect(h.backupStart).toHaveBeenCalledTimes(1);
-      await jest.advanceTimersByTimeAsync(29 * MINUTE + 59_999);
-      expect(h.backupStart).toHaveBeenCalledTimes(1);
-      await jest.advanceTimersByTimeAsync(1);
-      expect(h.backupStart).toHaveBeenCalledTimes(2);
       await h.schedule.onModuleDestroy();
+    });
+
+    it('arms midnight in Malaysia for a 00:00 Backup time, under a non-Malaysian process clock', async () => {
+      const h = await makeHarness({
+        stored: { state: 'valid', settings: { ...BACKUP_SETTINGS_DEFAULTS, backupTime: '00:00' } },
+      });
+      await h.schedule.onApplicationBootstrap();
+      await h.schedule.catchUpOnStartup;
+      // The clock reads 01:00 Malaysia on 29 Nov, so today's midnight has passed: the next is 00:00 on 30 Nov (16:00 UTC on 29 Nov).
+      expect(h.schedule.getSchedulingStatus()).toMatchObject({ nextRunAt: '2026-11-29T16:00:00.000Z' });
+      await h.schedule.onModuleDestroy();
+    });
+  });
+
+  describe('catch-up on startup (#2112)', () => {
+    it('takes one catch-up Backup when no complete Backup exists since the most recent occurrence', async () => {
+      const h = await makeHarness({ completeSince: false });
+      await h.schedule.onApplicationBootstrap();
+      await h.schedule.catchUpOnStartup;
+
+      expect(h.backupStart).toHaveBeenCalledTimes(1);
+      expect(h.backupStart).toHaveBeenCalledWith({ kind: 'scheduled' });
+      await h.schedule.onModuleDestroy();
+    });
+
+    it('takes no catch-up when a complete Backup exists since the occurrence, for example a manual one', async () => {
+      const h = await makeHarness({ completeSince: true });
+      await h.schedule.onApplicationBootstrap();
+      await h.schedule.catchUpOnStartup;
+      expect(h.backupStart).not.toHaveBeenCalled();
+      await h.schedule.onModuleDestroy();
+    });
+
+    it('asks storage about the most recent occurrence at or before now', async () => {
+      const h = await makeHarness({ completeSince: true });
+      await h.schedule.onApplicationBootstrap();
+      await h.schedule.catchUpOnStartup;
+      // 01:00 Malaysia on 29 Nov: the latest 02:00 occurrence was 18:00 UTC on 27 Nov.
+      expect(h.hasSince).toHaveBeenCalledWith(new Date('2026-11-27T18:00:00.000Z'));
+      await h.schedule.onModuleDestroy();
+    });
+
+    it('takes the catch-up only after startup cleanup has settled', async () => {
+      const h = await makeHarness({ completeSince: false, settledAtStart: false });
+      await h.schedule.onApplicationBootstrap();
+      await jest.advanceTimersByTimeAsync(0);
+      expect(h.backupStart).not.toHaveBeenCalled();
+
+      h.startupSettled.resolve();
+      await h.schedule.catchUpOnStartup;
+      expect(h.backupStart).toHaveBeenCalledTimes(1);
+      await h.schedule.onModuleDestroy();
+    });
+
+    it('does not retry a failed catch-up before the next occurrence or the next start', async () => {
+      const h = await makeHarness({ completeSince: false });
+      h.backupStart.mockImplementationOnce(async () => {
+        throw new ServiceUnavailableException('Backup storage is unavailable');
+      });
+      await h.schedule.onApplicationBootstrap();
+      await h.schedule.catchUpOnStartup;
+      expect(h.backupStart).toHaveBeenCalledTimes(1);
+
+      await jest.advanceTimersByTimeAsync(HOUR);
+      expect(h.backupStart).toHaveBeenCalledTimes(2);
+      expect(h.backupStart).toHaveBeenLastCalledWith({ kind: 'scheduled' });
+      await h.schedule.onModuleDestroy();
+    });
+
+    it('takes no catch-up when Backup storage cannot be read, and never treats it as empty', async () => {
+      const h = await makeHarness({ completeSince: new Error('EACCES') });
+      await h.schedule.onApplicationBootstrap();
+      await h.schedule.catchUpOnStartup;
+      expect(h.backupStart).not.toHaveBeenCalled();
+      expect(h.warnLog).toHaveBeenCalledWith(expect.stringContaining('could not be read'));
+      await h.schedule.onModuleDestroy();
+    });
+
+    it('takes no catch-up under invalid settings, under a hold, or without deployment configuration', async () => {
+      const invalid = await makeHarness({ stored: { state: 'missing' }, completeSince: false });
+      await invalid.schedule.onApplicationBootstrap();
+      await invalid.schedule.catchUpOnStartup;
+      expect(invalid.backupStart).not.toHaveBeenCalled();
+
+      const held = await makeHarness({
+        recovery: loadRecoveryHold({ BACKUP_RECOVERY_ENVIRONMENT: 'true' }),
+        completeSince: false,
+      });
+      await held.schedule.onApplicationBootstrap();
+      await held.schedule.catchUpOnStartup;
+      expect(held.backupStart).not.toHaveBeenCalled();
+
+      const unconfigured = await makeHarness({ configured: false, completeSince: false });
+      await unconfigured.schedule.onApplicationBootstrap();
+      await unconfigured.schedule.catchUpOnStartup;
+      expect(unconfigured.backupStart).not.toHaveBeenCalled();
+    });
+
+    it('takes no catch-up when scheduled runs are off in this environment', async () => {
+      const h = await makeHarness({ enabled: false, completeSince: false });
+      await h.schedule.onApplicationBootstrap();
+      await h.schedule.catchUpOnStartup;
+      expect(h.backupStart).not.toHaveBeenCalled();
     });
   });
 
   describe('recovery environment (#2113)', () => {
     it('never arms scheduling, reads no settings, and reports the hold with its reason', async () => {
       const h = await makeHarness({ recovery: loadRecoveryHold({ BACKUP_RECOVERY_ENVIRONMENT: 'true' }) });
-      jest.setSystemTime(START);
 
       await h.schedule.reconcile();
 
@@ -139,13 +271,10 @@ describe('BackupScheduleService (#2112)', () => {
       expect(h.backupStart).not.toHaveBeenCalled();
     });
 
-    it('does not fire a scheduled Backup in a recovery environment, even at a boundary', async () => {
+    it('does not fire a scheduled Backup in a recovery environment, even at the Backup time', async () => {
       const h = await makeHarness({ recovery: loadRecoveryHold({ BACKUP_RECOVERY_ENVIRONMENT: 'true' }) });
-      jest.setSystemTime(START);
       await h.schedule.reconcile();
-      jest.advanceTimersByTime(30 * MINUTE);
-      await Promise.resolve();
-
+      await jest.advanceTimersByTimeAsync(2 * HOUR);
       expect(h.backupStart).not.toHaveBeenCalled();
     });
 
@@ -153,12 +282,12 @@ describe('BackupScheduleService (#2112)', () => {
       const h = await makeHarness({
         recovery: loadRecoveryHold({ BACKUP_RECOVERY_ENVIRONMENT: 'true', BACKUP_RECOVERY_ALLOW_SCHEDULING_AND_RETENTION: 'true' }),
       });
-      jest.setSystemTime(START);
 
       await h.schedule.reconcile();
 
-      expect(h.schedule.getSchedulingStatus()).toMatchObject({ state: 'scheduled', intervalMinutes: 30 });
+      expect(h.schedule.getSchedulingStatus()).toMatchObject({ state: 'scheduled', backupTime: '02:00' });
       expect(h.registry.doesExist('timeout', BACKUP_SCHEDULE_TIMER)).toBe(true);
+      await h.schedule.onModuleDestroy();
     });
   });
 
@@ -166,31 +295,24 @@ describe('BackupScheduleService (#2112)', () => {
     it('does not start a scheduled Backup when the stored settings became invalid after arming, and stops scheduling', async () => {
       const h = await makeHarness();
       await h.schedule.onApplicationBootstrap();
-      h.stored.current = {
-        state: 'invalid',
-        errors: [{ field: 'intervalMinutes', message: 'Interval must be 15 or 30 minutes' }],
-        values: { ...BACKUP_SETTINGS_DEFAULTS, intervalMinutes: 5 },
-      };
+      await h.schedule.catchUpOnStartup;
+      h.stored.current = { state: 'invalid', errors: [{ field: 'backupTime', message: 'bad' }], values: {} };
 
-      await jest.advanceTimersByTimeAsync(30 * MINUTE);
-
+      await jest.advanceTimersByTimeAsync(HOUR + MINUTE);
       expect(h.backupStart).not.toHaveBeenCalled();
-      const status = h.schedule.getSchedulingStatus();
-      expect(status.state).toBe('unavailable');
-      expect(status.state === 'unavailable' && status.reason).toContain('intervalMinutes');
-      expect(h.registry.doesExist('timeout', BACKUP_SCHEDULE_TIMER)).toBe(false);
-      await h.schedule.onModuleDestroy();
+      expect(h.schedule.getSchedulingStatus()).toMatchObject({ state: 'unavailable' });
     });
 
-    it('uses the interval stored at firing for the next run when it changed after arming', async () => {
+    it('uses the Backup time stored at firing for the next run when it changed after arming', async () => {
       const h = await makeHarness();
       await h.schedule.onApplicationBootstrap();
-      h.stored.current = { state: 'valid', settings: { ...BACKUP_SETTINGS_DEFAULTS, intervalMinutes: 15 } };
+      await h.schedule.catchUpOnStartup;
+      h.stored.current = { state: 'valid', settings: { ...BACKUP_SETTINGS_DEFAULTS, backupTime: '03:00' } };
 
-      await jest.advanceTimersByTimeAsync(30 * MINUTE);
-
+      await jest.advanceTimersByTimeAsync(HOUR + MINUTE);
       expect(h.backupStart).toHaveBeenCalledTimes(1);
-      expect(h.schedule.getSchedulingStatus()).toMatchObject({ intervalMinutes: 15, nextRunAt: '2026-11-28T10:45:00.000Z' });
+      // The run at 18:00 UTC was armed for 02:00; the next is 03:00 Malaysia time, 19:00 UTC.
+      expect(h.schedule.getSchedulingStatus()).toMatchObject({ backupTime: '03:00', nextRunAt: '2026-11-28T19:00:00.000Z' });
       await h.schedule.onModuleDestroy();
     });
   });
@@ -198,36 +320,32 @@ describe('BackupScheduleService (#2112)', () => {
   describe('invalid or missing stored settings', () => {
     it('stops scheduling for invalid stored settings, names the fields, and logs an error', async () => {
       const h = await makeHarness({
-        stored: {
-          state: 'invalid',
-          errors: [{ field: 'intervalMinutes', message: 'Interval must be 15 or 30 minutes' }],
-          values: { ...BACKUP_SETTINGS_DEFAULTS, intervalMinutes: 5 },
-        },
+        stored: { state: 'invalid', errors: [{ field: 'backupTime', message: 'bad' }], values: { backupTime: '25:00' } },
       });
       await h.schedule.onApplicationBootstrap();
+      await h.schedule.catchUpOnStartup;
 
-      const status = h.schedule.getSchedulingStatus();
-      expect(status.state).toBe('unavailable');
-      expect(status.state === 'unavailable' && status.reason).toContain('intervalMinutes');
+      expect(h.schedule.getSchedulingStatus()).toEqual({
+        state: 'unavailable',
+        reason: 'Stored Backup settings are invalid (backupTime). Save valid settings to resume scheduling.',
+      });
+      expect(h.errorLog).toHaveBeenCalledWith(expect.stringContaining('backupTime'));
       expect(h.registry.doesExist('timeout', BACKUP_SCHEDULE_TIMER)).toBe(false);
-      expect(h.errorLog).toHaveBeenCalledWith(expect.stringContaining('Backup scheduling is unavailable'));
-
-      await jest.advanceTimersByTimeAsync(2 * 60 * MINUTE);
-      expect(h.backupStart).not.toHaveBeenCalled();
+      await h.schedule.onModuleDestroy();
     });
 
     it('stops scheduling when the settings row is missing, and never creates defaults', async () => {
       const h = await makeHarness({ stored: { state: 'missing' } });
       await h.schedule.onApplicationBootstrap();
-
+      await h.schedule.catchUpOnStartup;
       expect(h.schedule.getSchedulingStatus()).toMatchObject({ state: 'unavailable' });
       expect(h.settingsUpdate).not.toHaveBeenCalled();
-      expect(h.registry.doesExist('timeout', BACKUP_SCHEDULE_TIMER)).toBe(false);
     });
 
     it('stops scheduling when the settings cannot be read, rather than assuming defaults', async () => {
-      const h = await makeHarness({ stored: new Error('connection refused') });
+      const h = await makeHarness({ stored: new Error('connection reset') });
       await h.schedule.onApplicationBootstrap();
+      await h.schedule.catchUpOnStartup;
       expect(h.schedule.getSchedulingStatus()).toMatchObject({ state: 'unavailable' });
       expect(h.registry.doesExist('timeout', BACKUP_SCHEDULE_TIMER)).toBe(false);
     });
@@ -235,64 +353,95 @@ describe('BackupScheduleService (#2112)', () => {
     it('does not schedule when the deployment configuration is incomplete, and says why', async () => {
       const h = await makeHarness({ configured: false });
       await h.schedule.onApplicationBootstrap();
-      const status = h.schedule.getSchedulingStatus();
-      expect(status.state === 'unavailable' && status.reason).toContain('BACKUP_STORAGE_DIR');
+      await h.schedule.catchUpOnStartup;
+      expect(h.schedule.getSchedulingStatus()).toEqual({
+        state: 'unavailable',
+        reason: 'Backup deployment configuration is incomplete: BACKUP_STORAGE_DIR',
+      });
     });
 
     it('does not schedule when scheduled runs are disabled for this environment', async () => {
       const h = await makeHarness({ enabled: false });
       await h.schedule.onApplicationBootstrap();
-      expect(h.schedule.getSchedulingStatus()).toMatchObject({ state: 'unavailable' });
-      expect(h.registry.doesExist('timeout', BACKUP_SCHEDULE_TIMER)).toBe(false);
+      await h.schedule.catchUpOnStartup;
+      expect(h.schedule.getSchedulingStatus()).toEqual({
+        state: 'unavailable',
+        reason: 'scheduled Backups are turned off in this environment',
+      });
     });
 
     it('still starts a manual Backup through the real start operation while the stored settings are invalid', async () => {
       const h = await makeHarness({ stored: { state: 'missing' } });
       await h.schedule.onApplicationBootstrap();
+      await h.schedule.catchUpOnStartup;
 
-      await expect(
-        h.backupStart({ kind: 'manual', userId: 'admin-1', username: 'admin' }),
-      ).resolves.toMatchObject({ attemptId: expect.any(String) });
+      await expect(h.backupStart({ kind: 'manual', userId: 'admin-1', username: 'admin' })).resolves.toMatchObject({
+        attemptId: expect.any(String),
+      });
     });
   });
 
-  describe('saving settings', () => {
-    it('resumes scheduling on a valid save with no restart, using the new interval', async () => {
-      const h = await makeHarness({ stored: { state: 'missing' } });
+  describe('saving settings (#2112)', () => {
+    it('resumes scheduling on a valid save with no restart, and starts no Backup by itself', async () => {
+      const h = await makeHarness({ stored: { state: 'missing' }, completeSince: true });
       await h.schedule.onApplicationBootstrap();
+      await h.schedule.catchUpOnStartup;
       expect(h.schedule.getSchedulingStatus()).toMatchObject({ state: 'unavailable' });
 
-      await h.schedule.updateSettings(
-        { ...BACKUP_SETTINGS_DEFAULTS, intervalMinutes: 15 },
-        { userId: 'admin-1', username: 'admin' },
-      );
+      await h.schedule.updateSettings({ ...BACKUP_SETTINGS_DEFAULTS, backupTime: '19:00' }, { userId: 'admin-1', username: 'admin' });
 
       expect(h.schedule.getSchedulingStatus()).toEqual({
         state: 'scheduled',
-        intervalMinutes: 15,
-        nextRunAt: '2026-11-28T10:15:00.000Z',
+        backupTime: '19:00',
+        nextRunAt: '2026-11-29T11:00:00.000Z',
       });
-      await jest.advanceTimersByTimeAsync(8 * MINUTE);
-      expect(h.backupStart).toHaveBeenCalledTimes(1);
+      expect(h.backupStart).not.toHaveBeenCalled();
       await h.schedule.onModuleDestroy();
     });
 
-    it('moves an armed schedule to the new interval without a restart', async () => {
+    it('re-arms an earlier later-today time, and never starts a Backup for the change', async () => {
       const h = await makeHarness();
       await h.schedule.onApplicationBootstrap();
-      await h.schedule.updateSettings({ ...BACKUP_SETTINGS_DEFAULTS, intervalMinutes: 15 }, { userId: 'a' });
+      await h.schedule.catchUpOnStartup;
+
+      await h.schedule.updateSettings({ ...BACKUP_SETTINGS_DEFAULTS, backupTime: '23:00' }, { userId: 'a' });
+
+      expect(h.schedule.getSchedulingStatus()).toMatchObject({ nextRunAt: '2026-11-29T15:00:00.000Z' });
+      expect(h.backupStart).not.toHaveBeenCalled();
+      await h.schedule.onModuleDestroy();
+    });
+
+    it('re-arms a time already passed today for the first occurrence strictly after now', async () => {
+      const h = await makeHarness();
+      await h.schedule.onApplicationBootstrap();
+      await h.schedule.catchUpOnStartup;
+
+      // 00:30 Malaysia has passed on 29 Nov (the clock reads 01:00), so the next run is 00:30 on 30 Nov.
+      await h.schedule.updateSettings({ ...BACKUP_SETTINGS_DEFAULTS, backupTime: '00:30' }, { userId: 'a' });
+
+      expect(h.schedule.getSchedulingStatus()).toMatchObject({ nextRunAt: '2026-11-29T16:30:00.000Z' });
+      expect(h.backupStart).not.toHaveBeenCalled();
+      await h.schedule.onModuleDestroy();
+    });
+
+    it('moves an armed schedule to the new time without a restart', async () => {
+      const h = await makeHarness();
+      await h.schedule.onApplicationBootstrap();
+      await h.schedule.catchUpOnStartup;
+      await h.schedule.updateSettings({ ...BACKUP_SETTINGS_DEFAULTS, backupTime: '19:00' }, { userId: 'a' });
       expect(h.registry.doesExist('timeout', BACKUP_SCHEDULE_TIMER)).toBe(true);
-      expect(h.schedule.getSchedulingStatus()).toMatchObject({ intervalMinutes: 15, nextRunAt: '2026-11-28T10:15:00.000Z' });
+      expect(h.schedule.getSchedulingStatus()).toMatchObject({ backupTime: '19:00', nextRunAt: '2026-11-29T11:00:00.000Z' });
       await h.schedule.onModuleDestroy();
     });
 
     it('rejects an invalid save and leaves scheduling as it was', async () => {
       const h = await makeHarness();
       await h.schedule.onApplicationBootstrap();
+      await h.schedule.catchUpOnStartup;
       const before = h.schedule.getSchedulingStatus();
 
       await expect(
-        h.schedule.updateSettings({ ...BACKUP_SETTINGS_DEFAULTS, intervalMinutes: 20 }, { userId: 'a' }),
+        h.schedule.updateSettings({ ...BACKUP_SETTINGS_DEFAULTS, backupTime: '24:00' }, { userId: 'a' }),
       ).rejects.toBeInstanceOf(BadRequestException);
       expect(h.schedule.getSchedulingStatus()).toEqual(before);
       await h.schedule.onModuleDestroy();
@@ -303,8 +452,9 @@ describe('BackupScheduleService (#2112)', () => {
     it('skips a scheduled run that lands while a manual Backup is still running on the real lock', async () => {
       const h = await makeHarness();
       await h.schedule.onApplicationBootstrap();
-      // Start the manual run at 10:25 so its 20-minute hard timeout is not reached before the 10:30 boundary.
-      await jest.advanceTimersByTimeAsync(18 * MINUTE);
+      await h.schedule.catchUpOnStartup;
+      // Start the manual run 5 minutes before the Backup time, so its 20-minute hard timeout is not reached first.
+      await jest.advanceTimersByTimeAsync(55 * MINUTE);
       let release!: () => void;
       const gate = new Promise<void>((resolve) => {
         release = resolve;
@@ -324,26 +474,27 @@ describe('BackupScheduleService (#2112)', () => {
         await jest.advanceTimersByTimeAsync(1);
       }
       expect(h.backupHarness.service.getStatus().lastAttempt?.result).toBe('succeeded');
-      // The skipped 10:30 run was not queued: the next scheduled start is the 11:00 boundary.
-      expect(h.schedule.getSchedulingStatus()).toMatchObject({ nextRunAt: '2026-11-28T11:00:00.000Z' });
+      // The skipped run was not queued: the next scheduled start is the next day's Backup time.
+      expect(h.schedule.getSchedulingStatus()).toMatchObject({ nextRunAt: '2026-11-29T18:00:00.000Z' });
       await h.schedule.onModuleDestroy();
     });
 
     it('skips a scheduled run that would overlap a running Backup, without queueing it', async () => {
       const h = await makeHarness();
       await h.schedule.onApplicationBootstrap();
+      await h.schedule.catchUpOnStartup;
       h.backupStart.mockImplementationOnce(async () => {
         throw new ConflictException('A Backup is already running');
       });
 
-      await jest.advanceTimersByTimeAsync(23 * MINUTE + 1);
+      await jest.advanceTimersByTimeAsync(HOUR + MINUTE);
       expect(h.backupStart).toHaveBeenCalledTimes(1);
       expect(h.warnLog).toHaveBeenCalledWith(expect.stringContaining('skipped'));
 
-      // Nothing is queued: the next call comes only at the following boundary.
-      await jest.advanceTimersByTimeAsync(29 * MINUTE);
+      // Nothing is queued: the next call comes only at the next day's Backup time.
+      await jest.advanceTimersByTimeAsync(23 * HOUR);
       expect(h.backupStart).toHaveBeenCalledTimes(1);
-      await jest.advanceTimersByTimeAsync(MINUTE);
+      await jest.advanceTimersByTimeAsync(HOUR);
       expect(h.backupStart).toHaveBeenCalledTimes(2);
       await h.schedule.onModuleDestroy();
     });
@@ -351,11 +502,12 @@ describe('BackupScheduleService (#2112)', () => {
     it('skips a scheduled run while startup is still in progress and keeps the schedule', async () => {
       const h = await makeHarness();
       await h.schedule.onApplicationBootstrap();
+      await h.schedule.catchUpOnStartup;
       h.backupStart.mockImplementationOnce(async () => {
         throw new ServiceUnavailableException('Backups are starting');
       });
-      await jest.advanceTimersByTimeAsync(23 * MINUTE + 1);
-      expect(h.schedule.getSchedulingStatus()).toMatchObject({ state: 'scheduled', nextRunAt: '2026-11-28T11:00:00.000Z' });
+      await jest.advanceTimersByTimeAsync(HOUR + MINUTE);
+      expect(h.schedule.getSchedulingStatus()).toMatchObject({ state: 'scheduled', nextRunAt: '2026-11-29T18:00:00.000Z' });
       await h.schedule.onModuleDestroy();
     });
   });

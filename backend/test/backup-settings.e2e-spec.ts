@@ -16,7 +16,7 @@ import { removeSuiteTraces } from './utils/shared-e2e-traces-fixture';
  * Only a real database shows the migration's seeded row, the singleton CHECK,
  * the pessimistic lock on update, and the audit row written next to the update.
  * Scheduling itself is off under NODE_ENV=test (createScheduleOptions), so the
- * timer behaviour is covered by backup-schedule.service.spec.ts instead.
+ * timer and catch-up behaviour is covered by backup-schedule.service.spec.ts instead.
  *
  * Shared-DB discipline (#1197): the singleton is changed, so its original values
  * are restored in afterAll. Audit rows are scoped to the suite's own admin.
@@ -34,11 +34,10 @@ describe('Backup settings routes (e2e, #2112)', () => {
   let original: Record<string, unknown> = {};
 
   const defaults = {
-    intervalMinutes: 30,
-    retentionWindowHours: 24,
+    backupTime: '02:00',
     retentionDailyCount: 7,
     retentionWeeklyCount: 4,
-    retentionMonthlyCount: 12,
+    retentionMonthlyCount: 3,
   };
 
   const login = async (username: string): Promise<string> => {
@@ -110,15 +109,15 @@ describe('Backup settings routes (e2e, #2112)', () => {
 
   it('rejects an invalid update with 400, names the field, and keeps the stored row', async () => {
     const before = await get('/backups/settings', adminToken).expect(200);
-    const res = await put('/backups/settings', adminToken, { ...defaults, intervalMinutes: 20 }).expect(400);
+    const res = await put('/backups/settings', adminToken, { ...defaults, backupTime: '24:00' }).expect(400);
 
-    expect(JSON.stringify(res.body)).toContain('intervalMinutes');
+    expect(JSON.stringify(res.body)).toContain('backupTime');
     const after = await get('/backups/settings', adminToken).expect(200);
     expect(after.body).toEqual(before.body);
   });
 
   it('saves a valid update, shows it on read, and audits old and new values', async () => {
-    const next = { ...defaults, intervalMinutes: 15, retentionMonthlyCount: 6 };
+    const next = { ...defaults, backupTime: '19:00', retentionMonthlyCount: 6 };
     const res = await put('/backups/settings', adminToken, next).expect(200);
     expect(res.body).toEqual(next);
 
@@ -132,8 +131,8 @@ describe('Backup settings routes (e2e, #2112)', () => {
     );
     expect(audits).toHaveLength(1);
     expect(audits[0].entityId).toBeNull();
-    expect(audits[0].oldValues).toMatchObject({ intervalMinutes: original.intervalMinutes });
-    expect(audits[0].newValues).toMatchObject({ intervalMinutes: 15, retentionMonthlyCount: 6 });
+    expect(audits[0].oldValues).toMatchObject({ backupTime: original.backupTime });
+    expect(audits[0].newValues).toMatchObject({ backupTime: '19:00', retentionMonthlyCount: 6 });
   });
 
   it('reports scheduling as unavailable with a reason in this environment, and status still answers', async () => {
@@ -153,8 +152,7 @@ describe('Backup settings routes (e2e, #2112)', () => {
 
 function pick(row: BackupSettings): Record<string, unknown> {
   return {
-    intervalMinutes: row.intervalMinutes,
-    retentionWindowHours: row.retentionWindowHours,
+    backupTime: row.backupTime,
     retentionDailyCount: row.retentionDailyCount,
     retentionWeeklyCount: row.retentionWeeklyCount,
     retentionMonthlyCount: row.retentionMonthlyCount,
