@@ -353,6 +353,8 @@ test('production Compose requires BACKUP_RECOVERY_ENVIRONMENT and has no default
   const compose = readFileSync(join(repo, 'docker-compose.prod.yml'), 'utf8');
   assert.match(compose, /- BACKUP_RECOVERY_ENVIRONMENT=\$\{BACKUP_RECOVERY_ENVIRONMENT:\?set BACKUP_RECOVERY_ENVIRONMENT/);
   assert.doesNotMatch(compose, /BACKUP_RECOVERY_ENVIRONMENT=\$\{BACKUP_RECOVERY_ENVIRONMENT:-/);
+  // Production never needs the allow flag, and passing it would let the shell or .env release a hold.
+  assert.doesNotMatch(compose, /BACKUP_RECOVERY_ALLOW_SCHEDULING_AND_RETENTION/);
 });
 
 // The installer writes the production .env that the production Compose file reads, so it must set the marker.
@@ -361,8 +363,9 @@ test('setup.sh writes an explicit BACKUP_RECOVERY_ENVIRONMENT=false for the prod
   assert.match(setup, /^BACKUP_RECOVERY_ENVIRONMENT=false$/m);
 });
 
-// The installer also creates the Local copy directory that the production Compose file mounts. Its path must match.
-test('setup.sh writes the Local copy directory that the production Compose file mounts, and creates it', () => {
+// The installer also creates the Local copy directory. The Compose file reads its path from BACKUP_LOCAL_COPY_HOST_DIR,
+// so this test checks the installer's default literal only.
+test('setup.sh writes the default Local copy directory and creates it', () => {
   const setup = readFileSync(join(repo, 'setup.sh'), 'utf8');
   assert.match(setup, /^BACKUP_LOCAL_COPY_HOST_DIR=\.\/data\/backup-local$/m);
   assert.match(setup, /mkdir -p data\/postgres data\/backup-local /);

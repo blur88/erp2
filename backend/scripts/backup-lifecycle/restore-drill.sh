@@ -312,6 +312,10 @@ if [ "${DRILL_EXPECT_TLS_REFUSAL:-}" = 1 ]; then
   [ "$restore_status" != 0 ] || fail "the restore commands ran over a connection that should have been refused"
   grep -q 'could not connect to the target with PGSSLMODE=verify-full' "$WORK/restore.err" \
     || fail "the restore stopped for another reason"
+  # Plaintext on purpose. This query only counts databases on the disposable target, so it must not depend on the
+  # trust store that the case under test checks: with verify-full, the wrong-root case would fail here too, and the
+  # drill would report a failed probe instead of a changed target. The restore's own connection is the verified one,
+  # and this query does not weaken it. If the target required TLS, the query would fail and the drill would stop.
   user_databases="$(docker run --rm --network "$NET" -e PGPASSWORD="$PG_PASSWORD" -e PGSSLMODE=disable "$PG_CLIENT_IMAGE" \
     psql -h "$RESTORE_PG_HOST" -p "$RESTORE_PG_PORT" -U "$PG_USER" -d postgres -Atc \
     "SELECT count(*) FROM pg_database WHERE datname NOT IN ('postgres', 'template0', 'template1')")"
@@ -354,6 +358,10 @@ export NET RESTORED IMAGE PG_DATABASE JWT_SECRET REDIS_HOST S3_REGION S3_ACCESS_
 export RESTORE_PG_HOST RESTORE_PG_PORT RESTORE_UPLOADS_DIR="$UPLOADS_DIR" RESTORE_BUCKET="$S3_BUCKET"
 # shellcheck disable=SC2031
 export RESTORE_S3_ENDPOINT="$S3_ENDPOINT" RESTORE_S3_FORCE_PATH_STYLE=true PGUSER="$PG_USER" PGPASSWORD="$PG_PASSWORD"
+# The block must not inherit activation settings from this shell. Set a release flag and a heartbeat URL here, as an
+# operator's shell might. The checks after the boot block show that neither reaches the container. The URL is a
+# discard address, not a production one.
+export BACKUP_RECOVERY_ALLOW_SCHEDULING_AND_RETENTION=true BACKUP_HEARTBEAT_URL_PRIMARY=http://127.0.0.1:9/not-production
 bash "$WORK/boot-block.sh" || fail "the runbook's boot block failed"
 BACKEND="$RESTORED"
 wait_for_backend
@@ -407,6 +415,23 @@ api GET /backups/status "$ADMIN_TOKEN"; expect_code 200 "status in the recovery 
 printf '%s' "$HTTP_BODY" | grep -q 'recovery environment' || fail "the hold reason is missing: $HTTP_BODY"
 [ "$(jq_body '.running == null')" = "true" ] || fail "a Backup is running in the recovery environment"
 log "ok: scheduling is held, and the reason is shown"
+
+# ---- The hold against the boot block's own container -----------------------------------------------
+env_list="$(docker inspect -f '{{range .Config.Env}}{{println .}}{{end}}' "$RESTORED")"
+grep -qx 'BACKUP_RECOVERY_ENVIRONMENT=true' <<<"$env_list" || fail "the boot block does not set BACKUP_RECOVERY_ENVIRONMENT=true"
+if grep -Eq '^(BACKUP_RECOVERY_ALLOW_SCHEDULING_AND_RETENTION|BACKUP_HEARTBEAT_URL_)' <<<"$env_list"; then
+  fail "the boot block passed an activation setting or a heartbeat URL to the container"
+fi
+log "ok: the boot block sets the marker and inherits no allow flag or heartbeat URL"
+
+api POST /backups "$ADMIN_TOKEN"; expect_code 503 "manual Backup refused in the recovery environment"
+printf '%s' "$HTTP_BODY" | grep -q 'recovery environment' || fail "the refusal does not name the recovery environment: $HTTP_BODY"
+api GET /backups/status "$ADMIN_TOKEN"; expect_code 200 "status after the refused manual Backup"
+[ "$(jq_body .noAttemptSinceRestart)" = "true" ] || fail "an attempt started in the recovery environment: $HTTP_BODY"
+[ "$(jq_body '.running == null')" = "true" ] || fail "a Backup is running in the recovery environment"
+[ "$(jq_body '.heartbeat.lastPing == null')" = "true" ] || fail "a heartbeat was sent from the recovery environment"
+[ "$(jq_body '.lastRetention == null')" = "true" ] || fail "retention ran in the recovery environment"
+log "ok: manual Backup refused, no attempt, no ping and no retention"
 
 # ---- Allow scheduling and retention, as the runbook describes --------------------
 log "allowing scheduling and retention, then checking that scheduling resumes"

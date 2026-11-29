@@ -51,7 +51,7 @@ The activation marker is explicit, and nothing is inferred from its absence:
 | `BACKUP_RECOVERY_ENVIRONMENT` | `false` | A production host. Backups, scheduling, retention and heartbeat pings run. |
 | `BACKUP_RECOVERY_ENVIRONMENT` | `true` | A recovery environment. Holds Backups (manual and scheduled) and retention until the allow flag is set. Heartbeat pings are never sent from it. |
 | `BACKUP_RECOVERY_ENVIRONMENT` | unset, empty or any other value | Not a production host. Holds everything, and the allow flag cannot release it. Production Compose refuses to start when the marker is unset or empty. |
-| `BACKUP_RECOVERY_ALLOW_SCHEDULING_AND_RETENTION` | `true` | Releases the hold on scheduling, manual Backups and retention in a `true` environment. Set it only after [Check ERP2 and the restored settings](#check-erp2-and-the-restored-settings). Only the exact value `true` releases it. |
+| `BACKUP_RECOVERY_ALLOW_SCHEDULING_AND_RETENTION` | `true` | Releases the hold on scheduling, manual Backups and retention in a `true` environment. Set it only after [Check ERP2 and the restored settings](#check-erp2-and-the-restored-settings). Only the exact value `true` releases it. It is passed only on the recovery environment's `docker run`, as the release step describes; the production Compose file does not pass it. |
 
 `docker-compose.prod.yml` requires the marker: `docker compose up` stops with a message
 naming it when it is unset or empty. On a production host, set
@@ -287,28 +287,18 @@ printf 'restore: uploads restored to %s\n' "$RESTORE_UPLOADS_DIR"
 
 ## Boot the recovery environment
 
-Prefer the block below to a copy of the production `.env`. A copy carries the production
-write key, the production heartbeat URLs and the production activation settings. If you
-copy it anyway, change these lines in the copy before the backend starts:
+Start the recovery environment with the block below. It is the only supported recovery startup.
+The block runs `docker run` with explicit values, so it reads no `.env` file and passes nothing from the
+shell except what it names. It sets `BACKUP_RECOVERY_ENVIRONMENT=true` and passes neither the allow flag
+nor a heartbeat URL. It passes only the restore read key, never the production write key. Fill in the
+placeholders, then check the hold with `GET /api/backups/status`, as described in
+[Check ERP2 and the restored settings](#check-erp2-and-the-restored-settings).
 
-- `BACKUP_RECOVERY_ENVIRONMENT=true`.
-- `BACKUP_S3_ACCESS_KEY_ID` and `BACKUP_S3_SECRET_ACCESS_KEY`: the restore read key, never the production key.
-- `BACKUP_HEARTBEAT_URL_PRIMARY` and `BACKUP_HEARTBEAT_URL_SECONDARY`: empty.
-- `BACKUP_RECOVERY_ALLOW_SCHEDULING_AND_RETENTION`: unset.
-
-Then open the Backup & Restore page and check that it shows the recovery hold with its reason.
-ERP2 treats a copy that still says `false` as a production host, and nothing stops it. This check
-is the only guard, and it catches such a copy only if you look. While the allow flag is unset, the hold
-blocks every write and delete from a copy that says `true`. The application cannot tell a read key from
-a write key, so replacing the key is the protection that matters once the allow flag is set. See the
-residual risk in [Residual risks](#residual-risks).
-
-Start ERP2 from the Release you chose, with the restored database and uploads,
-the Backup settings it inherits, and the recovery marker. On a Compose host, make the
-changes listed above in the copy of `.env`, set `BACKUP_RECOVERY_ENVIRONMENT=true`, and
-start the stack with the restored data; `docker-compose.prod.yml` passes the marker to the
-backend. The example below does the same with `docker run`. Keep
-`BACKUP_RECOVERY_ALLOW_SCHEDULING_AND_RETENTION` unset for now.
+Do not start a recovery environment from a copy of the production `.env`, and do not use
+`docker compose` for one. A copy carries the production write key, the production heartbeat URLs and
+the production activation settings, and Compose reads them from `.env` and from the shell. Booting a
+copy that way bypasses this procedure. That is the accepted residual risk in
+[Residual risks](#residual-risks).
 
 ```bash
 docker run -d --name erp-recovery --network <recovery-network> \
@@ -349,12 +339,13 @@ expect. Sign in as an administrator and check each item:
    known record and the company logo on the Settings page.
 5. A login as a user you know works.
 
-Only then allow scheduling and retention. Set
-`BACKUP_RECOVERY_ALLOW_SCHEDULING_AND_RETENTION=true` on the recovery environment,
-restart it, and confirm `GET /api/backups/status` reports `scheduling.state` as
-`scheduled`. From this point the environment writes to the bucket, so only do this
-on the production host, or on a recovery host whose Backup bucket you intend to
-use.
+Only then allow scheduling and retention. Remove the recovery container with
+`docker rm -f erp-recovery`, then run the boot block again with
+`-e BACKUP_RECOVERY_ALLOW_SCHEDULING_AND_RETENTION=true` added to its `docker run`. A restart keeps the
+environment the container was created with, so it does not release the hold. Confirm that
+`GET /api/backups/status` reports `scheduling.state` as `scheduled`. From this point the environment
+writes to the bucket, so only do this on the production host, or on a recovery host whose Backup bucket
+you intend to use. If you changed the container name in the block, use that name.
 
 ## Restoring unreleased Backups
 
@@ -532,13 +523,14 @@ These are the limits the spec and ADR-0004 state. None is mitigated by ERP2.
   outside the machine.
 - **Heartbeat.** The heartbeat trusts the backend's confirmed ping and does not
   inspect the bucket, so its alert thresholds are approximate (ADR-0004).
-- **A copied production `.env` that still says `false`.** The copy is a production host to
-  ERP2: its Backups, retention and heartbeat pings run with the production key and URLs. ERP2
-  cannot tell the copy from production, and records no host identity to detect it. The
-  [copy steps](#boot-the-recovery-environment) and the manual check are the only protection.
-  Scheduling and retention run as they do on production, with no allow flag needed, and write to
-  the production bucket with the production key. This departs from the literal wording of #2113 and is an
-  accepted residual risk.
+- **Booting a copy of the production configuration outside the boot block.** A copy of the production
+  `.env` that still says `false` is a production host to ERP2: its Backups, retention and heartbeat pings
+  run with the production key and URLs. ERP2 cannot tell the copy from production and records no host
+  identity to detect it. This is bypassing the supported procedure, which is the boot block alone. The
+  boot block cannot activate production operations: it sets the marker to `true`, passes no allow flag and
+  no heartbeat URL, and passes only the restore read key. The production Compose file passes no allow flag
+  either. This departs from the literal wording of #2113 and is accepted as residual risk for the bypass
+  only. The decision is recorded on #2113 and #2106.
 
 ## Restore drill
 
