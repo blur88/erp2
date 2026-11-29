@@ -18,6 +18,7 @@ import { BACKUP_TIMEOUT_MS, BackupTimeoutError } from './backup.types';
 import { AuditLogService } from '../audit-logs/services/audit-log.service';
 import { BackupService } from './backup.service';
 import { loadBackupConfig, loadRecoveryHold } from './backup.config';
+import { ProcessFailedError } from './backup-process-runner';
 
 const actor = { kind: 'manual' as const, userId: 'admin-1', username: 'admin' };
 const NOW_AT = new Date('2026-11-28T10:15:00.123Z');
@@ -377,6 +378,61 @@ describe('BackupService (#2111)', () => {
       expect(listing).toMatchObject({ state: 'ok', backups: [], malformed: [] });
     });
 
+    describe('storage disappears during an attempt (#2111)', () => {
+      // Storage is moved away, as a dropped mount would leave it, at two points: while age writes the archive, and at
+      // the final move into the Backup's directory, where the archive is read from its final location.
+      const moments: Array<{ name: string; step: string; arrange: (x: Harness, away: string) => void }> = [
+        {
+          name: 'during encryption',
+          step: 'encrypt',
+          arrange: (x, away) => {
+            x.runner.on('age', () => {
+              fs.renameSync(x.storageDir, away);
+              throw new ProcessFailedError('age', 1, 'scripted failure');
+            });
+          },
+        },
+        {
+          name: 'at the final move into the Backup directory',
+          step: 'store',
+          arrange: (x, away) => {
+            const realRename = fs.promises.rename;
+            jest.spyOn(fs.promises, 'rename').mockImplementation(async (from: any, to: any) => {
+              if (String(to).endsWith(ARCHIVE_NAME)) fs.renameSync(x.storageDir, away);
+              return realRename(from, to);
+            });
+          },
+        },
+      ];
+
+      it.each(moments)('fails $name, publishes nothing, and deletes no existing Backup', async ({ step, arrange }) => {
+        const away = path.join(h.root, 'storage-away');
+        seedBackup(h.storageDir, '20261126T180000000Z');
+        arrange(h, away);
+
+        await h.service.start(actor);
+        await waitForIdle(h.service);
+
+        expect(h.service.getStatus().lastAttempt).toMatchObject({ result: 'failed', failedStep: step });
+        expect(h.service.getStatus().running).toBeNull();
+        // The attempt does not recreate the storage directory, so nothing is written to a path that is no longer storage.
+        expect(fs.existsSync(h.storageDir)).toBe(false);
+        expect(await h.service.listBackups()).toMatchObject({
+          state: 'unavailable',
+          reason: expect.stringContaining('missing'),
+        });
+        // While storage was away, no completed Backup was published, and the held Backup was not deleted.
+        expect(manifestsIn(away)).toEqual(['20261126T180000000Z']);
+
+        fs.renameSync(away, h.storageDir);
+        expect(manifestsIn(h.storageDir)).toEqual(['20261126T180000000Z']);
+        expect(await h.service.listBackups()).toMatchObject({
+          state: 'ok',
+          backups: [expect.objectContaining({ recoveryPoint: '20261126T180000000Z' })],
+        });
+      });
+    });
+
     it('a snapshot that cannot be exported fails at snapshot before any dump runs', async () => {
       const dataSource = {
         createQueryRunner: () => ({
@@ -434,6 +490,27 @@ describe('BackupService (#2111)', () => {
       expect(lockHeldWhileKilling).toBe(true);
       expect(h.service.getStatus().lastAttempt).toMatchObject({ result: 'failed', failedStep: 'dump' });
       expect(h.service.getStatus().running).toBeNull();
+    });
+
+    it('keeps the existing valid Backups when a timeout kills the dump, and publishes nothing (#2106)', async () => {
+      h = await makeReadyHarness({ timeoutMs: 400 });
+      seedBackup(h.storageDir, '20261126T180000000Z');
+      h.runner.on('pg_dump', (_spec, signal) => {
+        return new Promise((_resolve, reject) => {
+          signal.addEventListener('abort', () => reject(signal.reason));
+        });
+      });
+
+      await h.service.start(actor);
+      await waitForIdle(h.service);
+
+      expect(h.service.getStatus().lastAttempt).toMatchObject({ result: 'failed', failedStep: 'dump' });
+      expect(h.service.getStatus().running).toBeNull();
+      expect(manifestsIn(h.storageDir)).toEqual(['20261126T180000000Z']);
+      expect(await h.service.listBackups()).toMatchObject({
+        state: 'ok',
+        backups: [expect.objectContaining({ recoveryPoint: '20261126T180000000Z' })],
+      });
     });
 
     it('stops a stalled file move at the deadline, then releases the lock, and publishes nothing', async () => {

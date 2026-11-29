@@ -99,6 +99,34 @@ JSON
   [[ "$output" == *"still running after 2s"* ]]
 }
 
+# A refusal check must not pass when the request never reached the backend: the gate fails closed (#2111).
+@test "a refusal check fails when the request never reaches the backend" {
+  mkdir -p "$BATS_TEST_TMPDIR/bin"
+  printf '#!/usr/bin/env bash\nexit 7\n' > "$BATS_TEST_TMPDIR/bin/docker"
+  chmod +x "$BATS_TEST_TMPDIR/bin/docker"
+  run env PATH="$BATS_TEST_TMPDIR/bin:$PATH" bash -c "source '$lib'; api GET /customers; expect_code 403 'non-admin refused'"
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"expected HTTP 403, got 000"* ]]
+}
+
+# The backend stopping during startup must fail the gate at once, with the log tail, rather than wait out the health bound.
+@test "wait_for_backend fails at once when the backend container stops, and shows its log" {
+  mkdir -p "$BATS_TEST_TMPDIR/bin"
+  cat > "$BATS_TEST_TMPDIR/bin/docker" <<'STUB'
+#!/usr/bin/env bash
+case "$1" in
+  exec) exit 7 ;;
+  inspect) echo false ;;
+  logs) echo 'Configuration error: APP_VERSION must be a release version' ;;
+esac
+STUB
+  chmod +x "$BATS_TEST_TMPDIR/bin/docker"
+  run env PATH="$BATS_TEST_TMPDIR/bin:$PATH" bash -c "source '$lib'; wait_for_backend"
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"backend container stopped before becoming healthy"* ]]
+  [[ "$output" == *"APP_VERSION must be a release version"* ]]
+}
+
 @test "run.sh refuses to start without its required environment" {
   run env -i PATH="$PATH" bash "$run_sh"
   [ "$status" -eq 1 ]
