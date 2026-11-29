@@ -99,6 +99,11 @@ docker run -d --name "$BACKEND" --network "$NET" \
   "$IMAGE" >/dev/null
 wait_for_backend
 
+# The image's PostgreSQL tools and age run as its non-root user and report their versions (#2110).
+versions="$(docker exec "$BACKEND" sh -c 'test "$(id -u)" != 0 && pg_dump --version && pg_dumpall --version && pg_restore --version && psql --version && age --version')" \
+  || fail "a PostgreSQL tool or age did not run as the non-root image user"
+log "the image's tools run as its non-root user: $(printf '%s' "$versions" | tr '\n' ' ')"
+
 # ---- Users and authentication -------------------------------------------------
 api POST /auth/login "" "$(jq -nc --arg u admin --arg p "$ADMIN_PASSWORD" '{username:$u,password:$p}')"
 expect_code 200 "admin login"
@@ -285,9 +290,12 @@ storage_path_state() { # NAME PATH : what the path is and holds, read inside the
   docker exec "$1" sh -c "stat -c '%F %s %Y' '$2' 2>&1; sha256sum '$2' 2>&1; true"
 }
 
-storage_path_probe() { # NAME PATH
-  local name=$1 path=$2 saved=$BACKEND before after token
+storage_path_probe() { # NAME PATH PORT
+  # The probe listens on its own PORT: the CI job shares the host network with the gate backend, so a probe on the
+  # gate's port would answer for the gate instead.
+  local name=$1 path=$2 port=$3 saved=$BACKEND saved_port=$API_PORT before after token
   PROBE="$name"
+  API_PORT="$port"
   docker run -d --name "$name" --network "$NET" -e NODE_ENV=development "${DB_TLS_FLAGS[@]}" \
     -e DB_HOST="$PG_HOST" -e DB_PORT=5432 -e DB_USERNAME="$PG_USER" -e DB_PASSWORD="$PG_PASSWORD" \
     -e DB_DATABASE="$PG_DATABASE" -e DB_SYNCHRONIZE=false \
@@ -309,12 +317,13 @@ storage_path_probe() { # NAME PATH
   [ "$before" = "$after" ] || fail "a refused Backup changed ${path}"
   log "ok: storage at ${path} is unavailable, refused, and unchanged"
   BACKEND="$saved"
+  API_PORT="$saved_port"
   docker rm -f "$name" >/dev/null 2>&1 || true
   PROBE=""
 }
 
-storage_path_probe erp_ci_probe_missing "/var/lib/erp-backups-missing"
-storage_path_probe erp_ci_probe_not_directory "/etc/hostname"
+storage_path_probe erp_ci_probe_missing "/var/lib/erp-backups-missing" 3002
+storage_path_probe erp_ci_probe_not_directory "/etc/hostname" 3003
 
 # ---- Settings (#2112): validated, admin-only, and scheduling follows them ------
 # Runs after the single-Backup listing checks above, which it would otherwise change.
