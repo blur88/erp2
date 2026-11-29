@@ -14,10 +14,13 @@
 #   - unwritable Backup storage is reported as unavailable, refused, and written to not at all;
 #   - an interrupted publish leaves nothing listed;
 #   - Backup settings (#2112) are admin-only, an invalid update is refused and
-#     leaves the stored row alone, invalid stored settings at startup stop
-#     scheduling while a manual Backup still runs, and a valid save resumes
-#     scheduling without a restart;
-#   - retention removes a controlled expired Backup and keeps the newest one.
+#     leaves the stored row alone, a changed Backup time re-arms scheduling and
+#     starts nothing, invalid stored settings at startup stop scheduling while a
+#     manual Backup still runs, and a valid save resumes scheduling without a restart;
+#   - a missed occurrence takes one catch-up Backup on startup, a further restart
+#     takes none, and a manual Backup after the occurrence prevents the catch-up;
+#   - retention removes a controlled expired Backup and keeps the newest Verified one,
+#     and the status reports the newest Verified Backup against the 24-hour target (#2115).
 #
 # Backup directories are owned by the backend's user (uid 1001) and mode 0700, so
 # every check that reads them runs inside the backend container, as that user.
@@ -254,30 +257,61 @@ api GET /backups "$ADMIN_TOKEN"; expect_code 200 "listing after storage is writa
 
 # ---- Settings (#2112): validated, admin-only, and scheduling follows them ------
 # Runs after the single-Backup listing checks above, which it would otherwise change.
+# Times are Malaysia time, HH:mm. malaysia_time_in MINUTES is the time that many minutes from now.
+malaysia_time_in() { TZ=Asia/Kuala_Lumpur date -d "$1 minutes" +%H:%M; }
+# malaysia_of ISO : the Malaysia time of an instant, HH:mm.
+malaysia_of() { TZ=Asia/Kuala_Lumpur date -d "$1" +%H:%M; }
+# settings_body TIME DAILY WEEKLY MONTHLY : the complete settings value.
+settings_body() {
+  jq -nc --arg t "$1" --argjson d "$2" --argjson w "$3" --argjson m "$4" \
+    '{backupTime:$t,retentionDailyCount:$d,retentionWeeklyCount:$w,retentionMonthlyCount:$m}'
+}
+# plant_verified_copy RP : stores a copy of the first Backup under RP, with a manifest that names RP and a Release.
+# The copy is complete and Verified, so it is listed and it counts as an old Verified Backup.
+plant_verified_copy() {
+  local rp=$1
+  jq --arg rp "$rp" '.recovery_point = $rp' "$WORK/manifest.json" > "$WORK/planted-manifest.json"
+  # The archive comes from the host copy made at the first Backup, so later deletions in the gate cannot remove it.
+  storage_sh "mkdir -m 0700 ${STORAGE}/${rp}"
+  docker cp "$WORK/archive.tar.age" "$BACKEND:${STORAGE}/${rp}/backup.tar.age"
+  docker cp "$WORK/planted-manifest.json" "$BACKEND:${STORAGE}/${rp}/manifest.json"
+}
+
 log "settings are admin-only and an invalid update is refused"
 api GET /backups/settings "$VIEWER_TOKEN"; expect_code 403 "non-admin reads settings"
-VALID_SETTINGS='{"intervalMinutes":15,"retentionWindowHours":24,"retentionDailyCount":7,"retentionWeeklyCount":4,"retentionMonthlyCount":12}'
-api PUT /backups/settings "$VIEWER_TOKEN" "$VALID_SETTINGS"; expect_code 403 "non-admin saves settings"
+api PUT /backups/settings "$VIEWER_TOKEN" "$(settings_body 02:00 7 4 3)"; expect_code 403 "non-admin saves settings"
 
 api GET /backups/settings "$ADMIN_TOKEN"; expect_code 200 "admin reads settings"
 [ "$(jq_body .state)" = "valid" ] || fail "seeded settings are not valid: $HTTP_BODY"
-[ "$(jq_body .settings.intervalMinutes)" = "30" ] || fail "seeded interval is not the 30-minute default: $HTTP_BODY"
+[ "$(jq_body .settings.backupTime)" = "02:00" ] || fail "seeded Backup time is not the 02:00 default: $HTTP_BODY"
+[ "$(jq_body .settings.retentionMonthlyCount)" = "3" ] || fail "seeded monthly count is not 3: $HTTP_BODY"
 
-api PUT /backups/settings "$ADMIN_TOKEN" '{"intervalMinutes":20,"retentionWindowHours":24,"retentionDailyCount":7,"retentionWeeklyCount":4,"retentionMonthlyCount":12}'
-expect_code 400 "an interval of 20 minutes is refused"
-printf '%s' "$HTTP_BODY" | grep -q intervalMinutes || fail "the refusal does not name intervalMinutes: $HTTP_BODY"
+api PUT /backups/settings "$ADMIN_TOKEN" "$(settings_body 24:00 7 4 3)"
+expect_code 400 "a Backup time of 24:00 is refused"
+printf '%s' "$HTTP_BODY" | grep -q backupTime || fail "the refusal does not name backupTime: $HTTP_BODY"
 api GET /backups/settings "$ADMIN_TOKEN"; expect_code 200 "settings after the refusal"
-[ "$(jq_body .settings.intervalMinutes)" = "30" ] || fail "a refused update changed the stored interval: $HTTP_BODY"
+[ "$(jq_body .settings.backupTime)" = "02:00" ] || fail "a refused update changed the stored Backup time: $HTTP_BODY"
 
 api GET /backups/status "$ADMIN_TOKEN"; expect_code 200 "status with valid settings"
 [ "$(jq_body .scheduling.state)" = "scheduled" ] || fail "scheduling is not on with valid settings: $HTTP_BODY"
-[ "$(jq_body .scheduling.intervalMinutes)" = "30" ] || fail "scheduling does not use the stored interval: $HTTP_BODY"
+[ "$(jq_body .scheduling.backupTime)" = "02:00" ] || fail "scheduling does not use the stored Backup time: $HTTP_BODY"
+[ "$(malaysia_of "$(jq_body .scheduling.nextRunAt)")" = "02:00" ] || fail "the next run is not at 02:00 Malaysia time: $HTTP_BODY"
 
-# Invalid stored settings, as after restoring an old database: the row is changed
-# directly, then the backend restarts and must stop scheduling without refusing manual Backups.
+# A changed Backup time re-arms scheduling without a restart, and starts nothing.
+log "a changed Backup time re-arms scheduling and starts no Backup"
+NEW_TIME="$(malaysia_time_in 360)"
+BEFORE_CHANGE="$(count_manifests)"
+api PUT /backups/settings "$ADMIN_TOKEN" "$(settings_body "$NEW_TIME" 7 4 3)"; expect_code 200 "change the Backup time"
+api GET /backups/status "$ADMIN_TOKEN"; expect_code 200 "status after the change"
+[ "$(jq_body .scheduling.backupTime)" = "$NEW_TIME" ] || fail "the reported Backup time did not change: $HTTP_BODY"
+[ "$(malaysia_of "$(jq_body .scheduling.nextRunAt)")" = "$NEW_TIME" ] || fail "the next run is not at ${NEW_TIME}: $HTTP_BODY"
+[ "$(count_manifests)" = "$BEFORE_CHANGE" ] || fail "changing the Backup time started a Backup"
+[ "$(jq_body .running)" = "null" ] || fail "changing the Backup time left a Backup running: $HTTP_BODY"
+
+# Invalid stored settings, as after restoring an old database: the row is changed directly, then the backend
+# restarts and must stop scheduling without refusing manual Backups.
 log "invalid stored settings stop scheduling at startup; a manual Backup still runs"
-psql_ci 'UPDATE "backup_settings" SET "intervalMinutes" = 20' >/dev/null
-wait_until_idle 60
+psql_ci "UPDATE \"backup_settings\" SET \"backupTime\" = '25:00'" >/dev/null
 docker restart "$BACKEND" >/dev/null
 wait_for_backend
 api GET /backups/status "$ADMIN_TOKEN"; expect_code 200 "status after restarting with invalid settings"
@@ -285,31 +319,28 @@ api GET /backups/status "$ADMIN_TOKEN"; expect_code 200 "status after restarting
 printf '%s' "$HTTP_BODY" | grep -q 'invalid' || fail "the scheduling reason does not say the settings are invalid: $HTTP_BODY"
 api GET /backups/settings "$ADMIN_TOKEN"; expect_code 200 "settings with invalid stored values"
 [ "$(jq_body .state)" = "invalid" ] || fail "stored invalid settings were not reported as invalid: $HTTP_BODY"
-[ "$(jq_body .values.intervalMinutes)" = "20" ] || fail "the stored value was not returned for correction: $HTTP_BODY"
+[ "$(jq_body .values.backupTime)" = "25:00" ] || fail "the stored value was not returned for correction: $HTTP_BODY"
 
-wait_until_idle 60
 api POST /backups "$ADMIN_TOKEN"; expect_code 202 "manual Backup while stored settings are invalid"
 wait_until_idle 240
 [ "$(jq_body .lastAttempt.result)" = "succeeded" ] || fail "the manual Backup did not succeed with invalid settings: $HTTP_BODY"
 [ "$(jq_body .lastRetention.result)" = "skipped" ] || fail "retention was not skipped under invalid settings: $HTTP_BODY"
 
 log "saving valid settings resumes scheduling without a restart"
-api PUT /backups/settings "$ADMIN_TOKEN" "$VALID_SETTINGS"; expect_code 200 "save valid settings"
+api PUT /backups/settings "$ADMIN_TOKEN" "$(settings_body "$NEW_TIME" 7 4 3)"; expect_code 200 "save valid settings"
 api GET /backups/status "$ADMIN_TOKEN"; expect_code 200 "status after saving valid settings"
 [ "$(jq_body .scheduling.state)" = "scheduled" ] || fail "saving valid settings did not resume scheduling: $HTTP_BODY"
-[ "$(jq_body .scheduling.intervalMinutes)" = "15" ] || fail "scheduling did not pick up the saved interval: $HTTP_BODY"
+[ "$(jq_body .scheduling.backupTime)" = "$NEW_TIME" ] || fail "scheduling did not pick up the saved Backup time: $HTTP_BODY"
 
 # ---- Retention (#2114): an expired Backup is removed; the newest Verified Backup is kept ----
-# Controlled timestamps: a copy of the first Backup is stored under an old recovery point, and a one-hour window
-# with single-period tiers makes that copy expired. The directory is then checked directly.
+# Controlled timestamps: a copy of the first Backup is stored under an old recovery point, and single-period tiers
+# make that copy expired. Malaysia calendar periods and the newest Verified rule are covered by the unit tests.
 log "retention removes a controlled expired Backup and keeps the newest Verified Backup"
-api PUT /backups/settings "$ADMIN_TOKEN" '{"intervalMinutes":15,"retentionWindowHours":1,"retentionDailyCount":1,"retentionWeeklyCount":1,"retentionMonthlyCount":1}'
-expect_code 200 "tighter retention settings"
+api PUT /backups/settings "$ADMIN_TOKEN" "$(settings_body "$NEW_TIME" 1 1 1)"
+expect_code 200 "single-period retention settings"
 
 EXP_RP="20200101T000000000Z"
-jq --arg rp "$EXP_RP" '.recovery_point = $rp' "$WORK/manifest.json" > "$WORK/expired-manifest.json"
-storage_sh "mkdir -m 0700 ${STORAGE}/${EXP_RP} && cp ${STORAGE}/${RP1}/backup.tar.age ${STORAGE}/${EXP_RP}/backup.tar.age"
-docker cp "$WORK/expired-manifest.json" "$BACKEND:${STORAGE}/${EXP_RP}/manifest.json"
+plant_verified_copy "$EXP_RP"
 api GET /backups "$ADMIN_TOKEN"; expect_code 200 "list with the controlled expired Backup present"
 printf '%s' "$HTTP_BODY" | jq -e --arg rp "$EXP_RP" '[.backups[].recoveryPoint] | index($rp) != null' >/dev/null \
   || fail "the controlled expired Backup is not a complete, listed Backup: $HTTP_BODY"
@@ -341,5 +372,48 @@ log "ok: ${EXP_RP} removed; ${RP_NEW} kept as the newest Verified Backup"
 [ "$(storage_sh "test -f ${STORAGE}/${RP3}/backup.tar.age && echo yes || echo no")" = "yes" ] \
   || fail "an incomplete attempt younger than 24 hours was removed"
 log "ok: the incomplete attempt for ${RP3} is kept until it is 24 hours old"
+
+# ---- Status (#2115): the newest Verified Backup against the 24-hour target -------
+log "status measures the newest Verified Backup against the 24-hour target"
+[ "$(jq_body .rpo.state)" = "recent" ] || fail "a fresh Verified Backup is not recent: $HTTP_BODY"
+[ "$(jq_body .rpo.recoveryPoint)" = "$RP_NEW" ] || fail "the status is not measured from the newest Verified Backup: $HTTP_BODY"
+
+# ---- Catch-up on startup (#2112): controlled fixtures, no real waits -----------
+# The occurrence is one hour in the past, so a Backup taken now is after it. The Backups from the checks above are
+# removed first, so only the case under test decides whether a catch-up is taken.
+CATCH_TIME="$(malaysia_time_in -60)"
+log "a missed occurrence takes one catch-up Backup on startup; a further restart takes none"
+storage_sh "rm -rf ${STORAGE}/2*"
+[ "$(count_manifests)" = "0" ] || fail "the fixture left Backups in storage before the catch-up checks"
+api PUT /backups/settings "$ADMIN_TOKEN" "$(settings_body "$CATCH_TIME" 7 4 3)"; expect_code 200 "a Backup time one hour in the past"
+plant_verified_copy "$EXP_RP"
+api GET /backups "$ADMIN_TOKEN"; expect_code 200 "list with only an old Verified Backup"
+[ "$(jq_body .rpo.state)" = "overdue" ] || fail "an old Verified Backup is not overdue: $HTTP_BODY"
+
+docker restart "$BACKEND" >/dev/null
+wait_for_backend
+wait_until_idle 240
+[ "$(count_manifests)" = "2" ] || fail "expected the old Backup and one catch-up Backup, found $(count_manifests)"
+api GET /backups/status "$ADMIN_TOKEN"; expect_code 200 "status after the catch-up"
+[ "$(jq_body .lastAttempt.result)" = "succeeded" ] || fail "the catch-up Backup did not succeed: $HTTP_BODY"
+CATCH_RP="$(jq_body .lastAttempt.recoveryPoint)"
+api GET /backups "$ADMIN_TOKEN"; expect_code 200 "list after the catch-up"
+[ "$(jq_body .rpo.state)" = "recent" ] || fail "the catch-up Backup is not a recent Verified Backup: $HTTP_BODY"
+[ "$(jq_body .rpo.recoveryPoint)" = "$CATCH_RP" ] || fail "the status is not measured from the catch-up Backup ${CATCH_RP}: $HTTP_BODY"
+
+docker restart "$BACKEND" >/dev/null
+wait_for_backend
+wait_until_idle 60
+[ "$(count_manifests)" = "2" ] || fail "a further restart took a catch-up Backup"
+
+log "a manual Backup taken after the occurrence prevents the catch-up"
+storage_sh "rm -rf ${STORAGE}/2*"
+api POST /backups "$ADMIN_TOKEN"; expect_code 202 "manual Backup after the occurrence"
+wait_until_idle 240
+[ "$(count_manifests)" = "1" ] || fail "expected one manual Backup, found $(count_manifests)"
+docker restart "$BACKEND" >/dev/null
+wait_for_backend
+wait_until_idle 60
+[ "$(count_manifests)" = "1" ] || fail "a catch-up was taken although a manual Backup followed the occurrence"
 
 log "all Backup lifecycle checks passed"

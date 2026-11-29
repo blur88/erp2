@@ -223,7 +223,7 @@ function restoreFixture(t) {
   mkdirSync(bin);
   // age stops the fixture where the decrypt step starts. Other tools record any call.
   writeFileSync(join(bin, 'age'), `#!/usr/bin/env bash\nprintf '%s\\n' "$*" >> "${dir}/age.calls"\necho "fixture: age reached" >&2\nexit 7\n`, { mode: 0o755 });
-  for (const name of ['psql', 'pg_restore', 'aws']) {
+  for (const name of ['psql', 'pg_restore']) {
     writeFileSync(join(bin, name), `#!/usr/bin/env bash\nprintf '%s\\n' "$*" >> "${dir}/${name}.calls"\nexit 0\n`, { mode: 0o755 });
   }
   const script = join(dir, 'restore-commands.sh');
@@ -233,8 +233,7 @@ function restoreFixture(t) {
     HOME: dir,
     RESTORE_DIR: restoreDir,
     RESTORE_RECOVERY_POINT: '20261128T100000000Z',
-    RESTORE_SOURCE: 'local',
-    RESTORE_LOCAL_COPY_DIR: copy,
+    RESTORE_STORAGE_DIR: copy,
     RESTORE_RELEASE: '1.4.2',
     AGE_IDENTITY_FILE: join(dir, 'identity.txt'),
     RESTORE_UPLOADS_DIR: uploads,

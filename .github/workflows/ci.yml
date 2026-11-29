@@ -629,9 +629,24 @@ jobs:
           REDIS_HOST: localhost
         run: bash backend/scripts/backup-lifecycle/run.sh
 
+      - name: Run the Local Restore drill with the runbook's own commands
+        env:
+          IMAGE: erp-backend:ci
+          NET: host
+          PG_HOST: localhost
+          PG_PASSWORD: erp_ci_password
+          REDIS_HOST: localhost
+          PG_CLIENT_IMAGE: postgres:19.0-alpine3.24
+          RESTORE_PG_HOST: localhost
+          RESTORE_PG_PORT: 5433
+        run: bash backend/scripts/backup-lifecycle/restore-drill.sh
+
       - name: Container logs on failure
         if: failure()
-        run: docker logs erp_ci_backend 2>&1 | tail -200 || true
+        run: |
+          docker logs erp_ci_backend 2>&1 | tail -200 || true
+          docker logs erp_ci_drill_source 2>&1 | tail -200 || true
+          docker logs erp_ci_drill_restored 2>&1 | tail -200 || true
 
       - name: Tear down
         if: always()

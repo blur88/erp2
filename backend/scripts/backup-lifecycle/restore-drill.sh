@@ -1,29 +1,28 @@
 #!/usr/bin/env bash
-# Restore drill for the production image (#2113).
+# Local Restore drill for the production image (#2113).
 #
-# 1. Creates a Backup on a source backend whose database is changed during the
-#    dump: a controlled logo reference change and a controlled e-mail change are
-#    committed after the snapshot is exported and before pg_dump reads those tables.
-# 2. Stops the source backend (the writer).
-# 3. Restores with the runbook's own commands: every bash block under
-#    "## Restore commands" in docs/deployment/BACKUP_RESTORE_RUNBOOK.md is extracted
-#    and run, unchanged, against a fresh PostgreSQL 19 cluster and an empty uploads
-#    directory. Only PATH adapters are added: `age`, `pg_restore` and `psql` run from
-#    the production image and PostgreSQL 19 client image. `aws` is the host AWS CLI
-#    in CI. DRILL_AWS_SHIM=1 uses a local adapter, for hosts without one.
-# 4. Boots a second backend from the restored data with the runbook's "## Boot the recovery
-#    environment" block, filled from this drill's values, and checks the snapshot, records, roles,
-#    backup_settings, logos, logins and a business read. It then allows scheduling and checks that it
-#    resumes. Each runbook block prints "runbook block N exit S" when it ends with status S.
+# 1. Creates a Backup on a source backend whose database is changed during the dump: a controlled logo reference
+#    change and a controlled e-mail change are committed after the snapshot is exported and before pg_dump reads
+#    those tables. The Backup is written to disposable local Backup storage.
+# 2. Stops the source backend (the writer), then copies the Backup's two files, as an operator would.
+# 3. Restores with the runbook's own commands: every bash block under "## Restore commands" in
+#    docs/deployment/BACKUP_RESTORE_RUNBOOK.md is extracted and run, unchanged, against a fresh PostgreSQL 19 cluster
+#    and an empty uploads directory. Only PATH adapters are added: `age`, `pg_restore` and `psql` run from the
+#    production image and the PostgreSQL 19 client image.
+# 4. Boots a second backend from the restored data with the runbook's "## Boot the recovery environment" block,
+#    filled from this drill's values and given an empty directory for its own Backup storage. It checks the snapshot,
+#    records, roles, backup_settings, logos, a login and a business read, and shows that the hold stops Backups.
+#    It then allows scheduling and checks that it resumes. Each runbook block prints "runbook block N exit S" when it
+#    ends with status S.
 #
-# Required: IMAGE, S3_IMAGE, NET, PG_HOST, PG_PASSWORD, REDIS_HOST, S3_HOST, PG_CLIENT_IMAGE,
-#   RESTORE_PG_HOST, RESTORE_PG_PORT (the fresh cluster, reachable from NET).
-# Optional: DRILL_* container names (prefix them locally), DRILL_AWS_SHIM=1.
+# Required: IMAGE, NET, PG_HOST, PG_PASSWORD, REDIS_HOST, PG_CLIENT_IMAGE, RESTORE_PG_HOST, RESTORE_PG_PORT (the fresh
+#   cluster, reachable from NET).
+# Optional: DRILL_* container names (prefix them locally).
 # TLS restore (#2106): DRILL_RESTORE_TLS_DIR holds ca.crt, server.crt and server.key for the restore cluster, which then
 #   restores with PGSSLMODE=verify-full. DRILL_RESTORE_TRUST=system trusts the CA through the OS store instead of PGSSLROOTCERT.
 #   DRILL_RESTORE_ROOT_CERT names another client root certificate, and DRILL_EXPECT_TLS_REFUSAL=1 expects the restore
 #   to stop at its connection check, with the target unchanged.
-# Never prints a credential, key, or heartbeat URL.
+# Never prints a credential or a key.
 set -euo pipefail
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -31,7 +30,7 @@ REPO="$(cd "$HERE/../../.." && pwd)"
 # shellcheck source=lib.sh
 . "$HERE/lib.sh"
 
-require_env IMAGE S3_IMAGE NET PG_HOST PG_PASSWORD REDIS_HOST S3_HOST PG_CLIENT_IMAGE RESTORE_PG_HOST RESTORE_PG_PORT
+require_env IMAGE NET PG_HOST PG_PASSWORD REDIS_HOST PG_CLIENT_IMAGE RESTORE_PG_HOST RESTORE_PG_PORT
 if [ -n "${DRILL_RESTORE_TLS_DIR:-}" ]; then
   [ -r "$DRILL_RESTORE_TLS_DIR/ca.crt" ] && [ -r "$DRILL_RESTORE_TLS_DIR/server.crt" ] && [ -r "$DRILL_RESTORE_TLS_DIR/server.key" ] \
     || fail "DRILL_RESTORE_TLS_DIR must hold ca.crt, server.crt and server.key"
@@ -39,18 +38,10 @@ fi
 
 PG_USER="${PG_USER:-erp_ci}"
 PG_DATABASE="erp_drill_source"
-S3_BUCKET="erp-drill-backups"
-S3_REGION="us-east-1"
-S3_PORT=8333
-S3_ENDPOINT="http://${S3_HOST}:${S3_PORT}"
-S3_ENDPOINT_IN_CONTAINER="$S3_ENDPOINT"
-S3C="${DRILL_S3:-erp_ci_drill_s3}"
 SOURCE="${DRILL_SOURCE:-erp_ci_drill_source}"
 RESTORED="${DRILL_RESTORED:-erp_ci_drill_restored}"
 LOCKER="${DRILL_LOCKER:-erp_ci_drill_locker}"
 RESTORE_PG="${DRILL_RESTORE_PG:-erp_ci_drill_restore_pg}"
-S3_ACCESS_KEY_ID="drill$(openssl rand -hex 6)"
-S3_SECRET_ACCESS_KEY="$(openssl rand -hex 24)"
 JWT_SECRET="$(openssl rand -hex 48)"
 ADMIN_PASSWORD="DrillAdmin-$(openssl rand -hex 8)!1"
 VIEWER_USERNAME="drill-viewer"
@@ -59,21 +50,23 @@ VIEWER_PASSWORD="DrillViewer-$(openssl rand -hex 6)!1"
 CHANGED_EMAIL="changed-after-snapshot@example.com"
 RESTORE_ROLE="erp_drill_reader"
 BACKEND="$SOURCE"
-export PG_PASSWORD PG_DATABASE PG_USER S3_BUCKET S3_REGION S3_ENDPOINT_IN_CONTAINER S3_ACCESS_KEY_ID S3_SECRET_ACCESS_KEY
+export PG_PASSWORD PG_DATABASE PG_USER
 
 WORK="$(mktemp -d)"
 chmod 0755 "$WORK"
 SHIMS="$WORK/shims"
 RESTORE_DIR="$WORK/restore"
 UPLOADS_DIR="$WORK/restored-uploads"
+RESTORE_STORAGE="$WORK/restore-storage"
+RESTORED_STORAGE="$WORK/restored-storage"
 mkdir -m 0700 "$RESTORE_DIR"
-mkdir -m 0755 "$UPLOADS_DIR"
-mkdir -m 0777 "$WORK/source-local-copy" "$WORK/restored-local-copy"
+mkdir -m 0755 "$UPLOADS_DIR" "$RESTORE_STORAGE"
+mkdir -m 0777 "$RESTORED_STORAGE"
 mkdir -m 0755 "$SHIMS"
 export ADMIN_TOKEN=""
 
 cleanup() {
-  docker rm -f "$SOURCE" "$RESTORED" "$S3C" "$LOCKER" "$RESTORE_PG" >/dev/null 2>&1 || true
+  docker rm -f "$SOURCE" "$RESTORED" "$LOCKER" "$RESTORE_PG" >/dev/null 2>&1 || true
   remove_work_dir "$WORK"
 }
 trap cleanup EXIT
@@ -87,34 +80,24 @@ docker run --rm --network "$NET" -e PGPASSWORD="$PG_PASSWORD" "$PG_CLIENT_IMAGE"
 log "age key for this drill (the private half never enters a backend container)"
 new_age_identity "$WORK"
 
-log "starting the S3-compatible server (versioning and Object Lock enabled per bucket)"
-start_s3_server "$S3C" "$NET" "$WORK"
-
-start_backend() { # NAME [extra -e flags...]: the production image, reading the same storage
-  local name=$1 local_copy=$2 db_host=$3 db_port=$4 db=$5 uploads=$6
+start_backend() { # NAME STORAGE_DIR DB_HOST DB_PORT DB UPLOADS [extra -e flags...]: the production image
+  local name=$1 storage=$2 db_host=$3 db_port=$4 db=$5 uploads=$6
   shift 6
   docker run -d --name "$name" --network "$NET" \
-    -v "$local_copy:/var/lib/erp-backups" -v "$uploads:/app/uploads" \
+    -v "$storage:/var/lib/erp-backups" -v "$uploads:/app/uploads" \
     -e NODE_ENV=development -e DB_SSL=false \
     -e DB_HOST="$db_host" -e DB_PORT="$db_port" -e DB_USERNAME="$PG_USER" -e DB_PASSWORD="$PG_PASSWORD" \
     -e DB_DATABASE="$db" -e DB_SYNCHRONIZE=false \
     -e REDIS_HOST="$REDIS_HOST" -e REDIS_PORT=6379 \
     -e JWT_SECRET="$JWT_SECRET" -e PORT="$API_PORT" -e ADMIN_PASSWORD="$ADMIN_PASSWORD" \
-    -e BACKUP_LOCAL_COPY_DIR=/var/lib/erp-backups \
-    -e BACKUP_S3_ENDPOINT="$S3_ENDPOINT" -e BACKUP_S3_REGION="$S3_REGION" -e BACKUP_S3_BUCKET="$S3_BUCKET" \
-    -e BACKUP_S3_ACCESS_KEY_ID="$S3_ACCESS_KEY_ID" -e BACKUP_S3_SECRET_ACCESS_KEY="$S3_SECRET_ACCESS_KEY" \
-    -e BACKUP_S3_FORCE_PATH_STYLE=true -e BACKUP_AGE_RECIPIENT="$RECIPIENT" \
+    -e BACKUP_STORAGE_DIR=/var/lib/erp-backups -e BACKUP_AGE_RECIPIENT="$RECIPIENT" \
     "$@" "$IMAGE" >/dev/null
 }
 
-mkdir -m 0777 "$WORK/source-uploads"
-start_backend "$SOURCE" "$WORK/source-local-copy" "$PG_HOST" 5432 "$PG_DATABASE" "$WORK/source-uploads" \
+mkdir -m 0777 "$WORK/source-storage" "$WORK/source-uploads"
+start_backend "$SOURCE" "$WORK/source-storage" "$PG_HOST" 5432 "$PG_DATABASE" "$WORK/source-uploads" \
   -e BACKUP_RECOVERY_ENVIRONMENT=false
-docker cp "$HERE/s3-helper.cjs" "$SOURCE:/app/ci-s3-helper.cjs"
 wait_for_backend
-
-log "creating the versioned, Object Lock bucket (retried until the storage answers)"
-create_bucket_when_ready
 
 # ---- Seeded state before the Backup ----------------------------------------------
 log "seeding the source: an administrator, a user, a role, a logo and non-default settings"
@@ -138,7 +121,7 @@ psql_ci "UPDATE \"company_settings\" SET \"logoUrl\" = '/uploads/logos/logo-a.pn
 [ "$(psql_ci "SELECT \"logoUrl\" FROM \"company_settings\" LIMIT 1")" = "/uploads/logos/logo-a.png" ] \
   || fail "the logo reference was not set on the source"
 
-api PUT /backups/settings "$ADMIN_TOKEN" '{"intervalMinutes":30,"retentionWindowHours":24,"retentionDailyCount":9,"retentionWeeklyCount":4,"retentionMonthlyCount":12}'
+api PUT /backups/settings "$ADMIN_TOKEN" '{"backupTime":"19:30","retentionDailyCount":9,"retentionWeeklyCount":4,"retentionMonthlyCount":3}'
 expect_code 200 "save non-default Backup settings on the source"
 
 PRE_EMAIL="$VIEWER_EMAIL"
@@ -208,7 +191,12 @@ RP_DRILL="$(jq_body .lastAttempt.recoveryPoint)"
   || fail "the source does not hold the post-snapshot logo reference"
 log "ok: Backup ${RP_DRILL} succeeded; the source now holds the post-snapshot values"
 
-# ---- Stop the writer ----------------------------------------------------------------
+# ---- Copy the Backup's two files, as an operator would, then stop the writer ------
+# The files are read as the backend's user, because the directory is private to it.
+mkdir -m 0755 "$RESTORE_STORAGE/$RP_DRILL"
+for file in backup.tar.age manifest.json; do
+  docker exec "$SOURCE" cat "/var/lib/erp-backups/${RP_DRILL}/${file}" > "$RESTORE_STORAGE/$RP_DRILL/$file"
+done
 log "stopping the source backend, the only writer"
 docker rm -f "$SOURCE" >/dev/null
 if [ "$(docker ps -q --filter "name=^${SOURCE}$" | wc -l)" != 0 ]; then fail "the source backend is still running"; fi
@@ -262,24 +250,6 @@ cat > "$SHIMS/age" <<SHIM
 #!/usr/bin/env bash
 exec docker run --rm --user "$(id -u):$(id -g)" -v "$WORK:$WORK" -w "\$PWD" --entrypoint age "$IMAGE" "\$@"
 SHIM
-if [ "${DRILL_AWS_SHIM:-}" = 1 ]; then
-  # Local adapter for `aws s3 cp` only: the bucket is on the Docker network, with no published port.
-  cat > "$SHIMS/aws" <<SHIM
-#!/usr/bin/env bash
-[ "\$1 \$2" = "s3 cp" ] || { echo "aws shim: only 's3 cp' is supported" >&2; exit 2; }
-key="\${3#s3://${S3_BUCKET}/}"
-exec docker run --rm --network "$NET" --user "$(id -u):$(id -g)" --entrypoint node -v "$WORK:$WORK" -v "$HERE/s3-helper.cjs:/app/ci-s3-helper.cjs:ro" \\
-  -e S3_BUCKET="$S3_BUCKET" -e S3_REGION="$S3_REGION" -e S3_ENDPOINT="$S3_ENDPOINT_IN_CONTAINER" \\
-  -e S3_ACCESS_KEY_ID="$S3_ACCESS_KEY_ID" -e S3_SECRET_ACCESS_KEY="$S3_SECRET_ACCESS_KEY" \\
-  "$IMAGE" /app/ci-s3-helper.cjs get "\$key" "\$4"
-SHIM
-else
-  command -v aws >/dev/null || fail "the AWS CLI is required on the host"
-  # Path-style addressing for the S3-compatible server; the endpoint is the only other setting.
-  printf '[default]\ns3 =\n  addressing_style = path\n' > "$WORK/aws-config"
-  export AWS_CONFIG_FILE="$WORK/aws-config" AWS_ENDPOINT_URL="$S3_ENDPOINT" AWS_EC2_METADATA_DISABLED=true
-  export AWS_ACCESS_KEY_ID="$S3_ACCESS_KEY_ID" AWS_SECRET_ACCESS_KEY="$S3_SECRET_ACCESS_KEY" AWS_REGION="$S3_REGION"
-fi
 chmod 0755 "$SHIMS"/*
 
 # The runbook's own commands, extracted unchanged from the runbook at this commit.
@@ -294,7 +264,7 @@ restore_status=0
 (
   cd "$WORK"
   export PATH="$SHIMS:$PATH"
-  export RESTORE_DIR RESTORE_RECOVERY_POINT="$RP_DRILL" RESTORE_SOURCE=cloud RESTORE_BUCKET="$S3_BUCKET"
+  export RESTORE_DIR RESTORE_RECOVERY_POINT="$RP_DRILL" RESTORE_STORAGE_DIR="$RESTORE_STORAGE"
   export RESTORE_RELEASE=1.0.0 AGE_IDENTITY_FILE="$WORK/age-identity.txt" RESTORE_UPLOADS_DIR="$UPLOADS_DIR"
   export PGHOST="$RESTORE_PG_HOST" PGPORT="$RESTORE_PG_PORT" PGUSER="$PG_USER" PGPASSWORD="$PG_PASSWORD" PGSSLMODE="$RESTORE_PGSSLMODE"
   if [ "$RESTORE_PGSSLMODE" = verify-full ]; then
@@ -343,10 +313,7 @@ sed \
   -e 's|<database-from-the-backup>|$PG_DATABASE|' \
   -e 's|<new-jwt-secret>|$JWT_SECRET|' \
   -e 's|<redis>|$REDIS_HOST|' \
-  -e 's|<region>|$S3_REGION|' \
-  -e 's|<restore-read-key-id>|$S3_ACCESS_KEY_ID|' \
-  -e 's|<restore-read-secret>|$S3_SECRET_ACCESS_KEY|' \
-  -e 's|<host-directory-for-the-local-copy>|$WORK/restored-local-copy|' \
+  -e 's|<host-directory-for-the-recovery-storage>|$RESTORED_STORAGE|' \
   -e 's|<age-public-recipient>|$RECIPIENT|' \
   -e 's|erp-backend:<release-version>|"$IMAGE"|' \
   "$WORK/boot-block.raw.sh" > "$WORK/boot-block.sh" || fail "the runbook's boot block could not be filled"
@@ -354,15 +321,14 @@ if grep -Eq '<[a-z][a-z-]*>' "$WORK/boot-block.sh"; then
   fail "the boot block still has an unfilled placeholder: $(grep -Eo '<[a-z][a-z-]*>' "$WORK/boot-block.sh" | sort -u | tr '\n' ' ')"
 fi
 # shellcheck disable=SC2031
-export NET RESTORED IMAGE PG_DATABASE JWT_SECRET REDIS_HOST S3_REGION S3_ACCESS_KEY_ID S3_SECRET_ACCESS_KEY RECIPIENT
+export NET RESTORED IMAGE PG_DATABASE JWT_SECRET REDIS_HOST RECIPIENT RESTORED_STORAGE
 # shellcheck disable=SC2031
-export RESTORE_PG_HOST RESTORE_PG_PORT RESTORE_UPLOADS_DIR="$UPLOADS_DIR" RESTORE_BUCKET="$S3_BUCKET"
+export RESTORE_PG_HOST RESTORE_PG_PORT RESTORE_UPLOADS_DIR="$UPLOADS_DIR"
 # shellcheck disable=SC2031
-export RESTORE_S3_ENDPOINT="$S3_ENDPOINT" RESTORE_S3_FORCE_PATH_STYLE=true PGUSER="$PG_USER" PGPASSWORD="$PG_PASSWORD"
-# The block must not inherit activation settings from this shell. Set a release flag and a heartbeat URL here, as an
-# operator's shell might. The checks after the boot block show that neither reaches the container. The URL is a
-# discard address, not a production one.
-export BACKUP_RECOVERY_ALLOW_SCHEDULING_AND_RETENTION=true BACKUP_HEARTBEAT_URL_PRIMARY=http://127.0.0.1:9/not-production
+export PGUSER="$PG_USER" PGPASSWORD="$PG_PASSWORD"
+# The block must not inherit an activation setting from this shell. Set the release flag here, as an operator's
+# shell might. The checks after the boot block show that it does not reach the container.
+export BACKUP_RECOVERY_ALLOW_SCHEDULING_AND_RETENTION=true
 bash "$WORK/boot-block.sh" || fail "the runbook's boot block failed"
 BACKEND="$RESTORED"
 wait_for_backend
@@ -397,6 +363,7 @@ log "ok: roles restored from globals"
 
 api GET /backups/settings "$ADMIN_TOKEN"; expect_code 200 "restored backup settings"
 [ "$(jq_body .state)" = "valid" ] || fail "restored backup settings are not valid: $HTTP_BODY"
+[ "$(jq_body .settings.backupTime)" = "19:30" ] || fail "restored backup_settings does not hold the saved Backup time: $HTTP_BODY"
 [ "$(jq_body .settings.retentionDailyCount)" = "9" ] || fail "restored backup_settings does not hold the saved value: $HTTP_BODY"
 
 # Every upload reference in the restored database must resolve.
@@ -420,24 +387,23 @@ log "ok: scheduling is held, and the reason is shown"
 # ---- The hold against the boot block's own container -----------------------------------------------
 env_list="$(docker inspect -f '{{range .Config.Env}}{{println .}}{{end}}' "$RESTORED")"
 grep -qx 'BACKUP_RECOVERY_ENVIRONMENT=true' <<<"$env_list" || fail "the boot block does not set BACKUP_RECOVERY_ENVIRONMENT=true"
-if grep -Eq '^(BACKUP_RECOVERY_ALLOW_SCHEDULING_AND_RETENTION|BACKUP_HEARTBEAT_URL_)' <<<"$env_list"; then
-  fail "the boot block passed an activation setting or a heartbeat URL to the container"
+if grep -q '^BACKUP_RECOVERY_ALLOW_SCHEDULING_AND_RETENTION=' <<<"$env_list"; then
+  fail "the boot block passed the allow flag to the container"
 fi
-log "ok: the boot block sets the marker and inherits no allow flag or heartbeat URL"
+log "ok: the boot block sets the marker and inherits no allow flag"
 
 api POST /backups "$ADMIN_TOKEN"; expect_code 503 "manual Backup refused in the recovery environment"
 printf '%s' "$HTTP_BODY" | grep -q 'recovery environment' || fail "the refusal does not name the recovery environment: $HTTP_BODY"
 api GET /backups/status "$ADMIN_TOKEN"; expect_code 200 "status after the refused manual Backup"
 [ "$(jq_body .noAttemptSinceRestart)" = "true" ] || fail "an attempt started in the recovery environment: $HTTP_BODY"
 [ "$(jq_body '.running == null')" = "true" ] || fail "a Backup is running in the recovery environment"
-[ "$(jq_body '.heartbeat.lastPing == null')" = "true" ] || fail "a heartbeat was sent from the recovery environment"
 [ "$(jq_body '.lastRetention == null')" = "true" ] || fail "retention ran in the recovery environment"
-log "ok: manual Backup refused, no attempt, no ping and no retention"
+log "ok: manual Backup refused, no attempt and no retention"
 
 # ---- Allow scheduling and retention, as the runbook describes --------------------
 log "allowing scheduling and retention, then checking that scheduling resumes"
 docker rm -f "$RESTORED" >/dev/null
-start_backend "$RESTORED" "$WORK/restored-local-copy" "$RESTORE_PG_HOST" "$RESTORE_PG_PORT" "$PG_DATABASE" "$UPLOADS_DIR" \
+start_backend "$RESTORED" "$RESTORED_STORAGE" "$RESTORE_PG_HOST" "$RESTORE_PG_PORT" "$PG_DATABASE" "$UPLOADS_DIR" \
   -e BACKUP_RECOVERY_ENVIRONMENT=true -e BACKUP_RECOVERY_ALLOW_SCHEDULING_AND_RETENTION=true
 wait_for_backend
 api POST /auth/login "" "$(jq -nc --arg u admin --arg p "$ADMIN_PASSWORD" '{username:$u,password:$p}')"

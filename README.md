@@ -132,7 +132,7 @@ Key endpoint groups:
 
 ### First production deployment
 
-The first production deployment is blocked until a Restore drill from an off-host Backup has passed. Follow [the Backup & Restore runbook](docs/deployment/BACKUP_RESTORE_RUNBOOK.md) for the drill and for every later restore, and record the drill as described in [runbook rehearsal evidence](CODING_STANDARDS.md#runbook-rehearsal-evidence). The runbook and its Restore drill are the only first-production gate.
+The first production deployment is blocked until a successful, timed Local Restore drill has passed. The drill restores a Backup from Backup storage into a clean recovery environment, as described in [the Backup & Restore runbook](docs/deployment/BACKUP_RESTORE_RUNBOOK.md), which is also the procedure for every later restore. Record the drill as described in [runbook rehearsal evidence](CODING_STANDARDS.md#runbook-rehearsal-evidence). The runbook and its Restore drill are the only first-production gate.
 
 ## Contributing
 
