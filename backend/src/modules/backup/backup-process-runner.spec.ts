@@ -67,13 +67,16 @@ describe('spawnProcessRunner (#2111)', () => {
     const script = `require('fs').writeFileSync(${JSON.stringify(pidFile)}, String(process.pid)); setInterval(() => {}, 1000);`;
 
     const run = spawnProcessRunner.run({ command: process.execPath, args: ['-e', script], env }, controller.signal);
-    await waitFor(() => fs.existsSync(pidFile));
-    const pid = Number(fs.readFileSync(pidFile, 'utf8'));
+    // The file appears before the child finishes writing it, so wait for a complete pid. Signalling pid 0 would
+    // target this test's own process group and make the liveness checks meaningless.
+    await waitFor(() => readPid(pidFile) > 0);
+    const pid = readPid(pidFile);
     expect(isAlive(pid)).toBe(true);
 
     controller.abort(new Error('Timed out after 20 minutes'));
     await expect(run).rejects.toThrow('Timed out after 20 minutes');
-    expect(isAlive(pid)).toBe(false);
+    // Closing is reported a few milliseconds before the kernel finishes tearing the child down, so allow a bounded wait.
+    await waitFor(() => !isAlive(pid), 2000);
   });
 
   it('refuses to start when the signal is already aborted', async () => {
@@ -92,7 +95,13 @@ describe('spawnProcessRunner (#2111)', () => {
   });
 });
 
+function readPid(pidFile: string): number {
+  if (!fs.existsSync(pidFile)) return 0;
+  return Number(fs.readFileSync(pidFile, 'utf8'));
+}
+
 function isAlive(pid: number): boolean {
+  if (!Number.isInteger(pid) || pid <= 0) throw new Error(`not a child pid: ${pid}`);
   try {
     process.kill(pid, 0);
     return true;
