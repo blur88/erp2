@@ -152,8 +152,10 @@ export class BackupService implements OnApplicationBootstrap {
   }
 
   /**
-   * Clears `.tmp/` before any Backup can start. Completed Backups live beside it, not inside it, so they are never
-   * touched. Skipped, with Backups still refused, while the environment is held or storage is unavailable (#2111).
+   * Clears plaintext staging, then `.tmp/` before any Backup can start. Staging is cleared whether or not the environment
+   * is held, because removing it writes no Backup (#2106). Completed Backups live beside `.tmp/`, not inside it, so they
+   * are never touched. `.tmp/` is skipped, with Backups still refused, while the environment is held or storage is
+   * unavailable (#2111).
    */
   async prepareStartup(): Promise<void> {
     const root = this.storageRoot();

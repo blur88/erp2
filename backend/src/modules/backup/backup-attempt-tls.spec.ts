@@ -1,4 +1,6 @@
 import * as fs from 'node:fs';
+import * as os from 'node:os';
+import * as path from 'node:path';
 import { readDatabaseTlsPolicy } from '../../config/database-tls';
 import { APP_ROLE, makeReadyHarness, waitForIdle } from './backup-test-fixtures';
 import { ProcessSpec } from './backup-process-runner';
@@ -14,6 +16,21 @@ function filesUnder(dir: string): string[] {
   });
 }
 const PLAINTEXT_NAMES = ['erp_db.dump', 'globals.sql', 'uploads.tar', 'backup.tar'];
+
+// The staging area lives under the system temporary directory. This file gets its own, so its tests never create or
+// change the shared path that other test files use.
+let savedTmpdir: string | undefined;
+let isolatedTmp = '';
+beforeAll(() => {
+  savedTmpdir = process.env.TMPDIR;
+  isolatedTmp = fs.mkdtempSync(path.join(os.tmpdir(), 'backup-tls-staging-'));
+  process.env.TMPDIR = isolatedTmp;
+});
+afterAll(() => {
+  if (savedTmpdir === undefined) delete process.env.TMPDIR;
+  else process.env.TMPDIR = savedTmpdir;
+  fs.rmSync(isolatedTmp, { recursive: true, force: true });
+});
 
 const actor = { kind: 'manual' as const, userId: 'admin-1', username: 'admin' };
 const CA_PEM = '-----BEGIN CERTIFICATE-----\nTLS-TEST-CA\n-----END CERTIFICATE-----';
@@ -193,11 +210,36 @@ describe('Backup attempt: database TLS for the PostgreSQL tools (#2106, #1159)',
       await h.service.start(actor);
       await waitForIdle(h.service);
 
-      expect(h.service.getStatus().lastAttempt?.result).toBe('failed');
+      const attempt = h.service.getStatus().lastAttempt;
+      expect(attempt?.result).toBe('failed');
+      expect(attempt?.failedStep).toBe('prepare');
       expect(h.runner.calls.some((call) => call.command === 'pg_dump')).toBe(false);
       expect(filesUnder(h.storageDir).filter((name) => PLAINTEXT_NAMES.includes(name))).toEqual([]);
     } finally {
       fs.rmSync(base, { recursive: true, force: true });
+      h.cleanup();
+    }
+  });
+
+  it('refuses a shared staging ancestor that another user could write, and writes no plaintext', async () => {
+    const h = await makeReadyHarness();
+    const ancestor = path.dirname(stagingRootFor(h.storageDir));
+    try {
+      await h.service.prepareStartup();
+      // The ancestor is created after startup cleanup, which would otherwise remove it, and before the attempt.
+      fs.mkdirSync(ancestor, { recursive: true, mode: 0o755 });
+      fs.chmodSync(ancestor, 0o755);
+
+      await h.service.start(actor);
+      await waitForIdle(h.service);
+
+      const attempt = h.service.getStatus().lastAttempt;
+      expect(attempt?.result).toBe('failed');
+      expect(attempt?.failedStep).toBe('prepare');
+      expect(h.runner.calls.some((call) => call.command === 'pg_dump')).toBe(false);
+      expect(filesUnder(h.storageDir).filter((name) => PLAINTEXT_NAMES.includes(name))).toEqual([]);
+    } finally {
+      fs.rmSync(ancestor, { recursive: true, force: true });
       h.cleanup();
     }
   });

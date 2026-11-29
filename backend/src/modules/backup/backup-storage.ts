@@ -70,20 +70,29 @@ export function stagingRootFor(root: string): string {
   return path.join(os.tmpdir(), 'erp-backup-staging', key);
 }
 
-/** Creates `<staging>/<attemptId>` (0700). A symlink where the staging root should be is refused. */
+/**
+ * Refuses any directory that this process does not own, or that another user could read, write or enter. Plaintext
+ * is only ever written under directories that pass this check (#2106). Both the shared ancestor and the per-storage
+ * directory are checked, so a directory another local user creates first cannot receive plaintext.
+ */
+async function assertPrivateDirectory(dir: string): Promise<void> {
+  const entry = await fsp.lstat(dir);
+  const ownedHere = typeof process.getuid !== 'function' || entry.uid === process.getuid();
+  if (!entry.isDirectory() || !ownedHere || (entry.mode & 0o077) !== 0) {
+    throw new Error('the staging directory is not a private directory owned by this process');
+  }
+}
+
+/** Creates `<staging>/<attemptId>` (0700). A symlink, or any directory that is not private, is refused. */
 export async function createStagingDir(root: string, attemptId: string): Promise<string> {
   const base = stagingRootFor(root);
-  await fsp.mkdir(path.dirname(base), { recursive: true, mode: 0o700 });
+  const ancestor = path.dirname(base);
+  await fsp.mkdir(ancestor, { recursive: true, mode: 0o700 });
+  await assertPrivateDirectory(ancestor);
   await fsp.mkdir(base, { mode: 0o700 }).catch((error: NodeJS.ErrnoException) => {
     if (error.code !== 'EEXIST') throw error;
   });
-  const baseEntry = await fsp.lstat(base);
-  // Only a directory this process owns, with no group or other access, can hold plaintext. A directory another local
-  // user could create or read is refused, never used (#2106).
-  const ownedHere = typeof process.getuid !== 'function' || baseEntry.uid === process.getuid();
-  if (!baseEntry.isDirectory() || !ownedHere || (baseEntry.mode & 0o077) !== 0) {
-    throw new Error('the staging directory is not a private directory owned by this process');
-  }
+  await assertPrivateDirectory(base);
   const dir = path.join(base, attemptId);
   await fsp.mkdir(dir, { mode: 0o700 });
   await fsp.chmod(dir, 0o700);
