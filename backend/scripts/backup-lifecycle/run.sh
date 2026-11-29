@@ -59,6 +59,18 @@ trap cleanup EXIT
 # Runs a shell command inside the backend container, as the backend user, against Backup storage.
 storage_sh() { docker exec "$BACKEND" sh -c "$1"; }
 
+# assert_no_plaintext LABEL : no unencrypted Backup content under Backup storage (including .tmp), and none left in
+# the private staging area. Plaintext belongs only in staging, which an attempt removes when it ends (#2106, #2111).
+PLAINTEXT_NAMES='-name erp_db.dump -o -name globals.sql -o -name uploads.tar -o -name backup.tar'
+assert_no_plaintext() {
+  local found
+  found="$(storage_sh "find ${STORAGE} ${PLAINTEXT_NAMES}" || true)"
+  [ -z "$found" ] || fail "$1: unencrypted Backup content is in Backup storage"
+  found="$(storage_sh "find /tmp/erp-backup-staging -type f 2>/dev/null" || true)"
+  [ -z "$found" ] || fail "$1: plaintext is left in the staging area after the attempt ended"
+  log "ok: no unencrypted Backup content in Backup storage or staging ($1)"
+}
+
 # count_manifests : how many Recovery point directories hold a published manifest.
 count_manifests() { storage_sh "ls ${STORAGE}/*/manifest.json 2>/dev/null | wc -l" | tr -d ' '; }
 
@@ -136,6 +148,7 @@ api GET /backups "$ADMIN_TOKEN"; expect_code 200 "list Backups"
 [ "$(jq_body '.backups[0].recoveryPoint')" = "$RP1" ] || fail "listed Backup is not ${RP1}"
 
 log "the Backup directory holds exactly the two files, with the expected modes"
+assert_no_plaintext "after a successful Backup"
 FILES="$(storage_sh "ls -A ${STORAGE}/${RP1}" | sort | tr '\n' ' ')"
 [ "$FILES" = "backup.tar.age manifest.json " ] || fail "unexpected files under ${RP1}: ${FILES}"
 MODES="$(storage_sh "stat -c %a ${STORAGE}/${RP1} ${STORAGE}/${RP1}/backup.tar.age ${STORAGE}/${RP1}/manifest.json" | tr '\n' ' ')"
@@ -173,6 +186,7 @@ api POST /backups "$ADMIN_TOKEN"; expect_code 202 "start with a missing referenc
 wait_until_idle 240
 [ "$(jq_body .lastAttempt.failedStep)" = "checks" ] || fail "expected failure at checks: $HTTP_BODY"
 [ "$(count_manifests)" = "$before" ] || fail "a manifest was published for a failed Backup"
+assert_no_plaintext "after a failed Backup"
 psql_ci 'UPDATE "company_settings" SET "logoUrl" = NULL' >/dev/null
 
 # ---- An interrupted publish leaves nothing listed ----------------------------
@@ -200,7 +214,19 @@ function appPids() {
     try { return fs.readFileSync(`/proc/${p}/cmdline`, "utf8").split("\0").includes("dist/main"); } catch { return false; }
   });
 }
+// Records plaintext under Backup storage at any tick, so a plaintext file that appears mid-attempt is caught even
+// if it is removed before the gate looks.
+const PLAIN = new Set(["erp_db.dump", "globals.sql", "uploads.tar", "backup.tar"]);
+function plaintextIn(dir, depth) {
+  if (depth > 3) return false;
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    if (PLAIN.has(entry.name)) return true;
+    if (entry.isDirectory() && plaintextIn(path.join(dir, entry.name), depth + 1)) return true;
+  }
+  return false;
+}
 function tick() {
+  if (plaintextIn(root, 0)) fs.writeFileSync("/tmp/plaintext-seen", "1");
   const rp = interrupted();
   if (rp) {
     fs.writeFileSync("/tmp/interrupt.rp", rp);
@@ -226,6 +252,7 @@ log "ok: the application was stopped after the archive was stored and before the
 
 docker start "$BACKEND" >/dev/null
 wait_for_backend
+assert_no_plaintext "after an interrupted publish"
 [ "$(storage_sh "test -f ${STORAGE}/${RP3}/backup.tar.age && echo yes || echo no")" = "yes" ] \
   || fail "the interrupted Backup's archive is missing"
 [ "$(storage_sh "test -e ${STORAGE}/${RP3}/manifest.json && echo yes || echo no")" = "no" ] \
@@ -415,5 +442,10 @@ docker restart "$BACKEND" >/dev/null
 wait_for_backend
 wait_until_idle 60
 [ "$(count_manifests)" = "1" ] || fail "a catch-up was taken although a manual Backup followed the occurrence"
+
+# The watcher ran for the whole interrupted attempt, so any plaintext it saw under Backup storage is recorded.
+[ "$(docker exec "$BACKEND" sh -c 'test -e /tmp/plaintext-seen && echo yes || echo no')" = "no" ] \
+  || fail "unencrypted Backup content appeared in Backup storage during an attempt"
+log "ok: no unencrypted Backup content appeared in Backup storage during an attempt"
 
 log "all Backup lifecycle checks passed"

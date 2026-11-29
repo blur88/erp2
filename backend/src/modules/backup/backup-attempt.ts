@@ -16,7 +16,7 @@ import {
   MANIFEST_TEMP_NAME,
   parseManifest,
 } from './backup-manifest';
-import { fsyncPath, hashFile, storageAvailability } from './backup-storage';
+import { createStagingDir, fsyncPath, hashFile, storageAvailability } from './backup-storage';
 import { ProcessRunner } from './backup-process-runner';
 import { writeLibpqTlsEnv } from './backup-postgres-tls';
 import {
@@ -83,6 +83,8 @@ export async function runBackupAttempt(
   let manifestRequested = false;
   let currentStep: BackupStep = 'storage';
   let attemptDir = '';
+  /** Private plaintext staging, outside Backup storage (#2106, #2111). Removed when the attempt ends. */
+  let stagingDir = '';
   let pgEnv: NodeJS.ProcessEnv = {};
 
   /** Runs one step. Errors leave as BackupStepError with a fixed, safe message. */
@@ -105,9 +107,11 @@ export async function runBackupAttempt(
     });
 
     attemptDir = await enter('prepare', 'Could not create the temporary directory', () => prepareAttemptDir(root, attemptId));
+    stagingDir = await enter('prepare', 'Could not create the staging directory', () => createStagingDir(root, attemptId));
+    // The TLS files are secrets, so they are staged with the plaintext, never written under Backup storage.
     pgEnv = await enter('prepare', 'Could not write the database TLS files', async () => ({
       ...deps.toolEnv,
-      ...(await writeLibpqTlsEnv(deps.tls, attemptDir)),
+      ...(await writeLibpqTlsEnv(deps.tls, stagingDir)),
     }));
 
     // 2. Version check, before any dump.
@@ -124,7 +128,7 @@ export async function runBackupAttempt(
     // 3 and 4. Snapshot transaction, references, and the dump inside it.
     const queryRunner = deps.dataSource.createQueryRunner();
     let references: string[] = [];
-    const dumpPath = path.join(attemptDir, 'erp_db.dump');
+    const dumpPath = path.join(stagingDir, 'erp_db.dump');
     try {
       const snapshot = await enter('snapshot', 'Could not export a consistent database snapshot', async () => {
         // Every database call is bounded by the deadline, so none can hold the lock past it (#2106).
@@ -181,13 +185,13 @@ export async function runBackupAttempt(
     }
 
     // 5. Globals.
-    const globalsPath = path.join(attemptDir, 'globals.sql');
+    const globalsPath = path.join(stagingDir, 'globals.sql');
     await enter('globals', 'pg_dumpall --globals-only failed', () =>
       runner.run({ command: 'pg_dumpall', args: ['--globals-only'], env: pgEnv, stdoutPath: globalsPath }, signal),
     );
 
     // 6. Uploads archive. A missing uploads directory is acceptable only when no logo refers to it.
-    const uploadsTarPath = path.join(attemptDir, 'uploads.tar');
+    const uploadsTarPath = path.join(stagingDir, 'uploads.tar');
     await enter('uploads-archive', 'Could not archive the uploads directory', async () => {
       let uploadsSource = deps.uploadsDir;
       if (!(await isDirectory(deps.uploadsDir))) {
@@ -195,7 +199,7 @@ export async function runBackupAttempt(
           throw new BackupStepError('uploads-archive', 'The uploads directory is missing, but a logo refers to it');
         }
         logger.warn('The uploads directory does not exist; archiving an empty uploads set because no logo refers to it');
-        uploadsSource = await makeEmptyDir(attemptDir);
+        uploadsSource = await makeEmptyDir(stagingDir);
       }
       await runner.run(
         { command: 'tar', args: ['-cf', '-', '-C', uploadsSource, '.'], env: commandEnv, stdoutPath: uploadsTarPath },
@@ -232,12 +236,12 @@ export async function runBackupAttempt(
     });
 
     // 10. Package the three parts once, then encrypt. The plaintext is removed here.
-    const tarPath = path.join(attemptDir, 'backup.tar');
+    const tarPath = path.join(stagingDir, 'backup.tar');
     await enter('encrypt', 'Could not package the backup', () =>
       runner.run(
         {
           command: 'tar',
-          args: ['-cf', '-', '-C', attemptDir, 'erp_db.dump', 'globals.sql', 'uploads.tar'],
+          args: ['-cf', '-', '-C', stagingDir, 'erp_db.dump', 'globals.sql', 'uploads.tar'],
           env: commandEnv,
           stdoutPath: tarPath,
         },
@@ -254,7 +258,7 @@ export async function runBackupAttempt(
         signal,
       );
     });
-    await removeFiles(attemptDir, ['erp_db.dump', 'globals.sql', 'uploads.tar', 'backup.tar']);
+    await removeFiles(stagingDir, ['erp_db.dump', 'globals.sql', 'uploads.tar', 'backup.tar']);
 
     // Recorded here; the store step must reproduce exactly these values from the final location.
     const archive = await enter('encrypt', 'Could not read the encrypted archive', () => hashFile(archivePath));
@@ -318,6 +322,7 @@ export async function runBackupAttempt(
     if (failure instanceof BackupStepError) throw failure;
     throw new BackupStepError(currentStep, 'Unexpected error during the Backup', failure);
   } finally {
+    if (stagingDir) await fsp.rm(stagingDir, { recursive: true, force: true }).catch(() => undefined);
     if (attemptDir) await fsp.rm(attemptDir, { recursive: true, force: true }).catch(() => undefined);
   }
 }

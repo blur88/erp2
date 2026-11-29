@@ -21,7 +21,7 @@ import { ProcessRunner } from './backup-process-runner';
 import { listStoredBackups } from './backup-listing';
 import { runRetentionPass } from './backup-retention-pass';
 import { BackupSettingsService } from './backup-settings.service';
-import { storageAvailability, StorageAvailability } from './backup-storage';
+import { clearStagingFiles, storageAvailability, StorageAvailability } from './backup-storage';
 import {
   BackupAttemptRecord,
   BackupListResult,
@@ -157,11 +157,17 @@ export class BackupService implements OnApplicationBootstrap {
    */
   async prepareStartup(): Promise<void> {
     const root = this.storageRoot();
-    if (root === null || this.options.recovery.held || !storageAvailability(root).available) {
+    if (root === null || this.options.recovery.held) {
       this.startup = 'ready';
       return;
     }
     try {
+      // Plaintext staging is outside Backup storage, so it is cleared even when storage is unavailable (#2111).
+      await clearStagingFiles(root);
+      if (!storageAvailability(root).available) {
+        this.startup = 'ready';
+        return;
+      }
       await clearTemporaryFiles(root);
       this.startup = 'ready';
     } catch (error) {

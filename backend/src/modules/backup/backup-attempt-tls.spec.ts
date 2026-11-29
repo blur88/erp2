@@ -2,6 +2,17 @@ import * as fs from 'node:fs';
 import { readDatabaseTlsPolicy } from '../../config/database-tls';
 import { APP_ROLE, makeReadyHarness, waitForIdle } from './backup-test-fixtures';
 import { ProcessSpec } from './backup-process-runner';
+import { stagingRootFor } from './backup-storage';
+
+/** Every file name under a directory, recursively. Used to show what Backup storage holds at a point in time. */
+function filesUnder(dir: string): string[] {
+  if (!fs.existsSync(dir)) return [];
+  return fs.readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+    const full = `${dir}/${entry.name}`;
+    return entry.isDirectory() ? filesUnder(full) : [entry.name];
+  });
+}
+const PLAINTEXT_NAMES = ['erp_db.dump', 'globals.sql', 'uploads.tar', 'backup.tar'];
 
 const actor = { kind: 'manual' as const, userId: 'admin-1', username: 'admin' };
 const CA_PEM = '-----BEGIN CERTIFICATE-----\nTLS-TEST-CA\n-----END CERTIFICATE-----';
@@ -22,6 +33,11 @@ describe('Backup attempt: database TLS for the PostgreSQL tools (#2106, #1159)',
     for (const command of PG_TOOLS) {
       h.runner.on(command, (spec) => {
         const caFile = spec.env.PGSSLROOTCERT as string;
+        // Plaintext and TLS files are staged outside Backup storage, so none of them is under the storage root (#2106).
+        const inStorage = filesUnder(h.storageDir);
+        for (const name of [...PLAINTEXT_NAMES, 'server-ca.pem']) {
+          expect(inStorage).not.toContain(name);
+        }
         seen.push({
           command,
           env: spec.env,
@@ -45,12 +61,14 @@ describe('Backup attempt: database TLS for the PostgreSQL tools (#2106, #1159)',
         expect(call.env.PGSSLMODE).toBe('verify-full');
         expect(call.caContent).toBe(`${CA_PEM}\n`);
         expect(call.mode).toBe(0o600);
-        // The CA file is inside the attempt's own workspace, never the uploads or the Backup storage directories.
-        expect(call.caFile.startsWith(`${h.storageDir}/.tmp/`)).toBe(true);
+        // The CA file is in the private staging area, outside Backup storage and never under the uploads directory.
+        expect(call.caFile.startsWith(`${stagingRootFor(h.storageDir)}/`)).toBe(true);
+        expect(call.caFile.startsWith(h.storageDir)).toBe(false);
       }
-      // Removed with the attempt, so no key material is left in Backup storage or the workspace.
+      // Removed with the attempt, so no key material is left in staging, Backup storage or .tmp.
       for (const call of seen) expect(fs.existsSync(call.caFile)).toBe(false);
-      expect(fs.existsSync(`${h.storageDir}/.tmp`) ? fs.readdirSync(`${h.storageDir}/.tmp`) : []).toEqual([]);
+      expect(filesUnder(stagingRootFor(h.storageDir))).toEqual([]);
+      expect(filesUnder(`${h.storageDir}/.tmp`).filter((name) => PLAINTEXT_NAMES.includes(name))).toEqual([]);
     } finally {
       h.cleanup();
     }
@@ -67,6 +85,41 @@ describe('Backup attempt: database TLS for the PostgreSQL tools (#2106, #1159)',
       const dump = h.runner.calls.find((call) => call.command === 'pg_dump');
       expect(dump?.env.PGSSLMODE).toBe('disable');
       expect(dump?.env).not.toHaveProperty('PGSSLROOTCERT');
+    } finally {
+      h.cleanup();
+    }
+  });
+
+  it('removes plaintext left in staging by a crash at the next startup, even when Backup storage is unavailable', async () => {
+    const h = await makeReadyHarness();
+    try {
+      const residue = `${stagingRootFor(h.storageDir)}/crashed-attempt`;
+      fs.mkdirSync(residue, { recursive: true, mode: 0o700 });
+      fs.writeFileSync(`${residue}/erp_db.dump`, 'PLAINTEXT-LEFT-BY-A-CRASH');
+      fs.rmSync(h.storageDir, { recursive: true, force: true });
+
+      await h.service.prepareStartup();
+
+      expect(fs.existsSync(stagingRootFor(h.storageDir))).toBe(false);
+    } finally {
+      h.cleanup();
+    }
+  });
+
+  it('leaves no plaintext in staging or Backup storage when a dump fails', async () => {
+    const h = await makeReadyHarness();
+    h.runner.on('pg_dump', (spec) => {
+      if (spec.stdoutPath) fs.writeFileSync(spec.stdoutPath, 'PARTIAL-DUMP', { mode: 0o600 });
+      throw new Error('scripted dump failure');
+    });
+    try {
+      await h.service.prepareStartup();
+      await h.service.start(actor);
+      await waitForIdle(h.service);
+
+      expect(h.service.getStatus().lastAttempt?.result).toBe('failed');
+      expect(filesUnder(stagingRootFor(h.storageDir))).toEqual([]);
+      expect(filesUnder(h.storageDir).filter((name) => PLAINTEXT_NAMES.includes(name))).toEqual([]);
     } finally {
       h.cleanup();
     }

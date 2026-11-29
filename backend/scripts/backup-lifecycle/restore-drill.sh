@@ -309,7 +309,7 @@ sed \
   -e 's|erp-recovery|$RESTORED|' \
   -e 's|--network <recovery-network>|--network "$NET"|' \
   -e 's|<restored-server>|$RESTORE_PG_HOST|' \
-  -e 's|DB_PORT=5432|DB_PORT=$RESTORE_PG_PORT|' \
+  -e 's|<restored-server-port>|$RESTORE_PG_PORT|' \
   -e 's|<database-from-the-backup>|$PG_DATABASE|' \
   -e 's|<new-jwt-secret>|$JWT_SECRET|' \
   -e 's|<redis>|$REDIS_HOST|' \

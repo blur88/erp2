@@ -297,7 +297,7 @@ docker run -d --name erp-recovery --network <recovery-network> \
   -e BACKUP_RECOVERY_ENVIRONMENT=true \
   -e BACKUP_STORAGE_DIR=/var/lib/erp-backups \
   -e BACKUP_AGE_RECIPIENT=<age-public-recipient> \
-  -e DB_HOST=<restored-server> -e DB_PORT=5432 -e DB_USERNAME="$PGUSER" \
+  -e DB_HOST=<restored-server> -e DB_PORT=<restored-server-port> -e DB_USERNAME="$PGUSER" \
   -e DB_PASSWORD="$PGPASSWORD" -e DB_DATABASE=<database-from-the-backup> \
   -e DB_SSL=false -e DB_SYNCHRONIZE=false \
   -e JWT_SECRET=<new-jwt-secret> -e REDIS_HOST=<redis> \
@@ -363,6 +363,9 @@ These are the limits of Local Backup. None is mitigated by ERP2.
 - **VM backups are outside this runbook.** A VM backup is an infrastructure procedure
   and is not a Backup. This runbook does not restore a VM backup, and no recovery point
   objective or off-host protection is claimed from one.
+- **Plaintext staging inside the backend container.** A Backup's unencrypted contents exist only in a private
+  staging directory in the container's temporary area while an attempt runs. They are never under Backup storage.
+  An interrupted attempt can leave them there until the next start clears the directory.
 - **Age key custody.** The restore needs the `age` private key from outside the machine.
   If that key is lost, no Backup can be decrypted.
 - **Booting a copy of the production configuration outside the boot block.** A copy of

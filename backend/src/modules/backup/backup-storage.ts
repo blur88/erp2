@@ -1,4 +1,6 @@
 import * as fs from 'node:fs';
+import * as os from 'node:os';
+import * as path from 'node:path';
 import { createHash } from 'node:crypto';
 
 /** Read through the object: ESM named imports of built-ins are snapshots, so tests can intercept these calls. */
@@ -55,4 +57,35 @@ export async function hashFile(filePath: string): Promise<{ size: number; sha256
     size += (chunk as Buffer).length;
   }
   return { size, sha256: hash.digest('hex') };
+}
+
+/**
+ * Plaintext staging (#2106, #2111). Unencrypted Backup contents, and the database TLS files, are written only here,
+ * never under Backup storage, including `.tmp/`. The directory is private (0700), keyed by the storage root under the
+ * system temporary directory, and each attempt uses its own subdirectory. The attempt removes its subdirectory when it
+ * ends, and startup removes the whole staging area, so a crash leaves residue for at most one restart.
+ */
+export function stagingRootFor(root: string): string {
+  const key = createHash('sha256').update(path.resolve(root)).digest('hex').slice(0, 16);
+  return path.join(os.tmpdir(), 'erp-backup-staging', key);
+}
+
+/** Creates `<staging>/<attemptId>` (0700). A symlink where the staging root should be is refused. */
+export async function createStagingDir(root: string, attemptId: string): Promise<string> {
+  const base = stagingRootFor(root);
+  await fsp.mkdir(path.dirname(base), { recursive: true, mode: 0o700 });
+  await fsp.mkdir(base, { mode: 0o700 }).catch((error: NodeJS.ErrnoException) => {
+    if (error.code !== 'EEXIST') throw error;
+  });
+  const baseEntry = await fsp.lstat(base);
+  if (!baseEntry.isDirectory()) throw new Error('the staging directory is not a real directory');
+  const dir = path.join(base, attemptId);
+  await fsp.mkdir(dir, { mode: 0o700 });
+  await fsp.chmod(dir, 0o700);
+  return dir;
+}
+
+/** Removes the whole staging area for a storage root. Missing is nothing to clear. */
+export async function clearStagingFiles(root: string): Promise<void> {
+  await fsp.rm(stagingRootFor(root), { recursive: true, force: true });
 }
