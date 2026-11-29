@@ -36,8 +36,8 @@ export function createSSLConfig(configService: ConfigService): any {
   // Enabled: always validate the server certificate, including its host name.
   const ssl: Record<string, unknown> = { rejectUnauthorized: true };
 
-  // Without a CA the server certificate is validated against the system trust store, which is correct for a
-  // publicly signed certificate.
+  // Without a CA the server certificate is validated against Node's default trusted roots (the bundled public
+  // certificate authorities), which is correct for a publicly signed certificate. A private CA needs DB_SSL_CA.
   if (policy.ca) {
     ssl.ca = policy.ca;
   }

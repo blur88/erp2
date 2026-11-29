@@ -86,10 +86,10 @@
 
 Container image references are checked by the guards below, which run in the required test paths. Change a pin only in its canonical source, then run the guard's test. A `FROM` with an unresolved variable fails every guard. Stage aliases and variables in `FROM` options are allowed. The shared rules live in `scripts/docker-image-pins.cjs` and `scripts/dockerfile-instructions.cjs`.
 
-| Guard | Canonical source | Test |
+| Guard | Canonical source | Verification command |
 |---|---|---|
-| Database image alignment (PostgreSQL, Redis) | `postgres` and `redis` in `docker-compose.yml` | `backend/test/unit/database-image-alignment.spec.ts` |
-| Node version alignment | First Node `FROM` in `backend/Dockerfile` | `backend/test/unit/node-version-alignment.spec.ts` |
-| NGINX alignment | First `FROM` in `nginx/Dockerfile` | `backend/test/unit/nginx-image-alignment.spec.ts` |
-| Base-image drift (reports only, weekly in `.github/workflows/base-image-drift.yml`) | Pins read from each Dockerfile and Compose file | `scripts/__tests__/base-image-drift.test.js`, `npm run test:release` |
-| Docker image packages | Published (last) `FROM` in each Dockerfile | `scripts/__tests__/docker-image-packages.test.js`, `npm run test:release` |
+| Database image alignment (PostgreSQL, Redis) | `postgres` and `redis` in `docker-compose.yml` | `cd backend && NODE_OPTIONS=--experimental-vm-modules npx jest test/unit/database-image-alignment.spec.ts --no-coverage` |
+| Node version alignment | First Node `FROM` in `backend/Dockerfile` | `cd backend && NODE_OPTIONS=--experimental-vm-modules npx jest test/unit/node-version-alignment.spec.ts --no-coverage` |
+| NGINX alignment | First `FROM` in `nginx/Dockerfile` | `cd backend && NODE_OPTIONS=--experimental-vm-modules npx jest test/unit/nginx-image-alignment.spec.ts --no-coverage` |
+| Base-image drift (reports only, weekly in `.github/workflows/base-image-drift.yml`) | Pins read from each Dockerfile and Compose file | `npm run test:release` (root) |
+| Docker image packages | Published (last) `FROM` in each Dockerfile | `npm run test:release` (root) |

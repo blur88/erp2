@@ -306,7 +306,10 @@ docker run -d --name erp-recovery --network <recovery-network> \
 
 The block sends `DB_PASSWORD` with `DB_SSL=false`, which is plaintext. Use the same TLS choice as the restore:
 if the restore used `PGSSLMODE=verify-full`, set `DB_SSL=true` in place of `DB_SSL=false`, and for a private CA
-set `DB_SSL_CA` to the CA certificate's PEM content. Leave `DB_SSL_CA` unset for a system-trusted certificate.
+set `DB_SSL_CA` to the CA certificate's PEM content. Leave `DB_SSL_CA` unset only for a certificate that chains to a
+public root, which the application trusts by default. The application does not read the operating system's trust
+store, but the restore tools do when `PGSSLROOTCERT=system`. So a private CA that only the operating system trusts
+passes the restore and must still be given to the boot block as `DB_SSL_CA`.
 The application and the Backup tools read those settings the same way. Keep `DB_SSL=false` only where the
 restore used `PGSSLMODE=disable`.
 
@@ -326,10 +329,9 @@ expect. Sign in as an administrator and check each item:
 3. `GET /api/backups/status` reports `scheduling.state` as `unavailable` with the
    recovery-environment reason. Nothing has been scheduled yet.
 4. The records, roles and uploads are the ones from the Recovery point. Check a
-   known record, a known user's role, and the company logo on the Settings page. The
-   logo must display, which shows that its upload file was restored.
-5. A representative business operation works: for example, list customers, and open
-   an invoice or order that you know. Its values are the Recovery point's.
+   known user's e-mail and role, and the company logo: the logo must load on the
+   Settings page, which shows that its upload file was restored.
+5. A representative business read works: list customers.
 6. A login as a user you know works.
 
 Only then allow scheduling and retention. Remove the recovery container with

@@ -124,7 +124,7 @@ services:
       # Backups (#2111). Empty by default, so Backups stay unconfigured until .env sets them.
       - BACKUP_STORAGE_DIR=${BACKUP_STORAGE_DIR:-}
       - BACKUP_AGE_RECIPIENT=${BACKUP_AGE_RECIPIENT:-}
-      # Recovery environment guard (#2106, #2113). Missing or empty holds Backups, pings and retention. Set
+      # Recovery environment guard (#2106, #2113). Missing or empty holds Backups, cleanup and retention. Set
       # BACKUP_RECOVERY_ENVIRONMENT=false in .env to run Backups locally.
       - BACKUP_RECOVERY_ENVIRONMENT=${BACKUP_RECOVERY_ENVIRONMENT:-true}
 
