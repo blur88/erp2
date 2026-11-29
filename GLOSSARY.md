@@ -35,12 +35,17 @@ _Avoid_: Dump, snapshot, archive
 The moment whose data a Backup preserves; restoring a Backup returns ERP2 to that moment.
 
 **Verified Backup**:
-A Backup whose every part passed its integrity checks and whose off-host copy was read back intact, and whose Release is known. Verified says the Backup is whole; it does not say the Backup has been decrypted or restored. Only a Restore drill shows that.
+A Backup whose every part passed its integrity checks, whose encrypted archive was read back intact from Backup storage, and whose Release is known. Verified says the Backup is whole; it does not say the Backup has been decrypted or restored. Only a Restore drill shows that.
 _Avoid_: Tested backup, restorable backup
 
-**Local copy**:
-A short-lived copy of a Backup kept on the production machine for faster recovery. It does not protect against losing that machine, so it never counts as an off-host Backup.
+**Backup storage**:
+The persistent directory inside the ERP2 VM that holds every Backup, and the only record of which Backups exist. It shares the VM's storage with the live data, so it does not protect against losing the VM or the machine.
+_Avoid_: Local copy, backup bucket
+
+**VM backup**:
+A copy of the whole ERP2 virtual machine, taken by the infrastructure outside ERP2. ERP2 neither manages nor verifies it, so it is not a Backup and never counts towards one.
+_Avoid_: Backup (for this meaning), snapshot
 
 **Restore drill**:
-A timed rehearsal that restores an off-host Backup onto a clean environment and proves ERP2 works from it.
+A timed rehearsal that restores a Backup into a clean recovery environment and proves ERP2 works from it.
 _Avoid_: Restore test (when meaning the full rehearsal)
