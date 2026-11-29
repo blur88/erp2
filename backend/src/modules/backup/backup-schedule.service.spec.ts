@@ -191,9 +191,12 @@ describe('BackupScheduleService (#2112)', () => {
 
     it('takes no catch-up when a complete Backup exists since the occurrence, for example a manual one', async () => {
       const h = await makeHarness({ completeSince: true });
+      const logLog = jest.spyOn(Logger.prototype, 'log').mockImplementation(() => undefined);
       await h.schedule.onApplicationBootstrap();
       await h.schedule.catchUpOnStartup;
       expect(h.backupStart).not.toHaveBeenCalled();
+      // The decision is logged even when it takes nothing, so the gate can wait for it.
+      expect(logLog).toHaveBeenCalledWith(expect.stringContaining('Catch-up not needed'));
       await h.schedule.onModuleDestroy();
     });
 

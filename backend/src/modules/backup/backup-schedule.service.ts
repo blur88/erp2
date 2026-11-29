@@ -152,7 +152,11 @@ export class BackupScheduleService implements OnApplicationBootstrap, OnModuleDe
       this.logger.warn(`Catch-up Backup for ${occurrence.toISOString()} skipped: Backup storage could not be read`);
       return;
     }
-    if (satisfied) return;
+    // Logged either way, so an operator (and the production-image gate) can see that the startup decision was made.
+    if (satisfied) {
+      this.logger.log(`Catch-up not needed: a complete Backup exists since ${occurrence.toISOString()}`);
+      return;
+    }
 
     try {
       await this.backups.start({ kind: 'scheduled' });
