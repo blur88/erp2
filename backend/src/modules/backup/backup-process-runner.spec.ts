@@ -75,7 +75,7 @@ describe('spawnProcessRunner (#2111)', () => {
 
     controller.abort(new Error('Timed out after 20 minutes'));
     await expect(run).rejects.toThrow('Timed out after 20 minutes');
-    // Observed in a probe of 600 runs: a pid could still be signalable a few milliseconds after close (about 1 in 80 runs).
+    // Unverified: in a local probe that is not committed, a pid was sometimes still signalable a few milliseconds after close.
     // The mechanism is not established, so this allows a bounded wait instead of asserting it is gone at once.
     await waitFor(() => !isAlive(pid), 2000);
   });
