@@ -75,8 +75,9 @@ describe('spawnProcessRunner (#2111)', () => {
 
     controller.abort(new Error('Timed out after 20 minutes'));
     await expect(run).rejects.toThrow('Timed out after 20 minutes');
-    // Unverified: in a local probe that is not committed, a pid was sometimes still signalable a few milliseconds after close.
-    // The mechanism is not established, so this allows a bounded wait instead of asserting it is gone at once.
+    // The runner resolves when Node reports the child closed. In a local probe that is not committed (unverified), a pid was
+    // sometimes still signalable a few milliseconds later, and the mechanism is not established. A killed child runs no more
+    // code, so the bounded wait checks that the exit finishes, not that the child did more work.
     await waitFor(() => !isAlive(pid), 2000);
   });
 
