@@ -29,7 +29,7 @@ import {
   BackupStorageUnavailableError,
   BackupTimeoutError,
   BACKUP_TIMEOUT_MS,
-  BACKUP_WITHDRAW_RESERVE_MS,
+  BACKUP_SETTLE_ALARM_MS,
   PublicationUnknownError,
   WithdrawalUnconfirmedError,
   RetentionRecord,
@@ -113,7 +113,6 @@ export class BackupService implements OnApplicationBootstrap {
   private running: BackupStartAccepted | null = null;
   private lastAttempt: BackupAttemptRecord | null = null;
   private lastRetention: RetentionRecord | null = null;
-  private unresolvedWarning: string | null = null;
   private durabilityWarning: string | null = null;
   /**
    * Set when a publication is unresolved: its manifest could not be confirmed withdrawn, or its commit could not be
@@ -273,7 +272,7 @@ export class BackupService implements OnApplicationBootstrap {
         configurationError: this.options.release.configurationError,
       },
       startup: this.startup,
-      unresolvedWarning: this.unresolvedWarning,
+      unresolvedWarning: this.unresolved,
       durabilityWarning: this.durabilityWarning,
       startupError: this.startupError,
     };
@@ -365,17 +364,15 @@ export class BackupService implements OnApplicationBootstrap {
           error: null,
         };
     const label = recoveryPoint ? `Backup ${recoveryPoint}` : `Attempt ${accepted.attemptId}`;
-    if (failed && failure instanceof WithdrawalUnconfirmedError) {
-      this.unresolvedWarning = `${label}: its manifest could not be confirmed removed. The Backup is not listed. Backups and retention stay refused until the backend restarts after Backup storage is checked.`;
-      this.unresolved = this.unresolvedWarning;
-      this.logger.error(this.unresolvedWarning);
-    } else if (failed && failure instanceof PublicationUnknownError) {
-      // Nothing is withdrawn or assumed failed. A restart reads the marker from storage and decides (#2106).
-      this.unresolvedWarning = `${label}: its publishing marker could not be checked, so its publication is unknown. The Backup is not listed for now. Backups and retention stay refused until the backend restarts after Backup storage is checked.`;
-      this.unresolved = this.unresolvedWarning;
-      this.logger.error(this.unresolvedWarning);
+    if (failed && (failure instanceof WithdrawalUnconfirmedError || failure instanceof PublicationUnknownError)) {
+      // An unknown publication is neither withdrawn nor assumed failed: a restart reads the marker from storage (#2106).
+      const reason =
+        failure instanceof PublicationUnknownError
+          ? 'its publishing marker could not be checked, so its publication is unknown'
+          : 'its manifest could not be confirmed removed';
+      this.unresolved = `${label}: ${reason}. The Backup is not listed. Backups and retention stay refused until the backend restarts after Backup storage is checked.`;
+      this.logger.error(this.unresolved);
     } else if (!failed) {
-      this.unresolvedWarning = null;
       this.durabilityWarning =
         durability === 'confirmed'
           ? null
@@ -411,7 +408,7 @@ export class BackupService implements OnApplicationBootstrap {
         signal,
       );
       // The lock is held until the pass has settled, however long that takes. The deadline only reports (#2106).
-      await untilSettled(pass, 'Retention', signal, this.withdrawReserveMs());
+      await untilSettled(pass, 'Retention', signal, this.settleAlarmMs());
       this.lastRetention = await pass;
       if (this.lastRetention.result === 'failed') {
         this.logger.warn(`Retention failed at ${this.lastRetention.failedStep}`);
@@ -422,8 +419,8 @@ export class BackupService implements OnApplicationBootstrap {
   }
 
   /** The reporting threshold for an overdue operation, scaled down for a short budget (#2106). It never shortens the deadline. */
-  private withdrawReserveMs(): number {
-    return Math.min(BACKUP_WITHDRAW_RESERVE_MS, Math.floor((this.options.timeoutMs ?? BACKUP_TIMEOUT_MS) / 5));
+  private settleAlarmMs(): number {
+    return Math.min(BACKUP_SETTLE_ALARM_MS, Math.floor((this.options.timeoutMs ?? BACKUP_TIMEOUT_MS) / 5));
   }
 
   private async attempt(
@@ -444,7 +441,7 @@ export class BackupService implements OnApplicationBootstrap {
       appRole: this.options.appRole,
       uploadsDir: this.options.uploadsDir,
       release: this.options.release.version,
-      withdrawReserveMs: this.withdrawReserveMs(),
+      settleAlarmMs: this.settleAlarmMs(),
       stagingParent: this.options.stagingParent,
     };
     return runBackupAttempt(deps, attemptId, signal, onRecoveryPoint);

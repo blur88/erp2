@@ -31,7 +31,7 @@ import {
 
 export interface BackupAttemptDeps {
   /** How long an operation may run past the deadline before it is reported. Reporting never releases the lock (#2106). */
-  withdrawReserveMs: number;
+  settleAlarmMs: number;
   /** The shared parent of the staging directory. Unset means the system temporary directory (#2106). */
   stagingParent?: string;
   dataSource: Pick<DataSource, 'createQueryRunner'>;
@@ -199,7 +199,7 @@ export async function runBackupAttempt(
         signal.addEventListener('abort', endOnAbort, { once: true });
         try {
           if (db.isTransactionActive) {
-            await untilSettled(db.rollbackTransaction(), 'A database rollback', signal, deps.withdrawReserveMs);
+            await untilSettled(db.rollbackTransaction(), 'A database rollback', signal, deps.settleAlarmMs);
           }
           // A release that finished after the deadline asked the connection to end, so it is not a returned connection:
           // the socket is closed by closeConnection below.
@@ -209,7 +209,7 @@ export async function runBackupAttempt(
             }),
             'A database connection release',
             signal,
-            deps.withdrawReserveMs,
+            deps.settleAlarmMs,
           );
         } finally {
           signal.removeEventListener('abort', endOnAbort);
@@ -358,7 +358,7 @@ export async function runBackupAttempt(
     // 15. Commit: the publishing marker is removed. It starts only before the deadline. Once started, it is awaited to
     // settlement and is never raced against the abort, so a commit that completes is a Backup however late it completes.
     if (signal.aborted) throw abortFailure('publish', signal);
-    const outcome = await commitPublication(markerPath, signal, deps.withdrawReserveMs);
+    const outcome = await commitPublication(markerPath, signal, deps.settleAlarmMs);
     if (outcome === 'unknown') throw new PublicationUnknownError();
     if (outcome === 'not-committed') throw new BackupStepError('publish', 'The publishing marker could not be removed');
 
@@ -368,16 +368,16 @@ export async function runBackupAttempt(
       () => true,
       () => false,
     );
-    await untilSettled(flush, 'The directory flush after a Backup commit', signal, deps.withdrawReserveMs);
+    await untilSettled(flush, 'The directory flush after a Backup commit', signal, deps.settleAlarmMs);
     return { recoveryPoint, manifest, durability: (await flush) ? 'confirmed' : 'unconfirmed' };
   } catch (error) {
     // Nothing is decided while an operation is still running. Each one is awaited however long it takes; the deadline
     // only reports it. The lock is released only after this returns (#2106).
-    if (inFlight) await untilSettled(inFlight, 'A Backup file operation', signal, deps.withdrawReserveMs);
+    if (inFlight) await untilSettled(inFlight, 'A Backup file operation', signal, deps.settleAlarmMs);
     // A cancelled attempt's database connection is confirmed closed, not assumed closed, before anything is withdrawn.
     // A connection already returned to the pool is left alone.
     if (signal.aborted && queryRunner && !connectionReturned) {
-      await untilSettled(closeConnection(queryRunner), 'A database connection', signal, deps.withdrawReserveMs);
+      await untilSettled(closeConnection(queryRunner), 'A database connection', signal, deps.settleAlarmMs);
     }
     // An unknown publication is neither withdrawn nor assumed failed. Its state is read from storage at restart (#2106).
     if (error instanceof PublicationUnknownError) throw error;

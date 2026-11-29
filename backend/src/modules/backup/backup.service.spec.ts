@@ -24,6 +24,7 @@ import { loadBackupConfig, loadRecoveryHold } from './backup.config';
 import { ProcessFailedError } from './backup-process-runner';
 
 const actor = { kind: 'manual' as const, userId: 'admin-1', username: 'admin' };
+const eio = () => Object.assign(new Error('input/output error'), { code: 'EIO' });
 const NOW_AT = new Date('2026-11-28T10:15:00.123Z');
 const RP_AT = '20261128T101500123Z';
 
@@ -921,8 +922,6 @@ describe('BackupService (#2111)', () => {
   });
 
   describe('the publication commit (#2106)', () => {
-    const eio = () => Object.assign(new Error('input/output error'), { code: 'EIO' });
-
     it('leaves a publication unknown when its marker removal is rejected and the marker cannot be read: nothing is withdrawn', async () => {
       h = await makeReadyHarness();
       const error = jest.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
@@ -1322,6 +1321,29 @@ describe('BackupService (#2111)', () => {
       expect(await h.service.listBackups()).toMatchObject({ state: 'ok', backups: [] });
     });
 
+    it('a marker whose directory entry is not flushed stops the publication before any manifest byte is written (#2106)', async () => {
+      h = await makeReadyHarness();
+      const realOpen = fs.promises.open;
+      const manifestWrites: string[] = [];
+      let refused = false;
+      jest.spyOn(fs.promises, 'open').mockImplementation(async (target: any, flags: any, mode: any) => {
+        if (String(target).endsWith(MANIFEST_TEMP_NAME) && flags === 'wx') manifestWrites.push(String(target));
+        // The first flush of the directory after the marker is created is refused. Later flushes, such as the withdrawal's, succeed.
+        if (!refused && flags === 'r' && fs.existsSync(path.join(String(target), PUBLISHING_MARKER))) {
+          refused = true;
+          throw eio();
+        }
+        return realOpen(target, flags, mode);
+      });
+      await h.service.start(actor);
+      await waitForIdle(h.service);
+
+      expect(h.service.getStatus().lastAttempt).toMatchObject({ result: 'failed', failedStep: 'manifest' });
+      expect(manifestWrites).toEqual([]);
+      expect(manifestsIn(h.storageDir)).toEqual([]);
+      expect(await h.service.listBackups()).toMatchObject({ state: 'ok', backups: [] });
+    });
+
     it('restart lists an unknown publication whose marker was removed, once it passes the normal Backup validation (#2106)', async () => {
       const realRm = fs.promises.rm;
       const realLstat = fs.promises.lstat;
@@ -1333,7 +1355,7 @@ describe('BackupService (#2111)', () => {
         return realRm(target, options);
       });
       jest.spyOn(fs.promises, 'lstat').mockImplementation(async (target: any, options: any) => {
-        if (String(target).endsWith(PUBLISHING_MARKER)) throw Object.assign(new Error('input/output error'), { code: 'EIO' });
+        if (String(target).endsWith(PUBLISHING_MARKER)) throw eio();
         return realLstat(target, options);
       });
       await h.service.start(actor);
@@ -1355,7 +1377,7 @@ describe('BackupService (#2111)', () => {
       leaveUnfinishedPublication('20261126T180000000Z');
       const realLstat = fs.promises.lstat;
       jest.spyOn(fs.promises, 'lstat').mockImplementation(async (target: any, options: any) => {
-        if (String(target).endsWith(PUBLISHING_MARKER)) throw Object.assign(new Error('input/output error'), { code: 'EIO' });
+        if (String(target).endsWith(PUBLISHING_MARKER)) throw eio();
         return realLstat(target, options);
       });
 
@@ -1375,15 +1397,15 @@ describe('database connection compatibility (#2106)', () => {
   // A runner from a data source that is never initialised: nothing is opened, but it is the class the attempt uses.
   const runnerPrototype = Object.getPrototypeOf(new DataSource({ type: 'postgres' }).createQueryRunner());
 
-  it('TypeORM ends a pooled connection through releasePostgresConnection, which the attempt calls at the deadline', () => {
+  it('the installed TypeORM query runner provides releasePostgresConnection, the method the attempt calls at the deadline (shape check)', () => {
     expect(typeof runnerPrototype.releasePostgresConnection).toBe('function');
   });
 
-  it('TypeORM keeps the pg client on databaseConnection, which the attempt reads to destroy a busy socket', () => {
+  it('the installed TypeORM query runner reads its pg client from databaseConnection, the field the attempt reads (shape check)', () => {
     expect(runnerPrototype.connect.toString()).toContain('databaseConnection');
   });
 
-  it('pg keeps the client socket on connection.stream, a net.Socket the attempt can destroy and wait on', () => {
+  it('the installed pg client keeps its socket on connection.stream, a net.Socket, the field the attempt destroys (shape check)', () => {
     const client = new Client();
     expect(client.connection.stream).toBeInstanceOf(net.Socket);
   });

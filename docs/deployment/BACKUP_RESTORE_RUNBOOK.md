@@ -117,7 +117,7 @@ At startup each directory is judged from the disk, not from memory:
 
 Do not delete a Backup's directory by hand without checking that it is not a Verified Backup you need.
 
-A `durabilityWarning` means the most recent Backup was committed and is listed, but the storage did not confirm that its
+A `durabilityWarning` means the most recent Backup is published and listed, but the storage did not confirm that its
 directory was flushed to disk. A power loss before the disk does could leave that Backup unlisted. Check the storage, and
 take a new Backup if the Backup is not listed after a restart.
 

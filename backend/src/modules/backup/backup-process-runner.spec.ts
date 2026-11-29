@@ -67,7 +67,7 @@ describe('spawnProcessRunner (#2111)', () => {
     const script = `require('fs').writeFileSync(${JSON.stringify(pidFile)}, String(process.pid)); setInterval(() => {}, 1000);`;
 
     const run = spawnProcessRunner.run({ command: process.execPath, args: ['-e', script], env }, controller.signal);
-    // The file appears before the child finishes writing it, so wait for a complete pid. Signalling pid 0 would
+    // The file appears before the child finishes writing it, so wait for a written pid. Signalling pid 0 would
     // target this test's own process group and make the liveness checks meaningless.
     await waitFor(() => readPid(pidFile) > 0);
     const pid = readPid(pidFile);
@@ -75,7 +75,8 @@ describe('spawnProcessRunner (#2111)', () => {
 
     controller.abort(new Error('Timed out after 20 minutes'));
     await expect(run).rejects.toThrow('Timed out after 20 minutes');
-    // Closing is reported a few milliseconds before the kernel finishes tearing the child down, so allow a bounded wait.
+    // Observed in a probe of 600 runs: a pid could still be signalable a few milliseconds after close (about 1 in 80 runs).
+    // The mechanism is not established, so this allows a bounded wait instead of asserting it is gone at once.
     await waitFor(() => !isAlive(pid), 2000);
   });
 

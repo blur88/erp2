@@ -134,7 +134,7 @@ export type BackupListResult =
  * Time after the deadline before an operation that is still running is reported (#2106). It never shortens the deadline
  * and never releases the lock: an overdue operation keeps the lock until it settles.
  */
-export const BACKUP_WITHDRAW_RESERVE_MS = 60 * 1000;
+export const BACKUP_SETTLE_ALARM_MS = 60 * 1000;
 
 /** The part of a retention pass that failed. Each part is independent except the storage steps, which run in order. */
 export type RetentionStep = 'settings' | 'list' | 'expire' | 'incomplete' | 'unexpected';
