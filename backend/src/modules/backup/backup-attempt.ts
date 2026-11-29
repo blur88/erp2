@@ -85,6 +85,8 @@ export async function runBackupAttempt(
   let inFlight: Promise<unknown> | null = null;
   /** The attempt's database connection, once it has been created. */
   let queryRunner: QueryRunner | null = null;
+  /** Set once the connection has been returned to the pool. A returned connection belongs to the pool, so it is never closed here (#2106). */
+  let connectionReturned = false;
   let currentStep: BackupStep = 'storage';
   let attemptDir = '';
   /** Private plaintext staging, outside Backup storage (#2106, #2111). Removed when the attempt ends. */
@@ -179,11 +181,25 @@ export async function runBackupAttempt(
         // closed is confirmed later, once every operation has settled (#2106).
         requestConnectionEnd(db, signal.reason);
       } else {
-        // The normal path waits for the rollback and the release too. A connection that is still open is not released (#2106).
-        if (db.isTransactionActive) {
-          await untilSettled(db.rollbackTransaction(), 'A database rollback', deps.withdrawReserveMs);
+        // The normal path waits for the rollback and the release too. If the deadline passes meanwhile, the connection is
+        // asked to end, so a release that hangs cannot outlive the deadline (#2106).
+        const endOnAbort = () => requestConnectionEnd(db, signal.reason);
+        signal.addEventListener('abort', endOnAbort, { once: true });
+        try {
+          if (db.isTransactionActive) {
+            await untilSettled(db.rollbackTransaction(), 'A database rollback', signal, deps.withdrawReserveMs);
+          }
+          await untilSettled(
+            db.release().then(() => {
+              connectionReturned = true;
+            }),
+            'A database connection release',
+            signal,
+            deps.withdrawReserveMs,
+          );
+        } finally {
+          signal.removeEventListener('abort', endOnAbort);
         }
-        await untilSettled(db.release(), 'A database connection release', deps.withdrawReserveMs);
       }
     }
 
@@ -322,22 +338,31 @@ export async function runBackupAttempt(
       if (parseManifest(text, recoveryPoint).manifest === null) {
         throw new BackupStepError('publish', 'The manifest could not be confirmed in storage');
       }
+      // Removing the marker is the last step. Nothing is flushed after it: if the marker reappears after a crash, the
+      // Backup is only refused, never listed as unpublished (#2106).
       await fsp.rm(markerPath);
-      await fsyncPath(recoveryDir);
     });
 
     return { recoveryPoint, manifest };
   } catch (error) {
     // Nothing is decided while an operation is still running. Each one is awaited however long it takes; the deadline
     // only reports it. The lock is released only after this returns (#2106).
-    if (inFlight) await untilSettled(inFlight, 'A Backup file operation', deps.withdrawReserveMs);
+    if (inFlight) await untilSettled(inFlight, 'A Backup file operation', signal, deps.withdrawReserveMs);
     // A cancelled attempt's database connection is confirmed closed, not assumed closed, before anything is withdrawn.
-    if (signal.aborted && queryRunner) {
-      await untilSettled(closeConnection(queryRunner), 'A database connection', deps.withdrawReserveMs);
+    // A connection already returned to the pool is left alone.
+    if (signal.aborted && queryRunner && !connectionReturned) {
+      await untilSettled(closeConnection(queryRunner), 'A database connection', signal, deps.withdrawReserveMs);
     }
     // A failed attempt that reached the manifest withdraws it and confirms it is gone. Its directory is removed only then.
     let withdrawn = true;
-    if (manifestRequested) withdrawn = await withdrawManifest(recoveryDir);
+    if (manifestRequested) {
+      // The publish step may have removed the marker before the failure. It is restored before the manifest is withdrawn,
+      // so a directory that holds a manifest is not left without its marker (#2106).
+      await writeFileDurable(path.join(recoveryDir, PUBLISHING_MARKER), '').catch((markerError: NodeJS.ErrnoException) => {
+        if (markerError.code !== 'EEXIST') logger.error('The publishing marker of a failed Backup could not be restored');
+      });
+      withdrawn = await withdrawManifest(recoveryDir);
+    }
     if (recoveryDirCreated && withdrawn) await fsp.rm(recoveryDir, { recursive: true, force: true }).catch(() => undefined);
     if (!withdrawn) logger.error('The manifest of a failed Backup could not be confirmed removed');
     const failure = withdrawn ? error : new WithdrawalUnconfirmedError();
@@ -353,15 +378,27 @@ export async function runBackupAttempt(
  * Waits until an operation has settled, however long that takes. The alarm after `reportAfterMs` only reports: an
  * overdue operation has not stopped, so the Backup lock stays held until it settles or the process restarts (#2106).
  */
-export async function untilSettled(work: Promise<unknown>, what: string, reportAfterMs: number): Promise<void> {
-  const alarm = setTimeout(
-    () => logger.error(`${what} has not settled after the Backup deadline. Backups are held until it does.`),
-    reportAfterMs,
-  );
+export async function untilSettled(
+  work: Promise<unknown>,
+  what: string,
+  signal: AbortSignal,
+  reportAfterMs: number,
+): Promise<void> {
+  // The alarm is armed by the deadline, not by the start of the wait, so it never reports before the deadline has passed.
+  let alarm: NodeJS.Timeout | undefined;
+  const arm = () => {
+    alarm = setTimeout(
+      () => logger.error(`${what} has not settled after the Backup deadline. Backups are held until it does.`),
+      reportAfterMs,
+    );
+  };
+  if (signal.aborted) arm();
+  else signal.addEventListener('abort', arm, { once: true });
   try {
     await work.catch(() => undefined);
   } finally {
     clearTimeout(alarm);
+    signal.removeEventListener('abort', arm);
   }
 }
 

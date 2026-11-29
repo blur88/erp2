@@ -136,8 +136,8 @@ export interface RetentionRecord {
 }
 
 /**
- * Rejects as soon as `signal` aborts, so the caller can report and stop. The underlying call is not cancelled, and
- * it is still running: nothing may be decided, and the Backup lock may not be released, until it settles (#2106).
+ * Rejects as soon as `signal` aborts. The underlying call is not cancelled and keeps running, so a caller must wait for
+ * it to settle before it decides anything (#2106).
  */
 export function untilAborted<T>(work: Promise<T>, signal: AbortSignal): Promise<T> {
   if (signal.aborted) {
@@ -160,11 +160,3 @@ export function untilAborted<T>(work: Promise<T>, signal: AbortSignal): Promise<
   });
 }
 
-/** Rejects after `ms` if `work` has not settled. Used to bound cleanup after the deadline has passed. */
-export function withTimeout<T>(work: Promise<T>, ms: number): Promise<T> {
-  let timer: NodeJS.Timeout | undefined;
-  const limit = new Promise<never>((_resolve, reject) => {
-    timer = setTimeout(() => reject(new Error('timed out')), ms);
-  });
-  return Promise.race([work, limit]).finally(() => clearTimeout(timer));
-}
