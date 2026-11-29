@@ -62,9 +62,6 @@ cleanup() {
 }
 trap cleanup EXIT
 
-# Runs a shell command inside the backend container, as the backend user, against Backup storage.
-
-
 # count_manifests : how many Recovery point directories hold a published manifest.
 count_manifests() { storage_sh "ls ${STORAGE}/*/manifest.json 2>/dev/null | wc -l" | tr -d ' '; }
 

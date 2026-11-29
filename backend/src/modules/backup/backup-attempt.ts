@@ -327,9 +327,9 @@ export async function runBackupAttempt(
     // Its directory is removed only once that is confirmed, so an unconfirmed manifest is never left unlisted by accident.
     let withdrawn = true;
     if (manifestRequested) {
-      // An in-flight manifest write or rename gets the withdrawal reserve to settle, so the withdrawal sees its final
-      // state rather than racing it. Then the withdrawal runs, and only a confirmed absence counts as withdrawn (#2106).
-      if (manifestWork) await withTimeout(manifestWork.then(() => true, () => true), deps.withdrawReserveMs).catch(() => undefined);
+      // An in-flight manifest write or rename gets the withdrawal reserve to settle. If it is still running after that,
+      // the withdrawal runs anyway, and only a confirmed absence counts as withdrawn (#2106).
+      if (manifestWork) await withTimeout(manifestWork.catch(() => undefined), deps.withdrawReserveMs).catch(() => undefined);
       withdrawn = await withdrawManifest(recoveryDir);
     }
     if (recoveryDirCreated && withdrawn) {

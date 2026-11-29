@@ -158,7 +158,6 @@ export function seedBackup(storageDir: string, recoveryPoint: string, release = 
   fs.writeFileSync(path.join(dir, MANIFEST_NAME), `${JSON.stringify(manifest, null, 2)}\n`, { mode: 0o600 });
 }
 
-/** Polls until the single Backup lock is free. */
 /**
  * Waits until the service is idle. It returns as soon as the attempt ends, so the bound only matters on a slow or
  * loaded machine, where parallel test files can delay a real attempt.

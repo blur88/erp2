@@ -112,6 +112,7 @@ plaintext_setup() {
   mkdir -p "$BATS_TEST_TMPDIR/bin" "$BATS_TEST_TMPDIR/storage" "$BATS_TEST_TMPDIR/staging"
   cat > "$BATS_TEST_TMPDIR/bin/docker" <<'STUB'
 #!/usr/bin/env bash
+set -o pipefail
 # Only `docker exec <container> sh -c <command>` is supported. inspect and logs report nothing, as for a stopped container.
 if [ "$1" != exec ]; then exit 1; fi
 cmd=$5

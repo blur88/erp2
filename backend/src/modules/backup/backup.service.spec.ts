@@ -436,7 +436,8 @@ describe('BackupService (#2111)', () => {
       // inside the reserve, after the abort.
       h = await makeReadyHarness({ timeoutMs: 3000 });
       const realRename = fs.promises.rename;
-      let renamedAt = 0;
+      // Unset until the rename completes. An attempt that reports done before then fails the ordering check below.
+      let renamedAt = Number.POSITIVE_INFINITY;
       jest.spyOn(fs.promises, 'rename').mockImplementation((from: any, to: any) => {
         if (String(to).endsWith(MANIFEST_NAME)) {
           // The rename starts before the deadline and completes after the abort, inside the reserve.
@@ -451,13 +452,12 @@ describe('BackupService (#2111)', () => {
       const idleAt = Date.now();
 
       expect(h.service.getStatus().lastAttempt).toMatchObject({ result: 'failed', failedStep: 'manifest' });
-      expect(renamedAt).toBeGreaterThan(0);
       // The withdrawal confirms the final state only after the rename settled, so the attempt cannot report earlier.
       expect(idleAt).toBeGreaterThanOrEqual(renamedAt);
       expect(manifestsIn(h.storageDir)).toEqual([]);
     });
 
-    it('publishes nothing when encryption fails, and names the encrypt step (#2111)', async () => {
+    it('publishes nothing when encryption fails, and keeps unencrypted contents out of Backup storage (#2111)', async () => {
       h = await makeReadyHarness();
       h.runner.on('age', () => {
         throw new Error('scripted age failure');
@@ -466,6 +466,22 @@ describe('BackupService (#2111)', () => {
       await waitForIdle(h.service);
 
       expect(h.service.getStatus().lastAttempt).toMatchObject({ result: 'failed', failedStep: 'encrypt' });
+      expect(manifestsIn(h.storageDir)).toEqual([]);
+      const plaintext = ['erp_db.dump', 'globals.sql', 'uploads.tar', 'backup.tar'];
+      const leftover = ['', '.tmp'].flatMap((dir) => fs.existsSync(path.join(h.storageDir, dir)) ? fs.readdirSync(path.join(h.storageDir, dir)) : []);
+      expect(leftover.filter((name) => plaintext.includes(name))).toEqual([]);
+    });
+
+    it('abandons a manifest rename that never settles after the reserve, and still reports the attempt failed (#2106)', async () => {
+      h = await makeReadyHarness({ timeoutMs: 300 });
+      const realRenameForStall = fs.promises.rename;
+      jest.spyOn(fs.promises, 'rename').mockImplementation((from: any, to: any) =>
+        String(to).endsWith(MANIFEST_NAME) ? new Promise<void>(() => undefined) : realRenameForStall(from, to),
+      );
+      await h.service.start(actor);
+      await waitForIdle(h.service, 15000);
+
+      expect(h.service.getStatus().lastAttempt).toMatchObject({ result: 'failed', failedStep: 'manifest' });
       expect(manifestsIn(h.storageDir)).toEqual([]);
     });
 
