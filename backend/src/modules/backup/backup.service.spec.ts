@@ -814,12 +814,13 @@ describe('BackupService (#2111)', () => {
       expect(h.service.getStatus().running).toBeNull();
     });
 
-    it('ends a database connection whose release is still pending at the deadline, and holds the lock until the release settles (#2106)', async () => {
+    it('asks a database release that is still pending to end at the deadline, and holds the lock until the release settles (#2106)', async () => {
       const error = jest.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
       let finishRelease: () => void = () => undefined;
       const released = new Promise<void>((resolve) => {
         finishRelease = resolve;
       });
+      const endRequests: unknown[] = [];
       const dataSource = {
         createQueryRunner: () => ({
           isTransactionActive: false,
@@ -829,6 +830,9 @@ describe('BackupService (#2111)', () => {
           commitTransaction: async () => undefined,
           rollbackTransaction: async () => undefined,
           release: () => released,
+          releasePostgresConnection: async (reason: unknown) => {
+            endRequests.push(reason);
+          },
           manager: { find: async () => [] },
         }),
       };
@@ -836,30 +840,65 @@ describe('BackupService (#2111)', () => {
       await h.service.start(actor);
       await waitFor(() => error.mock.calls.some(([message]) => String(message).includes('A database connection release has not settled')), 5000);
 
-      // The deadline has passed and the release has not returned, so the lock is still held.
+      // The deadline asked the connection to end, and the release has not returned, so the lock is still held.
+      expect(endRequests).toHaveLength(1);
       expect(h.service.getStatus().running).not.toBeNull();
       expect(h.service.getStatus().lastAttempt).toBeNull();
 
       finishRelease();
       await waitForIdle(h.service, 5000);
       // The deadline stopped the attempt before its next step.
-      expect(h.service.getStatus().lastAttempt).toMatchObject({ result: 'failed', failedStep: 'globals' });
+      expect(h.service.getStatus().lastAttempt).toMatchObject({
+        result: 'failed',
+        failedStep: 'globals',
+        error: 'Timed out after 20 minutes',
+      });
       expect(h.service.getStatus().running).toBeNull();
     });
 
+    it('never closes a database connection that was already returned to the pool, even when the deadline passes later (#2106)', async () => {
+      const socket = new net.Socket();
+      const destroy = jest.spyOn(socket, 'destroy').mockImplementation(() => socket as any);
+      const dataSource = {
+        createQueryRunner: () => ({
+          isTransactionActive: false,
+          connect: async () => undefined,
+          startTransaction: async () => undefined,
+          query: async (sql: string) => (sql.includes('pg_export_snapshot') ? [{ id: '00000003-0000001B-1' }] : []),
+          commitTransaction: async () => undefined,
+          rollbackTransaction: async () => undefined,
+          release: async () => undefined,
+          manager: { find: async () => [] },
+          databaseConnection: { connection: { stream: socket } },
+        }),
+      };
+      h = await makeReadyHarness({ dataSource, timeoutMs: 500 });
+      // The connection is returned at once. The deadline then passes during a later step.
+      h.runner.on('pg_dumpall', async (spec) => {
+        await new Promise((resolve) => setTimeout(resolve, 700));
+        fs.writeFileSync(spec.stdoutPath!, 'CREATE ROLE erp_app;\n', { mode: 0o600 });
+        return { stdout: '' };
+      });
+      await h.service.start(actor);
+      await waitForIdle(h.service, 5000);
+
+      expect(h.service.getStatus().lastAttempt).toMatchObject({ result: 'failed', failedStep: 'globals' });
+      expect(destroy).not.toHaveBeenCalled();
+    });
+
     it('aborts at the whole budget, not the budget less its reserve, so an operation finishing in that window still succeeds (#2106)', async () => {
-      h = await makeReadyHarness({ timeoutMs: 2500 });
+      h = await makeReadyHarness({ timeoutMs: 10_000 });
       h.runner.on('pg_dump', async (spec) => {
-        // Finishes after 80% of the budget, which the budget less its reserve would have cut off.
-        await new Promise((resolve) => setTimeout(resolve, 2250));
+        // Finishes at 90% of the budget. The budget less its 20% reserve would have cut it off at 80%.
+        await new Promise((resolve) => setTimeout(resolve, 9000));
         fs.writeFileSync(spec.stdoutPath!, 'SCRIPTED-DUMP', { mode: 0o600 });
         return { stdout: '' };
       });
       await h.service.start(actor);
-      await waitForIdle(h.service, 10000);
+      await waitForIdle(h.service, 15000);
 
       expect(h.service.getStatus().lastAttempt).toMatchObject({ result: 'succeeded' });
-    });
+    }, 20000);
 
     it('uses the 20-minute hard timeout', () => {
       expect(BACKUP_TIMEOUT_MS).toBe(20 * 60 * 1000);
@@ -1109,7 +1148,9 @@ describe('BackupService (#2111)', () => {
       await h.service.prepareStartup();
       fs.renameSync(away, h.storageDir);
 
-      await expect(h.service.start(actor)).rejects.toThrow('have not been checked since startup');
+      const refused = await h.service.start(actor).catch((error: unknown) => error);
+      expect(refused).toBeInstanceOf(ServiceUnavailableException);
+      expect((refused as Error).message).toContain('have not been checked since startup');
 
       await h.service.prepareStartup();
       await h.service.start(actor);

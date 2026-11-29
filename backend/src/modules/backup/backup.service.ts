@@ -314,8 +314,8 @@ export class BackupService implements OnApplicationBootstrap {
    * unresolved publication keeps the lock until restart.
    */
   private async execute(accepted: BackupStartAccepted): Promise<void> {
-    // One deadline covers the attempt and the retention pass. It aborts their work at the whole budget; each operation is still awaited to settlement (#2106).
-    // The deadline is the full budget. The reserve only sets when an overdue operation is reported.
+    // One deadline covers the attempt and the retention pass, and aborts their work at the whole budget. Each operation
+    // is still awaited to settlement, and the reserve only sets when an overdue operation is reported (#2106).
     const budget = this.options.timeoutMs ?? BACKUP_TIMEOUT_MS;
     const deadline = new AbortController();
     const timer = setTimeout(() => deadline.abort(new BackupTimeoutError()), budget);

@@ -182,7 +182,7 @@ export async function runBackupAttempt(
         requestConnectionEnd(db, signal.reason);
       } else {
         // The normal path waits for the rollback and the release too. If the deadline passes meanwhile, the connection is
-        // asked to end, so a release that hangs cannot outlive the deadline (#2106).
+        // asked to end, which lets a release that is still pending return (#2106).
         const endOnAbort = () => requestConnectionEnd(db, signal.reason);
         signal.addEventListener('abort', endOnAbort, { once: true });
         try {
@@ -339,7 +339,7 @@ export async function runBackupAttempt(
         throw new BackupStepError('publish', 'The manifest could not be confirmed in storage');
       }
       // Removing the marker is the last step. Nothing is flushed after it: if the marker reappears after a crash, the
-      // Backup is only refused, never listed as unpublished (#2106).
+      // Backup stays unlisted until startup withdraws it (#2106).
       await fsp.rm(markerPath);
     });
 
@@ -357,7 +357,8 @@ export async function runBackupAttempt(
     let withdrawn = true;
     if (manifestRequested) {
       // The publish step may have removed the marker before the failure. It is restored before the manifest is withdrawn,
-      // so a directory that holds a manifest is not left without its marker (#2106).
+      // so a directory that holds a manifest is not left without its marker. If restoring fails, the lock is still held,
+      // but a restart would not know the manifest is unfinished (#2106).
       await writeFileDurable(path.join(recoveryDir, PUBLISHING_MARKER), '').catch((markerError: NodeJS.ErrnoException) => {
         if (markerError.code !== 'EEXIST') logger.error('The publishing marker of a failed Backup could not be restored');
       });
@@ -375,21 +376,21 @@ export async function runBackupAttempt(
 }
 
 /**
- * Waits until an operation has settled, however long that takes. The alarm after `reportAfterMs` only reports: an
+ * Waits until an operation has settled, however long that takes. The alarm after `alarmAfterAbortMs` only reports: an
  * overdue operation has not stopped, so the Backup lock stays held until it settles or the process restarts (#2106).
  */
 export async function untilSettled(
   work: Promise<unknown>,
   what: string,
   signal: AbortSignal,
-  reportAfterMs: number,
+  alarmAfterAbortMs: number,
 ): Promise<void> {
   // The alarm is armed by the deadline, not by the start of the wait, so it never reports before the deadline has passed.
   let alarm: NodeJS.Timeout | undefined;
   const arm = () => {
     alarm = setTimeout(
       () => logger.error(`${what} has not settled after the Backup deadline. Backups are held until it does.`),
-      reportAfterMs,
+      alarmAfterAbortMs,
     );
   };
   if (signal.aborted) arm();
