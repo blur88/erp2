@@ -3,6 +3,8 @@ import { ConflictException, Logger, ServiceUnavailableException } from '@nestjs/
 import * as fs from 'node:fs';
 import * as net from 'node:net';
 import * as path from 'node:path';
+import { Client } from 'pg';
+import { DataSource } from 'typeorm';
 import {
   AGE_RECIPIENT,
   DB_PASSWORD,
@@ -627,29 +629,29 @@ describe('BackupService (#2111)', () => {
       expect(manifestsIn(h.storageDir)).toEqual([]);
     });
 
-    it('restores the publishing marker when its removal failed after the delete, so a Backup whose withdrawal then fails stays unlisted (#2106)', async () => {
+    it('a marker removal that reports an error after the delete is a committed Backup, not a failure, and nothing is withdrawn (#2106)', async () => {
       h = await makeReadyHarness();
       const realRm = fs.promises.rm;
+      const manifestRemovals: string[] = [];
       jest.spyOn(fs.promises, 'rm').mockImplementation(async (target: any, options: any) => {
         if (String(target).endsWith(PUBLISHING_MARKER)) {
           await realRm(target, options);
           throw new Error('storage reported an error after the delete');
         }
-        if (String(target).endsWith(MANIFEST_NAME)) throw new Error('storage refused the delete');
+        if (String(target).endsWith(MANIFEST_NAME)) {
+          manifestRemovals.push(String(target));
+          throw new Error('storage refused the delete');
+        }
         return realRm(target, options);
       });
       await h.service.start(actor);
-      await waitFor(() => h.service.getStatus().lastAttempt !== null, 5000);
+      await waitForIdle(h.service);
 
-      const recoveryPoint = h.service.getStatus().lastAttempt!.recoveryPoint!;
-      expect(h.service.getStatus().lastAttempt).toMatchObject({
-        result: 'failed',
-        failedStep: 'manifest',
-        error: 'The manifest of this failed Backup could not be confirmed removed',
-      });
-      expect(manifestsIn(h.storageDir)).toEqual([recoveryPoint]);
-      expect(fs.existsSync(path.join(h.storageDir, recoveryPoint, PUBLISHING_MARKER))).toBe(true);
-      expect(await h.service.listBackups()).toMatchObject({ state: 'ok', backups: [] });
+      // The marker is confirmed absent, so the publication is committed. The manifest is never withdrawn.
+      expect(h.service.getStatus().lastAttempt).toMatchObject({ result: 'succeeded' });
+      expect(manifestRemovals).toEqual([]);
+      expect(manifestsIn(h.storageDir)).toHaveLength(1);
+      expect(await h.service.listBackups()).toMatchObject({ state: 'ok', backups: [{ recoveryPoint: expect.any(String) }] });
     });
 
     it('publishes nothing when encryption fails, and keeps unencrypted contents out of Backup storage (#2111)', async () => {
@@ -733,7 +735,7 @@ describe('BackupService (#2111)', () => {
       });
       // The status tells the operator, but the module does not pretend the manifest is gone.
       expect(manifestsIn(h.storageDir)).toEqual([recoveryPoint]);
-      expect(h.service.getStatus().withdrawalWarning).toContain(recoveryPoint!);
+      expect(h.service.getStatus().unresolvedWarning).toContain(recoveryPoint!);
       // Its publication is unresolved, so it is not listed, not Verified, and not counted for the RPO.
       expect(await h.service.listBackups()).toMatchObject({ state: 'ok', backups: [] });
       // The lock is kept, so nothing starts and retention does not run until the process restarts.
@@ -915,6 +917,122 @@ describe('BackupService (#2111)', () => {
     it('states the enforced timeout in its message, derived from the same constant', () => {
       expect(new BackupTimeoutError().message).toBe('Timed out after 20 minutes');
       expect(new BackupTimeoutError().message).toBe(`Timed out after ${BACKUP_TIMEOUT_MS / 60_000} minutes`);
+    });
+  });
+
+  describe('the publication commit (#2106)', () => {
+    const eio = () => Object.assign(new Error('input/output error'), { code: 'EIO' });
+
+    it('leaves a publication unknown when its marker removal is rejected and the marker cannot be read: nothing is withdrawn', async () => {
+      h = await makeReadyHarness();
+      const error = jest.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+      const realRm = fs.promises.rm;
+      const realLstat = fs.promises.lstat;
+      const manifestRemovals: string[] = [];
+      jest.spyOn(fs.promises, 'rm').mockImplementation(async (target: any, options: any) => {
+        if (String(target).endsWith(PUBLISHING_MARKER)) throw new Error('storage refused the delete');
+        if (String(target).endsWith(MANIFEST_NAME)) manifestRemovals.push(String(target));
+        return realRm(target, options);
+      });
+      jest.spyOn(fs.promises, 'lstat').mockImplementation(async (target: any, options: any) => {
+        if (String(target).endsWith(PUBLISHING_MARKER)) throw eio();
+        return realLstat(target, options);
+      });
+
+      await h.service.start(actor);
+      await waitFor(() => h.service.getStatus().lastAttempt !== null, 5000);
+
+      const recoveryPoint = h.service.getStatus().lastAttempt!.recoveryPoint!;
+      expect(h.service.getStatus().lastAttempt).toMatchObject({
+        result: 'failed',
+        failedStep: 'publish',
+        error: 'The publication of this Backup could not be confirmed: its publishing marker could not be checked',
+      });
+      // Neither withdrawn nor assumed failed: the manifest and the marker are exactly as the failure left them.
+      expect(manifestRemovals).toEqual([]);
+      expect(manifestsIn(h.storageDir)).toEqual([recoveryPoint]);
+      expect(fs.existsSync(path.join(h.storageDir, recoveryPoint, PUBLISHING_MARKER))).toBe(true);
+      expect(h.service.getStatus().unresolvedWarning).toContain(recoveryPoint);
+      // Not listed and not counted for the RPO. The lock is kept, so retention does not run and nothing starts.
+      expect(await h.service.listBackups()).toMatchObject({ state: 'ok', backups: [] });
+      expect(h.service.getStatus().running).not.toBeNull();
+      expect(h.service.getStatus().lastRetention).toBeNull();
+      await expect(h.service.start(actor)).rejects.toBeInstanceOf(ServiceUnavailableException);
+      expect(error).toHaveBeenCalledWith(expect.stringContaining('publishing marker could not be checked'));
+    });
+
+    it('a commit that started before the deadline counts however late it completes, and the lock holds until it settles', async () => {
+      h = await makeReadyHarness({ timeoutMs: 400 });
+      const realRm = fs.promises.rm;
+      jest.spyOn(fs.promises, 'rm').mockImplementation(async (target: any, options: any) => {
+        if (String(target).endsWith(PUBLISHING_MARKER)) await new Promise((resolve) => setTimeout(resolve, 700));
+        return realRm(target, options);
+      });
+      await h.service.start(actor);
+      await new Promise((resolve) => setTimeout(resolve, 600));
+
+      // Past the deadline the commit is still running, so the lock is held and nothing else can start.
+      expect(h.service.getStatus().running).not.toBeNull();
+      expect(h.service.getStatus().lastAttempt).toBeNull();
+      await expect(h.service.start(actor)).rejects.toBeInstanceOf(ConflictException);
+
+      await waitForIdle(h.service, 5000);
+      // The commit completed after the deadline and is not undone: the Backup is published.
+      expect(h.service.getStatus().lastAttempt).toMatchObject({ result: 'succeeded' });
+      expect(h.service.getStatus().running).toBeNull();
+      expect(manifestsIn(h.storageDir)).toHaveLength(1);
+      expect(await h.service.listBackups()).toMatchObject({ state: 'ok', backups: [expect.objectContaining({ recoveryPoint: expect.any(String) })] });
+    });
+
+    it('does not start the commit once the deadline has passed, so the marker is never removed and the publication is withdrawn', async () => {
+      h = await makeReadyHarness({ timeoutMs: 300 });
+      const realReadFile = fs.promises.readFile;
+      const realRm = fs.promises.rm;
+      let markerRemovals = 0;
+      jest.spyOn(fs.promises, 'readFile').mockImplementation(async (target: any, options: any): Promise<any> => {
+        // The manifest read-back outlives the deadline, so the attempt is aborted before it reaches the commit.
+        if (String(target).endsWith(MANIFEST_NAME)) await new Promise((resolve) => setTimeout(resolve, 600));
+        return realReadFile(target, options);
+      });
+      jest.spyOn(fs.promises, 'rm').mockImplementation(async (target: any, options: any) => {
+        if (String(target).endsWith(PUBLISHING_MARKER)) markerRemovals += 1;
+        return realRm(target, options);
+      });
+      await h.service.start(actor);
+      await waitForIdle(h.service, 5000);
+
+      expect(markerRemovals).toBe(0);
+      expect(h.service.getStatus().lastAttempt).toMatchObject({ result: 'failed', failedStep: 'publish' });
+      expect(manifestsIn(h.storageDir)).toEqual([]);
+      expect(await h.service.listBackups()).toMatchObject({ state: 'ok', backups: [] });
+    });
+
+    it('reports a flush the storage did not confirm after the commit, keeps the Backup, and never rolls it back or recreates the marker', async () => {
+      h = await makeReadyHarness();
+      const realRm = fs.promises.rm;
+      const realOpen = fs.promises.open;
+      let committed = false;
+      jest.spyOn(fs.promises, 'rm').mockImplementation(async (target: any, options: any) => {
+        const result = await realRm(target, options);
+        if (String(target).endsWith(PUBLISHING_MARKER)) committed = true;
+        return result;
+      });
+      // Only the directory flush after the commit is refused. Every flush before it succeeds.
+      jest.spyOn(fs.promises, 'open').mockImplementation(async (target: any, flags: any, mode: any) => {
+        if (committed && flags === 'r' && fs.statSync(String(target)).isDirectory()) throw eio();
+        return realOpen(target, flags, mode);
+      });
+      await h.service.start(actor);
+      await waitForIdle(h.service);
+
+      const status = h.service.getStatus();
+      const recoveryPoint = status.lastAttempt!.recoveryPoint!;
+      expect(status.lastAttempt).toMatchObject({ result: 'succeeded' });
+      expect(status.durabilityWarning).toContain(recoveryPoint);
+      expect(status.unresolvedWarning).toBeNull();
+      expect(fs.existsSync(path.join(h.storageDir, recoveryPoint, PUBLISHING_MARKER))).toBe(false);
+      expect(manifestsIn(h.storageDir)).toEqual([recoveryPoint]);
+      expect(await h.service.listBackups()).toMatchObject({ state: 'ok', backups: [{ recoveryPoint }] });
     });
   });
 
@@ -1203,5 +1321,70 @@ describe('BackupService (#2111)', () => {
       await expect(h.service.start(actor)).rejects.toBeInstanceOf(ServiceUnavailableException);
       expect(await h.service.listBackups()).toMatchObject({ state: 'ok', backups: [] });
     });
+
+    it('restart lists an unknown publication whose marker was removed, once it passes the normal Backup validation (#2106)', async () => {
+      const realRm = fs.promises.rm;
+      const realLstat = fs.promises.lstat;
+      jest.spyOn(fs.promises, 'rm').mockImplementation(async (target: any, options: any) => {
+        if (String(target).endsWith(PUBLISHING_MARKER)) {
+          await realRm(target, options);
+          throw new Error('storage reported an error after the delete');
+        }
+        return realRm(target, options);
+      });
+      jest.spyOn(fs.promises, 'lstat').mockImplementation(async (target: any, options: any) => {
+        if (String(target).endsWith(PUBLISHING_MARKER)) throw Object.assign(new Error('input/output error'), { code: 'EIO' });
+        return realLstat(target, options);
+      });
+      await h.service.start(actor);
+      await waitFor(() => h.service.getStatus().lastAttempt !== null, 5000);
+      const recoveryPoint = h.service.getStatus().lastAttempt!.recoveryPoint!;
+      expect(h.service.getStatus().lastAttempt).toMatchObject({ result: 'failed', failedStep: 'publish' });
+
+      // The restart reads the state from storage. The marker is absent, so the directory is judged as a completed Backup.
+      jest.restoreAllMocks();
+      const restarted = new BackupService(h.options, h.service['dataSource'], h.postgresClient as any, h.auditLog as any, h.settings as any);
+      await restarted.prepareStartup();
+
+      expect(restarted.getStatus().startup).toBe('ready');
+      expect(await restarted.listBackups()).toMatchObject({ state: 'ok', backups: [{ recoveryPoint }] });
+      expect(manifestsIn(h.storageDir)).toEqual([recoveryPoint]);
+    });
+
+    it('restart refuses Backups when an unfinished publication cannot be read, and does not list it (#2106)', async () => {
+      leaveUnfinishedPublication('20261126T180000000Z');
+      const realLstat = fs.promises.lstat;
+      jest.spyOn(fs.promises, 'lstat').mockImplementation(async (target: any, options: any) => {
+        if (String(target).endsWith(PUBLISHING_MARKER)) throw Object.assign(new Error('input/output error'), { code: 'EIO' });
+        return realLstat(target, options);
+      });
+
+      await h.service.prepareStartup();
+
+      expect(h.service.getStatus().startup).toBe('failed');
+      expect(h.service.getStatus().startupError).toContain('could not be withdrawn or checked');
+      await expect(h.service.start(actor)).rejects.toBeInstanceOf(ServiceUnavailableException);
+      expect(await h.service.listBackups()).toMatchObject({ state: 'ok', backups: [] });
+      // Nothing was withdrawn while the state was unknown.
+      expect(manifestsIn(h.storageDir)).toEqual(['20261126T180000000Z']);
+    });
+  });
+});
+
+describe('database connection compatibility (#2106)', () => {
+  // A runner from a data source that is never initialised: nothing is opened, but it is the class the attempt uses.
+  const runnerPrototype = Object.getPrototypeOf(new DataSource({ type: 'postgres' }).createQueryRunner());
+
+  it('TypeORM ends a pooled connection through releasePostgresConnection, which the attempt calls at the deadline', () => {
+    expect(typeof runnerPrototype.releasePostgresConnection).toBe('function');
+  });
+
+  it('TypeORM keeps the pg client on databaseConnection, which the attempt reads to destroy a busy socket', () => {
+    expect(runnerPrototype.connect.toString()).toContain('databaseConnection');
+  });
+
+  it('pg keeps the client socket on connection.stream, a net.Socket the attempt can destroy and wait on', () => {
+    const client = new Client();
+    expect(client.connection.stream).toBeInstanceOf(net.Socket);
   });
 });

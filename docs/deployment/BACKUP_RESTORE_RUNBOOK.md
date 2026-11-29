@@ -93,18 +93,33 @@ that no Backup is running on the source host. A running Backup is visible at
 
 ## A Backup that could not be confirmed
 
-If `GET /api/backups/status` shows a `withdrawalWarning`, or Backups are refused with a message about an unconfirmed
-manifest or an unfinished publication, a failed Backup's manifest could not be confirmed as removed. That Backup is not
-listed, and Backups and retention stay refused until the backend restarts. Check Backup storage first: it must be
-mounted, writable, and not full. Then restart:
+`GET /api/backups/status` shows an `unresolvedWarning` when a Backup's outcome could not be settled before the backend
+went on. Backups are then refused with a message about an unconfirmed manifest or an unknown publication, and retention
+stays refused too. There are two cases:
+
+- **Unconfirmed withdrawal.** A failed Backup's manifest could not be confirmed removed. Its directory keeps its
+  publishing marker, so it is not listed.
+- **Unknown publication.** The commit's marker removal was rejected and the marker could not be read. Nothing was
+  withdrawn. The Backup is not listed for now.
+
+Check Backup storage first: it must be mounted, writable, not full, and its files must be readable. Then restart:
 
 ```bash
 docker compose -f docker-compose.prod.yml restart backend
 ```
 
-At startup, the manifest of each unfinished publication is withdrawn. If `startup` in the status is `failed`, startup
-could not withdraw one, and Backups stay refused. Fix Backup storage and restart again. Do not delete a Backup's
-directory by hand without checking that it is not a Verified Backup you need.
+At startup each directory is judged from the disk, not from memory:
+
+- A directory whose publishing marker is still present was never committed. Its manifest is withdrawn.
+- A directory whose marker is gone was committed. It is listed only if it passes the normal Backup check.
+- If the marker of any directory cannot be read, startup fails. `startup` shows `failed`, and Backups stay refused until
+  storage can be read and the backend restarts.
+
+Do not delete a Backup's directory by hand without checking that it is not a Verified Backup you need.
+
+A `durabilityWarning` means the most recent Backup was committed and is listed, but the storage did not confirm that its
+directory was flushed to disk. A power loss before the disk does could leave that Backup unlisted. Check the storage, and
+take a new Backup if the Backup is not listed after a restart.
 
 ## Keep the existing data
 

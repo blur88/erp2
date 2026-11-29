@@ -30,6 +30,7 @@ import {
   BackupTimeoutError,
   BACKUP_TIMEOUT_MS,
   BACKUP_WITHDRAW_RESERVE_MS,
+  PublicationUnknownError,
   WithdrawalUnconfirmedError,
   RetentionRecord,
 } from './backup.types';
@@ -86,8 +87,13 @@ export interface BackupStatusView {
   release: { version: string; status: AppRelease['status']; configurationError: string | null };
   startup: 'starting' | 'ready' | 'failed';
   startupError: string | null;
-  /** Set when a failed attempt's manifest withdrawal could not be confirmed. Cleared only by a restart (#2106). */
-  withdrawalWarning: string | null;
+  /**
+   * Set when a publication is unresolved: its manifest withdrawal could not be confirmed, or its commit could not be
+   * established. Cleared only by a restart, which reads the state from storage (#2106).
+   */
+  unresolvedWarning: string | null;
+  /** Set when the last published Backup's directory flush was not confirmed. The Backup is committed (#2106). */
+  durabilityWarning: string | null;
 }
 
 export type PostgresClientView =
@@ -107,10 +113,12 @@ export class BackupService implements OnApplicationBootstrap {
   private running: BackupStartAccepted | null = null;
   private lastAttempt: BackupAttemptRecord | null = null;
   private lastRetention: RetentionRecord | null = null;
-  private withdrawalWarning: string | null = null;
+  private unresolvedWarning: string | null = null;
+  private durabilityWarning: string | null = null;
   /**
-   * Set when a failed publication could not be confirmed withdrawn. The lock is then kept, so no Backup or retention
-   * runs until the process restarts and startup has checked Backup storage (#2106).
+   * Set when a publication is unresolved: its manifest could not be confirmed withdrawn, or its commit could not be
+   * established. The lock is then kept, so no Backup or retention runs until the process restarts and startup has
+   * checked Backup storage (#2106).
    */
   private unresolved: string | null = null;
   /** Set once a startup has checked Backup storage for unfinished publications. */
@@ -194,7 +202,7 @@ export class BackupService implements OnApplicationBootstrap {
       // refused, so the directory can never become a successful Backup after a restart (#2106).
       if (!(await clearUnfinishedPublications(root))) {
         this.startup = 'failed';
-        this.startupError = 'An unfinished Backup publication could not be withdrawn. Check Backup storage, then restart.';
+        this.startupError = 'An unfinished Backup publication could not be withdrawn or checked. Check Backup storage, then restart.';
         this.logger.error(this.startupError);
         return;
       }
@@ -265,7 +273,8 @@ export class BackupService implements OnApplicationBootstrap {
         configurationError: this.options.release.configurationError,
       },
       startup: this.startup,
-      withdrawalWarning: this.withdrawalWarning,
+      unresolvedWarning: this.unresolvedWarning,
+      durabilityWarning: this.durabilityWarning,
       startupError: this.startupError,
     };
   }
@@ -335,8 +344,11 @@ export class BackupService implements OnApplicationBootstrap {
     // Set when the snapshot is taken. A failed attempt that got that far still reports its Recovery point.
     let recoveryPoint: string | null = null;
     let published: string | null = null;
+    let durability: BackupAttemptResult['durability'] = 'confirmed';
     try {
-      published = (await this.attempt(accepted.attemptId, signal, (point) => (recoveryPoint = point))).recoveryPoint;
+      const result = await this.attempt(accepted.attemptId, signal, (point) => (recoveryPoint = point));
+      published = result.recoveryPoint;
+      durability = result.durability;
     } catch (error) {
       failed = true;
       failure = error;
@@ -354,11 +366,21 @@ export class BackupService implements OnApplicationBootstrap {
         };
     const label = recoveryPoint ? `Backup ${recoveryPoint}` : `Attempt ${accepted.attemptId}`;
     if (failed && failure instanceof WithdrawalUnconfirmedError) {
-      this.withdrawalWarning = `${label}: its manifest could not be confirmed removed. The Backup is not listed. Backups and retention stay refused until the backend restarts after Backup storage is checked.`;
-      this.unresolved = this.withdrawalWarning;
-      this.logger.error(this.withdrawalWarning);
+      this.unresolvedWarning = `${label}: its manifest could not be confirmed removed. The Backup is not listed. Backups and retention stay refused until the backend restarts after Backup storage is checked.`;
+      this.unresolved = this.unresolvedWarning;
+      this.logger.error(this.unresolvedWarning);
+    } else if (failed && failure instanceof PublicationUnknownError) {
+      // Nothing is withdrawn or assumed failed. A restart reads the marker from storage and decides (#2106).
+      this.unresolvedWarning = `${label}: its publishing marker could not be checked, so its publication is unknown. The Backup is not listed for now. Backups and retention stay refused until the backend restarts after Backup storage is checked.`;
+      this.unresolved = this.unresolvedWarning;
+      this.logger.error(this.unresolvedWarning);
     } else if (!failed) {
-      this.withdrawalWarning = null;
+      this.unresolvedWarning = null;
+      this.durabilityWarning =
+        durability === 'confirmed'
+          ? null
+          : `${label}: it is published, but the storage did not confirm the flush to disk. A power loss before the disk does may leave it unlisted.`;
+      if (this.durabilityWarning) this.logger.warn(this.durabilityWarning);
     }
     if (failed) {
       this.logger.warn(`${label} failed at ${this.lastAttempt.failedStep}${causeSummary(failure)}`);

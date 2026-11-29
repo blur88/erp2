@@ -19,7 +19,11 @@ export const BACKUP_STEPS = [
 
 export type BackupStep = (typeof BACKUP_STEPS)[number];
 
-/** Hard limit for one attempt, from start to the lock being released. */
+/**
+ * Execution deadline for one attempt (#2106). At the deadline the attempt stops starting new work. An operation already
+ * started is awaited to settlement, and the publication commit decides its own outcome: a commit that has begun is not
+ * undone because the deadline passed. The lock is released only after everything started has settled.
+ */
 export const BACKUP_TIMEOUT_MS = 20 * 60 * 1000;
 
 /**
@@ -56,7 +60,19 @@ export class WithdrawalUnconfirmedError extends BackupStepError {
   }
 }
 
-/** The reason an attempt's AbortController was aborted by the hard timeout. */
+/**
+ * The publication commit's outcome could not be established: its marker removal was rejected and the marker's state
+ * could not be read (#2106). Nothing is withdrawn or assumed failed. The lock is kept until a restart reads the state
+ * from storage, and Backups and retention are refused until then.
+ */
+export class PublicationUnknownError extends BackupStepError {
+  constructor() {
+    super('publish', 'The publication of this Backup could not be confirmed: its publishing marker could not be checked');
+    this.name = 'PublicationUnknownError';
+  }
+}
+
+/** The reason an attempt's AbortController was aborted by the deadline. */
 export class BackupTimeoutError extends Error {
   constructor() {
     // Derived from the authoritative limit, so the message cannot drift from the enforced deadline.

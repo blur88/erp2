@@ -21,7 +21,13 @@ import {
 import { createStagingDir, fsyncPath, hashFile, storageAvailability, withdrawManifest } from './backup-storage';
 import { ProcessRunner } from './backup-process-runner';
 import { writeLibpqTlsEnv } from './backup-postgres-tls';
-import { BackupStep, BackupStepError, untilAborted, WithdrawalUnconfirmedError } from './backup.types';
+import {
+  BackupStep,
+  BackupStepError,
+  PublicationUnknownError,
+  untilAborted,
+  WithdrawalUnconfirmedError,
+} from './backup.types';
 
 export interface BackupAttemptDeps {
   /** How long an operation may run past the deadline before it is reported. Reporting never releases the lock (#2106). */
@@ -49,6 +55,11 @@ export interface BackupAttemptDeps {
 export interface BackupAttemptResult {
   recoveryPoint: string;
   manifest: BackupManifest;
+  /**
+   * Whether the directory flush after the commit was confirmed. `unconfirmed` means the Backup is committed but the
+   * storage did not confirm the flush, so a crash before the disk does may leave it unlisted (#2106).
+   */
+  durability: 'confirmed' | 'unconfirmed';
 }
 
 /** Read through the object: ESM named imports of built-ins are snapshots, so tests can intercept these calls. */
@@ -62,7 +73,8 @@ const logger = new Logger('BackupAttempt');
  * Runs one Backup attempt in the spec's order (#2111). Every operation the attempt starts is awaited to settlement
  * before this function returns or throws, even after the deadline has aborted the attempt. A caller that releases the
  * Backup lock afterwards therefore knows no child process, file operation or database connection is still running
- * (#2106). A failed attempt leaves no published manifest: the Backup is published only by the final rename.
+ * (#2106). A Backup becomes listed only by its commit, the removal of the publishing marker, which starts only before the
+ * deadline and is never undone. Until then the directory stays unlisted, even after a crash.
  */
 export async function runBackupAttempt(
   deps: BackupAttemptDeps,
@@ -323,9 +335,10 @@ export async function runBackupAttempt(
     await enter('manifest', 'Writing the manifest failed', async () => {
       // Set before the first write, so a withdrawal covers whatever that write leaves behind (#2106).
       manifestRequested = true;
-      // The marker is written first and removed only once the manifest reads back. Until then the directory is never
-      // listed, even after a restart (#2106).
+      // The marker is written, and its directory entry flushed, before any manifest byte. Until the commit removes the
+      // marker the directory is never listed, even after a crash (#2106).
       await writeFileDurable(markerPath, '');
+      await fsyncPath(recoveryDir);
     });
     await enter('manifest', 'Writing the manifest failed', () => writeFileDurable(tempPath, manifestText));
     await enter('manifest', 'Writing the manifest failed', async () => {
@@ -333,19 +346,30 @@ export async function runBackupAttempt(
       await fsyncPath(recoveryDir);
     });
 
-    // 14. The published manifest must read back and parse, and name this Backup. Removing the marker is the last part of
-    // publication. If the marker cannot be removed, the attempt fails and is withdrawn.
+    // 14. The published manifest must read back and parse, and name this Backup. Every check ends here. The commit below
+    // is the only point at which the Backup can become listed, so nothing before it may leave a Backup behind (#2106).
     await enter('publish', 'The manifest could not be confirmed in storage', async () => {
       const text = await fsp.readFile(manifestPath, 'utf8');
       if (parseManifest(text, recoveryPoint).manifest === null) {
         throw new BackupStepError('publish', 'The manifest could not be confirmed in storage');
       }
-      // Removing the marker is the last step. Nothing is flushed after it: if the marker reappears after a crash, the
-      // Backup stays unlisted until startup withdraws it (#2106).
-      await fsp.rm(markerPath);
     });
 
-    return { recoveryPoint, manifest };
+    // 15. Commit: the publishing marker is removed. It starts only before the deadline. Once started, it is awaited to
+    // settlement and is never raced against the abort, so a commit that completes is a Backup however late it completes.
+    if (signal.aborted) throw abortFailure('publish', signal);
+    const outcome = await commitPublication(markerPath, signal, deps.withdrawReserveMs);
+    if (outcome === 'unknown') throw new PublicationUnknownError();
+    if (outcome === 'not-committed') throw new BackupStepError('publish', 'The publishing marker could not be removed');
+
+    // 16. Committed. The directory is flushed so the commit survives a crash. A failed flush is reported as unconfirmed:
+    // it is never rolled back, and the marker is never recreated (#2106).
+    const flush = fsyncPath(recoveryDir).then(
+      () => true,
+      () => false,
+    );
+    await untilSettled(flush, 'The directory flush after a Backup commit', signal, deps.withdrawReserveMs);
+    return { recoveryPoint, manifest, durability: (await flush) ? 'confirmed' : 'unconfirmed' };
   } catch (error) {
     // Nothing is decided while an operation is still running. Each one is awaited however long it takes; the deadline
     // only reports it. The lock is released only after this returns (#2106).
@@ -355,15 +379,13 @@ export async function runBackupAttempt(
     if (signal.aborted && queryRunner && !connectionReturned) {
       await untilSettled(closeConnection(queryRunner), 'A database connection', signal, deps.withdrawReserveMs);
     }
-    // A failed attempt that reached the manifest withdraws it and confirms it is gone. Its directory is removed only then.
+    // An unknown publication is neither withdrawn nor assumed failed. Its state is read from storage at restart (#2106).
+    if (error instanceof PublicationUnknownError) throw error;
+    // A failed attempt that reached the manifest withdraws it and confirms it is gone. The marker is never removed by a
+    // failure, so a manifest the withdrawal leaves behind stays unlisted (#2106). The directory is removed only when
+    // the withdrawal is confirmed.
     let withdrawn = true;
     if (manifestRequested) {
-      // The publish step may have removed the marker before the failure. It is restored before the manifest is withdrawn,
-      // so a directory that holds a manifest is not left without its marker. If restoring fails, the lock is still held,
-      // but a restart would not know the manifest is unfinished (#2106).
-      await writeFileDurable(path.join(recoveryDir, PUBLISHING_MARKER), '').catch((markerError: NodeJS.ErrnoException) => {
-        if (markerError.code !== 'EEXIST') logger.error('The publishing marker of a failed Backup could not be restored');
-      });
       withdrawn = await withdrawManifest(recoveryDir);
     }
     if (recoveryDirCreated && withdrawn) await fsp.rm(recoveryDir, { recursive: true, force: true }).catch(() => undefined);
@@ -402,6 +424,29 @@ export async function untilSettled(
   } finally {
     clearTimeout(alarm);
     signal.removeEventListener('abort', arm);
+  }
+}
+
+/** The outcome of the commit. `unknown` means the marker's state could not be read after its removal was rejected. */
+type CommitOutcome = 'committed' | 'not-committed' | 'unknown';
+
+/**
+ * Removes the publishing marker, the single commit point of a Backup (#2106). The removal is awaited to settlement and
+ * its rejection is settled by the marker's state: absent means committed, present means not committed, and a marker
+ * that cannot be read means unknown. Nothing else decides the outcome.
+ */
+async function commitPublication(markerPath: string, signal: AbortSignal, alarmAfterAbortMs: number): Promise<CommitOutcome> {
+  const removal = fsp.rm(markerPath).then(
+    () => null,
+    (error: unknown) => ({ error }),
+  );
+  await untilSettled(removal, 'The publishing marker removal', signal, alarmAfterAbortMs);
+  if ((await removal) === null) return 'committed';
+  try {
+    await fsp.lstat(markerPath);
+    return 'not-committed';
+  } catch (error) {
+    return (error as NodeJS.ErrnoException).code === 'ENOENT' ? 'committed' : 'unknown';
   }
 }
 
