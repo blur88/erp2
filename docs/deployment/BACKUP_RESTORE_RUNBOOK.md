@@ -310,8 +310,8 @@ set `DB_SSL_CA` to the CA certificate's PEM content. Leave `DB_SSL_CA` unset onl
 public root, which the application trusts by default. The application does not read the operating system's trust
 store by default, but the restore tools do when `PGSSLROOTCERT=system`. So a private CA that only the operating system trusts
 passes the restore and must still be given to the boot block as `DB_SSL_CA`.
-The application and the Backup tools read those settings the same way. Keep `DB_SSL=false` only where the
-restore used `PGSSLMODE=disable`.
+The application reads `DB_SSL` and `DB_SSL_CA`, and the Backup tools read the verify-full settings above. Keep
+`DB_SSL=false` only where the restore used `PGSSLMODE=disable`.
 
 The empty directory is the recovery environment's own Backup storage. It holds nothing from production, and
 the hold keeps any Backup, cleanup or retention from writing to it until the operator allows them.
@@ -341,6 +341,10 @@ environment the container was created with, so it does not release the hold. Con
 `GET /api/backups/status` reports `scheduling.state` as `scheduled`. From this point the environment
 writes to its Backup storage, so only do this on the production host, or on a recovery host whose Backup
 storage you intend to use. If you changed the container name in the block, use that name.
+
+The start that allows scheduling is a start like any other, so the schedule may take one catch-up Backup at it, when
+no complete Backup exists since the last Backup time. That Backup goes to the recovery environment's own Backup
+storage, as this section says, and no other.
 
 ## Restoring unreleased Backups
 

@@ -357,9 +357,9 @@ if grep -Eq '<[a-z][a-z-]*>' "$WORK/boot-block.rendered.sh"; then
 fi
 # The runbook's TLS alternative for a restore that used verify-full: DB_SSL=true in place of DB_SSL=false, with
 # DB_SSL_CA set to the CA's PEM content for a private CA, or unset for a certificate that Node trusts by default (#2106).
-# DRILL_BOOT_TLS=ca or system applies the runbook's TLS alternative to the rendered block (#2106). The variant script
-# changes only what the runbook says to change and asserts each change. system's CA reaches the application through
-# NODE_EXTRA_CA_CERTS, a stand-in for a certificate that Node trusts by default.
+# DRILL_BOOT_TLS=ca applies the runbook's private-CA line. DRILL_BOOT_TLS=system applies DB_SSL=true without DB_SSL_CA,
+# and adds NODE_EXTRA_CA_CERTS: a stand-in, because the drill has no certificate that Node trusts by default. The
+# variant script asserts each change.
 BOOT_VARIANT="${DRILL_BOOT_TLS:-plain}"
 if [ "$BOOT_VARIANT" = ca ]; then
   DB_SSL_CA_VALUE="$(cat "$WORK/tls/ca.crt")"

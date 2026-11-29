@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Writes one variant of the runbook's boot block, for the Restore drill (#2113, #2106). The drill runs the rendered
-# block; the variants change only what the runbook itself says to change.
+# block. Each variant changes one line, and asserts the change. The system variant also adds a mount and
+# NODE_EXTRA_CA_CERTS, which the runbook does not contain: they are the drill's stand-in, and the report records them.
 #
 #   plain   the block as written (DB_SSL=false). Copied unchanged.
 #   ca      DB_SSL=true, and DB_SSL_CA set to the CA's PEM content. Needs DB_SSL_CA_VALUE. The runbook's
