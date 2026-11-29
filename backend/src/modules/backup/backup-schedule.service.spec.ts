@@ -470,8 +470,12 @@ describe('BackupScheduleService (#2112)', () => {
       expect(h.backupHarness.service.getStatus().running).not.toBeNull();
 
       release();
-      for (let i = 0; i < 200 && h.backupHarness.service.getStatus().running; i += 1) {
+      // The attempt does real asynchronous I/O, which completes in real time, so each step yields to the real event
+      // loop. A bounded count is still a hard stop, so a stuck attempt fails the assertion below.
+      const realSetImmediate = jest.requireActual<typeof import('node:timers')>('node:timers').setImmediate;
+      for (let i = 0; i < 20000 && h.backupHarness.service.getStatus().running; i += 1) {
         await jest.advanceTimersByTimeAsync(1);
+        await new Promise<void>((resolve) => realSetImmediate(resolve));
       }
       expect(h.backupHarness.service.getStatus().lastAttempt?.result).toBe('succeeded');
       // The skipped run was not queued: the next scheduled start is the next day's Backup time.
