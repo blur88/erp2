@@ -325,9 +325,12 @@ expect. Sign in as an administrator and check each item:
    before you allow scheduling. Scheduling stays off until the settings are valid.
 3. `GET /api/backups/status` reports `scheduling.state` as `unavailable` with the
    recovery-environment reason. Nothing has been scheduled yet.
-4. The business data and the logo are the ones from the Recovery point. Check a
-   known record and the company logo on the Settings page.
-5. A login as a user you know works.
+4. The records, roles and uploads are the ones from the Recovery point. Check a
+   known record, a known user's role, and the company logo on the Settings page. The
+   logo must display, which shows that its upload file was restored.
+5. A representative business operation works: for example, list customers, and open
+   an invoice or order that you know. Its values are the Recovery point's.
+6. A login as a user you know works.
 
 Only then allow scheduling and retention. Remove the recovery container with
 `docker rm -f erp-recovery`, then run the boot block again with
