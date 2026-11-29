@@ -432,7 +432,9 @@ describe('BackupService (#2111)', () => {
     });
 
     it('withdraws a manifest that commits after the attempt was aborted, and reports the attempt failed (#2106)', async () => {
-      h = await makeReadyHarness({ timeoutMs: 300 });
+      // The deadline must outlast the real file-system work before the manifest rename, which is slower under load.
+      // The rename itself never settles, so the deadline is what aborts the attempt, whatever the budget.
+      h = await makeReadyHarness({ timeoutMs: 3000 });
       const realRename = fs.promises.rename;
       let committed = false;
       jest.spyOn(fs.promises, 'rename').mockImplementation(async (from: any, to: any) => {
@@ -445,7 +447,7 @@ describe('BackupService (#2111)', () => {
         return realRename(from, to);
       });
       await h.service.start(actor);
-      await waitForIdle(h.service, 5000);
+      await waitForIdle(h.service, 15000);
 
       expect(committed).toBe(true);
       expect(h.service.getStatus().lastAttempt).toMatchObject({ result: 'failed', failedStep: 'manifest' });
@@ -600,8 +602,12 @@ describe('BackupService (#2111)', () => {
         // Past the deadline, then past the 60-second bound on the destroy.
         await jest.advanceTimersByTimeAsync(400);
         await jest.advanceTimersByTimeAsync(60_000);
-        for (let step = 0; step < 200 && h.service.getStatus().running; step += 1) {
+        // The attempt's real file-system work completes in real time, so each step yields to the real event loop.
+        // The bound is only a stop for a stuck attempt, and the assertions below fail if it is reached.
+        const realSetImmediate = jest.requireActual<typeof import('node:timers')>('node:timers').setImmediate;
+        for (let step = 0; step < 20000 && h.service.getStatus().running; step += 1) {
           await jest.advanceTimersByTimeAsync(1000);
+          await new Promise<void>((resolve) => realSetImmediate(resolve));
         }
       } finally {
         jest.useRealTimers();

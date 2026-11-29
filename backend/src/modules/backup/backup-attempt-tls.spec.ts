@@ -213,6 +213,7 @@ describe('Backup attempt: database TLS for the PostgreSQL tools (#2106, #1159)',
       const attempt = h.service.getStatus().lastAttempt;
       expect(attempt?.result).toBe('failed');
       expect(attempt?.failedStep).toBe('prepare');
+      expect(attempt?.error).toBe('Could not create the staging directory');
       expect(h.runner.calls.some((call) => call.command === 'pg_dump')).toBe(false);
       expect(filesUnder(h.storageDir).filter((name) => PLAINTEXT_NAMES.includes(name))).toEqual([]);
     } finally {
@@ -226,8 +227,8 @@ describe('Backup attempt: database TLS for the PostgreSQL tools (#2106, #1159)',
     const ancestor = path.dirname(stagingRootFor(h.storageDir));
     try {
       await h.service.prepareStartup();
-      // The ancestor is created after startup cleanup, which would otherwise remove it, and before the attempt.
-      fs.mkdirSync(ancestor, { recursive: true, mode: 0o755 });
+      // Created after startup cleanup and before the attempt. chmod follows, because umask can change the mode mkdir gives.
+      fs.mkdirSync(ancestor, { recursive: true });
       fs.chmodSync(ancestor, 0o755);
 
       await h.service.start(actor);
@@ -236,6 +237,7 @@ describe('Backup attempt: database TLS for the PostgreSQL tools (#2106, #1159)',
       const attempt = h.service.getStatus().lastAttempt;
       expect(attempt?.result).toBe('failed');
       expect(attempt?.failedStep).toBe('prepare');
+      expect(attempt?.error).toBe('Could not create the staging directory');
       expect(h.runner.calls.some((call) => call.command === 'pg_dump')).toBe(false);
       expect(filesUnder(h.storageDir).filter((name) => PLAINTEXT_NAMES.includes(name))).toEqual([]);
     } finally {

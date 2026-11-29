@@ -72,11 +72,14 @@ export function stagingRootFor(root: string): string {
 
 /**
  * Refuses any directory that this process does not own, or that another user could read, write or enter. Plaintext
- * is only ever written under directories that pass this check (#2106). Both the shared ancestor and the per-storage
- * directory are checked, so a directory another local user creates first cannot receive plaintext.
+ * is only written under directories that pass this check (#2106). The shared ancestor and the per-storage directory
+ * are both checked, so a directory another local user creates first cannot receive plaintext. The check is only as
+ * strong as the temporary directory's own parent: the default system temporary directory is sticky, so another user
+ * cannot rename the checked ancestor. A non-sticky TMPDIR must not be used for Backups.
  */
 async function assertPrivateDirectory(dir: string): Promise<void> {
   const entry = await fsp.lstat(dir);
+  // Ownership is checked where the platform reports it. The mode check below applies everywhere.
   const ownedHere = typeof process.getuid !== 'function' || entry.uid === process.getuid();
   if (!entry.isDirectory() || !ownedHere || (entry.mode & 0o077) !== 0) {
     throw new Error('the staging directory is not a private directory owned by this process');
