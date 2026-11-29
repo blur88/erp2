@@ -1075,6 +1075,7 @@ describe('BackupService (#2111)', () => {
       try {
         await h.service.prepareStartup();
         expect(h.service.getStatus().startup).toBe('failed');
+        await expect(h.service.start(actor)).rejects.toThrow('Temporary Backup files could not be cleared');
         await expect(h.service.start(actor)).rejects.toBeInstanceOf(ServiceUnavailableException);
       } finally {
         fs.chmodSync(locked, 0o700);

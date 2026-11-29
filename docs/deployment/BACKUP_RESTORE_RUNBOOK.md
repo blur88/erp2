@@ -110,7 +110,7 @@ docker compose -f docker-compose.prod.yml restart backend
 
 At startup each directory is judged from the disk, not from memory:
 
-- A directory whose publishing marker is still present was never committed. Its manifest is withdrawn.
+- A directory whose publishing marker is still present was never committed. Its manifest is withdrawn and its marker is removed, which leaves an incomplete attempt that is never listed.
 - A directory whose marker is gone and whose manifest is present was committed. It is listed only if it passes the normal Backup check. A directory with no marker and no manifest is an incomplete attempt, and it is never listed.
 - If the marker of any directory cannot be read, startup fails. `startup` shows `failed`, and Backups stay refused until
   storage can be read and the backend restarts.

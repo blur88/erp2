@@ -523,14 +523,14 @@ describe('BackupPage publication warnings (#2106)', () => {
   const DURABILITY =
     '20261128T101500123Z: it is published, but the storage did not confirm the flush to disk. A power loss before the disk does may leave it unlisted.'
 
-  it('shows an unresolved publication as an error, with its text', () => {
+  it('shows an unresolved publication, with its text, and hides the unconfirmed flush', () => {
     setHooks({ statusValue: status({ unresolvedWarning: UNRESOLVED }) })
     renderPage()
     expect(screen.getByTestId('backup-unresolved')).toHaveTextContent(UNRESOLVED)
     expect(screen.queryByTestId('backup-durability')).toBeNull()
   })
 
-  it('shows an unconfirmed flush as a warning, with its text, and does not refuse Backups', () => {
+  it('shows an unconfirmed flush, with its text, hides the unresolved publication, and does not refuse Backups', () => {
     setHooks({ statusValue: status({ durabilityWarning: DURABILITY }) })
     renderPage()
     expect(screen.getByTestId('backup-durability')).toHaveTextContent(DURABILITY)

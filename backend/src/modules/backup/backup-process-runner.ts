@@ -23,10 +23,9 @@ export interface ProcessResult {
 export interface ProcessRunner {
   /**
    * Runs one child process. Resolves when it exits with status 0. Rejects with
-   * ProcessFailedError on a non-zero exit, or with the abort reason once the
-   * child has been killed and has closed. Resolving or rejecting therefore
-   * always means Node reports the child closed. The kernel can take a few
-   * milliseconds more to finish the exit, but a killed child runs no more code.
+   * ProcessFailedError on a non-zero exit or a spawn error, or with the abort reason once the child has been killed
+   * and Node reports it closed. An abort rejection therefore means the child was killed and has closed. A killed
+   * child runs no more code.
    */
   run(spec: ProcessSpec, signal: AbortSignal): Promise<ProcessResult>;
 }
