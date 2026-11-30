@@ -132,6 +132,15 @@ do_audit() {
 
 do_docker_rebuild() {
   echo -e "${BOLD}${YELLOW}--- Docker: prune + rebuild + up ---${RESET}"
+  local effective_node_env
+  if ! effective_node_env=$(docker compose config --format json | jq -er '.services.backend.environment.NODE_ENV'); then
+    echo "Cannot read the effective NODE_ENV. Set NODE_ENV=development in .env and fix docker compose config before rebuilding."
+    return 1
+  fi
+  if [[ $effective_node_env != development ]]; then
+    echo "Docker rebuild requires NODE_ENV=development in .env (effective value: $effective_node_env)."
+    return 1
+  fi
   docker system prune -f && docker compose up --build -d
 }
 

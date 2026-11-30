@@ -13,7 +13,7 @@ function normalizeImage(image) {
 }
 
 test('every production application image has a tag published with SBOM and max SLSA v0.2 provenance', () => {
-  const compose = readYaml('docker-compose.prod.yml');
+  const compose = readYaml('docker-compose.yml');
   const workflow = readYaml('.github/workflows/release.yml');
   const publishedTags = new Set();
 

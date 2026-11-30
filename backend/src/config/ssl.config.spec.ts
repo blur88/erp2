@@ -115,7 +115,7 @@ describe('createSSLConfig', () => {
   });
 
   // The regression guard for #1158. Production previously ignored DB_SSL and
-  // forced { rejectUnauthorized: true }, so docker-compose.prod.yml offered a
+  // forced { rejectUnauthorized: true }, so docker-compose.yml offered a
   // knob the production code path never read. SSL is now selected by the flag
   // alone; if an environment branch is ever reintroduced, these fail.
   describe('is independent of NODE_ENV', () => {

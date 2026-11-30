@@ -349,7 +349,7 @@ test('the confirm block accepts disable without a TLS check', (t) => {
 // Production Compose must refuse to start without an explicit recovery marker. A default would run Backups on a
 // copy that never set it, so the production file uses the required-variable form and no default.
 test('production Compose requires BACKUP_RECOVERY_ENVIRONMENT and has no default for it', () => {
-  const compose = readFileSync(join(repo, 'docker-compose.prod.yml'), 'utf8');
+  const compose = readFileSync(join(repo, 'docker-compose.yml'), 'utf8');
   assert.match(compose, /- BACKUP_RECOVERY_ENVIRONMENT=\$\{BACKUP_RECOVERY_ENVIRONMENT:\?set BACKUP_RECOVERY_ENVIRONMENT/);
   assert.doesNotMatch(compose, /BACKUP_RECOVERY_ENVIRONMENT=\$\{BACKUP_RECOVERY_ENVIRONMENT:-/);
   // Production never needs the allow flag, and passing it would let the shell or .env release a hold.
@@ -363,9 +363,9 @@ test('setup.sh writes an explicit BACKUP_RECOVERY_ENVIRONMENT=false for the prod
 });
 
 test('production Backup storage uses the fixed install directory', () => {
-  const compose = readFileSync(join(repo, 'docker-compose.prod.yml'), 'utf8');
+  const compose = readFileSync(join(repo, 'docker-compose.yml'), 'utf8');
   assert.match(compose, /- \.\/data\/backup-storage:\/var\/lib\/erp-backups/);
-  for (const file of ['setup.sh', '.env.example', 'docker-compose.prod.yml']) {
+  for (const file of ['setup.sh', '.env.example', 'docker-compose.yml']) {
     assert.doesNotMatch(readFileSync(join(repo, file), 'utf8'), /BACKUP_STORAGE_HOST_DIR/);
   }
 });
