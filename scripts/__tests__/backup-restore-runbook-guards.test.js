@@ -362,10 +362,10 @@ test('setup.sh writes an explicit BACKUP_RECOVERY_ENVIRONMENT=false for the prod
   assert.match(setup, /^BACKUP_RECOVERY_ENVIRONMENT=false$/m);
 });
 
-// The installer also creates the Backup storage directory. The Compose file reads its path from BACKUP_STORAGE_HOST_DIR,
-// so this test checks the installer's default literal only.
-test('setup.sh writes the default Backup storage directory and creates it', () => {
-  const setup = readFileSync(join(repo, 'setup.sh'), 'utf8');
-  assert.match(setup, /^BACKUP_STORAGE_HOST_DIR=\.\/data\/backup-storage$/m);
-  assert.match(setup, /mkdir -p data\/postgres data\/backup-storage /);
+test('production Backup storage uses the fixed install directory', () => {
+  const compose = readFileSync(join(repo, 'docker-compose.prod.yml'), 'utf8');
+  assert.match(compose, /- \.\/data\/backup-storage:\/var\/lib\/erp-backups/);
+  for (const file of ['setup.sh', '.env.example', 'docker-compose.prod.yml']) {
+    assert.doesNotMatch(readFileSync(join(repo, file), 'utf8'), /BACKUP_STORAGE_HOST_DIR/);
+  }
 });

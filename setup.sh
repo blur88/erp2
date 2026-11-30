@@ -142,7 +142,6 @@ DEBUG_MODE=false
 
 # Backups (#2106, #2111, #2113). This is a production host, so the recovery marker is false. Backups stay
 # unconfigured until the age recipient is added. The Backup storage directory must be owned by uid 1001.
-BACKUP_STORAGE_HOST_DIR=./data/backup-storage
 BACKUP_RECOVERY_ENVIRONMENT=false
 EOF
 
@@ -152,9 +151,45 @@ EOF
 # Create required directories
 create_directories() {
     print_status "Creating required directories..."
-    mkdir -p data/postgres data/backup-storage uploads logs
+    mkdir -p data/postgres uploads logs
     print_success "Directories created"
-    print_warning "The Backup storage directory data/backup-storage must be owned by uid 1001 (sudo chown 1001:1001 data/backup-storage). Otherwise Backups are refused and shown as unavailable."
+    prepare_backup_storage
+}
+
+# Prepare fixed Backup storage without following a symlink (#2130).
+prepare_backup_storage() {
+    local directory=data/backup-storage metadata owner mode
+    local manual="sudo chown 1001:1001 $directory; sudo chmod 00700 $directory"
+    if [ -L data ] || [ -L "$directory" ]; then
+        print_warning "Backup storage or its parent is a symlink; refusing to follow it to avoid changing the target owner or permissions. Host-side symlinks are unsupported: Docker may follow the symlink and Backup storage may appear available. Resolve the invalid host path before enabling or continuing Backup operations; otherwise Backup and retention may operate against an unintended directory."
+        return 0
+    fi
+    if ! mkdir -p "$directory"; then
+        print_warning "Cannot create Backup storage. Run: mkdir -p $directory; $manual"
+        return 0
+    fi
+    if ! metadata=$(stat -c '%u:%g %a' "$directory"); then
+        print_warning "Cannot inspect Backup storage. Run: $manual"
+        return 0
+    fi
+    read -r owner mode <<< "$metadata"
+    if [ "$owner" = 1001:1001 ] && [ "$mode" = 700 ]; then
+        return 0
+    fi
+    if ! command -v sudo >/dev/null; then
+        print_warning "sudo is unavailable. Run: $manual"
+        return 0
+    fi
+    if [ "$owner" != 1001:1001 ]; then
+        if ! sudo chown 1001:1001 "$directory"; then
+            print_warning "Cannot set Backup storage owner. Run: $manual"
+        fi
+    fi
+    if [ "$mode" != 700 ]; then
+        if ! sudo chmod 00700 "$directory"; then
+            print_warning "Cannot set Backup storage mode. Run: $manual"
+        fi
+    fi
 }
 
 # Pull and start services
@@ -330,6 +365,7 @@ case "${1:-setup}" in
         show_status
         ;;
     "start")
+        prepare_backup_storage
         docker compose -f "$COMPOSE_FILE" up -d
         ;;
     "stop")
@@ -345,6 +381,7 @@ case "${1:-setup}" in
         docker compose -f "$COMPOSE_FILE" ps
         ;;
     "update")
+        prepare_backup_storage
         print_status "Pulling latest images..."
         docker compose -f "$COMPOSE_FILE" pull
         docker compose -f "$COMPOSE_FILE" up -d
