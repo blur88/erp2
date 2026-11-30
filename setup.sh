@@ -177,7 +177,7 @@ prepare_backup_storage() {
 # Pull and start services
 deploy_services() {
     print_status "Pulling images..."
-    docker compose -f "$COMPOSE_FILE" pull
+    docker compose -f "$COMPOSE_FILE" pull --policy always
 
     print_status "Starting services..."
     docker compose -f "$COMPOSE_FILE" up -d --no-build --pull never
@@ -365,7 +365,7 @@ case "${1:-setup}" in
     "update")
         prepare_backup_storage
         print_status "Pulling latest images..."
-        docker compose -f "$COMPOSE_FILE" pull
+        docker compose -f "$COMPOSE_FILE" pull --policy always
         docker compose -f "$COMPOSE_FILE" up -d --no-build --pull never
         print_success "Update complete"
         ;;

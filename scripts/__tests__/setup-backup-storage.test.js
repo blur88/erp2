@@ -40,6 +40,7 @@ for (const command of ['setup', 'start', 'update']) {
       if (['missing', 'mode', 'failed-chmod'].includes(state)) expected.push('sudo chmod 00700 data/backup-storage');
       assert.deepEqual(privileged, expected);
       assert.match(calls, /docker compose -f docker-compose.yml up -d --no-build --pull never/);
+      if (command !== 'start') assert.match(calls, /docker compose -f docker-compose.yml pull --policy always/);
       assert.ok(existsSync(join(cwd, 'data/backup-storage')));
       if (state === 'symlink' || state === 'parent-symlink') {
         assert.match(stdout, /WARNING.*symlink/);
