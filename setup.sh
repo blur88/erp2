@@ -161,7 +161,7 @@ prepare_backup_storage() {
     local directory=data/backup-storage metadata owner mode
     local manual="sudo chown 1001:1001 data/backup-storage; sudo chmod 700 data/backup-storage"
     if [ -L data ] || [ -L "$directory" ]; then
-        print_warning "Backup storage is a symlink (or its parent is); skipping preparation."
+        print_warning "Backup storage or its parent is a symlink; refusing to follow it to avoid changing the target owner or permissions."
         return 0
     fi
     if ! mkdir -p "$directory"; then
