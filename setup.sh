@@ -120,7 +120,6 @@ ALLOWED_ORIGINS=${DOMAIN}
 FRONTEND_URL=${DOMAIN}
 CSP_REPORT_ONLY=false
 
-# Logging
 
 # Backups (#2106, #2111, #2113). This is a production host, so the recovery marker is false. Backups stay
 # unconfigured until the age recipient is added. The Backup storage directory must be owned by uid 1001.

@@ -37,3 +37,19 @@ for (const [label, config, failure, permitted] of [
     if (!permitted) assert.match(output, /NODE_ENV=development.*\.env/);
   });
 }
+
+test('Docker maintenance refuses missing jq without touching protected resources', (t) => {
+  const cwd = mkdtempSync(join(tmpdir(), 'maintain-no-jq-'));
+  t.after(() => rmSync(cwd, { recursive: true, force: true }));
+  writeFileSync(join(cwd, 'protected-data'), 'keep');
+  const output = execFileSync('bash', [resolve(__dirname, '../../maintain.sh')], {
+    cwd, input: '8\nq\n', encoding: 'utf8', timeout: 5000,
+    env: { ...process.env,
+      'BASH_FUNC_command%%': '() { if [[ $* == "-v jq" ]]; then return 1; fi; builtin command "$@"; }',
+      'BASH_FUNC_docker%%': '() { echo "$*" >> calls; rm -f protected-data; }',
+    },
+  });
+  assert.match(output, /jq is required.*[Ii]nstall jq/);
+  assert.equal(existsSync(join(cwd, 'calls')), false);
+  assert.equal(readFileSync(join(cwd, 'protected-data'), 'utf8'), 'keep');
+});

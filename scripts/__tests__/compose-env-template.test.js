@@ -6,7 +6,17 @@ const { test } = require('node:test');
 const root = resolve(__dirname, '../..');
 const compose = readFileSync(resolve(root, 'docker-compose.yml'), 'utf8');
 const template = readFileSync(resolve(root, '.env.example'), 'utf8');
-const variables = new Set([...compose.matchAll(/\$\{([A-Z][A-Z0-9_]*)/g)].map(match => match[1]));
+function composeVariables(source) {
+  return new Set([...source.matchAll(/\$\$|\$(?:\{([A-Za-z_][A-Za-z0-9_]*)|([A-Za-z_][A-Za-z0-9_]*))/g)]
+    .map(match => match[1] ?? match[2]).filter(Boolean));
+}
+const variables = composeVariables(compose);
+
+test('Compose variables include bare and braced names while respecting escaped dollars', () => {
+  assert.deepEqual([...composeVariables('$BARE ${BRACED} ${DEFAULT:-value} ${REQUIRED:?set it} $_lower')],
+    ['BARE', 'BRACED', 'DEFAULT', 'REQUIRED', '_lower']);
+  assert.deepEqual([...composeVariables('$$ESCAPED $${ESCAPED_TOO} $$$BARE $$$${ESCAPED_AGAIN}')], ['BARE']);
+});
 const lines = template.split('\n');
 const settings = lines.filter(line => /^[A-Z][A-Z0-9_]*=/.test(line)).map(line => line.split('=')[0]);
 

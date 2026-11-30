@@ -132,6 +132,10 @@ do_audit() {
 
 do_docker_rebuild() {
   echo -e "${BOLD}${YELLOW}--- Docker: prune + rebuild + up ---${RESET}"
+  if ! command -v jq >/dev/null; then
+    echo "jq is required for Docker maintenance. Install jq and try again."
+    return 1
+  fi
   local effective_node_env
   if ! effective_node_env=$(docker compose config --format json | jq -er '.services.backend.environment.NODE_ENV'); then
     echo "Cannot read the effective NODE_ENV. Set NODE_ENV=development in .env and fix docker compose config before rebuilding."
