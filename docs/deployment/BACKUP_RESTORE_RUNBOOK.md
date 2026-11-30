@@ -24,8 +24,8 @@ restore, and remove the local copy afterwards.
   machine holds only the public recipient. Store the key in a password manager
   or offline store that you can reach without this host.
 - **The Backup's two files**: `backup.tar.age` and `manifest.json`, from the
-  Backup's directory in Backup storage (`./data/backup-storage` in the ERP2 install directory on the
-  production host, shown as `/var/lib/erp-backups` inside the backend). Use a
+  Backup's directory in Backup storage (`./data/backup-storage` in the ERP2
+  install directory on the production host, shown as `/var/lib/erp-backups` inside the backend). Use a
   copy taken while no Backup is being published. Copy the Backup's directory
   as it is; do not change or rename its files.
 - **Standard tools** on the restore host: `age` 1.x, `jq`, `sha256sum`, `tar`,
@@ -74,6 +74,20 @@ Backup storage is fixed at `./data/backup-storage` in the ERP2 install directory
 used a different path must move that directory's contents to `./data/backup-storage`
 before updating, keeping owner `1001:1001`, directories `0700` and files `0600`,
 or its Backups won't be listed. The leftover line may then be deleted.
+
+The install directory is trusted and operator-controlled. Backup storage and its
+parent must be real host directories; host-side symlinks are unsupported. The
+installer skips their preparation, but Docker may follow a host symlink when
+bind-mounting it. The backend then sees an ordinary directory and may report
+storage available; its existing container-visible path validation cannot detect
+the host symlink. Resolve the invalid host path before enabling or continuing
+Backup operations. Otherwise Backup and retention may operate against an
+unintended mounted directory. Before production approval, #2118 still requires
+host-side real-directory and VM backup-scope verification, plus the production
+verification and timed Restore drill.
+
+Preparation uses non-recursive `sudo chmod 00700 data/backup-storage` to clear
+special permission bits as well as setting owner-only access.
 
 While the hold applies, a manual Backup is refused with HTTP `503` and the
 reason. No Backup starts, and no catch-up Backup is taken at startup. `GET /api/backups/status`

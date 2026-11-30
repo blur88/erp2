@@ -159,13 +159,13 @@ create_directories() {
 # Prepare fixed Backup storage without following a symlink (#2130).
 prepare_backup_storage() {
     local directory=data/backup-storage metadata owner mode
-    local manual="sudo chown 1001:1001 data/backup-storage; sudo chmod 700 data/backup-storage"
+    local manual="sudo chown 1001:1001 $directory; sudo chmod 00700 $directory"
     if [ -L data ] || [ -L "$directory" ]; then
-        print_warning "Backup storage or its parent is a symlink; refusing to follow it to avoid changing the target owner or permissions."
+        print_warning "Backup storage or its parent is a symlink; refusing to follow it to avoid changing the target owner or permissions. Host-side symlinks are unsupported: Docker may follow the symlink and Backup storage may appear available. Resolve the invalid host path before enabling or continuing Backup operations; otherwise Backup and retention may operate against an unintended directory."
         return 0
     fi
     if ! mkdir -p "$directory"; then
-        print_warning "Cannot create Backup storage. Run: mkdir -p data/backup-storage; $manual"
+        print_warning "Cannot create Backup storage. Run: mkdir -p $directory; $manual"
         return 0
     fi
     if ! metadata=$(stat -c '%u:%g %a' "$directory"); then
@@ -186,7 +186,7 @@ prepare_backup_storage() {
         fi
     fi
     if [ "$mode" != 700 ]; then
-        if ! sudo chmod 700 "$directory"; then
+        if ! sudo chmod 00700 "$directory"; then
             print_warning "Cannot set Backup storage mode. Run: $manual"
         fi
     fi

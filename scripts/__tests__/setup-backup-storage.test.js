@@ -5,6 +5,7 @@ const { tmpdir } = require('node:os');
 const { join, resolve } = require('node:path');
 const test = require('node:test');
 const setup = resolve(__dirname, '../../setup.sh');
+const healthResponse = '() { printf \'{"status":"healthy","services":{"backend":{"status":"healthy"},"database":{"status":"healthy"},"redis":{"status":"healthy"}}}\\n200\'; }';
 
 for (const command of ['setup', 'start', 'update']) {
   for (const state of ['missing', 'correct', 'owner', 'mode', 'symlink', 'parent-symlink', 'no-sudo', 'failed-sudo', 'failed-mkdir', 'failed-stat', 'failed-chmod']) {
@@ -25,7 +26,7 @@ for (const command of ['setup', 'start', 'update']) {
       } else if (state !== 'missing' && state !== 'parent-symlink') mkdirSync(join(cwd, 'data/backup-storage'));
       const env = { ...process.env,
         'BASH_FUNC_docker%%': '() { echo "docker $*" >> calls; }',
-        'BASH_FUNC_curl%%': '() { printf \'{"status":"healthy","services":{"backend":{"status":"healthy"},"database":{"status":"healthy"},"redis":{"status":"healthy"}}}\\n200\'; }',
+        'BASH_FUNC_curl%%': healthResponse,
         'BASH_FUNC_stat%%': `() { echo stat >> calls; ${state === 'failed-stat' ? 'return 1;' : ''} echo '${['owner', 'missing', 'no-sudo', 'failed-sudo', 'symlink', 'parent-symlink'].includes(state) ? '0:0' : '1001:1001'} ${['mode', 'missing', 'symlink', 'parent-symlink', 'failed-chmod'].includes(state) ? '755' : '700'}'; }`,
         'BASH_FUNC_sudo%%': `() { echo "sudo $*" >> calls; ${['failed-sudo', 'failed-chmod'].includes(state) ? 'return 1' : ':'}; }`,
       };
@@ -34,17 +35,21 @@ for (const command of ['setup', 'start', 'update']) {
       const stdout = execFileSync('bash', [setup, command], { cwd, env, input: '\n\n\n\n', encoding: 'utf8', timeout: 10000 });
       const calls = readFileSync(join(cwd, 'calls'), 'utf8');
       const privileged = calls.split('\n').filter(line => line.startsWith('sudo'));
-      const expected = state === 'missing' ? ['sudo chown 1001:1001 data/backup-storage', 'sudo chmod 700 data/backup-storage'] : state === 'owner' || state === 'failed-sudo' ? ['sudo chown 1001:1001 data/backup-storage'] : state === 'mode' || state === 'failed-chmod' ? ['sudo chmod 700 data/backup-storage'] : [];
+      const expected = [];
+      if (['missing', 'owner', 'failed-sudo'].includes(state)) expected.push('sudo chown 1001:1001 data/backup-storage');
+      if (['missing', 'mode', 'failed-chmod'].includes(state)) expected.push('sudo chmod 00700 data/backup-storage');
       assert.deepEqual(privileged, expected);
       assert.match(calls, /docker compose -f docker-compose.prod.yml up -d/);
       assert.ok(existsSync(join(cwd, 'data/backup-storage')));
       if (state === 'symlink' || state === 'parent-symlink') {
         assert.match(stdout, /WARNING.*symlink/);
+        assert.match(stdout, /Docker may follow the symlink and Backup storage may appear available/);
+        assert.match(stdout, /Resolve the invalid host path before enabling or continuing Backup operations/);
         assert.equal(readFileSync(join(cwd, state === 'symlink' ? 'outside/keep' : 'external/backup-storage/keep'), 'utf8'), 'unchanged');
       }
       if (['no-sudo', 'failed-sudo'].includes(state)) {
         assert.match(stdout, /WARNING/);
-        assert.match(stdout, /sudo chown 1001:1001 data\/backup-storage; sudo chmod 700 data\/backup-storage/);
+        assert.match(stdout, /sudo chown 1001:1001 data\/backup-storage; sudo chmod 00700 data\/backup-storage/);
       }
       const startup = calls.indexOf('docker compose -f docker-compose.prod.yml up -d');
       assert.ok(startup >= 0);
@@ -75,8 +80,32 @@ for (const command of ['stop', 'restart', 'logs', 'status', 'check-health']) {
       ...process.env,
       'BASH_FUNC_docker%%': '() { :; }',
       'BASH_FUNC_sudo%%': '() { exit 99; }',
-      'BASH_FUNC_curl%%': '() { printf \'{"status":"healthy","services":{"backend":{"status":"healthy"},"database":{"status":"healthy"},"redis":{"status":"healthy"}}}\\n200\'; }',
+        'BASH_FUNC_curl%%': healthResponse,
     }, timeout: 5000 });
     assert.equal(existsSync(join(cwd, 'data')), false);
   });
 }
+
+test('start clears setgid non-recursively and needs no sudo on the next run', (t) => {
+  const cwd = mkdtempSync(join(tmpdir(), 'backup-setgid-'));
+  t.after(() => rmSync(cwd, { recursive: true, force: true }));
+  mkdirSync(join(cwd, 'data/backup-storage'), { recursive: true });
+  const directory = join(cwd, 'data/backup-storage');
+  const child = join(directory, 'keep');
+  writeFileSync(child, 'unchanged', { mode: 0o600 });
+  execFileSync('chmod', ['2700', directory]);
+  const env = { ...process.env,
+    'BASH_FUNC_docker%%': '() { echo "docker $*" >> calls; }',
+    // Ownership is simulated so this real chmod regression needs neither root nor sudo.
+    'BASH_FUNC_stat%%': '() { printf "1001:1001 "; command stat -c %a data/backup-storage; }',
+    'BASH_FUNC_sudo%%': '() { echo "sudo $*" >> calls; [[ $1 == chmod ]] || return 1; "$@"; }',
+  };
+  execFileSync('bash', [setup, 'start'], { cwd, env });
+  assert.equal(execFileSync('stat', ['-c', '%a', directory], { encoding: 'utf8' }).trim(), '700');
+  assert.equal(execFileSync('stat', ['-c', '%a', child], { encoding: 'utf8' }).trim(), '600');
+  assert.equal(readFileSync(child, 'utf8'), 'unchanged');
+  assert.match(readFileSync(join(cwd, 'calls'), 'utf8'), /sudo chmod 00700 data\/backup-storage/);
+  writeFileSync(join(cwd, 'calls'), '');
+  execFileSync('bash', [setup, 'start'], { cwd, env });
+  assert.doesNotMatch(readFileSync(join(cwd, 'calls'), 'utf8'), /sudo/);
+});
