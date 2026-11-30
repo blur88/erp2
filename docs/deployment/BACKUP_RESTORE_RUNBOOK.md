@@ -24,7 +24,7 @@ restore, and remove the local copy afterwards.
   machine holds only the public recipient. Store the key in a password manager
   or offline store that you can reach without this host.
 - **The Backup's two files**: `backup.tar.age` and `manifest.json`, from the
-  Backup's directory in Backup storage (`BACKUP_STORAGE_HOST_DIR` on the
+  Backup's directory in Backup storage (`./data/backup-storage` in the ERP2 install directory on the
   production host, shown as `/var/lib/erp-backups` inside the backend). Use a
   copy taken while no Backup is being published. Copy the Backup's directory
   as it is; do not change or rename its files.
@@ -66,8 +66,14 @@ whose `.env` lacks it cannot run `docker compose -f docker-compose.prod.yml stop
 the marker first.
 
 A production host installed before this requirement has a `.env` that `setup.sh` does not rewrite.
-Add `BACKUP_RECOVERY_ENVIRONMENT=false` and `BACKUP_STORAGE_HOST_DIR=<a writable host directory>`
-to `.env` before the next Compose command. Until you do, Compose refuses to run.
+Add `BACKUP_RECOVERY_ENVIRONMENT=false` to `.env` before the next Compose command.
+Until you do, Compose refuses to run.
+
+Backup storage is fixed at `./data/backup-storage` in the ERP2 install directory.
+`BACKUP_STORAGE_HOST_DIR` is removed; Compose ignores a leftover line. A host that
+used a different path must move that directory's contents to `./data/backup-storage`
+before updating, keeping owner `1001:1001`, directories `0700` and files `0600`,
+or its Backups won't be listed. The leftover line may then be deleted.
 
 While the hold applies, a manual Backup is refused with HTTP `503` and the
 reason. No Backup starts, and no catch-up Backup is taken at startup. `GET /api/backups/status`
