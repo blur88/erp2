@@ -10,7 +10,7 @@ The check was proposed (#2121) against an earlier design, in which Backup storag
 
 Under the approved Local Backup architecture (ADR-0004), Backup storage is a persistent directory inside the ERP2 VM. A separate recovery VM has its own, isolated Backup storage. Copying the production `.env` to it does not give it access to production's Backups: its Backups and retention can only write to its own disk. So the failure the check was meant to prevent cannot happen in this design.
 
-A reliable host identity would also be hard to get here. The container `HOSTNAME` is the container ID and changes every time the container is recreated, and a cloned VM keeps the original's machine-id. An unreliable check would block legitimate production restarts or let clones through, while adding configuration for no protection the current design needs.
+A reliable host identity would also be hard to get here. The container `HOSTNAME` is the container ID and changes every time the container is recreated, and a cloned VM keeps the original's machine-id unless someone regenerates it. An unreliable check would block legitimate production restarts or let clones through, while adding configuration for no protection the current design needs.
 
 ## Safeguards that stay in place
 
