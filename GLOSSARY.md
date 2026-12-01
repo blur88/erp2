@@ -16,6 +16,18 @@ _Avoid_: erp2 repo, prod repo
 The Docker Hub repository `blur88/master`: the owner's private image store, shared across their projects; not used by production.
 _Avoid_: Main repo, `blur88/all`
 
+## Installations
+
+**Production VM**:
+The ERP2 installation that holds real business data and runs published Release images. Routine installation, Updates and service management are performed through `setup.sh`; Restore and Major upgrades follow their runbooks.
+
+**Development VM**:
+The separate environment where ERP2 source code is developed, tested and built locally. Its data, credentials, encryption keys and locally built images are independent of the Production VM.
+
+**Update**:
+Moving the Production VM to a newer published Release through `setup.sh`, after a fresh Verified Backup is confirmed.
+_Avoid_: Deploy, upgrade (for this operation)
+
 ## Database
 
 **Migration**:
@@ -39,7 +51,7 @@ A Backup whose every part passed its integrity checks, whose encrypted archive w
 _Avoid_: Tested backup, restorable backup
 
 **Backup storage**:
-The persistent directory inside the ERP2 VM that holds every Backup, and the only record of which Backups exist. It shares the VM's storage with the live data, so it does not protect against losing the VM or the machine.
+The persistent directory within an ERP2 installation that holds its Backups, and the only record of which Backups exist. It shares the VM's storage with the live data, so it does not protect against losing the VM or the machine.
 _Avoid_: Local copy, backup bucket
 
 **VM backup**:

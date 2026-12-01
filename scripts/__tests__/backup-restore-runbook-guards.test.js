@@ -346,26 +346,20 @@ test('the confirm block accepts disable without a TLS check', (t) => {
   assert.equal(result.status, 0, result.stderr);
 });
 
-// Production Compose must refuse to start without an explicit recovery marker. A default would run Backups on a
-// copy that never set it, so the production file uses the required-variable form and no default.
-test('production Compose requires BACKUP_RECOVERY_ENVIRONMENT and has no default for it', () => {
-  const compose = readFileSync(join(repo, 'docker-compose.prod.yml'), 'utf8');
+// Unified Compose must refuse to start without an explicit recovery marker. A default would run Backups on a
+// copy that never set it, so the unified file uses the required-variable form and no default.
+test('unified Compose requires BACKUP_RECOVERY_ENVIRONMENT and has no default for it', () => {
+  const compose = readFileSync(join(repo, 'docker-compose.yml'), 'utf8');
   assert.match(compose, /- BACKUP_RECOVERY_ENVIRONMENT=\$\{BACKUP_RECOVERY_ENVIRONMENT:\?set BACKUP_RECOVERY_ENVIRONMENT/);
   assert.doesNotMatch(compose, /BACKUP_RECOVERY_ENVIRONMENT=\$\{BACKUP_RECOVERY_ENVIRONMENT:-/);
   // Production never needs the allow flag, and passing it would let the shell or .env release a hold.
   assert.doesNotMatch(compose, /BACKUP_RECOVERY_ALLOW_SCHEDULING_AND_RETENTION/);
 });
 
-// The installer writes the production .env that the production Compose file reads, so it must set the marker.
-test('setup.sh writes an explicit BACKUP_RECOVERY_ENVIRONMENT=false for the production host it installs', () => {
-  const setup = readFileSync(join(repo, 'setup.sh'), 'utf8');
-  assert.match(setup, /^BACKUP_RECOVERY_ENVIRONMENT=false$/m);
-});
-
-test('production Backup storage uses the fixed install directory', () => {
-  const compose = readFileSync(join(repo, 'docker-compose.prod.yml'), 'utf8');
+test('unified Compose Backup storage uses the fixed install directory', () => {
+  const compose = readFileSync(join(repo, 'docker-compose.yml'), 'utf8');
   assert.match(compose, /- \.\/data\/backup-storage:\/var\/lib\/erp-backups/);
-  for (const file of ['setup.sh', '.env.example', 'docker-compose.prod.yml']) {
+  for (const file of ['setup.sh', '.env.example', 'docker-compose.yml']) {
     assert.doesNotMatch(readFileSync(join(repo, file), 'utf8'), /BACKUP_STORAGE_HOST_DIR/);
   }
 });

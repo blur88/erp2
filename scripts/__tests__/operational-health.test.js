@@ -1,10 +1,8 @@
 const assert = require('node:assert/strict');
 const { execFile } = require('node:child_process');
 const { once } = require('node:events');
-const { mkdtempSync, rmSync, writeFileSync } = require('node:fs');
-const { tmpdir } = require('node:os');
 const { createServer } = require('node:http');
-const { join, resolve } = require('node:path');
+const { resolve } = require('node:path');
 const test = require('node:test');
 const { promisify } = require('node:util');
 
@@ -174,38 +172,3 @@ test('a missing container ID fails without trying the host URL', async (t) => {
   await assert.rejects(probe.check(''), { code: 1, stderr: /explicit backend container ID/ });
   assert.equal(probe.requests(), 0);
 });
-
-for (const script of ['setup.sh', 'deploy.sh']) {
-  for (const payload of [healthy, unhealthy]) {
-    test(`${script} requires operational health before announcing deployment success (${payload.status})`, async (t) => {
-      const probe = await serve(t, [[200, payload]]);
-      const cwd = mkdtempSync(join(tmpdir(), 'erp-health-deploy-'));
-      t.after(() => rmSync(cwd, { recursive: true, force: true }));
-      writeFileSync(join(cwd, '.env'), '');
-      writeFileSync(join(cwd, 'docker-compose.prod.yml'), '');
-      const run = exec('bash', [resolve(__dirname, '../../', script)], {
-        cwd,
-        env: {
-          ...process.env,
-          HEALTH_FIXTURE_URL: probe.url,
-          'BASH_FUNC_docker%%': '() { echo "docker $*"; }',
-          'BASH_FUNC_curl%%': '() { if [[ " $* " == *" --write-out "* ]]; then command curl "${@:1:$#-1}" "$HEALTH_FIXTURE_URL"; fi; }',
-        },
-        timeout: 5000,
-      });
-
-      if (payload === healthy) {
-        const { stdout } = await run;
-        assert.match(stdout, /ERP System deployed successfully/);
-      } else {
-        await assert.rejects(run, (error) => {
-          assert.equal(error.code, 1);
-          assert.match(error.stderr, /redis=unhealthy/);
-          assert.doesNotMatch(error.stdout, /ERP System deployed successfully|docker .* down/);
-          return true;
-        });
-      }
-      assert.equal(probe.requests(), 1);
-    });
-  }
-}

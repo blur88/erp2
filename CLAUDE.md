@@ -41,14 +41,14 @@ cd backend && npm run migration:run
 # Revert last migration
 cd backend && npm run migration:revert
 
-# Maintenance menu (outdated deps, audit, knip, jscpd, docker rebuild)
+# Development VM maintenance menu; requirements: docs/adr/0005-one-compose-file-per-installation.md
 ./maintain.sh
 
-# Production deployment (prebuilt images, docker-compose.prod.yml)
+# Production VM installation, updates, and service management
 ./setup.sh
 ```
 
-For release → Docker Hub → production, see [the release workflow](.github/workflows/release.yml), [the Docker image repository ADR](docs/adr/0001-two-docker-repositories.md), and [setup.sh](setup.sh) with [docker-compose.prod.yml](docker-compose.prod.yml).
+For release → Docker Hub → production, see [the release workflow](.github/workflows/release.yml), [the Docker image repository ADR](docs/adr/0001-two-docker-repositories.md), [the single-file installation ADR](docs/adr/0005-one-compose-file-per-installation.md), [setup.sh](setup.sh), and [docker-compose.yml](docker-compose.yml).
 
 ## Architecture
 

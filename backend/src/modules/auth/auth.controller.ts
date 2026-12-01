@@ -52,7 +52,7 @@ export class AuthController {
   // this application. Anything reaching this controller without
   // traversing that nginx is unthrottled and returns no rate-limit
   // status at all: e2e suites via supertest, start:dev, the
-  // loopback-published backend port (docker-compose.prod.yml:155-156,
+  // loopback-published backend port (docker-compose.yml backend ports,
   // #1193), or any future second ingress.
   @Post('login')
   @Public()
@@ -108,7 +108,7 @@ export class AuthController {
   // this application. Anything reaching this controller without
   // traversing that nginx is unthrottled and returns no rate-limit
   // status at all: e2e suites via supertest, start:dev, the
-  // loopback-published backend port (docker-compose.prod.yml:155-156,
+  // loopback-published backend port (docker-compose.yml backend ports,
   // #1193), or any future second ingress.
   @Post('register')
   @Public()

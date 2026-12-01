@@ -51,23 +51,25 @@ The activation marker is explicit, and nothing is inferred from its absence:
 
 | Variable | Value | Effect |
 |---|---|---|
-| `BACKUP_RECOVERY_ENVIRONMENT` | `false` | A production host. Manual, scheduled and catch-up Backups, startup cleanup and retention run. |
+| `BACKUP_RECOVERY_ENVIRONMENT` | `false` | A normal installation, not a recovery environment. Manual, scheduled and catch-up Backups, startup cleanup and retention run. |
 | `BACKUP_RECOVERY_ENVIRONMENT` | `true` | A recovery environment. Holds manual, scheduled and catch-up Backups, startup cleanup and retention until the allow flag is set. |
-| `BACKUP_RECOVERY_ENVIRONMENT` | unset, empty or any other value | Not a production host. Holds everything, and the allow flag cannot release it. Production Compose refuses to start when the marker is unset or empty. |
-| `BACKUP_RECOVERY_ALLOW_SCHEDULING_AND_RETENTION` | `true` | Releases the hold on scheduling, manual Backups and retention in a `true` environment. Set it only after [Check ERP2 and the restored settings](#check-erp2-and-the-restored-settings). Only the exact value `true` releases it. It is passed only on the recovery environment's `docker run`, as the release step describes; the production Compose file does not pass it. |
+| `BACKUP_RECOVERY_ENVIRONMENT` | unset, empty or any other value | Not a production host. Holds everything, and the allow flag cannot release it. Compose refuses to start when the marker is unset or empty. |
+| `BACKUP_RECOVERY_ALLOW_SCHEDULING_AND_RETENTION` | `true` | Releases the hold on scheduling, manual Backups and retention in a `true` environment. Set it only after [Check ERP2 and the restored settings](#check-erp2-and-the-restored-settings). Only the exact value `true` releases it. It is passed only on the recovery environment's `docker run`, as the release step describes; the Compose file does not pass it. |
 
-`docker-compose.prod.yml` requires the marker: `docker compose up` stops with a message
-naming it when it is unset or empty. On a production host, set
-`BACKUP_RECOVERY_ENVIRONMENT=false` in `.env` before the first start. The development file
-`docker-compose.yml` defaults to `true`, so a development stack holds Backups unless you set
-`false`. A backend whose marker is not exactly `false` or `true` shows the hold and its reason on the
-Backup & Restore page. Compose reads the marker for every command on the production file, so a host
-whose `.env` lacks it cannot run `docker compose -f docker-compose.prod.yml stop backend` either. Set
-the marker first.
+The shared `docker-compose.yml` requires the marker: Compose refuses every command with a message
+naming it when it is unset or empty. Set `BACKUP_RECOVERY_ENVIRONMENT=false` in `.env` on the
+Production VM and Development VM before the first start. A recovery environment sets it to `true`
+in the runbook boot block. A backend whose marker is not exactly `false` or `true` shows the hold
+and its reason on the Backup & Restore page. Compose reads the marker for every command, including
+`stop` and `restart`, so set it before running any Compose command.
 
-A production host installed before this requirement has a `.env` that `setup.sh` does not rewrite.
-Add `BACKUP_RECOVERY_ENVIRONMENT=false` to `.env` before the next Compose command.
-Until you do, Compose refuses to run.
+An older installation may not have `BACKUP_RECOVERY_ENVIRONMENT` in `.env`. Update merges the
+Release template into `.env`, preserving settings that already exist; it does not infer that a
+missing recovery marker means a normal Production host. Configure
+`BACKUP_RECOVERY_ENVIRONMENT=false` explicitly in `.env` before Update so later standalone Compose
+commands retain that setting. An exported shell value takes precedence for that process only and
+Update does not write it back to `.env`. Without a valid effective value, Update's candidate Compose
+check and Compose itself refuse to run.
 
 Backup storage is fixed at `./data/backup-storage` in the ERP2 install directory.
 `BACKUP_STORAGE_HOST_DIR` is removed; Compose ignores a leftover line. A host that
@@ -104,7 +106,7 @@ Before you restore anything, stop every process that can write to the database,
 uploads or Backup storage:
 
 ```bash
-docker compose -f docker-compose.prod.yml stop backend
+docker compose stop backend
 ```
 
 Stop any other ERP2 backend that shares the database or Backup storage, and confirm
@@ -125,7 +127,7 @@ stays refused too. There are two cases:
 Check Backup storage first: it must be mounted, writable, not full, and its files must be readable. Then restart:
 
 ```bash
-docker compose -f docker-compose.prod.yml restart backend
+docker compose restart backend
 ```
 
 At startup each directory is judged from the disk, not from memory:

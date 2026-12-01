@@ -17,14 +17,15 @@ This repository is a full-stack ERP monorepo.
 - `backend/`: NestJS API, TypeORM entities/migrations, Jest unit + e2e tests (`backend/test`).
 - `frontend/`: React + TypeScript + Vite app, Vitest tests, reusable UI in `frontend/src/components`.
 - `docs/`: operational and feature documentation.
-- Root infra: `docker-compose.yml`, `deploy.sh` (development), `setup.sh` + `docker-compose.prod.yml` (production), `.env.example`, `nginx/`.
+- Root deployment files: `docker-compose.yml`, `maintain.sh`, `setup.sh`, `.env.example`, and `nginx/`. See [ADR-0005](docs/adr/0005-one-compose-file-per-installation.md) for how these apply to the Development and Production VMs.
 
 Keep domain logic inside module folders (for example `backend/src/modules/auth`, `frontend/src/pages/*`).
 
 ## Build, Test, and Development Commands
-Use Docker for full-stack development runs, or run each app locally.
-- `docker compose up -d`: start full stack.
-- `./deploy.sh [restart|logs|status]`: development stack operations (builds from local source; no argument starts it).
+Use Docker for full-stack development runs, or run each app locally. See [ADR-0005](docs/adr/0005-one-compose-file-per-installation.md) for the Development VM environment requirements.
+- `docker compose up -d --build`: build and start the full stack from source on the Development VM.
+- `./maintain.sh`: Development VM maintenance menu. See [ADR-0005](docs/adr/0005-one-compose-file-per-installation.md) for its Development VM requirements.
+- `./setup.sh`: Production VM installation, updates, and service management.
 - `cd backend && npm run start:dev`: run API in watch mode.
 - `cd frontend && npm run dev`: run Vite dev server.
 - `cd backend && npm run build`: compile backend.
@@ -54,7 +55,7 @@ Before starting or waiting on long-running local verification or PR checks, read
 
 | Files changed | Required commands (from repository root) |
 |---|---|
-| GitHub Actions workflows (`.github/workflows/**`) or tracked shell scripts (`scripts/**/*.sh`, `backend/scripts/**/*.sh`) | `bash scripts/lint-workflows.sh` (pinned actionlint + ShellCheck) |
+| GitHub Actions workflows (`.github/workflows/**`) or tracked shell scripts (`*.sh` at the repository root, `scripts/**/*.sh`, `backend/scripts/**/*.sh`) | `bash scripts/lint-workflows.sh` (pinned actionlint + ShellCheck) |
 | Release workflow, release configuration, or root scripts and tests (`.github/workflows/release.yml`, `release.config.cjs`, `scripts/**`) | `npm run test:release` (root) |
 | Published-image settings (tags, attestations, build-args in `.github/workflows/release.yml`) | Add or update a targeted assertion under `scripts/__tests__/`, covered by `npm run test:release` |
 | Backend scripts (`backend/scripts/**`) | `cd backend && npm run test:scripts` (Bats) |

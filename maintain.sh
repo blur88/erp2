@@ -24,7 +24,6 @@ do_knip() {
 }
 
 print_outdated_table() {
-  local label="$1"
   local dir="$2"
   local raw
   raw=$(cd "$dir" && npm outdated --json 2>/dev/null); [[ -z "$raw" ]] && raw="{}"
@@ -132,6 +131,19 @@ do_audit() {
 
 do_docker_rebuild() {
   echo -e "${BOLD}${YELLOW}--- Docker: prune + rebuild + up ---${RESET}"
+  if ! command -v jq >/dev/null; then
+    echo "jq is required for Docker maintenance. Install jq and try again."
+    return 1
+  fi
+  local effective_node_env
+  if ! effective_node_env=$(docker compose config --format json | jq -er '.services.backend.environment.NODE_ENV'); then
+    echo "Cannot read the effective NODE_ENV. Set NODE_ENV=development in .env and fix docker compose config before rebuilding."
+    return 1
+  fi
+  if [[ $effective_node_env != development ]]; then
+    echo "Docker rebuild requires NODE_ENV=development in .env (effective value: $effective_node_env)."
+    return 1
+  fi
   docker system prune -f && docker compose up --build -d
 }
 
@@ -195,7 +207,7 @@ do_refactor_radar() {
     done
     if [[ ${#hits[@]} -ge 3 ]]; then
       cluster_found=1
-      local rel="${file#$ROOT_DIR/frontend/src/}"
+      local rel="${file#"$ROOT_DIR"/frontend/src/}"
       echo -e "  ${RED}⚠  ${rel}${RESET}"
       echo -e "     Found: $(IFS=', '; echo "${hits[*]}")"
       echo -e "     ${CYAN}→ Extract into useReportFilters hook${RESET}"
@@ -220,7 +232,7 @@ do_refactor_radar() {
       local count
       count=$(grep -c "@CurrentUser('userId') currentUserId" "$file" 2>/dev/null)
       audit_found=1
-      local rel="${file#$ROOT_DIR/backend/src/}"
+      local rel="${file#"$ROOT_DIR"/backend/src/}"
       echo -e "  ${RED}⚠  ${rel}${RESET}"
       echo -e "     ${count} endpoint(s) pass currentUserId manually"
       echo -e "     ${CYAN}→ Consider a @CurrentUserAudit() interceptor or shared AuditService${RESET}"
@@ -244,7 +256,7 @@ do_refactor_radar() {
     count=$(grep -c "useState" "$file" 2>/dev/null)
     if [[ $count -gt 10 ]]; then
       fe_bloat_found=1
-      local rel="${file#$ROOT_DIR/frontend/src/}"
+      local rel="${file#"$ROOT_DIR"/frontend/src/}"
       echo -e "    ${RED}⚠  ${rel}${RESET}"
       echo -e "       ${count} useState calls — component may need splitting"
     fi
@@ -263,7 +275,7 @@ do_refactor_radar() {
     count=${count:-0}
     if [[ $count -gt 5 ]]; then
       be_bloat_found=1
-      local rel="${file#$ROOT_DIR/backend/src/}"
+      local rel="${file#"$ROOT_DIR"/backend/src/}"
       echo -e "    ${RED}⚠  ${rel}${RESET}"
       echo -e "       ${count} constructor dependencies — consider splitting responsibilities"
     fi

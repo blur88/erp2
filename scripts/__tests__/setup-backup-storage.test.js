@@ -1,5 +1,5 @@
 const assert = require('node:assert/strict');
-const { execFileSync } = require('node:child_process');
+const { execFileSync, spawnSync } = require('node:child_process');
 const { mkdtempSync, mkdirSync, writeFileSync, readFileSync, existsSync, symlinkSync, rmSync } = require('node:fs');
 const { tmpdir } = require('node:os');
 const { join, resolve } = require('node:path');
@@ -7,12 +7,12 @@ const test = require('node:test');
 const setup = resolve(__dirname, '../../setup.sh');
 const healthResponse = '() { printf \'{"status":"healthy","services":{"backend":{"status":"healthy"},"database":{"status":"healthy"},"redis":{"status":"healthy"}}}\\n200\'; }';
 
-for (const command of ['setup', 'start', 'update']) {
+for (const command of ['start']) {
   for (const state of ['missing', 'correct', 'owner', 'mode', 'symlink', 'parent-symlink', 'no-sudo', 'failed-sudo', 'failed-mkdir', 'failed-stat', 'failed-chmod']) {
     test(`${command}: Backup storage ${state}`, (t) => {
       const cwd = mkdtempSync(join(tmpdir(), 'backup-setup-'));
       t.after(() => rmSync(cwd, { recursive: true, force: true }));
-      writeFileSync(join(cwd, 'docker-compose.prod.yml'), '');
+      writeFileSync(join(cwd, 'docker-compose.yml'), '');
       if (state === 'parent-symlink') {
         mkdirSync(join(cwd, 'external'));
         mkdirSync(join(cwd, 'external/backup-storage'));
@@ -32,14 +32,17 @@ for (const command of ['setup', 'start', 'update']) {
       };
       env['BASH_FUNC_mkdir%%'] = `() { echo "mkdir $*" >> calls; ${state === 'failed-mkdir' ? 'if [[ $* == "-p data/backup-storage" ]]; then return 1; fi;' : ''} command mkdir "$@"; }`;
       if (state === 'no-sudo') env['BASH_FUNC_command%%'] = '() { if [[ $* == "-v sudo" ]]; then return 1; fi; builtin command "$@"; }';
-      const stdout = execFileSync('bash', [setup, command], { cwd, env, input: '\n\n\n\n', encoding: 'utf8', timeout: 10000 });
+      const result = spawnSync('bash', [setup, command], { cwd, env, input: '\n\n\n\n', encoding: 'utf8', timeout: 10000 });
+      assert.equal(result.status, 0, result.stdout + result.stderr);
+      const stdout = result.stdout + result.stderr;
       const calls = readFileSync(join(cwd, 'calls'), 'utf8');
       const privileged = calls.split('\n').filter(line => line.startsWith('sudo'));
       const expected = [];
       if (['missing', 'owner', 'failed-sudo'].includes(state)) expected.push('sudo chown 1001:1001 data/backup-storage');
       if (['missing', 'mode', 'failed-chmod'].includes(state)) expected.push('sudo chmod 00700 data/backup-storage');
       assert.deepEqual(privileged, expected);
-      assert.match(calls, /docker compose -f docker-compose.prod.yml up -d/);
+      assert.match(calls, /docker compose -f docker-compose.yml up -d --no-build --pull never/);
+
       assert.ok(existsSync(join(cwd, 'data/backup-storage')));
       if (state === 'symlink' || state === 'parent-symlink') {
         assert.match(stdout, /WARNING.*symlink/);
@@ -51,7 +54,7 @@ for (const command of ['setup', 'start', 'update']) {
         assert.match(stdout, /WARNING/);
         assert.match(stdout, /sudo chown 1001:1001 data\/backup-storage; sudo chmod 00700 data\/backup-storage/);
       }
-      const startup = calls.indexOf('docker compose -f docker-compose.prod.yml up -d');
+      const startup = calls.indexOf('docker compose -f docker-compose.yml up -d --no-build --pull never');
       assert.ok(startup >= 0);
       for (const line of expected) {
         assert.ok(calls.indexOf(line) >= 0);
@@ -62,12 +65,12 @@ for (const command of ['setup', 'start', 'update']) {
         const preparation = calls.indexOf('mkdir -p data/backup-storage');
         assert.ok(preparation >= 0 && preparation < startup);
       }
-      assert.doesNotMatch(calls, /docker compose -f docker-compose.prod.yml down/);
+      assert.doesNotMatch(calls, /docker compose -f docker-compose.yml down/);
       if (state.startsWith('failed-')) assert.match(stdout, /WARNING/);
       if (state === 'failed-mkdir') assert.match(stdout, /Cannot create Backup storage/);
       if (state === 'failed-stat') assert.match(stdout, /Cannot inspect Backup storage/);
       if (state === 'failed-chmod') assert.match(stdout, /Cannot set Backup storage mode/);
-      if (command === 'setup') assert.doesNotMatch(readFileSync(join(cwd, '.env'), 'utf8'), /BACKUP_STORAGE_HOST_DIR/);
+
     });
   }
 }

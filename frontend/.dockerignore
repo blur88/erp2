@@ -62,9 +62,8 @@ CLAUDE.md
 # Docker and CI
 Dockerfile
 .dockerignore
-docker-compose*.yml
+docker-compose.yml
 setup.sh
-deploy.sh
 .github
 .gitlab-ci.yml
 .travis.yml

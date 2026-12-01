@@ -170,7 +170,7 @@ describe("Postgres and Redis image alignment", () => {
       "postgres:18.3-alpine",
     ],
     [
-      "deploy.sh",
+      "scripts/run-local-check.sh",
       "docker create --name db postgres:18.3-alpine",
       "postgres:18.3-alpine",
     ],
@@ -193,7 +193,6 @@ describe("Postgres and Redis image alignment", () => {
     expect(Object.keys(sources)).toEqual(
       expect.arrayContaining([
         "setup.sh",
-        "deploy.sh",
         "maintain.sh",
         "backend/docker-entrypoint.sh",
         "frontend/docker-entrypoint.sh",

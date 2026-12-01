@@ -80,8 +80,8 @@ test('successful lint passes with ShellCheck enabled', t => {
 
 test('standalone lint checks tracked shell scripts in both script trees', t => {
   const f = fixture(t);
-  const trackedScripts = ['scripts/root.sh', 'backend/scripts/lib/pg transport.sh'];
-  const paths = [...trackedScripts, 'scripts/untracked.sh', 'scripts/notes.txt', 'other/outside.sh'];
+  const trackedScripts = ['maintain.sh', 'setup.sh', 'scripts/root.sh', 'backend/scripts/lib/pg transport.sh'];
+  const paths = [...trackedScripts, 'scripts/untracked.sh', 'scripts/notes.txt', 'other/outside.sh', 'untracked-root.sh'];
   for (const file of paths) {
     const target = path.join(f.dir, file);
     mkdirSync(path.dirname(target), { recursive: true });

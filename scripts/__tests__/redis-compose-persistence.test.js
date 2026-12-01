@@ -5,8 +5,8 @@ const path = require('node:path');
 const { parse } = require('yaml');
 
 // Redis holds no data that must survive a restart (#2108). Monitoring history and
-// alert state live in PostgreSQL, so both Compose files run Redis with RDB and AOF off.
-const composeFiles = ['docker-compose.yml', 'docker-compose.prod.yml'];
+// alert state live in PostgreSQL, so Compose runs Redis with RDB and AOF off.
+const composeFiles = ['docker-compose.yml'];
 
 function redisService(relativePath) {
   const compose = parse(fs.readFileSync(path.resolve(__dirname, '../..', relativePath), 'utf8'));
@@ -64,10 +64,3 @@ for (const file of composeFiles) {
     );
   });
 }
-
-test('development and production Redis commands are identical', () => {
-  assert.deepEqual(
-    commandArgs(redisService('docker-compose.yml').command),
-    commandArgs(redisService('docker-compose.prod.yml').command),
-  );
-});
