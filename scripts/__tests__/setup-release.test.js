@@ -105,7 +105,7 @@ test('install from one script creates a private production env and starts checke
   assert.match(env, /DATABASE_PASSWORD=[a-f0-9]{128}/);
   assert.match(env, /FRONTEND_URL='https:\/\/erp.test'/);
   assert.equal(statSync(join(f.dir, '.env')).mode & 0o777, 0o600);
-  for (const directory of ['uploads', 'logs']) assert.equal(statSync(join(f.dir, directory)).mode & 0o777, 0o755, directory);
+  for (const directory of ['uploads', 'logs', 'data/postgres']) assert.equal(statSync(join(f.dir, directory)).mode & 0o777, 0o755, directory);
   assert.doesNotMatch(r.output, new RegExp(env.match(/DATABASE_PASSWORD=(.*)/)[1]));
   assert.match(r.output, /Backups.*unconfigured/);
   const state = JSON.parse(readFileSync(join(f.dir, 'docker-state.json')));
@@ -509,4 +509,41 @@ test('Compose rejecting a PORT value identifies its name without revealing the v
   assert.equal(readFileSync(join(f.dir, '.env'), 'utf8'), before);
   assert.deepEqual(JSON.parse(readFileSync(join(f.dir, 'docker-state.json'))).tags, tags);
   assert.doesNotMatch(f.calls(), /\bup\b|\btag\b|\bdown\b/);
+});
+
+test('successful exported overrides are identical in candidate checks and actual up', t => {
+  const f = fixture(t); f.installed();
+  writeFileSync(join(f.dir, '.env'), readFileSync(join(f.dir, '.env'), 'utf8').replace('NODE_ENV=production', 'NODE_ENV=development').replace('BACKUP_RECOVERY_ENVIRONMENT=false', 'BACKUP_RECOVERY_ENVIRONMENT=true'));
+  f.env.NODE_ENV = 'production'; f.env.BACKUP_RECOVERY_ENVIRONMENT = 'false';
+  const r = f.run(['update'], 'y\n');
+  assert.equal(r.status, 0, r.output);
+  const up = JSON.parse(readFileSync(join(f.dir, 'docker-state.json'))).up;
+  assert.equal(up.node, 'production');
+  assert.match(up.env, /NODE_ENV=development/);
+  assert.match(up.env, /BACKUP_RECOVERY_ENVIRONMENT=true/);
+  const checked = readFileSync(join(f.dir, 'config-observations'), 'utf8').trim().split('\n').map(JSON.parse);
+  assert.ok(checked.some(c => c.node === up.node && c.env === up.env && c.compose === up.compose));
+});
+
+test('Install refuses an unpreparable Postgres mount parent before retagging or startup', t => {
+  const f = fixture(t); f.online(); f.docker();
+  f.env['BASH_FUNC_chmod%%'] = '() { [[ $* != "0755 data/postgres" ]] || return 1; command chmod "$@"; }';
+  const r = f.run(['install'], '\n\n\n');
+  assert.notEqual(r.status, 0, r.output);
+  assert.match(r.output, /Cannot prepare Postgres parent directory permissions/);
+  assert.equal(existsSync(join(f.dir, '.env')), false);
+  assert.doesNotMatch(f.calls(), /\btag\b|\bup\b|\bdown\b/);
+});
+
+test('Install refuses a symlinked Postgres parent without changing its target', t => {
+  const f = fixture(t); f.online(); f.docker();
+  mkdirSync(join(f.dir, 'data')); mkdirSync(join(f.dir, 'outside'), { mode: 0o700 });
+  writeFileSync(join(f.dir, 'outside/keep'), 'protected');
+  symlinkSync('../outside', join(f.dir, 'data/postgres'));
+  const r = f.run(['install'], '\n\n\n');
+  assert.notEqual(r.status, 0, r.output);
+  assert.match(r.output, /symlink.*Update/);
+  assert.equal(readFileSync(join(f.dir, 'outside/keep'), 'utf8'), 'protected');
+  assert.equal(statSync(join(f.dir, 'outside')).mode & 0o777, 0o700);
+  assert.doesNotMatch(f.calls(), /\btag\b|\bup\b|\bdown\b/);
 });

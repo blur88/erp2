@@ -380,6 +380,8 @@ deploy_release() {
         check_backup_storage
         prepare_application_storage
         mkdir -p data/postgres
+        # PG19 drops to postgres after creating PGDATA; its mount parent must be traversable.
+        chmod 0755 data/postgres || fail 'Cannot prepare Postgres parent directory permissions.'
     fi
     local service file
     for service in backend frontend nginx; do
