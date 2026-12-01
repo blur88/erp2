@@ -66,8 +66,10 @@ and its reason on the Backup & Restore page. Compose reads the marker for every 
 An older installation may not have `BACKUP_RECOVERY_ENVIRONMENT` in `.env`. Update merges the
 Release template into `.env`, preserving settings that already exist; it does not infer that a
 missing recovery marker means a normal Production host. Configure
-`BACKUP_RECOVERY_ENVIRONMENT=false` explicitly in `.env` before Update. Until then, Update's
-candidate Compose check and Compose itself refuse to run.
+`BACKUP_RECOVERY_ENVIRONMENT=false` explicitly in `.env` before Update so later standalone Compose
+commands retain that setting. An exported shell value takes precedence for that process only and
+Update does not write it back to `.env`. Without a valid effective value, Update's candidate Compose
+check and Compose itself refuse to run.
 
 Backup storage is fixed at `./data/backup-storage` in the ERP2 install directory.
 `BACKUP_STORAGE_HOST_DIR` is removed; Compose ignores a leftover line. A host that
