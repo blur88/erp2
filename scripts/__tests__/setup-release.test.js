@@ -469,20 +469,21 @@ for (const [name, invalid, diagnostic] of [
 ]) {
   test(`Update refuses ${name} without changing protected state or printing values`, t => {
     const f = fixture(t); f.installed();
-    const before = readFileSync(join(f.dir, '.env'), 'utf8');
-    const invalidEnv = name === 'malformed assignment' ? before + invalid :
-      name === 'duplicate setting' ? before + invalid :
-        before.replace('DATABASE_PASSWORD=original-secret\n', invalid);
+    const originalEnv = readFileSync(join(f.dir, '.env'), 'utf8');
+    const invalidEnv = name === 'malformed assignment' || name === 'duplicate setting' ? originalEnv + invalid :
+      originalEnv.replace('DATABASE_PASSWORD=original-secret\n', invalid);
     writeFileSync(join(f.dir, '.env'), invalidEnv);
-    const tags = JSON.parse(readFileSync(join(f.dir, 'docker-state.json'))).tags;
+    const active = Object.fromEntries(['setup.sh', '.env', '.env.example', 'docker-compose.yml'].map(file => [file, readFileSync(join(f.dir, file), 'utf8')]));
+    const beforeState = JSON.parse(readFileSync(join(f.dir, 'docker-state.json')));
     const r = f.run(['update'], 'y\n');
     assert.notEqual(r.status, 0, r.output);
     assert.match(r.output, diagnostic);
     assert.doesNotMatch(r.output, /original-secret|original-redis|original-jwt|duplicate-secret|trailing-secret|unterminated-secret/);
-    assert.equal(readFileSync(join(f.dir, '.env'), 'utf8'), invalidEnv);
-    assert.deepEqual(JSON.parse(readFileSync(join(f.dir, 'docker-state.json'))).tags, tags);
+    for (const [file, contents] of Object.entries(active)) assert.equal(readFileSync(join(f.dir, file), 'utf8'), contents, file);
+    assert.deepEqual(JSON.parse(readFileSync(join(f.dir, 'docker-state.json'))), beforeState);
     assert.equal(readFileSync(join(f.dir, 'data/backup-storage/keep'), 'utf8'), 'protected Backup');
-    assert.doesNotMatch(f.calls(), /\bpull\b|\btag\b|\bup\b|\bdown\b/);
+    assert.equal(existsSync(join(f.dir, '.env.previous')), false);
+    assert.doesNotMatch(f.calls(), /\bpull\b|\btag\b|\bup\b|\bdown\b|\bstart\b|\bstop\b|\brestart\b/);
   });
 }
 
@@ -534,16 +535,16 @@ for (const [name, suffix, diagnostic] of [
   test(`Update refuses ${name} in the Release template and preserves the installation`, t => {
     const f = fixture(t); f.installed();
     const active = Object.fromEntries(['.env', '.env.example', 'docker-compose.yml', 'setup.sh'].map(file => [file, readFileSync(join(f.dir, file), 'utf8')]));
-    const tags = JSON.parse(readFileSync(join(f.dir, 'docker-state.json'))).tags;
+    const beforeState = JSON.parse(readFileSync(join(f.dir, 'docker-state.json')));
     writeFileSync(join(f.dir, 'release-env'), readFileSync(join(f.dir, 'release-env'), 'utf8') + suffix);
     const r = f.run(['update'], 'y\n');
     assert.notEqual(r.status, 0, r.output);
     assert.match(r.output, diagnostic);
     for (const [file, contents] of Object.entries(active)) assert.equal(readFileSync(join(f.dir, file), 'utf8'), contents, file);
-    assert.deepEqual(JSON.parse(readFileSync(join(f.dir, 'docker-state.json'))).tags, tags);
+    assert.deepEqual(JSON.parse(readFileSync(join(f.dir, 'docker-state.json'))), beforeState);
     assert.equal(readFileSync(join(f.dir, 'data/backup-storage/keep'), 'utf8'), 'protected Backup');
     assert.equal(existsSync(join(f.dir, '.env.previous')), false);
-    assert.doesNotMatch(f.calls(), /\bpull\b|\btag\b|\bup\b|\bdown\b/);
+    assert.doesNotMatch(f.calls(), /\bpull\b|\btag\b|\bup\b|\bdown\b|\bstart\b|\bstop\b|\brestart\b/);
   });
 }
 
@@ -812,15 +813,17 @@ for (const setting of ['DATABASE_LOGGING', 'DATABASE_SSL', 'CSP_REPORT_ONLY']) {
     const secret = 'invalid-boolean-secret';
     const before = readFileSync(join(f.dir, '.env'), 'utf8').replace(`${setting}=false`, `${setting}=${secret}`);
     writeFileSync(join(f.dir, '.env'), before);
-    const tags = JSON.parse(readFileSync(join(f.dir, 'docker-state.json'))).tags;
+    const active = Object.fromEntries(['setup.sh', '.env', '.env.example', 'docker-compose.yml'].map(file => [file, readFileSync(join(f.dir, file), 'utf8')]));
+    const beforeState = JSON.parse(readFileSync(join(f.dir, 'docker-state.json')));
     const r = f.run(['update'], 'y\n');
     assert.notEqual(r.status, 0, r.output);
     assert.match(r.output, new RegExp(`Incompatible setting.*${setting}`));
     assert.doesNotMatch(r.output, new RegExp(`${secret}|original-secret|original-redis|original-jwt`));
-    assert.equal(readFileSync(join(f.dir, '.env'), 'utf8'), before);
-    assert.deepEqual(JSON.parse(readFileSync(join(f.dir, 'docker-state.json'))).tags, tags);
+    for (const [file, contents] of Object.entries(active)) assert.equal(readFileSync(join(f.dir, file), 'utf8'), contents, file);
+    assert.deepEqual(JSON.parse(readFileSync(join(f.dir, 'docker-state.json'))), beforeState);
     assert.equal(readFileSync(join(f.dir, 'data/backup-storage/keep'), 'utf8'), 'protected Backup');
-    assert.doesNotMatch(f.calls(), /\btag\b|\bup\b|\bdown\b|\bstop\b|\brestart\b/);
+    assert.equal(existsSync(join(f.dir, '.env.previous')), false);
+    assert.doesNotMatch(f.calls(), /\btag\b|\bup\b|\bdown\b|\bstart\b|\bstop\b|\brestart\b/);
   });
 }
 
@@ -831,15 +834,17 @@ for (const setting of ['PORT', 'DATABASE_PORT', 'REDIS_PORT']) {
     const secret = 'not-a-port-secret';
     const before = readFileSync(join(f.dir, '.env'), 'utf8').replace(`${setting}=${defaults[setting]}`, `${setting}=${secret}`);
     writeFileSync(join(f.dir, '.env'), before);
-    const tags = JSON.parse(readFileSync(join(f.dir, 'docker-state.json'))).tags;
+    const active = Object.fromEntries(['setup.sh', '.env', '.env.example', 'docker-compose.yml'].map(file => [file, readFileSync(join(f.dir, file), 'utf8')]));
+    const beforeState = JSON.parse(readFileSync(join(f.dir, 'docker-state.json')));
     const r = f.run(['update'], 'y\n');
     assert.notEqual(r.status, 0, r.output);
     assert.match(r.output, new RegExp(`Incompatible setting.*${setting}`));
     assert.doesNotMatch(r.output, new RegExp(`${secret}|original-secret|original-redis|original-jwt`));
-    assert.equal(readFileSync(join(f.dir, '.env'), 'utf8'), before);
-    assert.deepEqual(JSON.parse(readFileSync(join(f.dir, 'docker-state.json'))).tags, tags);
+    for (const [file, contents] of Object.entries(active)) assert.equal(readFileSync(join(f.dir, file), 'utf8'), contents, file);
+    assert.deepEqual(JSON.parse(readFileSync(join(f.dir, 'docker-state.json'))), beforeState);
     assert.equal(readFileSync(join(f.dir, 'data/backup-storage/keep'), 'utf8'), 'protected Backup');
-    assert.doesNotMatch(f.calls(), /\btag\b|\bup\b|\bdown\b|\bstop\b|\brestart\b/);
+    assert.equal(existsSync(join(f.dir, '.env.previous')), false);
+    assert.doesNotMatch(f.calls(), /\btag\b|\bup\b|\bdown\b|\bstart\b|\bstop\b|\brestart\b/);
   });
 }
 
