@@ -35,6 +35,13 @@ fetch() {
 }
 release_screen() {
     local requested=${1:-} json
+    if ! command -v jq >/dev/null; then
+        INSTALLED=
+        RELEASE=Unknown
+        RELEASE_ERROR='jq is required for Install and Update Release checks. Install jq and retry.'
+        printf 'Installed Release: Unknown\nLatest Release: Unknown\nSetup script: Update status unknown\n%s\n' "$RELEASE_ERROR"
+        return
+    fi
     INSTALLED=$(installed_release)
     printf 'Installed Release: %s\n' "${INSTALLED:-Unknown}"
     RELEASE=Unknown
@@ -68,15 +75,28 @@ release_screen() {
 }
 
 refuse_existing_installation() {
-    local containers directory
+    local containers directory contents
     [[ ! -e .env && ! -L .env ]] || fail 'Existing installation found; use Update.'
     containers=$(docker ps -a --format '{{.Names}}') || fail 'Cannot inspect existing containers.'
     [[ ! $containers =~ (^|$'\n')erp_ ]] || fail 'Existing installation found; use Update.'
+    [[ ! -L data ]] || fail 'Existing installation or symlink found; use Update and resolve the path.'
+    if [[ -e data ]]; then
+        [[ -d data ]] || fail 'Existing persistent path is not a directory: data. Resolve it before Install; use Update for an existing installation.'
+        [[ -r data && -x data ]] || fail 'Cannot safely inspect data. Resolve parent directory access before retrying Install; do not remove existing data.'
+    fi
     for directory in data/postgres uploads data/backup-storage; do
         [[ ! -L data && ! -L $directory ]] || fail 'Existing installation or symlink found; use Update and resolve the path.'
         if [[ -e $directory ]]; then
-            [[ -d $directory && -r $directory && -x $directory ]] || fail 'Existing installation found; use Update.'
-            [[ -z $(find "$directory" -mindepth 1 -maxdepth 1 -print -quit) ]] || fail 'Existing installation found; use Update.'
+            [[ -d $directory ]] || fail "Existing persistent path is not a directory: $directory. Resolve it before Install; use Update for an existing installation."
+            if [[ -r $directory && -x $directory ]]; then
+                contents=$(find "$directory" -mindepth 1 -maxdepth 1 -print -quit) ||
+                    fail "Cannot safely inspect $directory. Resolve directory access or inspection errors before retrying Install; do not remove existing data."
+            else
+                command -v sudo >/dev/null || fail "Cannot safely inspect $directory; sudo is unavailable. Provide read-only privileged inspection before retrying Install; do not remove existing data."
+                contents=$(sudo find "$directory" -mindepth 1 -maxdepth 1 -print -quit) ||
+                    fail "Cannot safely inspect $directory. Resolve privileged directory inspection errors before retrying Install; do not remove existing data."
+            fi
+            [[ -z $contents ]] || fail 'Existing installation found; use Update.'
         fi
     done
 }
@@ -593,6 +613,11 @@ case "$1" in
         [[ -z $RELEASE_ERROR ]] || fail "$RELEASE_ERROR Install and Update require a published Release."
         [[ $1 != install ]] || refuse_existing_installation
         ACTION=$1
+        for file in docker-compose.yml .env.example .env; do
+            if [[ -e $file || -L $file ]]; then
+                [[ -f $file && ! -L $file ]] || fail "Refusing non-regular active file: $file."
+            fi
+        done
         declare -A CHECKED_IMAGES=() EXISTING=()
         declare -a EXISTING_NAMES=()
         if [[ $ACTION == update ]]; then

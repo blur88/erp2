@@ -363,16 +363,21 @@ for (const action of ['install', 'update']) {
   });
 }
 
-test('a newer latest Release appearing after target selection cannot change the restart target', t => {
-  const f = fixture(t); f.installed();
-  writeFileSync(join(f.dir, 'release-setup.sh'), readFileSync(join(f.dir, 'release-setup.sh'), 'utf8') + '\n# target change\n');
-  f.env['BASH_FUNC_curl%%'] = f.env['BASH_FUNC_curl%%'].replace('*api.github.com*)', '*api.github.com*) if [[ $* == */latest && -f selected-once ]]; then echo \'{"tag_name":"v3.0.0","draft":false,"prerelease":false,"published_at":"2026-12-02"}\'; return; fi; touch selected-once;');
-  const r = f.run(['update'], 'y\n');
-  assert.equal(r.status, 0, r.output);
-  assert.doesNotMatch(readFileSync(join(f.dir, 'requests'), 'utf8'), /\/v3\.0\.0/);
-  assert.doesNotMatch(f.calls(), /v3\.0\.0/);
-  assert.match(f.calls(), /pull blur88\/erp2:v2\.0\.0-backend/);
-});
+for (const action of ['install', 'update']) {
+  test(`a newer latest Release after ${action} target selection cannot change any Release artifact`, t => {
+    const f = fixture(t); if (action === 'update') f.installed(); else { f.online(); f.docker(); }
+    writeFileSync(join(f.dir, 'release-setup.sh'), readFileSync(join(f.dir, 'release-setup.sh'), 'utf8') + '\n# target change\n');
+    f.env['BASH_FUNC_curl%%'] = f.env['BASH_FUNC_curl%%'].replace('*api.github.com*)', '*api.github.com*) if [[ $* == */latest && -f selected-once ]]; then echo \'{"tag_name":"v3.0.0","draft":false,"prerelease":false,"published_at":"2026-12-02"}\'; return; fi; touch selected-once;');
+    const r = f.run([action], action === 'update' ? 'y\n' : '\n\n\n\n\n\n');
+    assert.equal(r.status, 0, r.output);
+    const requests = readFileSync(join(f.dir, 'requests'), 'utf8');
+    assert.equal((requests.match(/releases\/latest/g) || []).length, 1);
+    for (const artifact of ['setup.sh', 'docker-compose.yml', '.env.example']) assert.ok(requests.includes('/v2.0.0/' + artifact), requests);
+    assert.doesNotMatch(requests, /\/v3\.0\.0/);
+    assert.doesNotMatch(f.calls(), /v3\.0\.0/);
+    for (const service of ['backend', 'frontend', 'nginx']) assert.ok(f.calls().includes('pull blur88/erp2:v2.0.0-' + service));
+  });
+}
 
 for (const path of ['data', 'data/backup-storage']) {
   test(`Update refuses a symlink at ${path} without touching its target`, t => {
@@ -546,4 +551,178 @@ test('Install refuses a symlinked Postgres parent without changing its target', 
   assert.equal(readFileSync(join(f.dir, 'outside/keep'), 'utf8'), 'protected');
   assert.equal(statSync(join(f.dir, 'outside')).mode & 0o777, 0o700);
   assert.doesNotMatch(f.calls(), /\btag\b|\bup\b|\bdown\b/);
+});
+
+for (const inspection of ['failure', 'partial-output']) {
+  test(`Install fails closed when directory inspection returns ${inspection}`, t => {
+    const f = fixture(t); f.online(); f.docker();
+    mkdirSync(join(f.dir, 'data/postgres'), { recursive: true });
+    f.env['BASH_FUNC_find%%'] = `() { ${inspection === 'partial-output' ? "echo protected;" : ''} return 1; }`;
+    const before = readFileSync(join(f.dir, 'setup.sh'), 'utf8');
+    const r = f.run(['install'], '\n\n\n');
+    assert.notEqual(r.status, 0, r.output);
+    assert.match(r.output, /Cannot safely inspect.*data\/postgres/);
+    assert.equal(readFileSync(join(f.dir, 'setup.sh'), 'utf8'), before);
+    assert.equal(existsSync(join(f.dir, '.env')), false);
+    assert.doesNotMatch(f.calls(), /\bpull\b|\btag\b|\bup\b|\bdown\b/);
+    assert.deepEqual(JSON.parse(readFileSync(join(f.dir, 'docker-state.json'))).tags, {});
+  });
+}
+
+for (const action of ['install', 'update']) {
+  for (const file of ['docker-compose.yml', '.env.example', '.env']) {
+    for (const kind of ['directory', 'symlink']) {
+      test(`${action} refuses ${kind} active ${file} before changing script or storage`, t => {
+        const f = fixture(t);
+        if (action === 'update') f.installed(); else { f.online(); f.docker(); }
+        rmSync(join(f.dir, file), { force: true });
+        if (kind === 'directory') { mkdirSync(join(f.dir, file)); writeFileSync(join(f.dir, file, 'keep'), 'protected'); }
+        else { writeFileSync(join(f.dir, 'outside-file'), 'protected'); symlinkSync('outside-file', join(f.dir, file)); }
+        writeFileSync(join(f.dir, 'release-setup.sh'), readFileSync(join(f.dir, 'release-setup.sh'), 'utf8') + '\n# replacement\n');
+        const before = readFileSync(join(f.dir, 'setup.sh'), 'utf8');
+        const state = JSON.parse(readFileSync(join(f.dir, 'docker-state.json')));
+        const r = f.run([action], '\n\n\ny\n');
+        assert.notEqual(r.status, 0, r.output);
+        assert.match(r.output, action === 'install' && file === '.env' ? /Existing installation.*Update/ : /Refusing non-regular active file/);
+        assert.equal(readFileSync(kind === 'directory' ? join(f.dir, file, 'keep') : join(f.dir, 'outside-file'), 'utf8'), 'protected');
+        assert.equal(readFileSync(join(f.dir, 'setup.sh'), 'utf8'), before);
+        assert.deepEqual(JSON.parse(readFileSync(join(f.dir, 'docker-state.json'))), state);
+        assert.doesNotMatch(f.calls(), /\bpull\b|\btag\b|\bup\b|\bdown\b/);
+        assert.equal(existsSync(join(f.dir, '.env.previous')), false);
+      });
+    }
+  }
+}
+
+for (const path of ['data', 'uploads', 'data/backup-storage']) {
+  test(`Install refuses a symlink at ${path} and preserves its target`, t => {
+    const f = fixture(t); f.online(); f.docker();
+    mkdirSync(join(f.dir, 'outside'), { mode: 0o700 });
+    writeFileSync(join(f.dir, 'outside/keep'), 'protected');
+    if (path.includes('/')) mkdirSync(join(f.dir, 'data'));
+    symlinkSync(path.includes('/') ? '../outside' : 'outside', join(f.dir, path));
+    const before = readFileSync(join(f.dir, 'setup.sh'), 'utf8');
+    writeFileSync(join(f.dir, 'release-setup.sh'), before + '\n# replacement\n');
+    const r = f.run(['install'], '\n\n\n');
+    assert.notEqual(r.status, 0, r.output);
+    assert.match(r.output, /symlink.*Update/);
+    assert.equal(readFileSync(join(f.dir, 'outside/keep'), 'utf8'), 'protected');
+    assert.equal(statSync(join(f.dir, 'outside')).mode & 0o777, 0o700);
+    assert.equal(readFileSync(join(f.dir, 'setup.sh'), 'utf8'), before);
+    assert.deepEqual(JSON.parse(readFileSync(join(f.dir, 'docker-state.json'))).tags, {});
+    assert.doesNotMatch(f.calls(), /\bpull\b|\btag\b|\bup\b|\bdown\b/);
+  });
+}
+for (const condition of ['missing-env', 'symlink-env', 'unknown-release']) {
+  test(`Update refuses ${condition} while preserving the installation`, t => {
+    const f = fixture(t); f.installed(condition === 'unknown-release' ? { installed: 'unknown' } : {});
+    const before = readFileSync(join(f.dir, '.env'), 'utf8');
+    if (condition !== 'unknown-release') rmSync(join(f.dir, '.env'));
+    if (condition === 'symlink-env') { writeFileSync(join(f.dir, 'outside-env'), before); symlinkSync('outside-env', join(f.dir, '.env')); }
+    const state = JSON.parse(readFileSync(join(f.dir, 'docker-state.json')));
+    const script = readFileSync(join(f.dir, 'setup.sh'), 'utf8');
+    const r = f.run(['update'], 'y\n');
+    assert.notEqual(r.status, 0, r.output);
+    assert.match(r.output, condition === 'symlink-env' ? /Refusing non-regular active file: .env/ : /Update requires a regular .env and a known installed Release/);
+    assert.deepEqual(JSON.parse(readFileSync(join(f.dir, 'docker-state.json'))), state);
+    assert.equal(readFileSync(join(f.dir, 'setup.sh'), 'utf8'), script);
+    assert.equal(readFileSync(join(f.dir, 'data/backup-storage/keep'), 'utf8'), 'protected Backup');
+    if (condition !== 'missing-env') assert.equal(readFileSync(join(f.dir, '.env'), 'utf8'), before);
+    assert.doesNotMatch(f.calls(), /\bpull\b|\btag\b|\bup\b|\bdown\b/);
+  });
+}
+test('Install refuses a dangling .env symlink without replacing it', t => {
+  const f = fixture(t); f.online(); f.docker();
+  symlinkSync('missing-credentials', join(f.dir, '.env'));
+  const r = f.run(['install']);
+  assert.notEqual(r.status, 0, r.output);
+  assert.match(r.output, /Existing installation.*Update/);
+  assert.equal(require('node:fs').readlinkSync(join(f.dir, '.env')), 'missing-credentials');
+  assert.equal(existsSync(join(f.dir, 'missing-credentials')), false);
+  assert.deepEqual(JSON.parse(readFileSync(join(f.dir, 'docker-state.json'))).tags, {});
+  assert.doesNotMatch(f.calls(), /\bpull\b|\btag\b|\bup\b|\bdown\b/);
+});
+for (const path of ['data', 'data/postgres', 'uploads', 'data/backup-storage']) {
+  for (const condition of ['file', 'unreadable', 'unenterable']) {
+    test(`Install refuses ${condition} persistent path ${path} without altering it`, t => {
+      const f = fixture(t); f.online(); f.docker();
+      if (path !== 'data') mkdirSync(join(f.dir, 'data'), { recursive: true });
+      if (condition === 'file') writeFileSync(join(f.dir, path), 'protected');
+      else { mkdirSync(join(f.dir, path)); writeFileSync(join(f.dir, path, 'keep'), 'protected'); chmodSync(join(f.dir, path), condition === 'unreadable' ? 0o300 : 0o400); }
+      // The external privilege boundary fails; inaccessible contents cannot be assumed empty.
+      f.env['BASH_FUNC_sudo%%'] = '() { return 1; }';
+      const mode = statSync(join(f.dir, path)).mode;
+      const script = readFileSync(join(f.dir, 'setup.sh'), 'utf8');
+      writeFileSync(join(f.dir, 'release-setup.sh'), script + '\n# replacement\n');
+      const r = f.run(['install'], '\n\n\n');
+      assert.notEqual(r.status, 0, r.output);
+      assert.match(r.output, condition === 'file' ? /persistent path is not a directory/ : /Cannot safely inspect/);
+      assert.equal(statSync(join(f.dir, path)).mode, mode);
+      assert.equal(readFileSync(join(f.dir, 'setup.sh'), 'utf8'), script);
+      if (condition !== 'file') chmodSync(join(f.dir, path), 0o700);
+      assert.equal(readFileSync(join(f.dir, path, ...(condition === 'file' ? [] : ['keep'])), 'utf8'), 'protected');
+      assert.equal(existsSync(join(f.dir, '.env')), false);
+      assert.deepEqual(JSON.parse(readFileSync(join(f.dir, 'docker-state.json'))).tags, {});
+      assert.doesNotMatch(f.calls(), /\bpull\b|\btag\b|\bup\b|\bdown\b/);
+    });
+  }
+}
+
+for (const action of ['install', 'update', 'status', 'stop', 'restart', 'logs']) {
+  test(`${action} reports missing jq accurately and retains supported local operation`, t => {
+    const f = fixture(t); f.installed();
+    f.env['BASH_FUNC_command%%'] = '() { if [[ $* == "-v jq" ]]; then return 1; fi; builtin command "$@"; }';
+    const state = JSON.parse(readFileSync(join(f.dir, 'docker-state.json')));
+    const r = f.run([action]);
+    assert.match(r.output, /jq is required.*[Ii]nstall.*[Uu]pdate.*[Ii]nstall jq/);
+    assert.equal(r.status === 0, !['install', 'update'].includes(action), r.output);
+    assert.deepEqual(JSON.parse(readFileSync(join(f.dir, 'docker-state.json'))), state);
+    assert.doesNotMatch(f.calls(), /\bpull\b|\btag\b|\bup\b/);
+  });
+}
+
+test('a late fresh Install failure before up can be retried without deleting prepared directories', t => {
+  const f = fixture(t); f.online(); f.docker({ failTag: 2 });
+  const first = f.run(['install'], '\n\n\n');
+  assert.notEqual(first.status, 0, first.output);
+  assert.match(first.output, /Preparation failed.*restored/);
+  assert.equal(existsSync(join(f.dir, '.env')), false);
+  assert.equal(JSON.parse(readFileSync(join(f.dir, 'docker-state.json'))).up, undefined);
+  const prepared = ['data/backup-storage', 'data/postgres', 'uploads', 'logs'].map(p => [p, statSync(join(f.dir, p)).ino]);
+  const retry = f.run(['install'], '\n\n\n');
+  assert.equal(retry.status, 0, retry.output);
+  for (const [p, inode] of prepared) assert.equal(statSync(join(f.dir, p)).ino, inode);
+  assert.match(retry.output, /deployed successfully/);
+  assert.doesNotMatch(f.calls(), /\bdown\b/);
+});
+
+for (const inspection of ['no-sudo', 'nonempty']) {
+  test(`Install preserves inaccessible persistent data when privileged inspection is ${inspection}`, t => {
+    const f = fixture(t); f.online(); f.docker();
+    mkdirSync(join(f.dir, 'uploads')); writeFileSync(join(f.dir, 'uploads/keep'), 'protected'); chmodSync(join(f.dir, 'uploads'), 0o000);
+    if (inspection === 'no-sudo') f.env['BASH_FUNC_command%%'] = '() { if [[ $* == "-v sudo" ]]; then return 1; fi; builtin command "$@"; }';
+    else f.env['BASH_FUNC_sudo%%'] = '() { [[ $* == "find uploads -mindepth 1 -maxdepth 1 -print -quit" ]] || return 1; echo uploads/keep; }';
+    const r = f.run(['install']);
+    assert.notEqual(r.status, 0, r.output);
+    assert.match(r.output, inspection === 'no-sudo' ? /Cannot safely inspect uploads; sudo is unavailable/ : /Existing installation.*Update/);
+    assert.equal(statSync(join(f.dir, 'uploads')).mode & 0o777, 0);
+    chmodSync(join(f.dir, 'uploads'), 0o700);
+    assert.equal(readFileSync(join(f.dir, 'uploads/keep'), 'utf8'), 'protected');
+    assert.equal(existsSync(join(f.dir, '.env')), false);
+    assert.deepEqual(JSON.parse(readFileSync(join(f.dir, 'docker-state.json'))).tags, {});
+    assert.doesNotMatch(f.calls(), /\bpull\b|\btag\b|\bup\b|\bdown\b/);
+  });
+}
+
+test('Start remains local when jq is missing from the Release check prerequisites', t => {
+  const f = fixture(t); f.installed();
+  f.env['BASH_FUNC_command%%'] = '() { if [[ $* == "-v jq" ]]; then return 1; fi; builtin command "$@"; }';
+  const tags = JSON.parse(readFileSync(join(f.dir, 'docker-state.json'))).tags;
+  const r = f.run(['start']);
+  assert.equal(r.status, 0, r.output);
+  assert.match(r.output, /jq is required for Install and Update/);
+  assert.match(f.calls(), /up -d --no-build --pull never/);
+  assert.deepEqual(JSON.parse(readFileSync(join(f.dir, 'docker-state.json'))).tags, tags);
+  assert.equal(existsSync(join(f.dir, 'requests')), false);
+  assert.doesNotMatch(f.calls(), /\bpull blur88|\btag\b|--build/);
 });
