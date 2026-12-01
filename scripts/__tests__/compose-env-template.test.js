@@ -39,3 +39,8 @@ test('each setup marker is directly above a setting', () => {
     if (/^\s*#\s*setup\s*:/i.test(line)) assert.match(lines[index + 1] ?? '', /^[A-Z][A-Z0-9_]*=/);
   });
 });
+
+test('ask markers are limited to the public URLs and Backup recipient', () => {
+  const asked = lines.flatMap((line, index) => line === '# setup: ask' ? [lines[index + 1].split('=')[0]] : []);
+  assert.deepEqual(asked, ['ALLOWED_ORIGINS', 'FRONTEND_URL', 'BACKUP_AGE_RECIPIENT']);
+});

@@ -24,7 +24,7 @@ Keep domain logic inside module folders (for example `backend/src/modules/auth`,
 ## Build, Test, and Development Commands
 Use Docker for full-stack development runs, or run each app locally. See [ADR-0005](docs/adr/0005-one-compose-file-per-installation.md) for the Development VM environment requirements.
 - `docker compose up -d --build`: build and start the full stack from source on the Development VM.
-- `./maintain.sh`: Development VM maintenance menu; its Docker rebuild checks the effective `NODE_ENV` before pruning or rebuilding.
+- `./maintain.sh`: Development VM maintenance menu. See [ADR-0005](docs/adr/0005-one-compose-file-per-installation.md) for its Development VM requirements.
 - `./setup.sh`: Production VM installation, updates, and service management.
 - `cd backend && npm run start:dev`: run API in watch mode.
 - `cd frontend && npm run dev`: run Vite dev server.

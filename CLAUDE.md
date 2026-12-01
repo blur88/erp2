@@ -41,7 +41,7 @@ cd backend && npm run migration:run
 # Revert last migration
 cd backend && npm run migration:revert
 
-# Development VM maintenance menu (Docker rebuild requires NODE_ENV=development)
+# Development VM maintenance menu; requirements: docs/adr/0005-one-compose-file-per-installation.md
 ./maintain.sh
 
 # Production VM installation, updates, and service management

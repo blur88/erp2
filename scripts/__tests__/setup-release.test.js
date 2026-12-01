@@ -272,6 +272,23 @@ test('an incompatible existing value stops and names the setting without its val
   assert.doesNotMatch(f.calls(), /\bup\b|\btag\b/);
 });
 
+test('Update cancellation preserves the active .env mode after approving the deferred chmod', t => {
+  const f = fixture(t); f.installed(); chmodSync(join(f.dir, '.env'), 0o644);
+  const files = Object.fromEntries(['.env', '.env.example', 'docker-compose.yml'].map(name => [name, readFileSync(join(f.dir, name), 'utf8')]));
+  const beforeDocker = JSON.parse(readFileSync(join(f.dir, 'docker-state.json')));
+  const activeTags = Object.fromEntries(Object.entries(beforeDocker.tags).filter(([name]) => name.startsWith('blur88/erp2:latest-')));
+  const r = f.run(['update'], 'y\nn\n');
+  assert.notEqual(r.status, 0, r.output);
+  assert.match(r.output, /Update cancelled; active configuration and containers are unchanged/);
+  for (const [name, content] of Object.entries(files)) assert.equal(readFileSync(join(f.dir, name), 'utf8'), content);
+  assert.equal(statSync(join(f.dir, '.env')).mode & 0o777, 0o644);
+  const after = JSON.parse(readFileSync(join(f.dir, 'docker-state.json')));
+  assert.equal(after.containers, beforeDocker.containers);
+  for (const [name, image] of Object.entries(activeTags)) assert.equal(after.tags[name], image, name);
+  assert.equal(after.up, beforeDocker.up);
+  assert.doesNotMatch(f.calls(), /\bdown\b|\brestart\b|\bstop\b/);
+});
+
 for (const approve of [false, true]) {
   test(`loose env permissions are ${approve ? 'tightened only after confirmation' : 'kept when confirmation is declined'}`, t => {
     const f = fixture(t); f.installed(); chmodSync(join(f.dir, '.env'), 0o644);

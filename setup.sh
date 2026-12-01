@@ -157,9 +157,9 @@ check_env_permissions() {
     FINAL_ENV_MODE=$mode
     if (( (8#$mode & 077) != 0 )); then
         print_warning ".env current mode is $mode; recommended mode is 600."
-        if confirm 'Apply chmod 600 to .env? [y/N]: '; then
-            chmod 600 .env
+        if confirm 'Set .env mode to 600 if this Update is confirmed? [y/N]: '; then
             FINAL_ENV_MODE=600
+            print_status 'The mode change will take effect only after the Backup confirmation.'
         else
             print_warning 'Keeping existing .env permissions as requested.'
         fi
