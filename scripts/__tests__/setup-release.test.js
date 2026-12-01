@@ -14,6 +14,9 @@ function fixture(t) {
     'BASH_FUNC_docker%%': '() { printf "%s\\n" "$*" >> calls; }',
     'BASH_FUNC_curl%%': '() { return 22; }',
   };
+  // CI exports application settings such as NODE_ENV=test. Each installation
+  // fixture owns its configuration; override tests explicitly set f.env later.
+  for (const match of readFileSync(join(root, '.env.example'), 'utf8').matchAll(/^([A-Z][A-Z0-9_]*)=/gm)) delete env[match[1]];
   return { dir, env,
     online() {
       copyFileSync(join(dir, 'setup.sh'), join(dir, 'release-setup.sh'));
