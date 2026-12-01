@@ -274,7 +274,22 @@ build_environment() {
 
 check_candidate() {
     local config
-    compose config -q >/dev/null 2>&1 || fail 'Candidate configuration is incompatible; check setting names in the Release template (values withheld).'
+    if ! compose config -q >/dev/null 2> "$STAGE/config-error"; then
+        local diagnostic name line invalid=''
+        diagnostic=$(cat "$STAGE/config-error")
+        # Compose errors can contain credentials. Report only recognized names.
+        while IFS= read -r line; do
+            if [[ $line =~ ^([A-Za-z_][A-Za-z0-9_]*)= ]]; then
+                name=${BASH_REMATCH[1]}
+                [[ $diagnostic != *"$name"* ]] || invalid+="${invalid:+, }$name"
+            fi
+        done < "$STAGE/.env.example"
+        case "$diagnostic" in
+            *containerPort*|*hostPort*|*invalid*port*|*services.*.ports*) invalid="${invalid:+$invalid, }PORT" ;;
+        esac
+        [[ -z $invalid ]] || fail "Incompatible setting(s): $invalid (values withheld)."
+        fail 'Candidate configuration is incompatible; check setting names in the Release template (values withheld).'
+    fi
     config=$(compose config --format json 2>/dev/null) || fail 'Cannot resolve candidate configuration (values withheld).'
     [[ $(jq -r '.services.backend.environment.NODE_ENV' <<< "$config") == production ]] ||
         fail 'NODE_ENV must be exactly production. Correct .env or the exported shell variable; use maintain.sh on Development VMs.'
@@ -324,6 +339,23 @@ match_release_script() {
     exec "$SCRIPT" "$ACTION" "$RELEASE"
 }
 
+prepare_application_storage() {
+    local directory metadata
+    for directory in uploads logs; do
+        [[ ! -L $directory ]] || fail "Refusing symlink: $directory."
+        [[ ! -e $directory || -d $directory ]] || fail "Not a directory: $directory."
+        mkdir -p -m 0755 -- "$directory" || fail "Cannot create $directory."
+        metadata=$(stat -c '%u:%g %a' "$directory") || fail "Cannot inspect $directory."
+        if [[ $metadata != '1001:1001 755' ]]; then
+            command -v sudo >/dev/null || fail "Set owner 1001:1001 and mode 0755 on $directory; sudo is unavailable."
+            sudo chown 1001:1001 "$directory" || fail "Cannot set $directory owner."
+            sudo chmod 0755 "$directory" || fail "Cannot set $directory mode."
+        fi
+        metadata=$(stat -c '%u:%g %a' "$directory") || fail "Cannot inspect prepared $directory."
+        [[ $metadata == '1001:1001 755' ]] || fail "Invalid owner or mode on prepared $directory."
+    done
+}
+
 deploy_release() {
     fetch "$SOURCE_URL/$RELEASE/docker-compose.yml" > "$STAGE/docker-compose.yml" || fail 'Cannot download Release Compose file.'
     fetch "$SOURCE_URL/$RELEASE/.env.example" > "$STAGE/.env.example" || fail 'Cannot download Release template.'
@@ -344,7 +376,8 @@ deploy_release() {
     else
         prepare_backup_storage
         check_backup_storage
-        mkdir -p data/postgres uploads logs
+        prepare_application_storage
+        mkdir -p data/postgres
     fi
     local service file
     for service in backend frontend nginx; do

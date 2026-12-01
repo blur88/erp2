@@ -52,6 +52,7 @@ else if (args[0] === 'compose') {
   }
   if (args.includes('config')) {
     if (state.failConfig) die();
+    if (!/^[0-9]+$/.test(env.PORT || '3001')) { process.stderr.write('invalid containerPort: ' + env.PORT); die(); }
     if (!args.includes('-q')) out(config);
     fs.appendFileSync('config-observations', JSON.stringify({ compose: fs.readFileSync(file, 'utf8'), env: fs.readFileSync(envFile, 'utf8'), node: config.services.backend.environment.NODE_ENV }) + '\n');
   } else if (args.includes('up')) {

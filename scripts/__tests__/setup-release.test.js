@@ -38,8 +38,8 @@ function fixture(t) {
     },
     docker(state = {}) {
       writeFileSync(join(dir, 'docker-state.json'), JSON.stringify({ containers: false, installed: '1.0.0', tags: {}, ...state }));
-      env['BASH_FUNC_docker%%'] = `() { '${process.execPath}' '${join(root, 'scripts/__tests__/helpers/setup-docker.cjs')}' "$@" 2>> docker-errors; }`;
-      env['BASH_FUNC_stat%%'] = '() { if [[ $* == *data/backup-storage* ]]; then echo "1001:1001 700"; else command stat "$@"; fi; }';
+      env['BASH_FUNC_docker%%'] = `() { '${process.execPath}' '${join(root, 'scripts/__tests__/helpers/setup-docker.cjs')}' "$@"; }`;
+      env['BASH_FUNC_stat%%'] = '() { if [[ $* == *data/backup-storage* ]]; then echo "1001:1001 700"; elif [[ $* == *" uploads" || $* == *" logs" ]]; then echo "1001:1001 755"; else command stat "$@"; fi; }';
     },
     calls() { return existsSync(join(dir, 'calls')) ? readFileSync(join(dir, 'calls'), 'utf8') : ''; },
   };
@@ -95,13 +95,14 @@ for (const signal of ['.env', 'container', 'data/postgres', 'uploads', 'data/bac
 test('install from one script creates a private production env and starts checked Release images', t => {
   const f = fixture(t); f.online(); f.docker();
   const r = f.run(['install'], 'https://erp.test\nhttps://erp.test\n\n');
-  assert.equal(r.status, 0, r.output + (existsSync(join(f.dir, 'docker-errors')) ? readFileSync(join(f.dir, 'docker-errors')) : ''));
+  assert.equal(r.status, 0, r.output);
   assert.match(r.output, /deployed successfully/);
   const env = readFileSync(join(f.dir, '.env'), 'utf8');
   assert.match(env, /BACKUP_RECOVERY_ENVIRONMENT=false/);
   assert.match(env, /DATABASE_PASSWORD=[a-f0-9]{128}/);
   assert.match(env, /FRONTEND_URL='https:\/\/erp.test'/);
   assert.equal(statSync(join(f.dir, '.env')).mode & 0o777, 0o600);
+  for (const directory of ['uploads', 'logs']) assert.equal(statSync(join(f.dir, directory)).mode & 0o777, 0o755, directory);
   assert.doesNotMatch(r.output, new RegExp(env.match(/DATABASE_PASSWORD=(.*)/)[1]));
   assert.match(r.output, /Backups.*unconfigured/);
   const state = JSON.parse(readFileSync(join(f.dir, 'docker-state.json')));
@@ -210,7 +211,7 @@ test('dotenv merge keeps quoted and multiline credentials literally and never ex
   const env = readFileSync(join(f.dir, '.env'), 'utf8').replace('DATABASE_PASSWORD=original-secret\n', raw).replace('JWT_SECRET=original-jwt', multiline);
   writeFileSync(join(f.dir, '.env'), env);
   const r = f.run(['update'], 'y\n');
-  assert.equal(r.status, 0, r.output + readFileSync(join(f.dir, 'docker-errors'), 'utf8'));
+  assert.equal(r.status, 0, r.output);
   const result = readFileSync(join(f.dir, '.env'), 'utf8');
   assert.ok(result.includes(raw)); assert.ok(result.includes(multiline));
   assert.equal(existsSync(join(f.dir, 'SHOULD_NOT_EXIST')), false);
@@ -442,4 +443,67 @@ test('a dev refusal leaves setup.sh unchanged even when the Release contains a s
   assert.notEqual(r.status, 0, r.output);
   assert.match(r.output, /NODE_ENV must be exactly production/);
   assert.equal(readFileSync(join(f.dir, 'setup.sh'), 'utf8'), before);
+});
+
+for (const condition of ['missing', 'not-directory', 'stat-failure', 'wrong-owner', 'wrong-mode', 'config-failure']) {
+  test(`Update guard ${condition} preserves active files, tags, containers and Backup contents`, t => {
+    const f = fixture(t); f.installed({ failConfig: condition === 'config-failure' });
+    if (condition === 'missing' || condition === 'not-directory') {
+      rmSync(join(f.dir, 'data/backup-storage'), { recursive: true });
+      if (condition === 'not-directory') writeFileSync(join(f.dir, 'data/backup-storage'), 'protected Backup');
+    }
+    if (['stat-failure', 'wrong-owner', 'wrong-mode'].includes(condition)) {
+      const response = condition === 'stat-failure' ? 'return 1' : `echo '${condition === 'wrong-owner' ? '0:0 700' : '1001:1001 755'}'`;
+      f.env['BASH_FUNC_stat%%'] = `() { if [[ $* == *data/backup-storage* ]]; then ${response}; else command stat "$@"; fi; }`;
+    }
+    const files = Object.fromEntries(['.env', '.env.example', 'docker-compose.yml'].map(n => [n, readFileSync(join(f.dir, n), 'utf8')]));
+    const tags = JSON.parse(readFileSync(join(f.dir, 'docker-state.json'))).tags;
+    const r = f.run(['update'], 'y\n');
+    assert.notEqual(r.status, 0, r.output);
+    assert.match(r.output, condition === 'config-failure' ? /Candidate configuration is incompatible/ : condition === 'stat-failure' ? /Cannot inspect Backup storage/ : condition.startsWith('wrong-') ? /owner 1001:1001 and mode 0700/ : /Backup storage must be a real directory/);
+    for (const [name, text] of Object.entries(files)) assert.equal(readFileSync(join(f.dir, name), 'utf8'), text);
+    assert.deepEqual(JSON.parse(readFileSync(join(f.dir, 'docker-state.json'))).tags, tags);
+    assert.doesNotMatch(f.calls(), /\bpull\b|\btag\b|\bup\b|\bdown\b|\bstop\b|\brestart\b/);
+    if (condition === 'not-directory') assert.equal(readFileSync(join(f.dir, 'data/backup-storage'), 'utf8'), 'protected Backup');
+    else if (condition !== 'missing') assert.equal(readFileSync(join(f.dir, 'data/backup-storage/keep'), 'utf8'), 'protected Backup');
+  });
+}
+
+for (const condition of ['logs-symlink', 'logs-file', 'mkdir-failure', 'metadata-failure', 'no-sudo', 'owner-failure', 'mode-failure', 'metadata-not-fixed']) {
+  test(`Install application storage guard ${condition} protects files and refuses startup`, t => {
+    const f = fixture(t); f.online(); f.docker();
+    mkdirSync(join(f.dir, 'outside')); writeFileSync(join(f.dir, 'outside/keep'), 'protected');
+    if (condition === 'logs-symlink') symlinkSync('outside', join(f.dir, 'logs'));
+    if (condition === 'logs-file') writeFileSync(join(f.dir, 'logs'), 'protected');
+    if (condition === 'mkdir-failure') f.env['BASH_FUNC_mkdir%%'] = '() { [[ $* != *"-- uploads" ]] || return 1; command mkdir "$@"; }';
+    if (['metadata-failure', 'no-sudo', 'owner-failure', 'mode-failure', 'metadata-not-fixed'].includes(condition)) {
+      const stat = condition === 'metadata-failure' ? 'return 1' : 'echo "1000:1000 700"';
+      f.env['BASH_FUNC_stat%%'] = f.env['BASH_FUNC_stat%%'].replace('echo "1001:1001 755"', stat);
+    }
+    if (condition === 'no-sudo') f.env['BASH_FUNC_command%%'] = '() { [[ $* != "-v sudo" ]] || return 1; builtin command "$@"; }';
+    f.env['BASH_FUNC_sudo%%'] = `() { printf '%s\\n' "$*" >> privileged; ${condition === 'owner-failure' ? 'return 1' : condition === 'mode-failure' ? '[[ $1 != chmod ]]' : ':'}; }`;
+    const r = f.run(['install'], '\n\n\n');
+    assert.notEqual(r.status, 0, r.output);
+    const expected = { 'logs-symlink': /Refusing symlink: logs/, 'logs-file': /Not a directory: logs/, 'mkdir-failure': /Cannot create uploads/, 'metadata-failure': /Cannot inspect uploads/, 'no-sudo': /sudo is unavailable/, 'owner-failure': /Cannot set uploads owner/, 'mode-failure': /Cannot set uploads mode/, 'metadata-not-fixed': /Invalid owner or mode on prepared uploads/ };
+    assert.match(r.output, expected[condition]);
+    assert.equal(readFileSync(join(f.dir, 'outside/keep'), 'utf8'), 'protected');
+    if (condition === 'logs-file') assert.equal(readFileSync(join(f.dir, 'logs'), 'utf8'), 'protected');
+    assert.equal(existsSync(join(f.dir, '.env')), false);
+    assert.doesNotMatch(f.calls(), /\bup\b|\btag\b|\bdown\b/);
+    if (['logs-symlink', 'logs-file', 'mkdir-failure', 'metadata-failure', 'no-sudo'].includes(condition)) assert.equal(existsSync(join(f.dir, 'privileged')), false);
+  });
+}
+
+test('Compose rejecting a PORT value identifies its name without revealing the value', t => {
+  const f = fixture(t); f.installed();
+  const before = readFileSync(join(f.dir, '.env'), 'utf8').replace('PORT=3001', 'PORT=not-a-port-secret');
+  writeFileSync(join(f.dir, '.env'), before);
+  const tags = JSON.parse(readFileSync(join(f.dir, 'docker-state.json'))).tags;
+  const r = f.run(['update'], 'y\n');
+  assert.notEqual(r.status, 0, r.output);
+  assert.match(r.output, /Incompatible setting.*PORT/);
+  assert.doesNotMatch(r.output, /not-a-port-secret/);
+  assert.equal(readFileSync(join(f.dir, '.env'), 'utf8'), before);
+  assert.deepEqual(JSON.parse(readFileSync(join(f.dir, 'docker-state.json'))).tags, tags);
+  assert.doesNotMatch(f.calls(), /\bup\b|\btag\b|\bdown\b/);
 });
