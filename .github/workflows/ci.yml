@@ -304,7 +304,7 @@ jobs:
           # no TLS. Since #1158 that is the only reason: createSSLConfig reads
           # DB_SSL alone and never consults NODE_ENV, so production does not
           # force SSL on. NODE_ENV=development simply matches how this image is
-          # actually deployed (compose defaults to development), and migration
+          # deployed on the Development VM (Compose defaults to production), and migration
           # discovery — the thing under test — is identical either way.
           #
           # The DB_SSL=true path is covered by the sibling TLS job below.

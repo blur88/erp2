@@ -193,7 +193,6 @@ describe("Postgres and Redis image alignment", () => {
     expect(Object.keys(sources)).toEqual(
       expect.arrayContaining([
         "setup.sh",
-        "deploy.sh",
         "maintain.sh",
         "backend/docker-entrypoint.sh",
         "frontend/docker-entrypoint.sh",

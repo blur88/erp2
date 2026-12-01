@@ -11,7 +11,6 @@ services:
       POSTGRES_INITDB_ARGS: "--encoding=UTF8 --locale=C"
     volumes:
       - ./data/postgres:/var/lib/postgresql
-      - ./database/init:/docker-entrypoint-initdb.d:ro
     networks:
       - erp_network
     healthcheck:
@@ -83,32 +82,34 @@ services:
     build:
       context: ./backend
       dockerfile: Dockerfile
-      args:
-        NODE_ENV: ${NODE_ENV:-development}
-    image: erp-backend:latest
+    image: blur88/erp2:latest-backend
+    pull_policy: never
     container_name: erp_backend
     restart: unless-stopped
     environment:
       # Application
-      - NODE_ENV=${NODE_ENV:-development}
+      - NODE_ENV=${NODE_ENV:-production}
       - PORT=${PORT:-3001}
 
-      # Database (using DB_* prefix to match backend config)
+      # Database
       - DB_HOST=${DATABASE_HOST:-postgres}
       - DB_PORT=${DATABASE_PORT:-5432}
       - DB_DATABASE=${DATABASE_NAME:-erp_db}
       - DB_USERNAME=${DATABASE_USERNAME:-erp_user}
       - DB_PASSWORD=${DATABASE_PASSWORD}
       - DB_LOGGING=${DATABASE_LOGGING:-false}
-      - DB_SYNCHRONIZE=${DATABASE_SYNCHRONIZE:-false}
+      - DB_SYNCHRONIZE=false
+      # Opt-in, and off by default: the postgres service above is on the
+      # private erp_network and serves no TLS, so false is correct here.
+      # Set DATABASE_SSL=true in .env only when pointing DB_HOST at a
+      # TLS-serving database (a managed provider, or a Postgres configured
+      # with certificates). Honoured in every environment since #1158.
       - DB_SSL=${DATABASE_SSL:-false}
 
       # Redis
       - REDIS_HOST=${REDIS_HOST:-redis}
       - REDIS_PORT=${REDIS_PORT:-6379}
       - REDIS_PASSWORD=${REDIS_PASSWORD}
-      - REDIS_DB=${REDIS_DB:-0}
-      - REDIS_TTL=${REDIS_TTL:-3600}
 
       # Monitoring — MUST be stable across restarts and unique per running
       # sampler. HOSTNAME is the container ID here and changes on recreation.
@@ -116,38 +117,28 @@ services:
 
       # JWT
       - JWT_SECRET=${JWT_SECRET}
-      - JWT_EXPIRES_IN=${JWT_EXPIRES_IN:-15m}
-      - JWT_REFRESH_EXPIRES_IN=${JWT_REFRESH_EXPIRES_IN:-7d}
-      - JWT_AUDIENCE=${JWT_AUDIENCE:-erp-app}
-      - JWT_ISSUER=${JWT_ISSUER:-erp-backend}
 
-      # Backups (#2111). Empty by default, so Backups stay unconfigured until .env sets them.
-      - BACKUP_STORAGE_DIR=${BACKUP_STORAGE_DIR:-}
+      # Backups (#2111). The Backup storage directory is a host directory mounted below at a fixed container path,
+      # so Backups can never fall back to the container's filesystem. The age recipient is public; the private key
+      # is kept off this machine. Backups stay unconfigured until .env sets the recipient.
+      - BACKUP_STORAGE_DIR=/var/lib/erp-backups
       - BACKUP_AGE_RECIPIENT=${BACKUP_AGE_RECIPIENT:-}
-      # Recovery environment guard (#2106, #2113). Missing or empty holds Backups, cleanup and retention. Set
-      # BACKUP_RECOVERY_ENVIRONMENT=false in .env to run Backups locally.
-      - BACKUP_RECOVERY_ENVIRONMENT=${BACKUP_RECOVERY_ENVIRONMENT:-true}
+      # Recovery environment guard (#2106, #2113). Required: Compose refuses to start when it is unset or empty.
+      # Set false in .env on the production host. Any other value is not production: the backend holds Backups,
+      # startup cleanup and retention. A recovery environment is started by the runbook boot block, not by this file, and
+      # this file never passes the allow flag, so it cannot be inherited from the shell or .env.
+      - BACKUP_RECOVERY_ENVIRONMENT=${BACKUP_RECOVERY_ENVIRONMENT:?set BACKUP_RECOVERY_ENVIRONMENT in .env to false on the production host, a recovery environment is started from the runbook boot block}
 
       # Security
       - ALLOWED_ORIGINS=${ALLOWED_ORIGINS:-http://localhost:3000}
       - FRONTEND_URL=${FRONTEND_URL:-http://localhost:3000}
       - CSP_REPORT_ONLY=${CSP_REPORT_ONLY:-false}
-      - RATE_LIMIT_WINDOW_MS=${RATE_LIMIT_WINDOW_MS:-900000}
-      - RATE_LIMIT_MAX=${RATE_LIMIT_MAX:-100}
-      - HSTS_MAX_AGE=${HSTS_MAX_AGE:-31536000}
-      - HSTS_INCLUDE_SUBDOMAINS=${HSTS_INCLUDE_SUBDOMAINS:-true}
-      - HSTS_PRELOAD=${HSTS_PRELOAD:-true}
-
-      # Logging
-      - LOG_LEVEL=${LOG_LEVEL:-info}
-      - LOG_FORMAT=${LOG_FORMAT:-combined}
-      - ENABLE_REQUEST_LOGGING=${ENABLE_REQUEST_LOGGING:-true}
-      - ENABLE_METRICS=${ENABLE_METRICS:-false}
-      - ENABLE_SWAGGER=${ENABLE_SWAGGER:-true}
-      - DEBUG_MODE=${DEBUG_MODE:-false}
 
     ports:
-      - "${PORT:-3001}:${PORT:-3001}"
+      # Loopback-bound (issue #1193): a short-form publish binds 0.0.0.0 and
+      # reaches NestJS without traversing the ingress nginx that holds the
+      # limit_req zones. nginx reaches this over erp_network by service name.
+      - "127.0.0.1:${PORT:-3001}:${PORT:-3001}"
     depends_on:
       postgres:
         condition: service_healthy
@@ -158,6 +149,9 @@ services:
     volumes:
       - ./uploads:/app/uploads
       - ./logs:/app/logs
+      # Fixed Backup storage inside the ERP2 install directory (#2130).
+      # An unwritable directory fails Backups visibly.
+      - ./data/backup-storage:/var/lib/erp-backups
     healthcheck:
       test: ["CMD-SHELL", "curl -f http://localhost:${PORT:-3001}/api/health || exit 1"]
       interval: 30s
@@ -174,7 +168,7 @@ services:
           memory: 512M
     security_opt:
       - no-new-privileges:true
-    read_only: false  # Need write access for uploads/logs
+    read_only: false
     logging:
       driver: "json-file"
       options:
@@ -189,11 +183,15 @@ services:
       args:
         VITE_API_BASE_URL: /api
         VITE_SOCKET_URL: /
-    image: erp-frontend:latest
+    image: blur88/erp2:latest-frontend
+    pull_policy: never
     container_name: erp_frontend
     restart: unless-stopped
     ports:
-      - "3000:80"
+      # Loopback-bound (issue #1193): this container's own nginx proxies
+      # /api/ straight to backend:3001 with no rate limiting, so a published
+      # 0.0.0.0:3000 is a second unlimited path to the API.
+      - "127.0.0.1:3000:80"
     depends_on:
       backend:
         condition: service_healthy
@@ -215,7 +213,7 @@ services:
           memory: 128M
     security_opt:
       - no-new-privileges:true
-    read_only: true  # NGINX doesn't need write access
+    read_only: true
     tmpfs:
       - /var/cache/nginx:size=10M
       - /var/run:size=1M
@@ -230,7 +228,8 @@ services:
     build:
       context: ./nginx
       dockerfile: Dockerfile
-    image: erp-nginx:latest
+    image: blur88/erp2:latest-nginx
+    pull_policy: never
     container_name: erp_nginx
     restart: unless-stopped
     ports:

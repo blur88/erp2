@@ -1,7 +1,7 @@
 #!/bin/bash
 
 # ERP System Production Setup Script
-# Files required for setup: docker-compose.prod.yml and this script
+# Files required for setup: docker-compose.yml and this script
 
 set -e
 
@@ -16,7 +16,7 @@ print_success() { echo -e "${GREEN}[SUCCESS]${NC} $1"; }
 print_warning() { echo -e "${YELLOW}[WARNING]${NC} $1"; }
 print_error()   { echo -e "${RED}[ERROR]${NC} $1"; }
 
-COMPOSE_FILE="docker-compose.prod.yml"
+COMPOSE_FILE="docker-compose.yml"
 
 # Check prerequisites
 check_prerequisites() {
@@ -105,40 +105,21 @@ DATABASE_NAME=erp_db
 DATABASE_USERNAME=erp_user
 DATABASE_PASSWORD=${DB_PASS}
 DATABASE_LOGGING=false
-DATABASE_SYNCHRONIZE=false
 DATABASE_SSL=false
 
 # Redis
 REDIS_HOST=redis
 REDIS_PORT=6379
 REDIS_PASSWORD=${REDIS_PASS}
-REDIS_DB=0
-REDIS_TTL=3600
 
 # JWT
 JWT_SECRET=${JWT_SECRET}
-JWT_EXPIRES_IN=15m
-JWT_REFRESH_EXPIRES_IN=7d
-JWT_AUDIENCE=erp-app
-JWT_ISSUER=erp-backend
 
 # Security
 ALLOWED_ORIGINS=${DOMAIN}
 FRONTEND_URL=${DOMAIN}
 CSP_REPORT_ONLY=false
-RATE_LIMIT_WINDOW_MS=900000
-RATE_LIMIT_MAX=100
-HSTS_MAX_AGE=31536000
-HSTS_INCLUDE_SUBDOMAINS=true
-HSTS_PRELOAD=true
 
-# Logging
-LOG_LEVEL=warn
-LOG_FORMAT=combined
-ENABLE_REQUEST_LOGGING=true
-ENABLE_METRICS=false
-ENABLE_SWAGGER=false
-DEBUG_MODE=false
 
 # Backups (#2106, #2111, #2113). This is a production host, so the recovery marker is false. Backups stay
 # unconfigured until the age recipient is added. The Backup storage directory must be owned by uid 1001.
@@ -195,10 +176,10 @@ prepare_backup_storage() {
 # Pull and start services
 deploy_services() {
     print_status "Pulling images..."
-    docker compose -f "$COMPOSE_FILE" pull
+    docker compose -f "$COMPOSE_FILE" pull --policy always
 
     print_status "Starting services..."
-    docker compose -f "$COMPOSE_FILE" up -d
+    docker compose -f "$COMPOSE_FILE" up -d --no-build --pull never
     print_success "Services started"
 }
 
@@ -366,7 +347,7 @@ case "${1:-setup}" in
         ;;
     "start")
         prepare_backup_storage
-        docker compose -f "$COMPOSE_FILE" up -d
+        docker compose -f "$COMPOSE_FILE" up -d --no-build --pull never
         ;;
     "stop")
         docker compose -f "$COMPOSE_FILE" down
@@ -383,8 +364,8 @@ case "${1:-setup}" in
     "update")
         prepare_backup_storage
         print_status "Pulling latest images..."
-        docker compose -f "$COMPOSE_FILE" pull
-        docker compose -f "$COMPOSE_FILE" up -d
+        docker compose -f "$COMPOSE_FILE" pull --policy always
+        docker compose -f "$COMPOSE_FILE" up -d --no-build --pull never
         print_success "Update complete"
         ;;
     *)

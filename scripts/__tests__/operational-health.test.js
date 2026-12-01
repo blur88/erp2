@@ -175,14 +175,14 @@ test('a missing container ID fails without trying the host URL', async (t) => {
   assert.equal(probe.requests(), 0);
 });
 
-for (const script of ['setup.sh', 'deploy.sh']) {
+for (const script of ['setup.sh']) {
   for (const payload of [healthy, unhealthy]) {
     test(`${script} requires operational health before announcing deployment success (${payload.status})`, async (t) => {
       const probe = await serve(t, [[200, payload]]);
       const cwd = mkdtempSync(join(tmpdir(), 'erp-health-deploy-'));
       t.after(() => rmSync(cwd, { recursive: true, force: true }));
       writeFileSync(join(cwd, '.env'), '');
-      writeFileSync(join(cwd, 'docker-compose.prod.yml'), '');
+      writeFileSync(join(cwd, 'docker-compose.yml'), '');
       const run = exec('bash', [resolve(__dirname, '../../', script)], {
         cwd,
         env: {

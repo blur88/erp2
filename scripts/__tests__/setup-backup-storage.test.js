@@ -12,7 +12,7 @@ for (const command of ['setup', 'start', 'update']) {
     test(`${command}: Backup storage ${state}`, (t) => {
       const cwd = mkdtempSync(join(tmpdir(), 'backup-setup-'));
       t.after(() => rmSync(cwd, { recursive: true, force: true }));
-      writeFileSync(join(cwd, 'docker-compose.prod.yml'), '');
+      writeFileSync(join(cwd, 'docker-compose.yml'), '');
       if (state === 'parent-symlink') {
         mkdirSync(join(cwd, 'external'));
         mkdirSync(join(cwd, 'external/backup-storage'));
@@ -39,7 +39,8 @@ for (const command of ['setup', 'start', 'update']) {
       if (['missing', 'owner', 'failed-sudo'].includes(state)) expected.push('sudo chown 1001:1001 data/backup-storage');
       if (['missing', 'mode', 'failed-chmod'].includes(state)) expected.push('sudo chmod 00700 data/backup-storage');
       assert.deepEqual(privileged, expected);
-      assert.match(calls, /docker compose -f docker-compose.prod.yml up -d/);
+      assert.match(calls, /docker compose -f docker-compose.yml up -d --no-build --pull never/);
+      if (command !== 'start') assert.match(calls, /docker compose -f docker-compose.yml pull --policy always/);
       assert.ok(existsSync(join(cwd, 'data/backup-storage')));
       if (state === 'symlink' || state === 'parent-symlink') {
         assert.match(stdout, /WARNING.*symlink/);
@@ -51,7 +52,7 @@ for (const command of ['setup', 'start', 'update']) {
         assert.match(stdout, /WARNING/);
         assert.match(stdout, /sudo chown 1001:1001 data\/backup-storage; sudo chmod 00700 data\/backup-storage/);
       }
-      const startup = calls.indexOf('docker compose -f docker-compose.prod.yml up -d');
+      const startup = calls.indexOf('docker compose -f docker-compose.yml up -d --no-build --pull never');
       assert.ok(startup >= 0);
       for (const line of expected) {
         assert.ok(calls.indexOf(line) >= 0);
@@ -62,7 +63,7 @@ for (const command of ['setup', 'start', 'update']) {
         const preparation = calls.indexOf('mkdir -p data/backup-storage');
         assert.ok(preparation >= 0 && preparation < startup);
       }
-      assert.doesNotMatch(calls, /docker compose -f docker-compose.prod.yml down/);
+      assert.doesNotMatch(calls, /docker compose -f docker-compose.yml down/);
       if (state.startsWith('failed-')) assert.match(stdout, /WARNING/);
       if (state === 'failed-mkdir') assert.match(stdout, /Cannot create Backup storage/);
       if (state === 'failed-stat') assert.match(stdout, /Cannot inspect Backup storage/);
