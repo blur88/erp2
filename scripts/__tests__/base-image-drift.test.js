@@ -77,9 +77,9 @@ test('rejects a Dockerfile pin outside its approved series', () => {
 
 test('rejects a Compose pin without an approved series', () => {
   assert.throws(() => validatePins({
-    'docker-compose.override.yml': 'services:\n  base:\n    image: docker.io/library/buildpack-deps:24.04',
+    'compose.extra.yml': 'services:\n  base:\n    image: docker.io/library/buildpack-deps:24.04',
   }), {
-    message: 'docker-compose.override.yml (base): buildpack-deps:24.04: pin has no configured version series',
+    message: 'compose.extra.yml (base): buildpack-deps:24.04: pin has no configured version series',
   });
 });
 
@@ -116,11 +116,11 @@ test('collects external pins and combines repeated references', () => {
 
 test('skips Compose build outputs inherited from the base file and handles empty services', () => {
   const sources = {
-    'docker-compose.yml': 'services:\n  app:\n    build: ./backend\n  cache:\n  search:\n',
-    'docker-compose.override.yml': 'services:\n  app:\n    image: erp-backend:1.0\n  cache:\n    image: redis:8.6.2-alpine3.23\n  search:\n',
+    'compose.yml': 'services:\n  app:\n    build: ./backend\n  cache:\n  search:\n',
+    'compose.override.yml': 'services:\n  app:\n    image: erp-backend:1.0\n  cache:\n    image: redis:8.6.2-alpine3.23\n  search:\n',
   };
   assert.deepEqual(parsePins(sources), [
-    { repository: 'redis', tag: '8.6.2-alpine3.23', pinnedDigest: undefined, sources: ['docker-compose.override.yml (cache)'] },
+    { repository: 'redis', tag: '8.6.2-alpine3.23', pinnedDigest: undefined, sources: ['compose.override.yml (cache)'] },
   ]);
   assert.equal(officialImagePin('erp-backend:latest'), undefined);
 });

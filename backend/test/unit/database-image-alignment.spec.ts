@@ -170,7 +170,7 @@ describe("Postgres and Redis image alignment", () => {
       "postgres:18.3-alpine",
     ],
     [
-      "deploy.sh",
+      "scripts/run-local-check.sh",
       "docker create --name db postgres:18.3-alpine",
       "postgres:18.3-alpine",
     ],

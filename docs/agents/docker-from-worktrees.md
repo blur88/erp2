@@ -13,24 +13,25 @@ verification can use the Dockerfile's dependency install and needs no live
 secrets. For services that need credentials, provide nonblank test-only values
 before starting them. Keep the test environment file untracked.
 
-Check the effective Compose files, including the automatically loaded
-[development override](../../docker-compose.override.yml), against the resources
-on the target Docker daemon. Both the [development file](../../docker-compose.yml)
-and the [production file](../../docker-compose.prod.yml) declare fixed names
-such as `erp_backend` and `erp_nginx`. Compose `-p` changes the project name,
-but fixed `container_name` values must still be unique on the daemon.
+Check the candidate [Compose file](../../docker-compose.yml) and environment
+against the resources on the target Docker daemon. This is the only Compose file
+for both VMs. It declares fixed names such as `erp_backend` and `erp_nginx`.
+Compose `-p` changes the project name, but fixed `container_name` values must
+still be unique on the daemon.
 
 Redirecting Compose to the main checkout can select the running project.
-When the project name comes from the checkout directory, that means `erp2`.
 Compose `up` then targets its existing services and can recreate them with the
-candidate images. This is how the running frontend and NGINX containers were
-replaced during verification for #2035.
+candidate images. Use an isolated installation directory for integration
+verification, and stop if its resources cannot be separated from the live
+stack.
 
-- **Published ports** are shared on the host. Check host addresses and ports,
-  including PostgreSQL and Redis ports added by the development override.
-- **Image tags** are shared on the daemon. A build using a tag such as
-  `erp-frontend:latest` can change the image used the next time the main stack
-  recreates a container.
+- **Published ports** are shared on the host. Check the public NGINX ports and
+  the loopback-bound frontend and backend ports before starting services.
+- **Image tags** are shared on the daemon. Development builds use
+  `blur88/erp2:latest-backend`, `blur88/erp2:latest-frontend`, and
+  `blur88/erp2:latest-nginx`; rebuilding changes those local tags. Production
+  updates use the same names after `setup.sh` checks and retags images from one
+  published Release. The Development and Production VMs must stay separate.
 - **Volumes and bind mounts** can share data across projects. Check explicit
   volume names and external volumes, as well as resolved host paths for
   PostgreSQL, Redis, uploads, and logs. Pointing Compose at the main
@@ -46,9 +47,8 @@ docker compose --env-file .env.worktree.local config --format json |
   jq '{name, services: (.services | map_values({container_name, image, ports, volumes, networks})), volumes, networks}'
 ```
 
-This example uses the default development files, including the automatic
-override. For a different file set, pass each file explicitly with `-f`.
-Compare the output with the running stack before starting services.
+This example uses the single Compose file. Compare the output with the running
+stack before starting services.
 
 ## Isolated image verification
 
@@ -82,8 +82,8 @@ verify the worktree changes.
 ## Isolated integration verification
 
 1. Use a standalone test Compose file and select it explicitly with `-f`.
-   Compose can retain base port mappings when an override adds new ones, so a
-   test port can coexist with a live stack's port in the merged configuration.
+   Compose can retain base port mappings when files are merged, so a test port
+   can coexist with a live stack's port in the merged configuration.
    Use a unique project name, generated or unique container names, and a
    project-specific network. Omit host port mappings where possible. Otherwise
    use free ports bound to loopback.
@@ -102,7 +102,7 @@ verify the worktree changes.
 
 ## Intentional live-stack deployment
 
-Use the main checkout and Compose project `erp2` to replace running services
+Use the primary checkout and live Compose project to replace running services
 only with explicit maintainer authorization. Before executing, state which
 services and images will be replaced, the expected interruption, and any
 migration or persistent data impact. Use isolated verification or CI while
