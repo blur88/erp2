@@ -140,7 +140,12 @@ Use `./maintain.sh` for development maintenance. Its Docker rebuild checks that 
 In the Production VM's empty installation directory, download `setup.sh` from the latest GitHub Release and make it executable only after the download succeeds:
 
 ```bash
-curl -fL https://github.com/blur88/erp2/releases/latest/download/setup.sh -o setup.sh && chmod +x setup.sh
+set -o pipefail &&
+  release_tag="$(curl -fsSL https://api.github.com/repos/blur88/erp2/releases/latest |
+    sed -nE 's/^[[:space:]]*"tag_name":[[:space:]]*"([^"]+)".*/\1/p')" &&
+  test -n "$release_tag" &&
+  curl -fL "https://raw.githubusercontent.com/blur88/erp2/${release_tag}/setup.sh" -o setup.sh &&
+  chmod +x setup.sh
 ```
 
 Then run `./setup.sh` and choose **Install**. Use `setup.sh` only on the Production VM.
