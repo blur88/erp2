@@ -35,8 +35,10 @@ and role-based access control.
 git clone <repository-url>
 cd erp2
 
-# Start all services
-docker compose up -d
+# Copy and configure .env from .env.example first. For a Development VM, set
+# NODE_ENV=development and BACKUP_RECOVERY_ENVIRONMENT=false in .env.
+# Build and start all services from the one Compose file.
+docker compose up -d --build
 
 # Access the application
 # Frontend:     http://localhost:3000
@@ -121,14 +123,32 @@ Key endpoint groups:
 
 ## Deployment
 
+ERP2 uses one `docker-compose.yml` and one `.env.example` on separate Development and Production VMs.
+
+### Development VM
+
+Set `NODE_ENV=development` and `BACKUP_RECOVERY_ENVIRONMENT=false` in the Development VM's `.env`. Start or rebuild the local source with:
+
 ```bash
-./deploy.sh          # start all services
-./deploy.sh stop     # stop services
-./deploy.sh restart  # restart services
-./deploy.sh logs     # view logs
-./deploy.sh status   # service status
-./deploy.sh clean    # remove all containers and volumes
+docker compose up -d --build
 ```
+
+Use `./maintain.sh` for development maintenance. Its Docker rebuild checks that the effective `NODE_ENV` is `development` before pruning or rebuilding.
+
+### Production VM
+
+In the Production VM's empty installation directory, download `setup.sh` from the latest GitHub Release and make it executable only after the download succeeds:
+
+```bash
+set -o pipefail &&
+  release_tag="$(curl -fsSL https://api.github.com/repos/blur88/erp2/releases/latest |
+    sed -nE 's/^[[:space:]]*"tag_name":[[:space:]]*"([^"]+)".*/\1/p')" &&
+  test -n "$release_tag" &&
+  curl -fL "https://raw.githubusercontent.com/blur88/erp2/${release_tag}/setup.sh" -o setup.sh &&
+  chmod +x setup.sh
+```
+
+Then run `./setup.sh` and choose **Install**. Use `setup.sh` only on the Production VM.
 
 ### First production deployment
 

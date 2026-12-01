@@ -16,7 +16,7 @@ A reliable host identity would also be hard to get here. The container `HOSTNAME
 
 Deferring the check does not loosen anything that already exists:
 
-- The activation marker is exact. Only `false` is a production host and only `true` is a recovery environment. Anything else holds every Backup operation, and `docker-compose.prod.yml` refuses to start when the marker is unset or empty.
+- The activation marker is exact. Only `false` is a production host and only `true` is a recovery environment. Anything else holds every Backup operation, and Compose refuses to start when the marker is unset or empty.
 - A recovery environment starts only from the runbook's boot block. It sets the marker to `true` and passes no allow flag, so Backups, cleanup and retention stay held until an operator releases them.
 - **The operator must never mount production Backup storage into a recovery environment.** The boot block mounts only an empty directory created for that environment. This is the one condition under which a copy could reach production's Backups, and it stays an operator responsibility documented in the runbook.
 

@@ -82,9 +82,8 @@ secrets
 # Docker
 Dockerfile
 .dockerignore
-docker-compose*.yml
+docker-compose.yml
 setup.sh
-deploy.sh
 
 # CI/CD
 .github

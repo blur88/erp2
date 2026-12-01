@@ -17,14 +17,15 @@ This repository is a full-stack ERP monorepo.
 - `backend/`: NestJS API, TypeORM entities/migrations, Jest unit + e2e tests (`backend/test`).
 - `frontend/`: React + TypeScript + Vite app, Vitest tests, reusable UI in `frontend/src/components`.
 - `docs/`: operational and feature documentation.
-- Root infra: `docker-compose.yml`, `deploy.sh` (development), `setup.sh` + `docker-compose.prod.yml` (production), `.env.example`, `nginx/`.
+- Root deployment files: `docker-compose.yml`, `maintain.sh`, `setup.sh`, `.env.example`, and `nginx/`. See [ADR-0005](docs/adr/0005-one-compose-file-per-installation.md) for how these apply to the Development and Production VMs.
 
 Keep domain logic inside module folders (for example `backend/src/modules/auth`, `frontend/src/pages/*`).
 
 ## Build, Test, and Development Commands
-Use Docker for full-stack development runs, or run each app locally.
-- `docker compose up -d`: start full stack.
-- `./deploy.sh [restart|logs|status]`: development stack operations (builds from local source; no argument starts it).
+Use Docker for full-stack development runs, or run each app locally. See [ADR-0005](docs/adr/0005-one-compose-file-per-installation.md) for the Development VM environment requirements.
+- `docker compose up -d --build`: build and start the full stack from source on the Development VM.
+- `./maintain.sh`: Development VM maintenance menu; its Docker rebuild checks the effective `NODE_ENV` before pruning or rebuilding.
+- `./setup.sh`: Production VM installation, updates, and service management.
 - `cd backend && npm run start:dev`: run API in watch mode.
 - `cd frontend && npm run dev`: run Vite dev server.
 - `cd backend && npm run build`: compile backend.
