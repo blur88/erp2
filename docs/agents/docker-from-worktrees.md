@@ -14,10 +14,12 @@ secrets. For services that need credentials, provide nonblank test-only values
 before starting them. Keep the test environment file untracked.
 
 Check the candidate [Compose file](../../docker-compose.yml) and environment
-against the resources on the target Docker daemon. This is the only Compose file
-for both VMs. It declares fixed names such as `erp_backend` and `erp_nginx`.
-Compose `-p` changes the project name, but fixed `container_name` values must
-still be unique on the daemon.
+against the resources on the target Docker daemon. The shared Compose file
+declares fixed names such as `erp_backend` and `erp_nginx`. See
+[ADR-0005](../adr/0005-one-compose-file-per-installation.md) for the
+Development and Production installation model. Compose `-p` changes the
+project name, but fixed `container_name` values must still be unique on the
+daemon.
 
 Redirecting Compose to the main checkout can select the running project.
 Compose `up` then targets its existing services and can recreate them with the
@@ -27,11 +29,9 @@ stack.
 
 - **Published ports** are shared on the host. Check the public NGINX ports and
   the loopback-bound frontend and backend ports before starting services.
-- **Image tags** are shared on the daemon. Development builds use
-  `blur88/erp2:latest-backend`, `blur88/erp2:latest-frontend`, and
-  `blur88/erp2:latest-nginx`; rebuilding changes those local tags. Production
-  updates use the same names after `setup.sh` checks and retags images from one
-  published Release. The Development and Production VMs must stay separate.
+- **Image tags** are shared on the daemon; a Development build can replace the
+  local `latest-*` tags. Check for collisions before building. ADR-0005 records
+  the tag names and required VM boundary.
 - **Volumes and bind mounts** can share data across projects. Check explicit
   volume names and external volumes, as well as resolved host paths for
   PostgreSQL, Redis, uploads, and logs. Pointing Compose at the main
