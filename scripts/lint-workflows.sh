@@ -34,5 +34,5 @@ shellcheck="$install_dir/shellcheck"
 "$shellcheck" --version
 "$install_dir/actionlint" -shellcheck "$shellcheck"
 
-git ls-files -z -- ':(glob)scripts/**/*.sh' ':(glob)backend/scripts/**/*.sh' |
+git ls-files -z -- ':(glob)*.sh' ':(glob)scripts/**/*.sh' ':(glob)backend/scripts/**/*.sh' |
   xargs -0 -r "$shellcheck" -x -P SCRIPTDIR --
