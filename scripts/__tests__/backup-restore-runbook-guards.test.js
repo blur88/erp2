@@ -356,12 +356,6 @@ test('unified Compose requires BACKUP_RECOVERY_ENVIRONMENT and has no default fo
   assert.doesNotMatch(compose, /BACKUP_RECOVERY_ALLOW_SCHEDULING_AND_RETENTION/);
 });
 
-// The installer writes the production .env that the unified Compose file reads, so it must set the marker.
-test('setup.sh writes an explicit BACKUP_RECOVERY_ENVIRONMENT=false for the production host it installs', () => {
-  const setup = readFileSync(join(repo, 'setup.sh'), 'utf8');
-  assert.match(setup, /^BACKUP_RECOVERY_ENVIRONMENT=false$/m);
-});
-
 test('unified Compose Backup storage uses the fixed install directory', () => {
   const compose = readFileSync(join(repo, 'docker-compose.yml'), 'utf8');
   assert.match(compose, /- \.\/data\/backup-storage:\/var\/lib\/erp-backups/);

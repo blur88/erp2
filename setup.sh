@@ -1,140 +1,384 @@
-#!/bin/bash
+#!/usr/bin/env bash
+# Install and manage one published ERP2 Release on the Production VM (#2134).
+set -euo pipefail
+umask 077
 
-# ERP System Production Setup Script
-# Files required for setup: docker-compose.yml and this script
+print_status() { printf '[INFO] %s\n' "$1"; }
+print_success() { printf '[SUCCESS] %s\n' "$1"; }
+print_warning() { printf '[WARNING] %s\n' "$1" >&2; }
+print_error() { printf '[ERROR] %s\n' "$1" >&2; }
+fail() { print_error "$1"; exit 1; }
 
-set -e
+COMPOSE_FILE=docker-compose.yml
+RELEASE_API=https://api.github.com/repos/blur88/erp2/releases
+SOURCE_URL=https://raw.githubusercontent.com/blur88/erp2
 
-RED='\033[0;31m'
-GREEN='\033[0;32m'
-YELLOW='\033[1;33m'
-BLUE='\033[0;34m'
-NC='\033[0m'
-
-print_status()  { echo -e "${BLUE}[INFO]${NC} $1"; }
-print_success() { echo -e "${GREEN}[SUCCESS]${NC} $1"; }
-print_warning() { echo -e "${YELLOW}[WARNING]${NC} $1"; }
-print_error()   { echo -e "${RED}[ERROR]${NC} $1"; }
-
-COMPOSE_FILE="docker-compose.yml"
-
-# Check prerequisites
-check_prerequisites() {
-    print_status "Checking prerequisites..."
-
-    if ! command -v docker &> /dev/null; then
-        print_error "Docker is not installed. Please install Docker first."
-        exit 1
+valid_tag() { [[ $1 =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; }
+script_checksum() {
+    local checksum
+    checksum=$(sha256sum -- "$1")
+    printf '%s' "${checksum%% *}"
+}
+image_version() {
+    docker image inspect --format '{{json .Config.Env}}' "$1" 2>/dev/null |
+        jq -er '[.[] | select(startswith("APP_VERSION=")) | ltrimstr("APP_VERSION=")] | select(length == 1) | .[0]'
+}
+installed_release() {
+    local image version
+    image=$(docker container inspect --format '{{.Image}}' erp_backend 2>/dev/null) || return 0
+    version=$(image_version "$image") || return 0
+    valid_tag "v$version" && printf 'v%s' "$version"
+    return 0
+}
+fetch() {
+    curl -fsSL --connect-timeout 5 --max-time 30 -- "$1"
+}
+release_screen() {
+    local requested=${1:-} json
+    INSTALLED=$(installed_release)
+    printf 'Installed Release: %s\n' "${INSTALLED:-Unknown}"
+    RELEASE=Unknown
+    RELEASE_ERROR='Release check failed (network, HTTP error or rate limit).'
+    if [[ -n $requested ]] && ! valid_tag "$requested"; then
+        RELEASE_ERROR='Invalid target Release; use vX.Y.Z.'
+    else
+        local endpoint=latest
+        [[ -z $requested ]] || endpoint="tags/$requested"
+        if json=$(fetch "$RELEASE_API/$endpoint" 2> "$STAGE/release-error") &&
+            RELEASE=$(jq -er 'select(.draft == false and .prerelease == false and .published_at != null) | .tag_name' <<< "$json" 2>/dev/null) &&
+            valid_tag "$RELEASE" && [[ -z $requested || $RELEASE == "$requested" ]] &&
+            fetch "$SOURCE_URL/$RELEASE/setup.sh" > "$STAGE/setup.sh" 2> "$STAGE/release-error"; then
+            printf 'Latest Release: %s\n' "$RELEASE"
+            if [[ $(script_checksum "$SCRIPT") == "$(script_checksum "$STAGE/setup.sh")" ]]; then
+                printf 'Setup script: Up to date\n'
+            else
+                printf 'Setup script: Update available\n'
+            fi
+            RELEASE_ERROR=
+            return
+        fi
     fi
-
-    if ! docker compose version &> /dev/null; then
-        print_error "Docker Compose is not available. Please install Docker Compose."
-        exit 1
+    if [[ -s $STAGE/release-error ]]; then
+        RELEASE_ERROR="Release check failed: $(cat "$STAGE/release-error")"
+    elif [[ -n $requested ]] && valid_tag "$requested"; then
+        RELEASE_ERROR='Target is not an available published Release, or its setup.sh cannot be checked.'
     fi
-
-    if ! command -v curl >/dev/null || ! command -v jq >/dev/null; then
-        print_error "curl and jq are required for the operational health check."
-        exit 1
-    fi
-
-    if [ ! -f "$COMPOSE_FILE" ]; then
-        print_error "$COMPOSE_FILE not found in current directory."
-        exit 1
-    fi
-
-    print_success "Prerequisites check passed"
+    RELEASE=Unknown
+    printf 'Latest Release: Unknown\nSetup script: Update status unknown\n%s\n' "$RELEASE_ERROR"
 }
 
-# Generate a random secret
-generate_secret() {
-    node -e "console.log(require('crypto').randomBytes(64).toString('hex'))" 2>/dev/null \
-        || openssl rand -hex 64 2>/dev/null \
-        || cat /dev/urandom | tr -dc 'a-f0-9' | head -c 128
+refuse_existing_installation() {
+    local containers directory
+    [[ ! -e .env && ! -L .env ]] || fail 'Existing installation found; use Update.'
+    containers=$(docker ps -a --format '{{.Names}}') || fail 'Cannot inspect existing containers.'
+    [[ ! $containers =~ (^|$'\n')erp_ ]] || fail 'Existing installation found; use Update.'
+    for directory in data/postgres uploads data/backup-storage; do
+        [[ ! -L data && ! -L $directory ]] || fail 'Existing installation or symlink found; use Update and resolve the path.'
+        if [[ -e $directory ]]; then
+            [[ -d $directory && -r $directory && -x $directory ]] || fail 'Existing installation found; use Update.'
+            [[ -z $(find "$directory" -mindepth 1 -maxdepth 1 -print -quit) ]] || fail 'Existing installation found; use Update.'
+        fi
+    done
 }
 
-# Generate a random password
-generate_password() {
-    openssl rand -base64 16 2>/dev/null \
-        || cat /dev/urandom | tr -dc 'A-Za-z0-9!@#$%' | head -c 16
+# Preserve assignments verbatim: dotenv is data and is never sourced or evaluated.
+read_existing_environment() {
+    local line name value quote tail char escaped index closed
+    while IFS= read -r -u 3 line || [[ -n $line ]]; do
+        line=${line%$'\r'}
+        [[ -z $line || $line =~ ^[[:space:]]*# ]] && continue
+        if [[ ! $line =~ ^[[:space:]]*(export[[:space:]]+)?([A-Za-z_][A-Za-z0-9_]*)[[:space:]]*=(.*)$ ]]; then
+            fail 'Malformed existing dotenv assignment (values withheld).'
+        fi
+        name=${BASH_REMATCH[2]}
+        value=${BASH_REMATCH[3]}
+        [[ ! -v EXISTING[$name] ]] || fail "Duplicate setting: $name."
+        # Quoted values may span lines. Find the closing unescaped quote.
+        value="${value#"${value%%[![:space:]]*}"}"
+        quote=${value:0:1}
+        if [[ $quote == "'" || $quote == '"' ]]; then
+            tail=${value:1}
+            escaped=false
+            closed=false
+            while [[ $closed == false ]]; do
+                for ((index=0; index<${#tail}; index++)); do
+                    char=${tail:index:1}
+                    if [[ $escaped == true ]]; then escaped=false; continue; fi
+                    if [[ $char == \\ ]]; then escaped=true; continue; fi
+                    if [[ $char == "$quote" ]]; then
+                        tail=${tail:index+1}
+                        [[ $tail =~ ^[[:space:]]*(#.*)?$ ]] || fail "Incompatible dotenv syntax for $name."
+                        closed=true
+                        break
+                    fi
+                done
+                if [[ $closed == false ]]; then
+                    IFS= read -r -u 3 tail || fail "Unterminated quoted setting: $name."
+                    line+=$'\n'"$tail"
+                    escaped=false
+                fi
+            done
+        fi
+        EXISTING[$name]=$line
+        EXISTING_NAMES+=("$name")
+    done 3< .env
 }
 
-# Setup .env file
-setup_environment() {
-    if [ -f .env ]; then
-        print_warning ".env file already exists. Skipping environment setup."
-        return
+confirm() {
+    local answer
+    printf '%s' "$1"
+    read -r answer || return 1
+    [[ $answer == y || $answer == Y || $answer == yes || $answer == YES ]]
+}
+
+check_env_permissions() {
+    local mode
+    mode=$(stat -c '%a' .env) || fail 'Cannot inspect .env permissions.'
+    FINAL_ENV_MODE=$mode
+    if (( (8#$mode & 077) != 0 )); then
+        print_warning ".env current mode is $mode; recommended mode is 600."
+        if confirm 'Apply chmod 600 to .env? [y/N]: '; then
+            chmod 600 .env
+            FINAL_ENV_MODE=600
+        else
+            print_warning 'Keeping existing .env permissions as requested.'
+        fi
     fi
-
-    print_status "Setting up environment configuration..."
-    echo ""
-    echo "Press ENTER to use the auto-generated value, or type your own."
-    echo ""
-
-    # Domain
-    read -p "  Domain / server IP (e.g. https://erp.example.com): " INPUT_DOMAIN
-    DOMAIN=${INPUT_DOMAIN:-http://localhost}
-
-    # Database password
-    DEFAULT_DB_PASS=$(generate_password)
-    read -p "  Database password [auto: $DEFAULT_DB_PASS]: " INPUT_DB_PASS
-    DB_PASS=${INPUT_DB_PASS:-$DEFAULT_DB_PASS}
-
-    # Redis password
-    DEFAULT_REDIS_PASS=$(generate_password)
-    read -p "  Redis password [auto: $DEFAULT_REDIS_PASS]: " INPUT_REDIS_PASS
-    REDIS_PASS=${INPUT_REDIS_PASS:-$DEFAULT_REDIS_PASS}
-
-    # JWT secret
-    DEFAULT_JWT_SECRET=$(generate_secret)
-    read -p "  JWT secret [auto-generated, press ENTER]: " INPUT_JWT_SECRET
-    JWT_SECRET=${INPUT_JWT_SECRET:-$DEFAULT_JWT_SECRET}
-
-    echo ""
-
-    cat > .env <<EOF
-# Generated by setup.sh on $(date)
-
-# Application
-NODE_ENV=production
-PORT=3001
-
-# Database
-DATABASE_HOST=postgres
-DATABASE_PORT=5432
-DATABASE_NAME=erp_db
-DATABASE_USERNAME=erp_user
-DATABASE_PASSWORD=${DB_PASS}
-DATABASE_LOGGING=false
-DATABASE_SSL=false
-
-# Redis
-REDIS_HOST=redis
-REDIS_PORT=6379
-REDIS_PASSWORD=${REDIS_PASS}
-
-# JWT
-JWT_SECRET=${JWT_SECRET}
-
-# Security
-ALLOWED_ORIGINS=${DOMAIN}
-FRONTEND_URL=${DOMAIN}
-CSP_REPORT_ONLY=false
-
-
-# Backups (#2106, #2111, #2113). This is a production host, so the recovery marker is false. Backups stay
-# unconfigured until the age recipient is added. The Backup storage directory must be owned by uid 1001.
-BACKUP_RECOVERY_ENVIRONMENT=false
-EOF
-
-    print_success ".env file created"
 }
 
-# Create required directories
-create_directories() {
-    print_status "Creating required directories..."
-    mkdir -p data/postgres uploads logs
-    print_success "Directories created"
-    prepare_backup_storage
+check_postgres_major() {
+    local server image major
+    server=$(docker exec erp_postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Atqc "SHOW server_version_num"') || server=
+    image=$(jq -r '.services.postgres.image' "$STAGE/config.json")
+    [[ $server =~ ^[0-9]{6}$ && $image =~ ^postgres:([0-9]+)\. ]] ||
+        fail 'Cannot determine Postgres major version. Follow docs/deployment/POSTGRES_19_MAJOR_UPGRADE_RUNBOOK.md.'
+    major=${BASH_REMATCH[1]}
+    [[ $((10#$server / 10000)) == "$major" ]] ||
+        fail 'Postgres major version changes require docs/deployment/POSTGRES_19_MAJOR_UPGRADE_RUNBOOK.md.'
+}
+
+check_backup_storage() {
+    local directory=data/backup-storage metadata
+    [[ ! -L data && ! -L $directory && -d $directory ]] || fail 'Backup storage must be a real directory; symlinks are refused.'
+    metadata=$(stat -c '%u:%g %a' "$directory") || fail 'Cannot inspect Backup storage.'
+    [[ $metadata == '1001:1001 700' ]] || fail 'Backup storage requires owner 1001:1001 and mode 0700. Correct it before Update.'
+}
+
+cleanup() {
+    local status=$? file service current restored=true
+    trap - EXIT
+    if (( status != 0 )); then
+        if [[ $UP_STARTED == true ]]; then
+            print_error 'Deployment failed after up began. No automatic rollback. Keep the .previous files and follow docs/deployment/BACKUP_RESTORE_RUNBOOK.md.'
+        elif [[ $APPLY_STARTED == true ]]; then
+            for service in backend frontend nginx; do
+                if [[ -n ${OLD_IMAGES[$service]} ]]; then
+                    docker tag "${OLD_IMAGES[$service]}" "blur88/erp2:latest-$service" || restored=false
+                else
+                    if current=$(docker image ls --quiet --no-trunc "blur88/erp2:latest-$service"); then
+                        [[ -z $current ]] || docker image rm "blur88/erp2:latest-$service" >/dev/null 2>&1 || restored=false
+                    else
+                        restored=false
+                    fi
+                fi
+            done
+            for file in docker-compose.yml .env.example .env; do
+                if [[ -f $STAGE/original-$file ]]; then
+                    mv -f -- "$STAGE/original-$file" "$file" || restored=false
+                    chmod "${ORIGINAL_MODES[$file]}" "$file" || restored=false
+                else
+                    rm -f -- "$file" || restored=false
+                fi
+            done
+            if [[ $restored == true ]]; then
+                print_warning 'Preparation failed; active files and local image tags restored. Running containers were untouched.'
+            else
+                print_error "Restoration failed. Recovery files retained at $STAGE. Do not start services; follow docs/deployment/BACKUP_RESTORE_RUNBOOK.md."
+                exit 1
+            fi
+        fi
+    fi
+    rm -rf -- "$STAGE"
+    exit "$status"
+}
+
+# Explicit paths keep candidate checks and startup in the same project directory.
+compose() {
+    docker compose --project-directory "$PWD" -f "$CONFIG_PATH" --env-file "$ENV_PATH" "$@"
+}
+
+build_environment() {
+    local line marker='' name value answer
+    local -A template_names=()
+    local -a removed=()
+    if [[ $ACTION == update ]]; then read_existing_environment; fi
+    : > "$STAGE/.env"
+    while IFS= read -r -u 3 line || [[ -n $line ]]; do
+        line=${line%$'\r'}
+        if [[ $line == '# setup: generate' || $line == '# setup: ask' ]]; then
+            [[ -z $marker ]] || fail 'Malformed setup marker in Release template.'
+            marker=${line##* }
+            continue
+        fi
+        if [[ $line =~ ^[[:space:]]*#[[:space:]]*setup ]]; then
+            fail 'Unknown setup marker in Release template.'
+        fi
+        if [[ $line =~ ^([A-Za-z_][A-Za-z0-9_]*)=(.*)$ ]]; then
+            name=${BASH_REMATCH[1]}
+            value=${BASH_REMATCH[2]}
+            [[ ! -v template_names[$name] ]] || fail "Duplicate template setting: $name."
+            template_names[$name]=1
+            if [[ -v EXISTING[$name] ]]; then
+                printf '%s\n' "${EXISTING[$name]}" >> "$STAGE/.env"
+                marker=
+                continue
+            fi
+            case "$name" in
+                BACKUP_RECOVERY_ENVIRONMENT) value=false ;;
+                *)
+                    case "$marker" in
+                        generate) value=$(openssl rand -hex 64) ;;
+                        ask)
+                            if [[ $name == BACKUP_AGE_RECIPIENT ]]; then
+                                print_status 'Generate the age key pair off this machine. Enter only the public recipient; keep the private key in your password manager and offline.'
+                            fi
+                            read -rp "$name (ENTER uses the template default): " answer || answer=
+                            value=${answer:-$value}
+                            [[ $name != BACKUP_AGE_RECIPIENT || -n $value ]] || print_warning 'Backups are unconfigured until BACKUP_AGE_RECIPIENT is set.'
+                            # Literal single-quoted dotenv protects dollars and shell characters.
+                            value="'${value//\'/\\\'}'"
+                            ;;
+                    esac
+                    ;;
+            esac
+            printf '%s=%s\n' "$name" "$value" >> "$STAGE/.env"
+            marker=
+        else
+            [[ -z $marker ]] || fail 'Setup marker must be directly above a setting.'
+            [[ -z $line || $line =~ ^[[:space:]]*# ]] || fail 'Malformed Release template setting.'
+            printf '%s\n' "$line" >> "$STAGE/.env"
+        fi
+    done 3< "$STAGE/.env.example"
+    [[ -z $marker ]] || fail 'Setup marker must be directly above a setting.'
+    for name in "${EXISTING_NAMES[@]}"; do
+        [[ -v template_names[$name] ]] || removed+=("$name")
+    done
+    if (( ${#removed[@]} )); then
+        printf 'Settings not present in the Release template:\n'
+        printf '  %s\n' "${removed[@]}"
+        if ! confirm 'Remove all listed settings? [y/N]: '; then
+            for name in "${removed[@]}"; do printf '%s\n' "${EXISTING[$name]}" >> "$STAGE/.env"; done
+        fi
+    fi
+}
+
+check_candidate() {
+    local config
+    compose config -q >/dev/null 2>&1 || fail 'Candidate configuration is incompatible; check setting names in the Release template (values withheld).'
+    config=$(compose config --format json 2>/dev/null) || fail 'Cannot resolve candidate configuration (values withheld).'
+    [[ $(jq -r '.services.backend.environment.NODE_ENV' <<< "$config") == production ]] ||
+        fail 'NODE_ENV must be exactly production. Correct .env or the exported shell variable; use maintain.sh on Development VMs.'
+    [[ $(jq -r '.services.backend.environment.BACKUP_RECOVERY_ENVIRONMENT' <<< "$config") == false ]] ||
+        fail 'BACKUP_RECOVERY_ENVIRONMENT must be exactly false. Correct .env or the exported shell variable.'
+    local invalid
+    invalid=$(jq -r '
+        .services.backend.environment as $e |
+        [
+          (["DATABASE_LOGGING", "DB_LOGGING"], ["DATABASE_SSL", "DB_SSL"], ["CSP_REPORT_ONLY", "CSP_REPORT_ONLY"])
+          | select($e[.[1]] != "true" and $e[.[1]] != "false") | .[0]
+        ] + [
+          (["PORT", "PORT"], ["DATABASE_PORT", "DB_PORT"], ["REDIS_PORT", "REDIS_PORT"])
+          | select(($e[.[1]] | tostring | test("^[0-9]+$")) | not) | .[0]
+        ] | .[]' <<< "$config")
+    [[ -z $invalid ]] || fail "Incompatible setting(s): $invalid. Correct the setting explicitly before retrying (values withheld)."
+    printf '%s\n' "$config" > "$STAGE/config.json"
+}
+
+pull_release_images() {
+    local service image version
+    for service in backend frontend nginx; do
+        image="blur88/erp2:$RELEASE-$service"
+        docker pull "$image" || fail "Missing Release image: $service."
+        CHECKED_IMAGES[$service]=$(docker image inspect --format '{{.Id}}' "$image") || fail "Cannot inspect Release image: $service."
+    done
+    version=$(image_version "${CHECKED_IMAGES[backend]}") || fail 'Cannot read backend APP_VERSION.'
+    [[ $version == "${RELEASE#v}" ]] || fail 'Backend APP_VERSION does not match the target Release.'
+    for service in postgres redis; do
+        image=$(jq -er --arg service "$service" '.services[$service].image' "$STAGE/config.json") || fail "Missing $service image in candidate Compose."
+        docker pull "$image" || fail "Cannot pull $service."
+    done
+}
+
+match_release_script() {
+    if [[ $(script_checksum "$SCRIPT") == "$(script_checksum "$STAGE/setup.sh")" ]]; then return; fi
+    if [[ ${_ERP2_SETUP_REEXEC:-} == "$RELEASE" || ( $ACTION == update && -n $TARGET_ARGUMENT ) ]]; then
+        fail 'Setup script checksum does not match the target Release. Download its setup.sh and retry; refusing another replacement.'
+    fi
+    bash -n "$STAGE/setup.sh" || fail 'Target setup.sh failed bash -n.'
+    mv -f -- "$STAGE/setup.sh" "$SCRIPT"
+    chmod 700 "$SCRIPT"
+    print_status "Setup script replaced; restarting $ACTION pinned to $RELEASE."
+    export _ERP2_SETUP_REEXEC=$RELEASE
+    rm -rf -- "$STAGE"
+    trap - EXIT
+    exec "$SCRIPT" "$ACTION" "$RELEASE"
+}
+
+deploy_release() {
+    fetch "$SOURCE_URL/$RELEASE/docker-compose.yml" > "$STAGE/docker-compose.yml" || fail 'Cannot download Release Compose file.'
+    fetch "$SOURCE_URL/$RELEASE/.env.example" > "$STAGE/.env.example" || fail 'Cannot download Release template.'
+    build_environment
+    CONFIG_PATH="$STAGE/docker-compose.yml"
+    ENV_PATH="$STAGE/.env"
+    check_candidate
+    match_release_script
+    [[ $ACTION != update ]] || check_env_permissions
+    if [[ $ACTION == update ]]; then
+        check_postgres_major
+        check_backup_storage
+    fi
+    pull_release_images
+    if [[ $ACTION == update ]]; then
+        print_status 'Stop business transactions. Take a fresh Backup on the Backup & Restore page and confirm that it shows as Verified. This script cannot check the Backup itself.'
+        confirm 'Has a fresh Verified Backup completed? [y/N]: ' || fail 'Update cancelled; active configuration and containers are unchanged.'
+    else
+        prepare_backup_storage
+        check_backup_storage
+        mkdir -p data/postgres uploads logs
+    fi
+    local service file
+    for service in backend frontend nginx; do
+        OLD_IMAGES[$service]=$(docker image ls --quiet --no-trunc "blur88/erp2:latest-$service") || fail "Cannot record current image: $service."
+    done
+    for file in docker-compose.yml .env.example .env; do
+        if [[ -e $file || -L $file ]]; then
+            [[ -f $file && ! -L $file ]] || fail "Refusing non-regular active file: $file."
+            ORIGINAL_MODES[$file]=$(stat -c '%a' "$file")
+            cp -- "$file" "$STAGE/original-$file"
+            chmod 600 "$STAGE/original-$file"
+        fi
+    done
+    if [[ $ACTION == update ]]; then
+        for file in docker-compose.yml .env.example .env; do
+            cp -- "$file" "$STAGE/$file.previous"
+            chmod 600 "$STAGE/$file.previous"
+            mv -f -- "$STAGE/$file.previous" "$file.previous"
+        done
+    fi
+    APPLY_STARTED=true
+    for service in backend frontend nginx; do
+        docker tag "${CHECKED_IMAGES[$service]}" "blur88/erp2:latest-$service"
+    done
+    for file in docker-compose.yml .env.example .env; do
+        mv -f -- "$STAGE/$file" "$file"
+    done
+    [[ $ACTION != update ]] || chmod "$FINAL_ENV_MODE" .env
+    CONFIG_PATH=docker-compose.yml
+    ENV_PATH=.env
+    UP_STARTED=true
+    compose up -d --no-build --pull never
+    check_backend_health
+    print_success 'ERP System deployed successfully!'
 }
 
 # Prepare fixed Backup storage without following a symlink (#2130).
@@ -171,16 +415,6 @@ prepare_backup_storage() {
             print_warning "Cannot set Backup storage mode. Run: $manual"
         fi
     fi
-}
-
-# Pull and start services
-deploy_services() {
-    print_status "Pulling images..."
-    docker compose -f "$COMPOSE_FILE" pull --policy always
-
-    print_status "Starting services..."
-    docker compose -f "$COMPOSE_FILE" up -d --no-build --pull never
-    print_success "Services started"
 }
 
 # jq replaces invalid UTF-8 on raw input. Check that the response survives
@@ -286,99 +520,56 @@ check_backend_health() {
     return 1
 }
 
-wait_for_services() {
-    print_status "Waiting for the backend to answer..."
-    until curl -sf --max-time 5 http://localhost:3001/api/health > /dev/null 2>&1; do
-        sleep 5
-    done
-
-    check_backend_health
-}
-
-# Show status
-show_status() {
-    docker compose -f "$COMPOSE_FILE" ps
-
-    echo ""
-    print_success "ERP System deployed successfully!"
-    echo ""
-    echo "Access: ${DOMAIN:-http://localhost}"
-    echo ""
-    echo "Default credentials:"
-    echo "  Username: admin"
-    echo "  Password: Admin@123!"
-    echo "  ** Change password immediately after first login! **"
-    echo ""
-    echo "Useful commands:"
-    echo "  View logs:    docker compose -f $COMPOSE_FILE logs -f"
-    echo "  Restart:      docker compose -f $COMPOSE_FILE restart"
-    echo "  Stop:         docker compose -f $COMPOSE_FILE down"
-    echo "  Status:       docker compose -f $COMPOSE_FILE ps"
-    echo ""
-}
-
-cleanup_on_error() {
-    print_error "Setup failed. Stopping services..."
-    docker compose -f "$COMPOSE_FILE" down
-    exit 1
-}
-
-if [ "${1:-}" = check-health ]; then
+if [[ ${1:-} == check-health ]]; then
     check_backend_health "${@:2}"
     exit
 fi
 
-trap cleanup_on_error ERR
-
-# Main
-echo "==============================================="
-echo "   ERP System - Production Setup Script"
-echo "==============================================="
-echo ""
-
-case "${1:-setup}" in
-    "setup")
-        check_prerequisites
-        setup_environment
-        create_directories
-        deploy_services
-        wait_for_services || exit 1
-        show_status
+SCRIPT=$(readlink -f -- "${BASH_SOURCE[0]}")
+STAGE=$(mktemp -d ./.erp2-setup.XXXXXX)
+APPLY_STARTED=false
+UP_STARTED=false
+declare -A OLD_IMAGES=() ORIGINAL_MODES=()
+trap cleanup EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+TARGET_ARGUMENT=${2:-}
+release_screen "$TARGET_ARGUMENT"
+if (( $# == 0 )); then
+    printf '%s\n' '1 Install' '2 Update' '3 Start' '4 Stop' '5 Restart' '6 Status' '7 Logs' '8 Health' '0 Exit'
+    read -rp 'Choice: ' choice || exit 0
+    case "$choice" in
+        0) exit 0 ;;
+        1) set -- install ;;
+        2) set -- update ;;
+        3) set -- start ;;
+        4) set -- stop ;;
+        5) set -- restart ;;
+        6) set -- status ;;
+        7) set -- logs ;;
+        8) set -- health ;;
+        *) fail 'Invalid choice' ;;
+    esac
+fi
+case "$1" in
+    install|update)
+        [[ -z $RELEASE_ERROR ]] || fail "$RELEASE_ERROR Install and Update require a published Release."
+        [[ $1 != install ]] || refuse_existing_installation
+        ACTION=$1
+        declare -A CHECKED_IMAGES=() EXISTING=()
+        declare -a EXISTING_NAMES=()
+        if [[ $ACTION == update ]]; then
+            [[ -f .env && ! -L .env && -n $INSTALLED ]] || fail 'Update requires a regular .env and a known installed Release.'
+            if [[ $RELEASE == "$INSTALLED" ]]; then print_status 'Already up to date.'; exit 0; fi
+            [[ $(printf '%s\n' "$INSTALLED" "$RELEASE" | sort -V | tail -n 1) == "$RELEASE" ]] || fail 'Downgrade refused.'
+        fi
+        deploy_release
         ;;
-    "start")
-        prepare_backup_storage
-        docker compose -f "$COMPOSE_FILE" up -d --no-build --pull never
-        ;;
-    "stop")
-        docker compose -f "$COMPOSE_FILE" down
-        ;;
-    "restart")
-        docker compose -f "$COMPOSE_FILE" restart
-        ;;
-    "logs")
-        docker compose -f "$COMPOSE_FILE" logs -f
-        ;;
-    "status")
-        docker compose -f "$COMPOSE_FILE" ps
-        ;;
-    "update")
-        prepare_backup_storage
-        print_status "Pulling latest images..."
-        docker compose -f "$COMPOSE_FILE" pull --policy always
-        docker compose -f "$COMPOSE_FILE" up -d --no-build --pull never
-        print_success "Update complete"
-        ;;
-    *)
-        echo "Usage: $0 {setup|start|stop|restart|logs|status|update|check-health [url [container]]}"
-        echo ""
-        echo "  setup   - First time setup: generate .env and deploy (default)"
-        echo "  start   - Start services"
-        echo "  stop    - Stop services"
-        echo "  restart - Restart services"
-        echo "  logs    - View real-time logs"
-        echo "  status  - Show service status"
-        echo "  check-health [url [container]] - Verify backend, database and Redis operational health"
-        echo "  update  - Pull latest images and redeploy"
-        exit 1
-        ;;
+    start) prepare_backup_storage; docker compose -f "$COMPOSE_FILE" up -d --no-build --pull never ;;
+    stop) docker compose -f "$COMPOSE_FILE" down ;;
+    restart) docker compose -f "$COMPOSE_FILE" restart ;;
+    status) docker compose -f "$COMPOSE_FILE" ps ;;
+    logs) docker compose -f "$COMPOSE_FILE" logs -f ;;
+    health) check_backend_health ;;
+    *) fail 'Usage: ./setup.sh [install|update [vX.Y.Z]|start|stop|restart|status|logs|health]' ;;
 esac

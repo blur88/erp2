@@ -1,0 +1,445 @@
+const assert = require('node:assert/strict');
+const { spawnSync } = require('node:child_process');
+const { mkdtempSync, readFileSync, writeFileSync, copyFileSync, mkdirSync, rmSync, existsSync, statSync, symlinkSync, chmodSync } = require('node:fs');
+const { tmpdir } = require('node:os');
+const { join, resolve } = require('node:path');
+const test = require('node:test');
+const root = resolve(__dirname, '../..');
+
+function fixture(t) {
+  const dir = mkdtempSync(join(tmpdir(), 'setup-release-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  copyFileSync(join(root, 'setup.sh'), join(dir, 'setup.sh'));
+  const env = { ...process.env,
+    'BASH_FUNC_docker%%': '() { printf "%s\\n" "$*" >> calls; }',
+    'BASH_FUNC_curl%%': '() { return 22; }',
+  };
+  return { dir, env,
+    online() {
+      copyFileSync(join(dir, 'setup.sh'), join(dir, 'release-setup.sh'));
+      copyFileSync(join(root, 'docker-compose.yml'), join(dir, 'release-compose.yml'));
+      copyFileSync(join(root, '.env.example'), join(dir, 'release-env'));
+      env['BASH_FUNC_curl%%'] = `() { printf '%s\\n' "$*" >> requests; case "$*" in *api.github.com*) echo '{"tag_name":"v2.0.0","draft":false,"prerelease":false,"published_at":"2026-12-01"}';; */setup.sh) cat release-setup.sh;; */docker-compose.yml) cat release-compose.yml;; */.env.example) cat release-env;; *--write-out*) printf '{"status":"healthy","services":{"backend":{"status":"healthy"},"database":{"status":"healthy"},"redis":{"status":"healthy"}}}\\n200';; esac; }`;
+    },
+    run(args = [], input = '0\n') {
+      const r = spawnSync('bash', ['./setup.sh', ...args], { cwd: dir, env, input, encoding: 'utf8', timeout: 10000 });
+      assert.ifError(r.error);
+      return { ...r, output: r.stdout + r.stderr };
+    },
+    installed(state = {}) {
+      this.online();
+      const text = readFileSync(join(root, '.env.example'), 'utf8').replace('BACKUP_RECOVERY_ENVIRONMENT=', 'BACKUP_RECOVERY_ENVIRONMENT=false').replace('DATABASE_PASSWORD=', 'DATABASE_PASSWORD=original-secret').replace('REDIS_PASSWORD=', 'REDIS_PASSWORD=original-redis').replace('JWT_SECRET=', 'JWT_SECRET=original-jwt');
+      writeFileSync(join(dir, '.env'), text, { mode: 0o600 });
+      copyFileSync(join(root, 'docker-compose.yml'), join(dir, 'docker-compose.yml'));
+      copyFileSync(join(root, '.env.example'), join(dir, '.env.example'));
+      mkdirSync(join(dir, 'data/backup-storage'), { recursive: true });
+      writeFileSync(join(dir, 'data/backup-storage/keep'), 'protected Backup');
+      this.docker({ containers: true, tags: { 'blur88/erp2:latest-backend': 'sha256:old-backend', 'blur88/erp2:latest-frontend': 'sha256:old-frontend', 'blur88/erp2:latest-nginx': 'sha256:old-nginx' }, ...state });
+    },
+    docker(state = {}) {
+      writeFileSync(join(dir, 'docker-state.json'), JSON.stringify({ containers: false, installed: '1.0.0', tags: {}, ...state }));
+      env['BASH_FUNC_docker%%'] = `() { '${process.execPath}' '${join(root, 'scripts/__tests__/helpers/setup-docker.cjs')}' "$@" 2>> docker-errors; }`;
+      env['BASH_FUNC_stat%%'] = '() { if [[ $* == *data/backup-storage* ]]; then echo "1001:1001 700"; else command stat "$@"; fi; }';
+    },
+    calls() { return existsSync(join(dir, 'calls')) ? readFileSync(join(dir, 'calls'), 'utf8') : ''; },
+  };
+}
+
+test('opening and exiting the menu never installs or updates', t => {
+  const f = fixture(t);
+  const r = f.run();
+  assert.equal(r.status, 0, r.output);
+  for (const item of ['1 Install', '2 Update', '3 Start', '4 Stop', '5 Restart', '6 Status', '7 Logs', '8 Health', '0 Exit']) assert.ok(r.output.includes(item), r.output);
+  assert.doesNotMatch(f.calls(), /pull|build|\bup\b|\bdown\b/);
+  assert.equal(existsSync(join(f.dir, '.env')), false);
+});
+
+for (const command of ['install', 'update']) {
+  test(`${command} refuses an unavailable Release check without changing files or tags`, t => {
+    const f = fixture(t);
+    const r = f.run([command]);
+    assert.notEqual(r.status, 0);
+    assert.match(r.output, /Latest Release: Unknown/);
+    assert.match(r.output, /Setup script: Update status unknown/);
+    assert.doesNotMatch(f.calls(), /pull|\btag\b|\bup\b|\bdown\b/);
+    assert.equal(existsSync(join(f.dir, '.env')), false);
+  });
+}
+
+test('the screen reads the installed Release from the stopped container image', t => {
+  const f = fixture(t);
+  f.env['BASH_FUNC_docker%%'] = `() { printf '%s\n' "$*" >> calls; case "$*" in 'container inspect --format {{.Image}} erp_backend') echo sha256:stopped;; 'image inspect --format {{json .Config.Env}} sha256:stopped') echo '["APP_VERSION=1.2.3"]';; esac; }`;
+  const r = f.run();
+  assert.equal(r.status, 0, r.output);
+  assert.match(r.output, /Installed Release: v1.2.3/);
+  assert.doesNotMatch(f.calls(), /image inspect.*latest-backend/);
+});
+
+for (const signal of ['.env', 'container', 'data/postgres', 'uploads', 'data/backup-storage']) {
+  test(`install refuses existing installation: ${signal}`, t => {
+    const f = fixture(t); f.online();
+    if (signal === 'container') f.env['BASH_FUNC_docker%%'] = '() { printf "%s\\n" "$*" >> calls; [[ $1 != ps ]] || echo erp_backend; }';
+    else if (signal === '.env') writeFileSync(join(f.dir, '.env'), 'KEEP=secret', { mode: 0o600 });
+    else { mkdirSync(join(f.dir, signal), { recursive: true }); writeFileSync(join(f.dir, signal, 'keep'), 'protected'); }
+    const before = readFileSync(join(f.dir, 'setup.sh'), 'utf8');
+    const r = f.run(['install']);
+    assert.notEqual(r.status, 0, r.output);
+    assert.match(r.output, /existing installation.*Update/i);
+    assert.doesNotMatch(f.calls(), /pull|\btag\b|\bup\b|\bdown\b/);
+    assert.equal(readFileSync(join(f.dir, 'setup.sh'), 'utf8'), before);
+    if (signal === '.env') assert.equal(readFileSync(join(f.dir, '.env'), 'utf8'), 'KEEP=secret');
+    else if (signal !== 'container') assert.equal(readFileSync(join(f.dir, signal, 'keep'), 'utf8'), 'protected');
+  });
+}
+
+test('install from one script creates a private production env and starts checked Release images', t => {
+  const f = fixture(t); f.online(); f.docker();
+  const r = f.run(['install'], 'https://erp.test\nhttps://erp.test\n\n');
+  assert.equal(r.status, 0, r.output + (existsSync(join(f.dir, 'docker-errors')) ? readFileSync(join(f.dir, 'docker-errors')) : ''));
+  assert.match(r.output, /deployed successfully/);
+  const env = readFileSync(join(f.dir, '.env'), 'utf8');
+  assert.match(env, /BACKUP_RECOVERY_ENVIRONMENT=false/);
+  assert.match(env, /DATABASE_PASSWORD=[a-f0-9]{128}/);
+  assert.match(env, /FRONTEND_URL='https:\/\/erp.test'/);
+  assert.equal(statSync(join(f.dir, '.env')).mode & 0o777, 0o600);
+  assert.doesNotMatch(r.output, new RegExp(env.match(/DATABASE_PASSWORD=(.*)/)[1]));
+  assert.match(r.output, /Backups.*unconfigured/);
+  const state = JSON.parse(readFileSync(join(f.dir, 'docker-state.json')));
+  assert.ok(state.up);
+  assert.equal(state.tags['blur88/erp2:latest-backend'], 'sha256:checked-backend');
+  assert.match(f.calls(), /pull blur88\/erp2:v2.0.0-backend/);
+  assert.match(f.calls(), /up -d --no-build --pull never/);
+  assert.doesNotMatch(f.calls(), /pull .*latest-|\bdown\b/);
+  const checked = readFileSync(join(f.dir, 'config-observations'), 'utf8').trim().split('\n').map(JSON.parse);
+  assert.ok(checked.some(c => c.compose === state.up.compose && c.env === state.up.env && c.node === state.up.node));
+});
+
+test('update preserves existing credentials, records previous files, and checks health after up', t => {
+  const f = fixture(t); f.installed();
+  const previous = Object.fromEntries(['.env', '.env.example', 'docker-compose.yml'].map(name => [name, readFileSync(join(f.dir, name), 'utf8')]));
+  const r = f.run(['update'], 'y\n');
+  assert.equal(r.status, 0, r.output);
+  assert.match(r.output, /Stop business transactions/);
+  assert.match(r.output, /Verified/);
+  for (const [name, value] of Object.entries(previous)) assert.equal(readFileSync(join(f.dir, name + '.previous'), 'utf8'), value);
+  assert.equal(statSync(join(f.dir, '.env.previous')).mode & 0o777, 0o600);
+  const env = readFileSync(join(f.dir, '.env'), 'utf8');
+  assert.match(env, /DATABASE_PASSWORD=original-secret/);
+  assert.match(env, /REDIS_PASSWORD=original-redis/);
+  assert.doesNotMatch(r.output, /original-secret|original-redis|original-jwt/);
+  assert.equal(readFileSync(join(f.dir, 'data/backup-storage/keep'), 'utf8'), 'protected Backup');
+  assert.match(f.calls(), /up -d --no-build --pull never/);
+  assert.doesNotMatch(f.calls(), /\bdown\b/);
+});
+
+for (const [scenario, state, input] of [
+  ['cancel', {}, 'n\n'], ['tag failure', { failTag: 2 }, 'y\n'],
+]) {
+  test(`before up: ${scenario} preserves files, image tags and running containers`, t => {
+    const f = fixture(t); f.installed(state);
+    const files = Object.fromEntries(['.env', '.env.example', 'docker-compose.yml'].map(name => [name, readFileSync(join(f.dir, name), 'utf8')]));
+    const tags = JSON.parse(readFileSync(join(f.dir, 'docker-state.json'))).tags;
+    const r = f.run(['update'], input);
+    assert.notEqual(r.status, 0, r.output);
+    for (const [name, content] of Object.entries(files)) assert.equal(readFileSync(join(f.dir, name), 'utf8'), content);
+    const after = JSON.parse(readFileSync(join(f.dir, 'docker-state.json')));
+    for (const name of Object.keys(tags)) assert.equal(after.tags[name], tags[name], name);
+    assert.equal(after.up, undefined);
+    assert.doesNotMatch(f.calls(), /\bdown\b|\brestart\b|\bstop\b/);
+    assert.equal(readFileSync(join(f.dir, 'data/backup-storage/keep'), 'utf8'), 'protected Backup');
+  });
+}
+
+test('after up begins, a startup failure keeps candidate files and previous recovery copies', t => {
+  const f = fixture(t); f.installed({ failUp: true });
+  writeFileSync(join(f.dir, 'release-env'), readFileSync(join(f.dir, 'release-env'), 'utf8').replace('PORT=3001', 'PORT=3002'));
+  const oldEnv = readFileSync(join(f.dir, '.env'), 'utf8');
+  const r = f.run(['update'], 'y\n');
+  assert.notEqual(r.status, 0, r.output);
+  assert.match(r.output, /after up began.*No automatic rollback/);
+  assert.match(r.output, /BACKUP_RESTORE_RUNBOOK/);
+  assert.doesNotMatch(r.output, /deployed successfully/);
+  assert.equal(readFileSync(join(f.dir, '.env.previous'), 'utf8'), oldEnv);
+  assert.equal(readFileSync(join(f.dir, '.env.example'), 'utf8'), readFileSync(join(f.dir, 'release-env'), 'utf8'));
+  assert.equal(JSON.parse(readFileSync(join(f.dir, 'docker-state.json'))).tags['blur88/erp2:latest-backend'], 'sha256:checked-backend');
+  assert.doesNotMatch(f.calls(), /\bdown\b/);
+});
+
+for (const [name, state, diagnostic] of [
+  ['missing application image', { missingImage: true }, /Missing Release image/],
+  ['APP_VERSION mismatch', { imageVersion: '9.0.0' }, /APP_VERSION/],
+  ['Postgres major change', { postgres: '180000' }, /Postgres major version changes/],
+  ['unknown Postgres version', { noPostgres: true }, /Cannot determine Postgres/],
+]) {
+  test(`${name} stops Update without changing protected resources`, t => {
+    const f = fixture(t); f.installed(state);
+    const before = readFileSync(join(f.dir, '.env'), 'utf8');
+    const r = f.run(['update'], 'y\n');
+    assert.notEqual(r.status, 0, r.output);
+    assert.match(r.output, diagnostic);
+    assert.equal(readFileSync(join(f.dir, '.env'), 'utf8'), before);
+    assert.doesNotMatch(f.calls(), /\btag\b|\bup\b|\bdown\b/);
+  });
+}
+
+for (const [variable, value] of [['NODE_ENV', 'development'], ['BACKUP_RECOVERY_ENVIRONMENT', 'true']]) {
+  test(`exported ${variable} overrides dotenv and refuses deployment`, t => {
+    const f = fixture(t); f.installed(); f.env[variable] = value;
+    const r = f.run(['update'], 'y\n');
+    assert.notEqual(r.status, 0, r.output);
+    assert.match(r.output, new RegExp(variable + ' must be exactly'));
+    assert.doesNotMatch(f.calls(), /\btag\b|\bup\b|\bdown\b|\bpull\b/);
+  });
+}
+
+test('Update refuses a dev dotenv with corrective instructions', t => {
+  const f = fixture(t); f.installed();
+  const dev = readFileSync(join(f.dir, '.env'), 'utf8').replace('NODE_ENV=production', 'NODE_ENV=development');
+  writeFileSync(join(f.dir, '.env'), dev);
+  const r = f.run(['update'], 'y\n');
+  assert.notEqual(r.status, 0, r.output);
+  assert.match(r.output, /NODE_ENV must be exactly production.*maintain.sh/);
+  assert.equal(readFileSync(join(f.dir, '.env'), 'utf8'), dev);
+  assert.doesNotMatch(f.calls(), /\bup\b|\btag\b|\bpull\b|\bdown\b/);
+});
+
+test('dotenv merge keeps quoted and multiline credentials literally and never executes them', t => {
+  const f = fixture(t); f.installed();
+  const raw = String.raw`DATABASE_PASSWORD='kept $dollar # hash "double" \'quote\''` + '\n';
+  const multiline = 'JWT_SECRET="kept\nsecond line with `touch SHOULD_NOT_EXIST` $(touch ALSO_NOT_EXIST)"';
+  const env = readFileSync(join(f.dir, '.env'), 'utf8').replace('DATABASE_PASSWORD=original-secret\n', raw).replace('JWT_SECRET=original-jwt', multiline);
+  writeFileSync(join(f.dir, '.env'), env);
+  const r = f.run(['update'], 'y\n');
+  assert.equal(r.status, 0, r.output + readFileSync(join(f.dir, 'docker-errors'), 'utf8'));
+  const result = readFileSync(join(f.dir, '.env'), 'utf8');
+  assert.ok(result.includes(raw)); assert.ok(result.includes(multiline));
+  assert.equal(existsSync(join(f.dir, 'SHOULD_NOT_EXIST')), false);
+  assert.equal(existsSync(join(f.dir, 'ALSO_NOT_EXIST')), false);
+  assert.doesNotMatch(r.output, /second line|kept \$dollar/);
+});
+
+for (const remove of [false, true]) {
+  test(`settings missing from template are listed by name and ${remove ? 'removed on yes' : 'kept by default'}`, t => {
+    const f = fixture(t); f.installed();
+    writeFileSync(join(f.dir, '.env'), readFileSync(join(f.dir, '.env'), 'utf8') + '\nLEGACY=do-not-print\n');
+    const r = f.run(['update'], `${remove ? 'y' : ''}\ny\n`);
+    assert.equal(r.status, 0, r.output);
+    assert.match(r.output, /Settings not present in the Release template:\n  LEGACY/);
+    assert.match(r.output, /Remove all listed settings\? \[y\/N\]:/);
+    assert.doesNotMatch(r.output, /do-not-print/);
+    assert.equal(readFileSync(join(f.dir, '.env'), 'utf8').includes('LEGACY=do-not-print'), !remove);
+  });
+}
+
+test('new settings use their template defaults, generate markers or ask markers', t => {
+  const f = fixture(t); f.installed();
+  writeFileSync(join(f.dir, 'release-env'), readFileSync(join(f.dir, 'release-env'), 'utf8') + '\nOPTIONAL=\nNEW_DEFAULT=value\n# setup: generate\nNEW_SECRET=\n# setup: ask\nNEW_INPUT=default\n');
+  const r = f.run(['update'], 'entered $literal\ny\n');
+  assert.equal(r.status, 0, r.output);
+  const env = readFileSync(join(f.dir, '.env'), 'utf8');
+  assert.match(env, /^OPTIONAL=$/m);
+  assert.match(env, /^NEW_DEFAULT=value$/m);
+  assert.match(env, /^NEW_SECRET=[a-f0-9]{128}$/m);
+  assert.match(env, /^NEW_INPUT='entered \$literal'$/m);
+  assert.doesNotMatch(r.output, /entered \$literal/);
+});
+
+for (const marker of ['# setup: execute', '#setup: ask', '# setup: ask\n# comment']) {
+  test(`unknown or malformed template marker ${JSON.stringify(marker)} refuses install`, t => {
+    const f = fixture(t); f.online(); f.docker();
+    writeFileSync(join(f.dir, 'release-env'), marker + '\nSOME_SETTING=\n');
+    const r = f.run(['install']);
+    assert.notEqual(r.status, 0, r.output);
+    assert.match(r.output, /setup marker|Setup marker/i);
+    assert.equal(existsSync(join(f.dir, '.env')), false);
+    assert.doesNotMatch(f.calls(), /\bup\b|\btag\b/);
+  });
+}
+
+test('an incompatible existing value stops and names the setting without its value', t => {
+  const f = fixture(t); f.installed();
+  const env = readFileSync(join(f.dir, '.env'), 'utf8').replace('DATABASE_LOGGING=false', 'DATABASE_LOGGING=incompatible-secret');
+  writeFileSync(join(f.dir, '.env'), env);
+  const r = f.run(['update'], 'y\n');
+  assert.notEqual(r.status, 0, r.output);
+  assert.match(r.output, /DATABASE_LOGGING/);
+  assert.doesNotMatch(r.output, /incompatible-secret/);
+  assert.equal(readFileSync(join(f.dir, '.env'), 'utf8'), env);
+  assert.doesNotMatch(f.calls(), /\bup\b|\btag\b/);
+});
+
+for (const approve of [false, true]) {
+  test(`loose env permissions are ${approve ? 'tightened only after confirmation' : 'kept when confirmation is declined'}`, t => {
+    const f = fixture(t); f.installed(); chmodSync(join(f.dir, '.env'), 0o644);
+    const r = f.run(['update'], `${approve ? 'y' : 'n'}\ny\n`);
+    assert.equal(r.status, 0, r.output);
+    assert.match(r.output, /current mode.*644.*recommended.*600/i);
+    if (!approve) assert.match(r.output, /WARNING.*permissions/);
+    assert.equal(statSync(join(f.dir, '.env')).mode & 0o777, approve ? 0o600 : 0o644);
+    assert.match(readFileSync(join(f.dir, '.env'), 'utf8'), /DATABASE_PASSWORD=original-secret/);
+  });
+}
+
+for (const action of ['install', 'update']) {
+  test(`${action} replaces the script once and restarts pinned to one Release`, t => {
+    const f = fixture(t);
+    if (action === 'update') f.installed(); else { f.online(); f.docker(); }
+    const released = readFileSync(join(f.dir, 'release-setup.sh'), 'utf8') + '\nprintf "executed\\n" >> script-executions\n';
+    writeFileSync(join(f.dir, 'release-setup.sh'), released);
+    const r = f.run([action], action === 'install' ? '\n\n\n\n\n\n' : 'y\n');
+    assert.equal(r.status, 0, r.output);
+    assert.equal(readFileSync(join(f.dir, 'setup.sh'), 'utf8'), released);
+    assert.equal(readFileSync(join(f.dir, 'script-executions'), 'utf8'), 'executed\n');
+    const requests = readFileSync(join(f.dir, 'requests'), 'utf8');
+    assert.equal(requests.split('\n').filter(s => s.includes('/releases/latest')).length, 1);
+    assert.match(requests, /releases\/tags\/v2.0.0/);
+    assert.doesNotMatch(requests, /\/v(?!2\.0\.0)/);
+  });
+}
+
+test('an explicit Update target with a script checksum mismatch stops without replacing it', t => {
+  const f = fixture(t); f.installed();
+  writeFileSync(join(f.dir, 'release-setup.sh'), readFileSync(join(f.dir, 'release-setup.sh'), 'utf8') + '\n# changed\n');
+  const before = readFileSync(join(f.dir, 'setup.sh'), 'utf8');
+  const r = f.run(['update', 'v2.0.0'], 'y\n');
+  assert.notEqual(r.status, 0, r.output);
+  assert.match(r.output, /checksum.*match/i);
+  assert.equal(readFileSync(join(f.dir, 'setup.sh'), 'utf8'), before);
+  assert.doesNotMatch(f.calls(), /\bup\b|\btag\b/);
+  assert.doesNotMatch(readFileSync(join(f.dir, 'requests'), 'utf8'), /releases\/latest/);
+});
+
+for (const [installed, diagnostic, ok] of [['2.0.0', /Already up to date/, true], ['3.0.0', /Downgrade refused/, false]]) {
+  test(`explicit target v2.0.0 compared with installed ${installed}`, t => {
+    const f = fixture(t); f.installed({ installed });
+    const before = readFileSync(join(f.dir, '.env'), 'utf8');
+    const r = f.run(['update', 'v2.0.0'], 'y\n');
+    assert.equal(r.status === 0, ok, r.output);
+    assert.match(r.output, diagnostic);
+    assert.equal(readFileSync(join(f.dir, '.env'), 'utf8'), before);
+    assert.doesNotMatch(f.calls(), /\bpull\b|\btag\b|\bup\b/);
+  });
+}
+
+for (const target of ['main', 'v1.2', 'v99.0.0']) {
+  test(`invalid or unpublished target ${target} cannot deploy`, t => {
+    const f = fixture(t); f.installed();
+    const r = f.run(['update', target], 'y\n');
+    assert.notEqual(r.status, 0, r.output);
+    assert.match(r.output, /Unknown|Invalid target/);
+    assert.doesNotMatch(f.calls(), /\bpull\b|\btag\b|\bup\b/);
+  });
+}
+
+for (const command of ['start', 'stop', 'restart', 'status', 'logs', 'health']) {
+  test(`offline ${command} uses only local files and images`, t => {
+    const f = fixture(t); f.installed();
+    f.env['BASH_FUNC_curl%%'] = `() { if [[ $* == *--write-out* ]]; then printf '{"status":"healthy","services":{"backend":{"status":"healthy"},"database":{"status":"healthy"},"redis":{"status":"healthy"}}}\\n200'; else echo 'curl: (22) HTTP 403 rate limit' >&2; return 22; fi; }`;
+    const r = f.run([command]);
+    assert.equal(r.status, 0, r.output);
+    assert.match(r.output, /Latest Release: Unknown/);
+    assert.match(r.output, /403 rate limit/);
+    assert.doesNotMatch(f.calls(), /(?:^|\n)pull | compose .*\bpull | --build(?: |$)|(?:^|\n)build /);
+    if (command === 'start') assert.match(f.calls(), /up -d --no-build --pull never/);
+  });
+}
+
+for (const action of ['install', 'update']) {
+  test(`${action} stops on a checksum mismatch after the one permitted restart`, t => {
+    const f = fixture(t);
+    if (action === 'update') f.installed(); else { f.online(); f.docker(); }
+    writeFileSync(join(f.dir, 'release-setup.sh'), readFileSync(join(f.dir, 'release-setup.sh'), 'utf8') + '\n# first target\n');
+    f.env['BASH_FUNC_curl%%'] = f.env['BASH_FUNC_curl%%'].replace('cat release-setup.sh', 'cat release-setup.sh; if [[ -n ${_ERP2_SETUP_REEXEC:-} ]]; then echo "# changed after restart"; fi');
+    const r = f.run([action], '\n\n\n\n\n\n');
+    assert.notEqual(r.status, 0, r.output);
+    assert.match(r.output, /checksum does not match/);
+    assert.equal((r.output.match(/restarting /g) || []).length, 1);
+    assert.doesNotMatch(f.calls(), /\btag\b|\bup\b/);
+    assert.ok(readFileSync(join(f.dir, 'setup.sh'), 'utf8').endsWith('# first target\n'));
+  });
+}
+
+test('a newer latest Release appearing after target selection cannot change the restart target', t => {
+  const f = fixture(t); f.installed();
+  writeFileSync(join(f.dir, 'release-setup.sh'), readFileSync(join(f.dir, 'release-setup.sh'), 'utf8') + '\n# target change\n');
+  f.env['BASH_FUNC_curl%%'] = f.env['BASH_FUNC_curl%%'].replace('*api.github.com*)', '*api.github.com*) if [[ $* == */latest && -f selected-once ]]; then echo \'{"tag_name":"v3.0.0","draft":false,"prerelease":false,"published_at":"2026-12-02"}\'; return; fi; touch selected-once;');
+  const r = f.run(['update'], 'y\n');
+  assert.equal(r.status, 0, r.output);
+  assert.doesNotMatch(readFileSync(join(f.dir, 'requests'), 'utf8'), /\/v3\.0\.0/);
+  assert.doesNotMatch(f.calls(), /v3\.0\.0/);
+  assert.match(f.calls(), /pull blur88\/erp2:v2\.0\.0-backend/);
+});
+
+for (const path of ['data', 'data/backup-storage']) {
+  test(`Update refuses a symlink at ${path} without touching its target`, t => {
+    const f = fixture(t); f.installed();
+    mkdirSync(join(f.dir, 'outside')); writeFileSync(join(f.dir, 'outside/keep'), 'protected');
+    rmSync(join(f.dir, path), { recursive: true, force: true });
+    symlinkSync(path === 'data' ? 'outside' : '../outside', join(f.dir, path));
+    const before = readFileSync(join(f.dir, '.env'), 'utf8');
+    const r = f.run(['update'], 'y\n');
+    assert.notEqual(r.status, 0, r.output);
+    assert.match(r.output, /symlink/);
+    assert.equal(readFileSync(join(f.dir, 'outside/keep'), 'utf8'), 'protected');
+    assert.equal(readFileSync(join(f.dir, '.env'), 'utf8'), before);
+    assert.doesNotMatch(f.calls(), /\bpull\b|\btag\b|\bup\b/);
+  });
+}
+
+test('a failure replacing the last file restores all earlier files and tags before up', t => {
+  const f = fixture(t); f.installed();
+  const before = Object.fromEntries(['.env', '.env.example', 'docker-compose.yml'].map(name => [name, readFileSync(join(f.dir, name), 'utf8')]));
+  writeFileSync(join(f.dir, 'release-env'), before['.env.example'].replace('PORT=3001', 'PORT=3002'));
+  f.env['BASH_FUNC_mv%%'] = '() { if [[ $* == *"/.env .env" && ! -f failed-move ]]; then touch failed-move; return 1; fi; command mv "$@"; }';
+  const r = f.run(['update'], 'y\n');
+  assert.notEqual(r.status, 0, r.output);
+  for (const [name, content] of Object.entries(before)) assert.equal(readFileSync(join(f.dir, name), 'utf8'), content);
+  const state = JSON.parse(readFileSync(join(f.dir, 'docker-state.json')));
+  assert.equal(state.tags['blur88/erp2:latest-backend'], 'sha256:old-backend');
+  assert.equal(state.up, undefined);
+  assert.doesNotMatch(f.calls(), /\bdown\b/);
+});
+
+test('unhealthy operational health never reports success or automatically rolls back', t => {
+  const f = fixture(t); f.installed();
+  f.env['BASH_FUNC_curl%%'] = f.env['BASH_FUNC_curl%%'].replace('"redis":{"status":"healthy"}', '"redis":{"status":"unhealthy"}');
+  const r = f.run(['update'], 'y\n');
+  assert.notEqual(r.status, 0, r.output);
+  assert.match(r.output, /redis=unhealthy/);
+  assert.match(r.output, /No automatic rollback/);
+  assert.doesNotMatch(r.output, /deployed successfully/);
+  assert.ok(existsSync(join(f.dir, '.env.previous')));
+  assert.doesNotMatch(f.calls(), /\bdown\b/);
+});
+
+for (const choice of ['1', '2']) {
+  test(`offline menu choice ${choice} refuses Install or Update`, t => {
+    const f = fixture(t);
+    const r = f.run([], choice + '\n');
+    assert.notEqual(r.status, 0, r.output);
+    assert.match(r.output, /Install and Update require a published Release/);
+    assert.doesNotMatch(f.calls(), /\bup\b|\btag\b|\bpull\b/);
+    assert.equal(existsSync(join(f.dir, '.env')), false);
+  });
+}
+
+test('a failed first install restores originally absent files and moving image tags', t => {
+  const f = fixture(t); f.online(); f.docker({ failTag: 2 });
+  const r = f.run(['install'], '\n\n\n');
+  assert.notEqual(r.status, 0, r.output);
+  for (const name of ['.env', '.env.example', 'docker-compose.yml']) assert.equal(existsSync(join(f.dir, name)), false);
+  const state = JSON.parse(readFileSync(join(f.dir, 'docker-state.json')));
+  assert.equal(Object.keys(state.tags).filter(n => n.includes(':latest-')).length, 0);
+  assert.equal(state.up, undefined);
+  assert.doesNotMatch(f.calls(), /\bdown\b/);
+});
+
+test('a dev refusal leaves setup.sh unchanged even when the Release contains a script update', t => {
+  const f = fixture(t); f.installed(); f.env.NODE_ENV = 'development';
+  writeFileSync(join(f.dir, 'release-setup.sh'), readFileSync(join(f.dir, 'release-setup.sh'), 'utf8') + '\n# new script\n');
+  const before = readFileSync(join(f.dir, 'setup.sh'), 'utf8');
+  const r = f.run(['update'], 'y\n');
+  assert.notEqual(r.status, 0, r.output);
+  assert.match(r.output, /NODE_ENV must be exactly production/);
+  assert.equal(readFileSync(join(f.dir, 'setup.sh'), 'utf8'), before);
+});
