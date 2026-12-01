@@ -63,9 +63,11 @@ in the runbook boot block. A backend whose marker is not exactly `false` or `tru
 and its reason on the Backup & Restore page. Compose reads the marker for every command, including
 `stop` and `restart`, so set it before running any Compose command.
 
-A production host installed before this requirement has a `.env` that `setup.sh` does not rewrite.
-Add `BACKUP_RECOVERY_ENVIRONMENT=false` to `.env` before the next Compose command.
-Until you do, Compose refuses to run.
+An older installation may not have `BACKUP_RECOVERY_ENVIRONMENT` in `.env`. Update merges the
+Release template into `.env`, preserving settings that already exist; it does not infer that a
+missing recovery marker means a normal Production host. Configure
+`BACKUP_RECOVERY_ENVIRONMENT=false` explicitly in `.env` before Update. Until then, Update's
+candidate Compose check and Compose itself refuse to run.
 
 Backup storage is fixed at `./data/backup-storage` in the ERP2 install directory.
 `BACKUP_STORAGE_HOST_DIR` is removed; Compose ignores a leftover line. A host that

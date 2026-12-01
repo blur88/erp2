@@ -254,7 +254,9 @@ build_environment() {
                 continue
             fi
             case "$name" in
-                BACKUP_RECOVERY_ENVIRONMENT) value=false ;;
+                BACKUP_RECOVERY_ENVIRONMENT)
+                    [[ $ACTION != install ]] || value=false
+                    ;;
                 *)
                     case "$marker" in
                         generate) value=$(openssl rand -hex 64) ;;
