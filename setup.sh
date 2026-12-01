@@ -344,7 +344,9 @@ prepare_application_storage() {
     for directory in uploads logs; do
         [[ ! -L $directory ]] || fail "Refusing symlink: $directory."
         [[ ! -e $directory || -d $directory ]] || fail "Not a directory: $directory."
-        mkdir -p -m 0755 -- "$directory" || fail "Cannot create $directory."
+        if [[ ! -d $directory ]]; then
+            mkdir -m 0755 -- "$directory" || fail "Cannot create $directory."
+        fi
         metadata=$(stat -c '%u:%g %a' "$directory") || fail "Cannot inspect $directory."
         if [[ $metadata != '1001:1001 755' ]]; then
             command -v sudo >/dev/null || fail "Set owner 1001:1001 and mode 0755 on $directory; sudo is unavailable."
