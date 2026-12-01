@@ -689,11 +689,20 @@ test('a late fresh Install failure before up can be retried without deleting pre
   assert.equal(existsSync(join(f.dir, '.env')), false);
   assert.equal(JSON.parse(readFileSync(join(f.dir, 'docker-state.json'))).up, undefined);
   const prepared = ['data/backup-storage', 'data/postgres', 'uploads', 'logs'].map(p => [p, statSync(join(f.dir, p)).ino]);
-  const retry = f.run(['install'], '\n\n\n');
-  assert.equal(retry.status, 0, retry.output);
-  for (const [p, inode] of prepared) assert.equal(statSync(join(f.dir, p)).ino, inode);
-  assert.match(retry.output, /deployed successfully/);
-  assert.doesNotMatch(f.calls(), /\bdown\b/);
+  // Actual OS permissions make the prepared directory inaccessible to the
+  // operator. The external privilege boundary reports the known-empty fixture.
+  const storage = join(f.dir, 'data/backup-storage');
+  chmodSync(storage, 0o000);
+  f.env['BASH_FUNC_sudo%%'] = '() { [[ $* == "find data/backup-storage -mindepth 1 -maxdepth 1 -print -quit" ]] || return 1; echo "$*" >> inspections; }';
+  try {
+    const retry = f.run(['install'], '\n\n\n');
+    assert.equal(retry.status, 0, retry.output);
+    for (const [p, inode] of prepared) assert.equal(statSync(join(f.dir, p)).ino, inode);
+    assert.equal(statSync(storage).mode & 0o777, 0o000);
+    assert.match(readFileSync(join(f.dir, 'inspections'), 'utf8'), /find data\/backup-storage -mindepth 1 -maxdepth 1 -print -quit/);
+    assert.match(retry.output, /deployed successfully/);
+    assert.doesNotMatch(f.calls(), /\bdown\b/);
+  } finally { chmodSync(storage, 0o700); } // Fixture teardown only, after retry.
 });
 
 for (const inspection of ['no-sudo', 'nonempty']) {
