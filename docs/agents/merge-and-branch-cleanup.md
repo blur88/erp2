@@ -59,6 +59,10 @@ After exit 0, or exit 2 with every ignored path confirmed, and with those limita
 ## Merge a PR into `main`
 
 1. From the PR's topic branch, confirm the checkout is clean with `git status --short --branch --untracked-files=normal --ignore-submodules=none`. Confirm the PR targets `main` in the repository on `origin`, and that the local branch and its tip match the PR's head branch and commit. If either check fails, stop and report what needs attention.
+
+   If branch retention is explicitly required beyond merge, check the repository's automatic branch deletion setting before merging. For this repository, the read-only command is `gh api repos/blur88/erp2 --jq '.delete_branch_on_merge'`. If it returns `true`, fails, or does not reliably establish the setting as `false`, stop and report the retention blocker before merge. Obtain explicit owner approval for any necessary repository-setting change or other supported branch-retention mechanism, and verify retention is secured before proceeding. Skipping the cleanup script does not protect the branch from GitHub's automatic deletion; restoring a deleted branch afterwards is not the normal retention procedure.
+
+   Preserve all existing branch-retention requirements and cleanup authorization boundaries. When cleanup is deferred, run only the merge command in step 2 once retention is secured, and defer every cleanup instruction below until cleanup is authorized.
 2. Set `pr` to the PR number, then merge and run cleanup from that checkout. Use a merge commit, the merge method enabled in this repository's GitHub settings.
 
    ```bash
