@@ -6,6 +6,56 @@ Before creating or repurposing a worktree, state its path, branch and purpose. R
 
 Reserve the designated primary deployment checkout, the directory the running stack is deployed from, for `main`. Use separate worktrees for topic and integration branches. Before live operator commands, confirm the deployment directory, the intended branch, no tracked changes (`git status --porcelain --untracked-files=no` prints nothing), and that `git rev-parse HEAD` is the approved deployment revision. When the procedure needs the current `main`, run `git fetch origin main` and require `HEAD` to equal `origin/main`. Intentional pinned-release and rollback procedures keep their pinned revision; compare against that instead. Stop on unexpected divergence or local changes. Never reset, force-switch or overwrite deployment work automatically.
 
+### Check before removing a worktree
+
+Run this before `git worktree remove`. A plain removal deletes ignored files without asking, and when it cannot delete an entry it can drop the worktree's registration and leave the directory behind. The check only reads and requires GNU `find`. Set `wt` to the absolute path of the worktree you intend to remove.
+
+```bash
+wt=/path/to/worktree
+(
+  stop() { printf 'STOP: %s\n' "$*" >&2; exit 1; }
+  root=$(git -C "${wt:?Set the worktree path}" rev-parse --show-toplevel) || stop "$wt is not a Git checkout"
+  changes=$(git -C "$root" status --porcelain --untracked-files=all --ignored=matching --ignore-submodules=none) \
+    || stop "cannot read the status of $root"
+  user_work=$(grep -v '^!! ' <<<"$changes" || true)
+  ignored=$(grep '^!! ' <<<"$changes" || true)
+  find_status=0
+  blocked=$(find "$root" -type d \( ! -writable -o ! -executable \) ! -empty -prune -print) || find_status=$?
+  found=0
+  if [[ -n $user_work ]]; then
+    printf 'USER WORK:\n%s\n' "$user_work"
+    printf 'Remedy: have its owner commit it or move it out of the worktree.\n'
+    found=1
+  fi
+  if [[ -n $blocked || $find_status != 0 ]]; then
+    printf 'FILESYSTEM BLOCKERS (you cannot delete what these directories hold):\n%s\n' "$blocked"
+    (( find_status == 0 )) || printf 'find could not inspect everything; see its errors.\n'
+    printf 'Remedy: keep the worktree and ask the maintainer to restore your access to these paths.\n'
+    found=1
+  fi
+  if [[ -n $ignored ]]; then
+    printf 'IGNORED (removal deletes these):\n%s\n' "$ignored"
+  fi
+  (( found == 0 )) || stop "do not remove $root"
+  if [[ -n $ignored ]]; then
+    printf 'CONFIRM: inspect every ignored path above before removing %s\n' "$root"
+    exit 2
+  fi
+  printf 'No blockers found in %s\n' "$root"
+)
+```
+
+- **Exit 1, stop.** Either kind of blocker stops removal. Modified tracked files and untracked files are user work, whoever owns them and whether or not you can delete them. Filesystem blockers are non-empty directories you cannot write to or traverse; deleting an entry depends on the directory that holds it, not on who owns the entry. Resolve what the check printed, then rerun it. For prevention, see [containers that write into a worktree](docker-from-worktrees.md#containers-that-write-into-a-worktree).
+- **Exit 2, confirm.** Ignored files are not disposable by default. Remove the worktree only after confirming that every listed path is regenerable, such as a dependency install or build output. Look inside a listed directory when its name does not settle that. Any other ignored path, such as a local environment file or notes, stops removal.
+- **Exit 0.** No blockers or ignored paths were found.
+
+The check does not detect two ways removal can lose work:
+
+- Files marked `assume-unchanged` or `skip-worktree` can hide edits from `git status`, and removal deletes them.
+- Commits made on a detached `HEAD` can be left without a ref. Before removing a detached worktree, confirm that an appropriate ref, such as a branch or tag, preserves its commits.
+
+After exit 0, or exit 2 with every ignored path confirmed, and with those limitations considered, run `git worktree remove "$wt"` from another checkout. A clean result is a strong signal, not a guarantee: other conditions can still make removal fail. Do not answer a blocker or a failed removal with `sudo`, `chown`, `--force` or a recursive forced delete.
+
 ## Merge a PR into `main`
 
 1. From the PR's topic branch, confirm the checkout is clean with `git status --short --branch --untracked-files=normal --ignore-submodules=none`. Confirm the PR targets `main` in the repository on `origin`, and that the local branch and its tip match the PR's head branch and commit. If either check fails, stop and report what needs attention.
@@ -107,6 +157,6 @@ integ=upgrade/postgres-19
 )
 ```
 
-Inspect the worktree list for leftover ticket checkouts. For each one, report its path, branch or detached state, HEAD, and any uncommitted or untracked changes. Use `git -C <path> status --short --branch --untracked-files=normal --ignore-submodules=none` and `git -C <path> rev-parse HEAD`. Keep leftover worktrees in place during cleanup. Get explicit authorization before removing any worktree that contains user work.
+Inspect the worktree list for leftover ticket checkouts. For each one, report its path, branch or detached state, HEAD, and any uncommitted or untracked changes. Use `git -C <path> status --short --branch --untracked-files=normal --ignore-submodules=none` and `git -C <path> rev-parse HEAD`. Keep leftover worktrees in place during cleanup. Get explicit authorization before removing any worktree that contains user work. Before any removal, run the [pre-removal check](#check-before-removing-a-worktree).
 
 When syncing `main` into `upgrade/postgres-19`, follow the [integration sync guidance in #2062](https://github.com/blur88/erp2/issues/2062#issuecomment-7191860249).

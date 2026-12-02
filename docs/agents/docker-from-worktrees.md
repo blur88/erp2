@@ -50,6 +50,27 @@ docker compose --env-file .env.worktree.local config --format json |
 This example uses the single Compose file. Compare the output with the running
 stack before starting services.
 
+## Containers that write into a worktree
+
+A container runs as root unless told otherwise, so files it writes into a
+bind-mounted worktree are root-owned on the host, and
+`git worktree remove` can then fail partway. Run any container command that
+writes into a bind-mounted worktree, such as a dependency install (`npm ci`) or
+a test run that writes caches or coverage (`npm run test:release`), as the
+invoking host user. Set `HOME` and the npm cache to writable paths inside the
+container. For example, from the worktree root:
+
+```sh
+docker run --rm --user "$(id -u):$(id -g)" -v "$PWD":/w -w /w \
+  -e HOME=/tmp/home -e npm_config_cache=/tmp/npm-cache "node:$(cat .nvmrc)" \
+  sh -c 'mkdir -p "$HOME" && npm ci --no-audit --no-fund'
+```
+
+Replace the final command as needed and keep the user and environment settings.
+The pattern needs no extra mounts, privileged flags or capabilities. Before
+removing the worktree, run the
+[pre-removal check](merge-and-branch-cleanup.md#check-before-removing-a-worktree).
+
 ## Isolated image verification
 
 Build from the candidate worktree with `docker build` and assign each image a
