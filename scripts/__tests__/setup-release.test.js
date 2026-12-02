@@ -107,7 +107,7 @@ test('install from one script creates a private production env and starts checke
   assert.equal(statSync(join(f.dir, '.env')).mode & 0o777, 0o600);
   for (const directory of ['uploads', 'logs', 'data/postgres']) assert.equal(statSync(join(f.dir, directory)).mode & 0o777, 0o755, directory);
   assert.doesNotMatch(r.output, new RegExp(env.match(/DATABASE_PASSWORD=(.*)/)[1]));
-  assert.match(r.output, /Backups.*unconfigured/);
+  assert.doesNotMatch(r.output, /Backups.*unconfigured|BACKUP_AGE_RECIPIENT|BACKUP_STORAGE_DIR/);
   const state = JSON.parse(readFileSync(join(f.dir, 'docker-state.json')));
   assert.ok(state.up);
   assert.equal(state.tags['blur88/erp2:latest-backend'], 'sha256:checked-backend');
@@ -490,10 +490,16 @@ for (const [name, invalid, diagnostic] of [
 for (const remove of [false, true]) {
   test(`settings missing from template are listed by name and ${remove ? 'removed on yes' : 'kept by default'}`, t => {
     const f = fixture(t); f.installed();
-    writeFileSync(join(f.dir, '.env'), readFileSync(join(f.dir, '.env'), 'utf8') + '\nLEGACY=do-not-print\n');
+    writeFileSync(join(f.dir, '.env'), readFileSync(join(f.dir, '.env'), 'utf8') + '\nLEGACY=do-not-print\nBACKUP_AGE_RECIPIENT=retired-recipient\nBACKUP_STORAGE_DIR=/retired/storage\n');
     const r = f.run(['update'], `${remove ? 'y' : ''}\ny\n`);
     assert.equal(r.status, 0, r.output);
     assert.match(r.output, /Settings not present in the Release template:\n  LEGACY/);
+    assert.match(r.output, /BACKUP_AGE_RECIPIENT/);
+    assert.match(r.output, /BACKUP_STORAGE_DIR/);
+    assert.doesNotMatch(r.output, /retired-recipient|\/retired\/storage/);
+    for (const name of ['BACKUP_AGE_RECIPIENT', 'BACKUP_STORAGE_DIR']) {
+      assert.equal(readFileSync(join(f.dir, '.env'), 'utf8').includes(`${name}=`), !remove);
+    }
     assert.match(r.output, /Remove all listed settings\? \[y\/N\]:/);
     assert.doesNotMatch(r.output, /do-not-print/);
     assert.equal(readFileSync(join(f.dir, '.env'), 'utf8').includes('LEGACY=do-not-print'), !remove);

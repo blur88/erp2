@@ -14,17 +14,15 @@ write_manifest() {
   local file="$1" rp="$2" extra="${3:-}"
   cat > "$file" <<JSON
 {
-  "format_version": 1,
+  "format_version": 2,
   "recovery_point": "${rp}",
   "release": "1.0.0",
   "postgres": { "server_major": 19, "client_major": 19 },
-  "archive": { "name": "backup.tar.age", "size": 4096, "sha256": "$(printf 'a%.0s' {1..64})" },
-  "age_recipient_fingerprint": "$(printf 'b%.0s' {1..64})",
+  "archive": { "name": "backup.tar", "size": 4096, "sha256": "$(printf 'a%.0s' {1..64})" },
   "checks": {
     "uploads_references": "passed",
     "dump_readable": "passed",
-    "application_role_in_globals": "passed",
-    "decryption": "not verified"
+    "application_role_in_globals": "passed"
   }${extra}
 }
 JSON
@@ -57,9 +55,9 @@ JSON
   [ "$status" -eq 1 ]
 }
 
-@test "assert_manifest rejects a claimed decryption result" {
+@test "assert_manifest rejects an unsupported v1 manifest" {
   write_manifest "$BATS_TEST_TMPDIR/m.json" "20261128T101500123Z"
-  sed -i 's/"not verified"/"verified"/' "$BATS_TEST_TMPDIR/m.json"
+  sed -i 's/"format_version": 2/"format_version": 1/' "$BATS_TEST_TMPDIR/m.json"
   run bash -c "source '$lib'; assert_manifest '$BATS_TEST_TMPDIR/m.json' 20261128T101500123Z 1.0.0"
   [ "$status" -eq 1 ]
 }
@@ -71,8 +69,8 @@ JSON
   [[ "$output" == *"a secret value appeared"* ]]
 }
 
-@test "assert_no_secrets fails on an age private key and passes on clean output" {
-  printf 'AGE-SECRET-KEY-1EXAMPLE\n' > "$BATS_TEST_TMPDIR/key.txt"
+@test "assert_no_secrets fails on a JWT secret and passes on clean output" {
+  printf '%s\n' "$JWT_SECRET" > "$BATS_TEST_TMPDIR/key.txt"
   run bash -c "source '$lib'; assert_no_secrets '$BATS_TEST_TMPDIR/key.txt'"
   [ "$status" -eq 1 ]
 
@@ -133,7 +131,7 @@ STUB
   [[ "$output" == *"missing required environment: IMAGE NET PG_HOST PG_PASSWORD REDIS_HOST"* ]]
 }
 
-# assert_no_plaintext (#2111, #2106). A docker stub runs the container's commands on this host, with the container
+# assert_backup_permissions (#2111, #2106). A docker stub runs the container's commands on this host, with the container
 # paths mapped to a temporary storage directory and a temporary staging directory, so the function is exercised as
 # written. Each case is an outcome the gate must reach: pass only when the result is evidence, fail otherwise.
 plaintext_setup() {
@@ -152,47 +150,62 @@ if [ "${STUB_HIDE_CONTROL:-}" = 1 ]; then out=$(printf '%s\n' "$out" | grep -v g
 exit $rc
 STUB
   chmod +x "$BATS_TEST_TMPDIR/bin/docker"
+  chmod 0700 "$BATS_TEST_TMPDIR/storage" "$BATS_TEST_TMPDIR/staging"
 }
 
 plaintext_check() {
   run env -i PATH="$BATS_TEST_TMPDIR/bin:$PATH" HOME="$HOME" BATS_TEST_TMPDIR="$BATS_TEST_TMPDIR" BACKEND=erp_ci_backend \
     STUB_FAIL_FIND="${STUB_FAIL_FIND:-}" STUB_HIDE_CONTROL="${STUB_HIDE_CONTROL:-}" \
-    bash -c "STORAGE=/var/lib/erp-backups; source '$lib'; assert_no_plaintext 'case'"
+    bash -c "STORAGE=/var/lib/erp-backups; source '$lib'; assert_backup_permissions 'case'"
 }
 
-@test "assert_no_plaintext passes on empty storage and staging, having seen its planted control" {
+@test "assert_backup_permissions passes on empty storage and staging, having seen its planted control" {
   plaintext_setup
   plaintext_check
   [ "$status" -eq 0 ]
-  [[ "$output" == *"no unencrypted Backup content in Backup storage or staging"* ]]
+  [[ "$output" == *"Backup permissions and staging cleanup verified"* ]]
 }
 
-@test "assert_no_plaintext passes when only the encrypted archive is in Backup storage" {
+@test "assert_backup_permissions passes when the archive has mode 0600 is in Backup storage" {
   plaintext_setup
   mkdir -p "$BATS_TEST_TMPDIR/storage/20261128T100000000Z"
-  touch "$BATS_TEST_TMPDIR/storage/20261128T100000000Z/backup.tar.age"
+  chmod 0700 "$BATS_TEST_TMPDIR/storage/20261128T100000000Z"
+  touch "$BATS_TEST_TMPDIR/storage/20261128T100000000Z/backup.tar"
+  chmod 0600 "$BATS_TEST_TMPDIR/storage/20261128T100000000Z/backup.tar"
   plaintext_check
   [ "$status" -eq 0 ]
 }
 
-@test "assert_no_plaintext fails on a plaintext dump under .tmp in Backup storage" {
+@test "assert_backup_permissions fails on a directory with unsafe permissions under .tmp in Backup storage" {
   plaintext_setup
   mkdir -p "$BATS_TEST_TMPDIR/storage/.tmp/attempt"
-  touch "$BATS_TEST_TMPDIR/storage/.tmp/attempt/erp_db.dump"
+  touch "$BATS_TEST_TMPDIR/storage/.tmp/attempt/backup.tar"
+  chmod 0700 "$BATS_TEST_TMPDIR/storage/.tmp" "$BATS_TEST_TMPDIR/storage/.tmp/attempt"
+  chmod 0600 "$BATS_TEST_TMPDIR/storage/.tmp/attempt/backup.tar"
+  plaintext_check
+  [ "$status" -eq 0 ]
+
+  # Only the per-attempt directory is unsafe; the root, .tmp and archive remain private.
+  chmod 0755 "$BATS_TEST_TMPDIR/storage/.tmp/attempt"
   plaintext_check
   [ "$status" -ne 0 ]
-  [[ "$output" == *"unencrypted Backup content is in Backup storage"* ]]
+  [[ "$output" == *"Backup storage has unsafe permissions"* ]]
+
+  chmod 0700 "$BATS_TEST_TMPDIR/storage/.tmp/attempt"
+  plaintext_check
+  [ "$status" -eq 0 ]
 }
 
-@test "assert_no_plaintext fails on a TLS client key in Backup storage" {
+@test "assert_backup_permissions fails on a file with unsafe permissions in Backup storage" {
   plaintext_setup
   touch "$BATS_TEST_TMPDIR/storage/client-key.pem"
+  chmod 0644 "$BATS_TEST_TMPDIR/storage/client-key.pem"
   plaintext_check
   [ "$status" -ne 0 ]
-  [[ "$output" == *"unencrypted Backup content is in Backup storage"* ]]
+  [[ "$output" == *"Backup storage has unsafe permissions"* ]]
 }
 
-@test "assert_no_plaintext fails when plaintext is left in the staging area" {
+@test "assert_backup_permissions fails when plaintext is left in the staging area" {
   plaintext_setup
   mkdir -p "$BATS_TEST_TMPDIR/staging/key/attempt"
   touch "$BATS_TEST_TMPDIR/staging/key/attempt/backup.tar"
@@ -201,14 +214,14 @@ plaintext_check() {
   [[ "$output" == *"plaintext is left in the staging area"* ]]
 }
 
-@test "assert_no_plaintext fails, rather than passing, when the storage search cannot run" {
+@test "assert_backup_permissions fails, rather than passing, when the storage search cannot run" {
   plaintext_setup
   STUB_FAIL_FIND=1 plaintext_check
   [ "$status" -ne 0 ]
   [[ "$output" == *"could not search Backup storage"* ]]
 }
 
-@test "assert_no_plaintext fails when the staging search cannot see the file it planted" {
+@test "assert_backup_permissions fails when the staging search cannot see the file it planted" {
   plaintext_setup
   STUB_HIDE_CONTROL=1 plaintext_check
   [ "$status" -ne 0 ]

@@ -1,7 +1,7 @@
 /**
  * Backup settings (#2112). The only values an administrator can change from the
  * Backup & Restore page: the daily Backup time and the retention counts.
- * Credentials and paths stay in deployment configuration (backup.config.ts).
+ * Backup storage uses the fixed path in backup.config.ts.
  *
  * One validation function guards startup, updates, and stored settings that come
  * back with a restored database. Nothing here reads or writes the database.

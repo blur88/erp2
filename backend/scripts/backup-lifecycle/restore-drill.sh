@@ -7,7 +7,7 @@
 # 2. Stops the source backend (the writer), then copies the Backup's two files, as an operator would.
 # 3. Restores with the runbook's own commands: every bash block under "## Restore commands" in
 #    docs/deployment/BACKUP_RESTORE_RUNBOOK.md is extracted and run, unchanged, against a fresh PostgreSQL 19 cluster
-#    and an empty uploads directory. Only PATH adapters are added: `age`, `pg_restore` and `psql` run from the
+#    and an empty uploads directory. Only PATH adapters are added: `pg_restore` and `psql` run from the
 #    production image and the PostgreSQL 19 client image.
 # 4. Boots a second backend from the restored data with the runbook's "## Boot the recovery environment" block,
 #    filled from this drill's values and given an empty directory for its own Backup storage. It checks the snapshot,
@@ -72,7 +72,8 @@ RESTORE_STORAGE="$WORK/restore-storage"
 RESTORED_STORAGE="$WORK/restored-storage"
 mkdir -m 0700 "$RESTORE_DIR"
 mkdir -m 0755 "$UPLOADS_DIR" "$RESTORE_STORAGE"
-mkdir -m 0777 "$RESTORED_STORAGE"
+mkdir -m 0700 "$RESTORED_STORAGE"
+docker run --rm --user 0 -v "$RESTORED_STORAGE:/storage" --entrypoint chown "$IMAGE" 1001:1001 /storage
 mkdir -m 0755 "$SHIMS"
 export ADMIN_TOKEN=""
 
@@ -98,8 +99,6 @@ docker run --rm --network "$NET" -e PGPASSWORD="$PG_PASSWORD" "$PG_CLIENT_IMAGE"
   psql -h "$PG_HOST" -U "$PG_USER" -d postgres -v ON_ERROR_STOP=1 -qc "DROP DATABASE IF EXISTS ${PG_DATABASE} WITH (FORCE)" -c "CREATE DATABASE ${PG_DATABASE}" \
   >/dev/null || fail "could not create the source database"
 
-log "age key for this drill (the private half never enters a backend container)"
-new_age_identity "$WORK"
 
 start_backend() { # NAME STORAGE_DIR DB_HOST DB_PORT DB UPLOADS [extra -e flags...]: the production image
   local name=$1 storage=$2 db_host=$3 db_port=$4 db=$5 uploads=$6
@@ -111,11 +110,12 @@ start_backend() { # NAME STORAGE_DIR DB_HOST DB_PORT DB UPLOADS [extra -e flags.
     -e DB_DATABASE="$db" -e DB_SYNCHRONIZE=false \
     -e REDIS_HOST="$REDIS_HOST" -e REDIS_PORT=6379 \
     -e JWT_SECRET="$JWT_SECRET" -e PORT="$API_PORT" -e ADMIN_PASSWORD="$ADMIN_PASSWORD" \
-    -e BACKUP_STORAGE_DIR=/var/lib/erp-backups -e BACKUP_AGE_RECIPIENT="$RECIPIENT" \
     "$@" "$IMAGE" >/dev/null
 }
 
-mkdir -m 0777 "$WORK/source-storage" "$WORK/source-uploads"
+mkdir -m 0700 "$WORK/source-storage"
+docker run --rm --user 0 -v "$WORK/source-storage:/storage" --entrypoint chown "$IMAGE" 1001:1001 /storage
+mkdir -m 0777 "$WORK/source-uploads"
 # DRILL_UNRELEASED=1 makes the source a build without a version (APP_VERSION empty), so its Backup is
 # "unreleased". The restore then needs RESTORE_ALLOW_UNRELEASED=1, as the runbook describes (#2113).
 EXPECTED_RELEASE=1.0.0
@@ -223,7 +223,7 @@ log "ok: Backup ${RP_DRILL} succeeded; the source now holds the post-snapshot va
 # ---- Copy the Backup's two files, as an operator would, then stop the writer ------
 # The files are read as the backend's user, because the directory is private to it.
 mkdir -m 0755 "$RESTORE_STORAGE/$RP_DRILL"
-for file in backup.tar.age manifest.json; do
+for file in backup.tar manifest.json; do
   docker exec "$SOURCE" cat "/var/lib/erp-backups/${RP_DRILL}/${file}" > "$RESTORE_STORAGE/$RP_DRILL/$file"
 done
 # The drill must exercise the path it claims: the Backup's own Release is the one the restore expects.
@@ -278,10 +278,6 @@ cat > "$SHIMS/pg_restore" <<SHIM
 #!/usr/bin/env bash
 exec docker run --rm -i --network "$NET" -e PGHOST -e PGPORT -e PGUSER -e PGPASSWORD -e PGSSLMODE -e PGSSLROOTCERT -e PGSSLCERT -e PGSSLKEY -e SSL_CERT_FILE -v "$WORK:$WORK" -w "\$PWD" "$PG_CLIENT_IMAGE" pg_restore "\$@"
 SHIM
-cat > "$SHIMS/age" <<SHIM
-#!/usr/bin/env bash
-exec docker run --rm --user "$(id -u):$(id -g)" -v "$WORK:$WORK" -w "\$PWD" --entrypoint age "$IMAGE" "\$@"
-SHIM
 chmod 0755 "$SHIMS"/*
 
 # The runbook's own commands, extracted unchanged from the runbook at this commit.
@@ -289,7 +285,7 @@ node "$HERE/runbook-blocks.cjs" "$REPO/docs/deployment/BACKUP_RESTORE_RUNBOOK.md
   || fail "the runbook's restore commands could not be extracted"
 
 log "restore commands: extracted section sha256 $(sha256sum "$WORK/restore-commands.sh" | cut -d' ' -f1)"
-log "running the runbook's restore commands: fetch, check, decrypt, confirm, globals, database, uploads"
+log "running the runbook's restore commands: fetch, check, unpack, confirm, globals, database, uploads"
 log "restore connection: PGSSLMODE=$RESTORE_PGSSLMODE${RESTORE_ROOT_CERT:+, PGSSLROOTCERT=$([ "$RESTORE_ROOT_CERT" = system ] && echo system || echo CA-file)}"
 # The restore runs in a subshell so its exports stay local to it; the boot block below re-exports the same names on purpose.
 restore_status=0
@@ -298,7 +294,7 @@ restore_status=0
   cd "$WORK"
   export PATH="$SHIMS:$PATH"
   export RESTORE_DIR RESTORE_RECOVERY_POINT="$RP_DRILL" RESTORE_STORAGE_DIR="$RESTORE_STORAGE"
-  export RESTORE_RELEASE=1.0.0 AGE_IDENTITY_FILE="$WORK/age-identity.txt" RESTORE_UPLOADS_DIR="$UPLOADS_DIR"
+  export RESTORE_RELEASE=1.0.0 RESTORE_UPLOADS_DIR="$UPLOADS_DIR"
   export PGHOST="$RESTORE_PG_HOST" PGPORT="$RESTORE_PG_PORT" PGUSER="$PG_USER" PGPASSWORD="$PG_PASSWORD" PGSSLMODE="$RESTORE_PGSSLMODE"
   if [ "$RESTORE_PGSSLMODE" = verify-full ]; then
     export PGSSLROOTCERT="$RESTORE_ROOT_CERT"
@@ -310,7 +306,6 @@ restore_status=0
   bash "$WORK/restore-commands.sh"
 ) 2>"$WORK/restore.err" || restore_status=$?
 cat "$WORK/restore.err" >&2
-rm -f "$WORK/age-identity.txt"
 if [ "${DRILL_EXPECT_TLS_REFUSAL:-}" = 1 ]; then
   # A wrong root certificate must stop the restore at its connection check, before the target changes.
   [ "$restore_status" != 0 ] || fail "the restore commands ran over a connection that should have been refused"
@@ -348,7 +343,6 @@ sed \
   -e 's|<new-jwt-secret>|$JWT_SECRET|' \
   -e 's|<redis>|$REDIS_HOST|' \
   -e 's|<host-directory-for-the-recovery-storage>|$RESTORED_STORAGE|' \
-  -e 's|<age-public-recipient>|$RECIPIENT|' \
   -e 's|erp-backend:<release-version>|"$IMAGE"|' \
   "$WORK/boot-block.raw.sh" > "$WORK/boot-block.rendered.sh" || fail "the runbook's boot block could not be filled"
 log "boot block: extracted section sha256 $(sha256sum "$WORK/boot-block.raw.sh" | cut -d' ' -f1); rendered sha256 $(sha256sum "$WORK/boot-block.rendered.sh" | cut -d' ' -f1)"
@@ -375,7 +369,7 @@ if [ "$BOOT_VARIANT" != plain ]; then
   log "boot block variant ${BOOT_VARIANT}: sha256 $(sha256sum "$WORK/boot-block.sh" | cut -d' ' -f1)"
 fi
 # shellcheck disable=SC2031
-export NET RESTORED IMAGE PG_DATABASE JWT_SECRET REDIS_HOST RECIPIENT RESTORED_STORAGE
+export NET RESTORED IMAGE PG_DATABASE JWT_SECRET REDIS_HOST RESTORED_STORAGE
 # shellcheck disable=SC2031
 export RESTORE_PG_HOST RESTORE_PG_PORT RESTORE_UPLOADS_DIR="$UPLOADS_DIR"
 # shellcheck disable=SC2031

@@ -13,7 +13,7 @@ import { AuditLogService } from '../audit-logs/services/audit-log.service';
 import { PostgresClientStatus, PostgresClientStatusService } from '../postgres-client/postgres-client-status.service';
 import { AppRelease } from '../../config/app-release.factory';
 import type { DatabaseTlsPolicy } from '../../config/database-tls';
-import { BackupConfigResult, RecoveryHold } from './backup.config';
+import { BackupConfig, RecoveryHold } from './backup.config';
 import { runBackupAttempt, BackupAttemptDeps, BackupAttemptResult, untilSettled } from './backup-attempt';
 import { formatRecoveryPoint, isVerifiedRelease, recoveryPointTime } from './backup-manifest';
 import { computeRpo } from './backup-protection';
@@ -41,7 +41,7 @@ const fsp = fs.promises;
 export const BACKUP_OPTIONS = Symbol('BACKUP_OPTIONS');
 
 export interface BackupServiceOptions {
-  config: BackupConfigResult;
+  config: BackupConfig;
   runner: ProcessRunner;
   /** Connection settings for the PostgreSQL tools, without TLS. */
   toolEnv: NodeJS.ProcessEnv;
@@ -72,9 +72,6 @@ export interface BackupStartAccepted {
 export type BackupTrigger = { kind: 'manual'; userId: string; username?: string } | { kind: 'scheduled' };
 
 export interface BackupStatusView {
-  configured: boolean;
-  /** Names of missing or invalid deployment settings. Never their values. */
-  missingSettings: string[];
   running: BackupStartAccepted | null;
   /** Null means "no attempt since restart". */
   lastAttempt: BackupAttemptRecord | null;
@@ -160,7 +157,6 @@ export class BackupService implements OnApplicationBootstrap {
    */
   async hasCompleteBackupSince(at: Date): Promise<boolean> {
     const root = this.storageRoot();
-    if (root === null) throw new BackupStorageUnavailableError('Backup storage is not configured');
     const storage = storageAvailability(root);
     if (storage.available === false) throw new BackupStorageUnavailableError(storage.reason);
     const listing = await listStoredBackups(root);
@@ -177,13 +173,9 @@ export class BackupService implements OnApplicationBootstrap {
     // Every startup begins unchecked. Only a startup that reaches the publication check sets the flag again (#2106).
     this.publicationsChecked = false;
     const root = this.storageRoot();
-    if (root === null) {
-      this.startup = 'ready';
-      return;
-    }
     try {
       // Removing plaintext residue writes no Backup, so it runs whether or not the environment is held or storage is
-      // available (#2106, #2111). Without a configured storage root no staging path is known.
+      // available (#2106, #2111).
       await clearStagingFiles(root, this.options.stagingParent);
     } catch (error) {
       this.startup = 'failed';
@@ -219,9 +211,6 @@ export class BackupService implements OnApplicationBootstrap {
    * accepted. Manual and scheduled starts share this path (#2112). Only an accepted manual start is audited.
    */
   async start(trigger: BackupTrigger): Promise<BackupStartAccepted> {
-    if (!this.options.config.configured) {
-      throw new ServiceUnavailableException('Backups are not configured');
-    }
     // A recovery environment writes nothing to Backup storage until the operator allows it (#2113).
     // This is the only way an attempt starts, so no Backup or retention runs there.
     if (this.options.recovery.held) {
@@ -234,7 +223,7 @@ export class BackupService implements OnApplicationBootstrap {
     }
     if (this.unresolved) throw new ServiceUnavailableException(this.unresolved);
     // Refused before anything is written, so a missing or unwritable directory never receives files (#2111).
-    const storage = storageAvailability(this.storageRoot() ?? '');
+    const storage = storageAvailability(this.storageRoot());
     if (!storage.available) throw new ServiceUnavailableException('Backup storage is unavailable');
     // Storage that was unavailable at startup was not checked for unfinished publications, so Backups wait for a restart
     // that checks them (#2106).
@@ -256,11 +245,8 @@ export class BackupService implements OnApplicationBootstrap {
   }
 
   getStatus(): BackupStatusView {
-    const config = this.options.config;
     const client = this.postgresClient.getStatus();
     return {
-      configured: config.configured,
-      missingSettings: missingSettingNames(config),
       running: this.running,
       lastAttempt: this.lastAttempt,
       noAttemptSinceRestart: this.lastAttempt === null,
@@ -284,10 +270,6 @@ export class BackupService implements OnApplicationBootstrap {
    */
   async listBackups(): Promise<BackupListResult> {
     const root = this.storageRoot();
-    if (root === null) {
-      const storage: StorageAvailability = { available: false, reason: 'Backup storage is not configured' };
-      return { state: 'unavailable', reason: storage.reason, rpo: computeRpo({ storageReadable: false, newestVerifiedRecoveryPoint: null, now: this.now() }), storage };
-    }
     const storage = storageAvailability(root);
     if (storage.available === false) {
       return { state: 'unavailable', reason: storage.reason, rpo: computeRpo({ storageReadable: false, newestVerifiedRecoveryPoint: null, now: this.now() }), storage };
@@ -312,9 +294,9 @@ export class BackupService implements OnApplicationBootstrap {
     }
   }
 
-  /** The Backup storage root from deployment configuration, or null when configuration is incomplete. */
-  private storageRoot(): string | null {
-    return this.options.config.config?.storageDir ?? null;
+  /** The Backup storage root, injected by tests and fixed by the deployment contract. */
+  private storageRoot(): string {
+    return this.options.config.storageDir;
   }
 
   /**
@@ -394,7 +376,7 @@ export class BackupService implements OnApplicationBootstrap {
       return;
     }
     const root = this.storageRoot();
-    if (root === null || !storageAvailability(root).available) {
+    if (!storageAvailability(root).available) {
       const now = this.now().toISOString();
       this.lastRetention = retentionRecord(now, 'skipped', 'Backup storage is unavailable, so retention was skipped');
       return;
@@ -429,8 +411,7 @@ export class BackupService implements OnApplicationBootstrap {
     signal: AbortSignal,
     onRecoveryPoint: (recoveryPoint: string) => void,
   ): Promise<BackupAttemptResult> {
-    const deployment = this.options.config.config;
-    if (!deployment) throw new Error('Backups are not configured');
+    const deployment = this.options.config;
     const deps: BackupAttemptDeps = {
       dataSource: this.dataSource,
       versionCheck: () => this.postgresClient.check(),
@@ -514,10 +495,6 @@ function retentionRecord(
     failedStep,
     message,
   };
-}
-
-function missingSettingNames(config: BackupConfigResult): string[] {
-  return config.configured ? [] : [...config.missing, ...config.invalid];
 }
 
 function toClientView(status: PostgresClientStatus): PostgresClientView {

@@ -25,7 +25,7 @@ interface Harness {
   backupStart: jest.Mock<(...args: unknown[]) => Promise<unknown>>;
   registry: SchedulerRegistry;
   backupHarness: Awaited<ReturnType<typeof makeReadyHarness>>;
-  configuredStatus: { configured: boolean; missingSettings: string[]; startup: string; startupError: string | null };
+  healthStatus: { startup: string; startupError: string | null };
   /** Resolves when startup cleanup has finished, which the catch-up waits for. */
   startupSettled: { resolve: () => void };
   errorLog: jest.SpiedFunction<typeof Logger.prototype.error>;
@@ -36,7 +36,6 @@ async function makeHarness(
   options: {
     stored?: StoredBackupSettings | Error;
     enabled?: boolean;
-    configured?: boolean;
     recovery?: RecoveryHold;
     completeSince?: boolean | Error;
     settledAtStart?: boolean;
@@ -44,9 +43,7 @@ async function makeHarness(
 ): Promise<Harness> {
   const stored = { current: options.stored ?? { state: 'valid' as const, settings: { ...BACKUP_SETTINGS_DEFAULTS } } };
   const completeSince = { current: options.completeSince ?? true };
-  const configuredStatus = {
-    configured: options.configured ?? true,
-    missingSettings: options.configured === false ? ['BACKUP_STORAGE_DIR'] : [],
+  const healthStatus = {
     startup: 'ready',
     startupError: null,
   };
@@ -75,7 +72,7 @@ async function makeHarness(
   });
   if (options.settledAtStart !== false) resolveSettled();
   const backups = {
-    getStatus: () => ({ ...configuredStatus, recoveryHold: options.recovery ?? loadRecoveryHold({ BACKUP_RECOVERY_ENVIRONMENT: 'false' }) }),
+    getStatus: () => ({ ...healthStatus, recoveryHold: options.recovery ?? loadRecoveryHold({ BACKUP_RECOVERY_ENVIRONMENT: 'false' }) }),
     start: backupStart,
     whenStartupSettled: () => settled,
     hasCompleteBackupSince: jest.fn<(at: Date) => Promise<boolean>>(async () => {
@@ -100,7 +97,7 @@ async function makeHarness(
     backupStart,
     registry,
     backupHarness,
-    configuredStatus,
+    healthStatus,
     startupSettled: { resolve: resolveSettled },
     errorLog: jest.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined),
     warnLog: jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined),
@@ -291,7 +288,7 @@ describe('BackupScheduleService (#2112)', () => {
       await h.schedule.onModuleDestroy();
     });
 
-    it('takes no catch-up under invalid settings, under a hold, or without deployment configuration', async () => {
+    it('takes no catch-up under invalid settings or a recovery hold', async () => {
       const invalid = await makeHarness({ stored: { state: 'missing' }, completeSince: false });
       await invalid.schedule.onApplicationBootstrap();
       await invalid.schedule.catchUpOnStartup;
@@ -305,10 +302,6 @@ describe('BackupScheduleService (#2112)', () => {
       await held.schedule.catchUpOnStartup;
       expect(held.backupStart).not.toHaveBeenCalled();
 
-      const unconfigured = await makeHarness({ configured: false, completeSince: false });
-      await unconfigured.schedule.onApplicationBootstrap();
-      await unconfigured.schedule.catchUpOnStartup;
-      expect(unconfigured.backupStart).not.toHaveBeenCalled();
     });
 
     it('takes no catch-up when scheduled runs are off in this environment', async () => {
@@ -410,15 +403,6 @@ describe('BackupScheduleService (#2112)', () => {
       expect(h.registry.doesExist('timeout', BACKUP_SCHEDULE_TIMER)).toBe(false);
     });
 
-    it('does not schedule when the deployment configuration is incomplete, and says why', async () => {
-      const h = await makeHarness({ configured: false });
-      await h.schedule.onApplicationBootstrap();
-      await h.schedule.catchUpOnStartup;
-      expect(h.schedule.getSchedulingStatus()).toEqual({
-        state: 'unavailable',
-        reason: 'Backup deployment configuration is incomplete: BACKUP_STORAGE_DIR',
-      });
-    });
 
     it('does not schedule when scheduled runs are disabled for this environment', async () => {
       const h = await makeHarness({ enabled: false });

@@ -119,10 +119,7 @@ services:
       - JWT_SECRET=${JWT_SECRET}
 
       # Backups (#2111). The Backup storage directory is a host directory mounted below at a fixed container path,
-      # so Backups can never fall back to the container's filesystem. The age recipient is public; the private key
-      # is kept off this machine. Backups stay unconfigured until .env sets the recipient.
-      - BACKUP_STORAGE_DIR=/var/lib/erp-backups
-      - BACKUP_AGE_RECIPIENT=${BACKUP_AGE_RECIPIENT:-}
+      # and is unavailable when the mount is absent.
       # Recovery environment guard (#2106, #2113). Required: Compose refuses to start when it is unset or empty.
       # Set false in .env on the production host. Any other value is not production: the backend holds Backups,
       # startup cleanup and retention. A recovery environment is started by the runbook boot block, not by this file, and

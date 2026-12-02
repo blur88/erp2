@@ -152,6 +152,8 @@ Then run `./setup.sh` and choose **Install**. Use `setup.sh` only on the Product
 
 ### First production deployment
 
+Backups are local, unencrypted `backup.tar` archives with v2 manifests. Anyone obtaining one, including through an owner-managed external VM backup, can read business data and password hashes; the owner accepts this risk. ERP2 does not manage or verify external VM backups. Restore uses the Backup files and standard tools independently of a running ERP2. Keep Backup storage private (0700 directories and 0600 files).
+
 The first production deployment is blocked until a successful, timed Local Restore drill has passed. The drill restores a Backup from Backup storage into a clean recovery environment, as described in [the Backup & Restore runbook](docs/deployment/BACKUP_RESTORE_RUNBOOK.md), which is also the procedure for every later restore. Record the drill as described in [runbook rehearsal evidence](CODING_STANDARDS.md#runbook-rehearsal-evidence). The runbook and its Restore drill are the only first-production gate.
 
 ## Contributing

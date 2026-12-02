@@ -43,27 +43,42 @@ export async function listStoredBackups(root: string): Promise<StorageListing> {
     const manifestState = await entryState(manifestPath);
     if (manifestState === 'missing') continue; // incomplete attempt: never listed
     if (manifestState === 'unreadable') {
-      malformed.push({ recoveryPoint: name, reason: 'manifest could not be read' });
+      malformed.push({
+        recoveryPoint: name,
+        reason: 'manifest could not be read',
+      });
       continue;
     }
     if (!isRecoveryPoint(name)) {
-      malformed.push({ recoveryPoint: name, reason: 'directory name is not a recovery point' });
+      malformed.push({
+        recoveryPoint: name,
+        reason: 'directory name is not a recovery point',
+      });
       continue;
     }
 
     const parsed = parseManifest(await readText(manifestPath), name);
     if (!parsed.manifest) {
-      malformed.push({ recoveryPoint: name, reason: parsed.reason ?? 'manifest is invalid' });
+      malformed.push({
+        recoveryPoint: name,
+        reason: parsed.reason ?? 'manifest is invalid',
+      });
       continue;
     }
     const manifest = parsed.manifest;
     const archive = await fsp.stat(path.join(dir, ARCHIVE_NAME)).catch(() => null);
     if (!archive?.isFile()) {
-      malformed.push({ recoveryPoint: name, reason: `${ARCHIVE_NAME} is missing` });
+      malformed.push({
+        recoveryPoint: name,
+        reason: `${ARCHIVE_NAME} is missing`,
+      });
       continue;
     }
     if (archive.size !== manifest.archive.size) {
-      malformed.push({ recoveryPoint: name, reason: 'archive size does not match the manifest' });
+      malformed.push({
+        recoveryPoint: name,
+        reason: 'archive size does not match the manifest',
+      });
       continue;
     }
     backups.push({
@@ -78,7 +93,6 @@ export async function listStoredBackups(root: string): Promise<StorageListing> {
         uploadsReferences: manifest.checks.uploads_references,
         dumpReadable: manifest.checks.dump_readable,
         applicationRoleInGlobals: manifest.checks.application_role_in_globals,
-        decryption: manifest.checks.decryption,
       },
     });
   }

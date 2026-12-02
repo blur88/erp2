@@ -12,7 +12,7 @@ export type BackupStepName =
   | 'globals'
   | 'uploads-archive'
   | 'checks'
-  | 'encrypt'
+  | 'archive'
   | 'store'
   | 'manifest'
   | 'publish'
@@ -82,8 +82,6 @@ export interface BackupRecoveryHold {
 }
 
 export interface BackupStatus {
-  configured: boolean
-  missingSettings: string[]
   running: { attemptId: string; startedAt: string } | null
   lastAttempt: BackupAttemptRecord | null
   noAttemptSinceRestart: boolean
@@ -113,12 +111,11 @@ export interface BackupRpoStatus {
 /** Whether Backup storage can be written, with a fixed reason when it cannot. Names no paths (#2111). */
 export type BackupStorageAvailability = { available: true } | { available: false; reason: string }
 
-/** The check results recorded in a Backup's manifest. Decryption is never verified by a Backup (spec story 38). */
+/** The integrity check results recorded in a Backup's manifest (spec story 38). */
 export interface BackupCheckResults {
   uploadsReferences: string
   dumpReadable: string
   applicationRoleInGlobals: string
-  decryption: string
 }
 
 export interface BackupListItem {

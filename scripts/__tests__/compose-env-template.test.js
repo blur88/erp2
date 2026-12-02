@@ -40,7 +40,7 @@ test('each setup marker is directly above a setting', () => {
   });
 });
 
-test('ask markers are limited to the public URLs and Backup recipient', () => {
+test('ask markers are limited to the public URLs', () => {
   const asked = lines.flatMap((line, index) => line === '# setup: ask' ? [lines[index + 1].split('=')[0]] : []);
-  assert.deepEqual(asked, ['ALLOWED_ORIGINS', 'FRONTEND_URL', 'BACKUP_AGE_RECIPIENT']);
+  assert.deepEqual(asked, ['ALLOWED_ORIGINS', 'FRONTEND_URL']);
 });

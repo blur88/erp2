@@ -61,8 +61,8 @@ export async function hashFile(filePath: string): Promise<{ size: number; sha256
 }
 
 /**
- * Plaintext staging (#2106, #2111). Unencrypted Backup contents, and the database TLS files, are written only here,
- * never under Backup storage, including `.tmp/`. The directory is private (0700), keyed by the storage root under the
+ * Plaintext staging (#2106, #2111). The dump parts and database TLS files are written here.
+ * Only the packaged archive is written under Backup storage, including `.tmp/`. The directory is private (0700), keyed by the storage root under the
  * system temporary directory, and each attempt uses its own subdirectory. The attempt removes its subdirectory when it
  * ends, and startup removes the whole staging area, so a crash leaves residue for at most one restart.
  */

@@ -11,7 +11,7 @@ export const BACKUP_STEPS = [
   'globals',
   'uploads-archive',
   'checks',
-  'encrypt',
+  'archive',
   'store',
   'manifest',
   'publish',
@@ -67,7 +67,10 @@ export class WithdrawalUnconfirmedError extends BackupStepError {
  */
 export class PublicationUnknownError extends BackupStepError {
   constructor() {
-    super('publish', 'The publication of this Backup could not be confirmed: its publishing marker could not be checked');
+    super(
+      'publish',
+      'The publication of this Backup could not be confirmed: its publishing marker could not be checked',
+    );
     this.name = 'PublicationUnknownError';
   }
 }
@@ -93,12 +96,11 @@ export interface BackupAttemptRecord {
   error: string | null;
 }
 
-/** The check results recorded in a Backup's manifest (spec story 38). Decryption is never verified by a Backup. */
+/** The integrity check results recorded in a Backup's manifest (spec story 38). */
 export interface BackupCheckResults {
   uploadsReferences: 'passed';
   dumpReadable: 'passed';
   applicationRoleInGlobals: 'passed';
-  decryption: 'not verified';
 }
 
 export interface BackupListItem {
@@ -128,7 +130,12 @@ export type BackupListResult =
       rpo: RpoStatus;
       storage: StorageAvailability;
     }
-  | { state: 'unavailable'; reason: string; rpo: RpoStatus; storage: StorageAvailability };
+  | {
+      state: 'unavailable';
+      reason: string;
+      rpo: RpoStatus;
+      storage: StorageAvailability;
+    };
 
 /**
  * Time after the deadline before an operation that is still running is reported (#2106). It never shortens the deadline
@@ -175,4 +182,3 @@ export function untilAborted<T>(work: Promise<T>, signal: AbortSignal): Promise<
     );
   });
 }
-

@@ -55,7 +55,7 @@ const STEP_LABELS: Record<BackupStepName, string> = {
   globals: 'Roles and globals',
   'uploads-archive': 'Uploads archive',
   checks: 'Checks',
-  encrypt: 'Encryption',
+  archive: 'Archive',
   store: 'Storing the archive',
   manifest: 'Manifest',
   publish: 'Publishing',
@@ -73,11 +73,11 @@ const formatDate = (iso: string | null): string => (iso ? new Date(iso).toLocale
 
 const formatMiB = (bytes: number): string => `${(bytes / 2 ** 20).toFixed(1)} MiB`
 
-/** The manifest's check results for one Backup. Decryption is shown as not verified, never as passed (spec story 38). */
+/** The manifest's integrity check results for one Backup (spec story 38). */
 function checksSummary(checks: BackupCheckResults): string {
   const allPassed = checks.uploadsReferences === 'passed' && checks.dumpReadable === 'passed' && checks.applicationRoleInGlobals === 'passed'
   const parts = allPassed ? 'uploads, dump and role passed' : 'a check did not pass'
-  return `${parts}; decryption ${checks.decryption}`
+  return parts
 }
 
 export default function BackupPage() {
@@ -147,7 +147,7 @@ export default function BackupPage() {
         await refetchStatus().catch(() => undefined)
         setWatching({ startedAt: null })
       } else if (error?.status === 503) {
-        setStartMessage('Backups are not configured or not ready yet.')
+        setStartMessage('Backups are not ready yet.')
       } else {
         setStartMessage('The Backup could not be started.')
       }
@@ -159,11 +159,11 @@ export default function BackupPage() {
       <Stack spacing={3}>
         <PageHeader
           title="Backup & Restore"
-          subtitle="Encrypted Backups published to off-host storage"
+          subtitle="Local Backups stored inside this ERP2 VM"
           primaryAction={{
             label: 'Back up now',
             onClick: onBackUp,
-            disabled: starting || polling || (status ? !status.configured || status.recoveryHold.held : true),
+            disabled: starting || polling || (status ? status.recoveryHold.held : true),
           }}
         />
 
@@ -216,11 +216,6 @@ function StatusSection({ status, statusError }: { status: BackupStatus | undefin
         </Alert>
       )}
 
-      {!status.configured && (
-        <Alert severity="warning">
-          Backups are not configured. Missing or invalid settings: {status.missingSettings.join(', ')}.
-        </Alert>
-      )}
       {status.startup === 'failed' && (
         <Alert severity="error">{status.startupError ?? 'Backups are disabled.'}</Alert>
       )}

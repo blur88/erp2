@@ -120,9 +120,6 @@ export class BackupScheduleService implements OnApplicationBootstrap, OnModuleDe
       return keepOff('error', `Stored Backup settings are invalid (${fields || 'unknown field'}). Save valid settings to resume scheduling.`);
     }
 
-    if (!health.configured) {
-      return keepOff('warn', `Backup deployment configuration is incomplete: ${health.missingSettings.join(', ')}`);
-    }
     return { backupTime: stored.settings.backupTime, reason: null, logLevel: 'warn' };
   }
 

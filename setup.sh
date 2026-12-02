@@ -261,12 +261,8 @@ build_environment() {
                     case "$marker" in
                         generate) value=$(openssl rand -hex 64) ;;
                         ask)
-                            if [[ $name == BACKUP_AGE_RECIPIENT ]]; then
-                                print_status 'Generate the age key pair off this machine. Enter only the public recipient; keep the private key in your password manager and offline.'
-                            fi
                             read -rp "$name (ENTER uses the template default): " answer || answer=
                             value=${answer:-$value}
-                            [[ $name != BACKUP_AGE_RECIPIENT || -n $value ]] || print_warning 'Backups are unconfigured until BACKUP_AGE_RECIPIENT is set.'
                             # Literal single-quoted dotenv protects dollars and shell characters.
                             value="'${value//\'/\\\'}'"
                             ;;

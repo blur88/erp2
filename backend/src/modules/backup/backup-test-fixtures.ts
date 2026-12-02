@@ -13,8 +13,6 @@ import { ScriptedProcessRunner } from './scripted-process-runner';
 import { ARCHIVE_NAME, buildManifest, MANIFEST_NAME } from './backup-manifest';
 import { createHash } from 'node:crypto';
 
-/** A syntactically valid age recipient. The private half is never needed in tests. */
-export const AGE_RECIPIENT = `age1${'q'.repeat(58)}`;
 export const APP_ROLE = 'erp_app';
 export const DB_PASSWORD = 'db-password-never-in-output';
 
@@ -38,7 +36,7 @@ export interface Harness {
 }
 
 export function makeConfig(storageDir: string): BackupConfig {
-  return { storageDir, ageRecipient: AGE_RECIPIENT };
+  return { storageDir };
 }
 
 /** Just enough of DataSource for the snapshot transaction and the logo reads. */
@@ -61,7 +59,8 @@ export function fakeDataSource(
     },
     release: async () => undefined,
     manager: {
-      find: async (entity: unknown) => (entity === CompanySettings ? companyRows : entity === PrintSettings ? printRows : []),
+      find: async (entity: unknown) =>
+        entity === CompanySettings ? companyRows : entity === PrintSettings ? printRows : [],
     },
   };
   return { createQueryRunner: () => queryRunner } as any;
@@ -97,11 +96,14 @@ export function makeHarness(
     check: jest.fn<AnyFn>(async () => versionStatus),
   };
   const auditLog = { log: jest.fn<AnyFn>(async () => undefined) };
-  const stored: StoredBackupSettings = overrides.stored ?? { state: 'valid', settings: { ...BACKUP_SETTINGS_DEFAULTS } };
+  const stored: StoredBackupSettings = overrides.stored ?? {
+    state: 'valid',
+    settings: { ...BACKUP_SETTINGS_DEFAULTS },
+  };
   const settings = { readStored: jest.fn<AnyFn>(async () => stored) };
   const stagingParent = path.join(root, 'staging');
   const options: BackupServiceOptions = {
-    config: overrides.config ?? { configured: true, config: makeConfig(storageDir), missing: [], invalid: [] },
+    config: overrides.config ?? makeConfig(storageDir),
     stagingParent,
     runner,
     toolEnv: { PATH: process.env.PATH },
@@ -109,7 +111,11 @@ export function makeHarness(
     tls: overrides.tls ?? readDatabaseTlsPolicy(() => undefined),
     appRole: APP_ROLE,
     uploadsDir,
-    release: overrides.release ?? { version: '1.2.3', status: 'released', configurationError: null },
+    release: overrides.release ?? {
+      version: '1.2.3',
+      status: 'released',
+      configurationError: null,
+    },
     timeoutMs: overrides.timeoutMs,
     // A test host is a normal production host unless a test says otherwise (#2113).
     recovery: overrides.recovery ?? loadRecoveryHold({ BACKUP_RECOVERY_ENVIRONMENT: 'false' }),
@@ -150,7 +156,6 @@ export function seedBackup(storageDir: string, recoveryPoint: string, release = 
     clientMajor: 19,
     archiveSize: archive.length,
     archiveSha256: createHash('sha256').update(archive).digest('hex'),
-    ageRecipient: AGE_RECIPIENT,
   });
   const dir = path.join(storageDir, recoveryPoint);
   fs.mkdirSync(dir, { mode: 0o700 });
@@ -178,9 +183,7 @@ export async function waitFor(condition: () => boolean, maxMs = 5000): Promise<v
 }
 
 /** A harness whose startup preparation has completed, as after onApplicationBootstrap. */
-export async function makeReadyHarness(
-  overrides: Parameters<typeof makeHarness>[0] = {},
-): Promise<Harness> {
+export async function makeReadyHarness(overrides: Parameters<typeof makeHarness>[0] = {}): Promise<Harness> {
   const harness = makeHarness(overrides);
   await harness.service.prepareStartup();
   return harness;
