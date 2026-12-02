@@ -8,10 +8,10 @@ Reserve the designated primary deployment checkout, the directory the running st
 
 ### Check before removing a worktree
 
-Run this before `git worktree remove`. A plain removal deletes ignored files without asking, and when it cannot delete an entry it can drop the worktree's registration and leave the directory behind. The check only reads. Set `wt` to the absolute path of the worktree you intend to remove.
+Run this before `git worktree remove`. A plain removal deletes ignored files without asking, and when it cannot delete an entry it can drop the worktree's registration and leave the directory behind. The check only reads and requires GNU `find`. Set `wt` to the absolute path of the worktree you intend to remove.
 
 ```bash
-wt=/path/to/erp2-2071
+wt=/path/to/worktree
 (
   stop() { printf 'STOP: %s\n' "$*" >&2; exit 1; }
   root=$(git -C "${wt:?Set the worktree path}" rev-parse --show-toplevel) || stop "$wt is not a Git checkout"
@@ -19,8 +19,8 @@ wt=/path/to/erp2-2071
     || stop "cannot read the status of $root"
   user_work=$(grep -v '^!! ' <<<"$changes" || true)
   ignored=$(grep '^!! ' <<<"$changes" || true)
-  blocked=$(find "$root" -type d \( ! -writable -o ! -executable \) ! -empty -prune -print)
-  find_status=$?
+  find_status=0
+  blocked=$(find "$root" -type d \( ! -writable -o ! -executable \) ! -empty -prune -print) || find_status=$?
   found=0
   if [[ -n $user_work ]]; then
     printf 'USER WORK:\n%s\n' "$user_work"
@@ -49,7 +49,12 @@ wt=/path/to/erp2-2071
 - **Exit 2, confirm.** Ignored files are not disposable by default. Remove the worktree only after confirming that every listed path is regenerable, such as a dependency install or build output. Look inside a listed directory when its name does not settle that. Any other ignored path, such as a local environment file or notes, stops removal.
 - **Exit 0.** No blockers or ignored paths were found.
 
-After exit 0, or exit 2 with every ignored path confirmed, run `git worktree remove "$wt"` from another checkout. A clean result is a strong signal, not a guarantee: other conditions can still make removal fail. Do not answer a blocker or a failed removal with `sudo`, `chown`, `--force` or a recursive forced delete.
+The check does not detect two ways removal can lose work:
+
+- Files marked `assume-unchanged` or `skip-worktree` can hide edits from `git status`, and removal deletes them.
+- Commits made on a detached `HEAD` can be left without a ref. Before removing a detached worktree, confirm that an appropriate ref, such as a branch or tag, preserves its commits.
+
+After exit 0, or exit 2 with every ignored path confirmed, and with those limitations considered, run `git worktree remove "$wt"` from another checkout. A clean result is a strong signal, not a guarantee: other conditions can still make removal fail. Do not answer a blocker or a failed removal with `sudo`, `chown`, `--force` or a recursive forced delete.
 
 ## Merge a PR into `main`
 
