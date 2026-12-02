@@ -6,7 +6,6 @@ import * as path from 'node:path';
 import { Client } from 'pg';
 import { DataSource } from 'typeorm';
 import {
-  AGE_RECIPIENT,
   DB_PASSWORD,
   fakeDataSource,
   Harness,
@@ -20,7 +19,7 @@ import { ARCHIVE_NAME, MANIFEST_NAME, MANIFEST_TEMP_NAME, PUBLISHING_MARKER } fr
 import { BACKUP_TIMEOUT_MS, BackupTimeoutError } from './backup.types';
 import { AuditLogService } from '../audit-logs/services/audit-log.service';
 import { BackupService } from './backup.service';
-import { loadBackupConfig, loadRecoveryHold } from './backup.config';
+import { loadRecoveryHold } from './backup.config';
 import { ProcessFailedError } from './backup-process-runner';
 
 const actor = { kind: 'manual' as const, userId: 'admin-1', username: 'admin' };
@@ -29,8 +28,7 @@ const NOW_AT = new Date('2026-11-28T10:15:00.123Z');
 const RP_AT = '20261128T101500123Z';
 
 /** Recovery-point directories in Backup storage, excluding `.tmp`. */
-const backupDirs = (storageDir: string): string[] =>
-  fs.readdirSync(storageDir).filter((name) => !name.startsWith('.'));
+const backupDirs = (storageDir: string): string[] => fs.readdirSync(storageDir).filter((name) => !name.startsWith('.'));
 
 /** Every manifest.json that exists under the storage root, including in-flight names. */
 const manifestsIn = (storageDir: string): string[] =>
@@ -40,7 +38,10 @@ const manifestsIn = (storageDir: string): string[] =>
  * A database runner whose query runs until its connection is ended, as a real connection behaves: ending it rejects
  * the query. `onEnd` sees the reason. `extra` adds fields such as the pg client a real connection keeps (#2106).
  */
-function hangingDataSource(onEnd: (reason: unknown) => void = () => undefined, extra: Record<string, unknown> = {}): any {
+function hangingDataSource(
+  onEnd: (reason: unknown) => void = () => undefined,
+  extra: Record<string, unknown> = {},
+): any {
   let endQuery: (reason: unknown) => void = () => undefined;
   const queryRunner = {
     isTransactionActive: false,
@@ -113,7 +114,13 @@ describe('BackupService (#2111)', () => {
         },
       };
       const realAudit = new AuditLogService(repository as any);
-      const service = new BackupService(h.options, h.service['dataSource'], h.postgresClient as any, realAudit, h.settings as any);
+      const service = new BackupService(
+        h.options,
+        h.service['dataSource'],
+        h.postgresClient as any,
+        realAudit,
+        h.settings as any,
+      );
       await service.prepareStartup();
       const accepted = await service.start(actor);
       await waitForIdle(service);
@@ -130,15 +137,11 @@ describe('BackupService (#2111)', () => {
 
     it('does not let an audit failure block an accepted Backup', async () => {
       h.auditLog.log.mockRejectedValueOnce(new Error('audit table unavailable'));
-      await expect(h.service.start(actor)).resolves.toMatchObject({ attemptId: expect.any(String) });
+      await expect(h.service.start(actor)).resolves.toMatchObject({
+        attemptId: expect.any(String),
+      });
       await waitForIdle(h.service);
       expect(h.service.getStatus().lastAttempt?.result).toBe('succeeded');
-    });
-
-    it('refuses to start when the deployment configuration is incomplete, and names the missing variable', async () => {
-      h.options.config = loadBackupConfig({ BACKUP_AGE_RECIPIENT: AGE_RECIPIENT });
-      await expect(h.service.start(actor)).rejects.toBeInstanceOf(ServiceUnavailableException);
-      expect(h.service.getStatus().missingSettings).toEqual(['BACKUP_STORAGE_DIR']);
     });
 
     it('refuses a manual start when Backup storage is missing, and writes nothing (#2111)', async () => {
@@ -159,14 +162,20 @@ describe('BackupService (#2111)', () => {
     });
 
     it('refuses a manual start in a recovery environment, names the flag, and starts nothing (#2113)', async () => {
-      h = await makeReadyHarness({ recovery: loadRecoveryHold({ BACKUP_RECOVERY_ENVIRONMENT: 'true' }) });
+      h = await makeReadyHarness({
+        recovery: loadRecoveryHold({ BACKUP_RECOVERY_ENVIRONMENT: 'true' }),
+      });
       const attempt = h.service.start(actor);
       await expect(attempt).rejects.toBeInstanceOf(ServiceUnavailableException);
       await expect(attempt).rejects.toThrow('BACKUP_RECOVERY_ALLOW_SCHEDULING_AND_RETENTION');
       expect(h.runner.calls).toEqual([]);
       expect(backupDirs(h.storageDir)).toEqual([]);
       expect(h.auditLog.log).not.toHaveBeenCalled();
-      expect(h.service.getStatus()).toMatchObject({ running: null, lastAttempt: null, recoveryHold: { held: true } });
+      expect(h.service.getStatus()).toMatchObject({
+        running: null,
+        lastAttempt: null,
+        recoveryHold: { held: true },
+      });
     });
 
     it('refuses a manual start when the recovery marker was never set, and names the marker (#2106)', async () => {
@@ -179,11 +188,16 @@ describe('BackupService (#2111)', () => {
 
     it('starts a manual Backup once the operator sets the allow flag', async () => {
       h = await makeReadyHarness({
-        recovery: loadRecoveryHold({ BACKUP_RECOVERY_ENVIRONMENT: 'true', BACKUP_RECOVERY_ALLOW_SCHEDULING_AND_RETENTION: 'true' }),
+        recovery: loadRecoveryHold({
+          BACKUP_RECOVERY_ENVIRONMENT: 'true',
+          BACKUP_RECOVERY_ALLOW_SCHEDULING_AND_RETENTION: 'true',
+        }),
       });
       await h.service.start(actor);
       await waitForIdle(h.service);
-      expect(h.service.getStatus().lastAttempt).toMatchObject({ result: 'succeeded' });
+      expect(h.service.getStatus().lastAttempt).toMatchObject({
+        result: 'succeeded',
+      });
     });
   });
 
@@ -209,13 +223,13 @@ describe('BackupService (#2111)', () => {
 
       const manifest = JSON.parse(fs.readFileSync(path.join(dir, MANIFEST_NAME), 'utf8'));
       expect(Object.keys(manifest).sort()).toEqual(
-        ['age_recipient_fingerprint', 'archive', 'checks', 'format_version', 'postgres', 'recovery_point', 'release'].sort(),
+        ['archive', 'checks', 'format_version', 'postgres', 'recovery_point', 'release'].sort(),
       );
       expect(manifest).toMatchObject({
-        format_version: 1,
+        format_version: 2,
         release: '1.2.3',
         postgres: { server_major: 19, client_major: 19 },
-        checks: { decryption: 'not verified' },
+        checks: { dump_readable: 'passed' },
       });
       expect(manifest.archive.size).toBe(fs.statSync(path.join(dir, ARCHIVE_NAME)).size);
       const manifestText = fs.readFileSync(path.join(dir, MANIFEST_NAME), 'utf8');
@@ -224,6 +238,34 @@ describe('BackupService (#2111)', () => {
       const listing = await h.service.listBackups();
       expect(listing).toMatchObject({ state: 'ok', malformed: [] });
       expect(listing.state === 'ok' && listing.backups).toHaveLength(1);
+    });
+
+    it('lists v1 as unsupported, excludes it from RPO and preserves it across startup and retention (#2143)', async () => {
+      const rp = '20200101T000000000Z';
+      seedBackup(h.storageDir, rp);
+      const dir = path.join(h.storageDir, rp);
+      const manifestPath = path.join(dir, MANIFEST_NAME);
+      const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
+      manifest.format_version = 1;
+      manifest.archive.name = 'backup.tar.age';
+      manifest.age_recipient_fingerprint = 'a'.repeat(64);
+      manifest.checks.decryption = 'not verified';
+      fs.renameSync(path.join(dir, ARCHIVE_NAME), path.join(dir, 'backup.tar.age'));
+      fs.writeFileSync(manifestPath, JSON.stringify(manifest));
+      const original = fs.readFileSync(manifestPath, 'utf8');
+      await h.service.prepareStartup();
+      expect(await h.service.listBackups()).toMatchObject({
+        state: 'ok',
+        backups: [],
+        rpo: { state: 'none' },
+        malformed: [{ reason: 'unsupported manifest format version' }],
+      });
+      expect(await h.service.hasCompleteBackupSince(new Date(0))).toBe(false);
+      await h.service.start(actor);
+      await waitForIdle(h.service);
+      expect(h.service.getStatus().lastRetention?.result).toBe('succeeded');
+      expect(fs.readFileSync(manifestPath, 'utf8')).toBe(original);
+      expect(fs.existsSync(path.join(dir, 'backup.tar.age'))).toBe(true);
     });
 
     it('writes the directory as 0700 and the archive and manifest as 0600 (#2106)', async () => {
@@ -242,7 +284,13 @@ describe('BackupService (#2111)', () => {
     });
 
     it('records an unreleased Backup and keeps it', async () => {
-      h = await makeReadyHarness({ release: { version: 'unreleased', status: 'development', configurationError: null } });
+      h = await makeReadyHarness({
+        release: {
+          version: 'unreleased',
+          status: 'development',
+          configurationError: null,
+        },
+      });
       await h.service.start(actor);
       await waitForIdle(h.service);
       expect(h.service.getStatus().lastAttempt?.result).toBe('succeeded');
@@ -269,7 +317,10 @@ describe('BackupService (#2111)', () => {
       await h.service.start(actor);
       await waitForIdle(h.service);
 
-      expect(h.service.getStatus().lastAttempt).toMatchObject({ result: 'failed', failedStep: 'store' });
+      expect(h.service.getStatus().lastAttempt).toMatchObject({
+        result: 'failed',
+        failedStep: 'store',
+      });
       expect(fs.readFileSync(path.join(existing, 'keep.txt'), 'utf8')).toBe('someone else');
       expect(fs.readdirSync(existing)).toEqual(['keep.txt']);
     });
@@ -284,37 +335,51 @@ describe('BackupService (#2111)', () => {
       for (const call of h.runner.calls) {
         // An undefined env would make the child inherit the backend's environment.
         expect(call.env).toBeDefined();
-        expect(Object.values(call.env)).not.toContain(AGE_RECIPIENT);
         expect(Object.keys(call.env)).not.toContain('BACKUP_STORAGE_DIR');
-        expect(Object.keys(call.env)).not.toContain('BACKUP_AGE_RECIPIENT');
       }
     });
   });
 
   describe('uploads directory (#2106, #2111)', () => {
     it('archives an empty uploads set, with a logged warning, when the directory is missing and no logo refers to it', async () => {
-      h = await makeReadyHarness({ dataSource: fakeDataSource([{ logoUrl: null }], [{ logoUrl: null }]) });
+      h = await makeReadyHarness({
+        dataSource: fakeDataSource([{ logoUrl: null }], [{ logoUrl: null }]),
+      });
       fs.rmSync(h.uploadsDir, { recursive: true, force: true });
       const warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
 
       await h.service.start(actor);
       await waitForIdle(h.service);
 
-      expect(h.service.getStatus().lastAttempt).toMatchObject({ result: 'succeeded' });
+      expect(h.service.getStatus().lastAttempt).toMatchObject({
+        result: 'succeeded',
+      });
       expect(warn).toHaveBeenCalledWith(expect.stringContaining('uploads directory does not exist'));
     });
   });
 
   describe('failures publish nothing', () => {
-    const failures: Array<{ name: string; step: string; arrange: (h: Harness) => void }> = [
+    const failures: Array<{
+      name: string;
+      step: string;
+      arrange: (h: Harness) => void;
+    }> = [
       {
         name: 'a version mismatch',
         step: 'version-check',
         arrange: (x) => {
-          x.postgresClient.check.mockResolvedValue({ state: 'mismatch', clientMajor: 18, serverMajor: 19 } as never);
+          x.postgresClient.check.mockResolvedValue({
+            state: 'mismatch',
+            clientMajor: 18,
+            serverMajor: 19,
+          } as never);
         },
       },
-      { name: 'a pg_dump failure', step: 'dump', arrange: (x) => x.runner.fail('pg_dump', 1) },
+      {
+        name: 'a pg_dump failure',
+        step: 'dump',
+        arrange: (x) => x.runner.fail('pg_dump', 1),
+      },
       {
         name: 'a missing upload reference',
         step: 'checks',
@@ -322,27 +387,45 @@ describe('BackupService (#2111)', () => {
           x.runner.listing = 'logos/\n';
         },
       },
-      { name: 'a pg_restore read failure', step: 'checks', arrange: (x) => x.runner.fail('pg_restore', 1) },
+      {
+        name: 'a pg_restore read failure',
+        step: 'checks',
+        arrange: (x) => x.runner.fail('pg_restore', 1),
+      },
       {
         name: 'an application role missing from the globals',
         step: 'checks',
         arrange: (x) => {
           x.runner.on('pg_dumpall', (spec) => {
-            fs.writeFileSync(spec.stdoutPath!, 'CREATE ROLE someone_else;\n', { mode: 0o600 });
+            fs.writeFileSync(spec.stdoutPath!, 'CREATE ROLE someone_else;\n', {
+              mode: 0o600,
+            });
             return { stdout: '' };
           });
         },
       },
-      { name: 'an encryption failure', step: 'encrypt', arrange: (x) => x.runner.fail('age', 1) },
-      { name: 'a pg_dumpall failure', step: 'globals', arrange: (x) => x.runner.fail('pg_dumpall', 1) },
-      { name: 'a failed uploads archive', step: 'uploads-archive', arrange: (x) => x.runner.fail('tar-uploads', 2) },
+      {
+        name: 'a packaging failure',
+        step: 'archive',
+        arrange: (x) => x.runner.fail('tar-package', 1),
+      },
+      {
+        name: 'a pg_dumpall failure',
+        step: 'globals',
+        arrange: (x) => x.runner.fail('pg_dumpall', 1),
+      },
+      {
+        name: 'a failed uploads archive',
+        step: 'uploads-archive',
+        arrange: (x) => x.runner.fail('tar-uploads', 2),
+      },
       {
         name: 'a missing uploads directory that a logo refers to',
         step: 'uploads-archive',
         arrange: (x) => fs.rmSync(x.uploadsDir, { recursive: true, force: true }),
       },
       {
-        name: 'an archive that changes between encryption and storage',
+        name: 'an archive that changes between packaging and storage',
         step: 'store',
         arrange: () => {
           const realRename = fs.promises.rename;
@@ -383,7 +466,10 @@ describe('BackupService (#2111)', () => {
       await h.service.start(actor);
       await waitForIdle(h.service);
 
-      expect(h.service.getStatus().lastAttempt).toMatchObject({ result: 'failed', failedStep: 'dump' });
+      expect(h.service.getStatus().lastAttempt).toMatchObject({
+        result: 'failed',
+        failedStep: 'dump',
+      });
       expect(manifestsIn(h.storageDir).sort()).toEqual(['20261126T180000000Z', '20261127T180000000Z']);
       const listing = await h.service.listBackups();
       expect(listing).toMatchObject({
@@ -406,20 +492,28 @@ describe('BackupService (#2111)', () => {
       expect(backupDirs(h.storageDir)).toEqual([]);
 
       const listing = await h.service.listBackups();
-      expect(listing).toMatchObject({ state: 'ok', backups: [], malformed: [] });
+      expect(listing).toMatchObject({
+        state: 'ok',
+        backups: [],
+        malformed: [],
+      });
     });
 
     describe('storage disappears during an attempt (#2111)', () => {
-      // Storage is moved away, as a dropped mount would leave it, at two points: while age writes the archive, and at
+      // Storage is moved away, as a dropped mount would leave it, at two points: while tar writes the archive, and at
       // the final move into the Backup's directory, where the archive is read from its final location.
-      const moments: Array<{ name: string; step: string; arrange: (x: Harness, away: string) => void }> = [
+      const moments: Array<{
+        name: string;
+        step: string;
+        arrange: (x: Harness, away: string) => void;
+      }> = [
         {
-          name: 'during encryption',
-          step: 'encrypt',
+          name: 'during packaging',
+          step: 'archive',
           arrange: (x, away) => {
-            x.runner.on('age', () => {
+            x.runner.on('tar-package', () => {
               fs.renameSync(x.storageDir, away);
-              throw new ProcessFailedError('age', 1, 'scripted failure');
+              throw new ProcessFailedError('tar-package', 1, 'scripted failure');
             });
           },
         },
@@ -444,7 +538,10 @@ describe('BackupService (#2111)', () => {
         await h.service.start(actor);
         await waitForIdle(h.service);
 
-        expect(h.service.getStatus().lastAttempt).toMatchObject({ result: 'failed', failedStep: step });
+        expect(h.service.getStatus().lastAttempt).toMatchObject({
+          result: 'failed',
+          failedStep: step,
+        });
         expect(h.service.getStatus().running).toBeNull();
         // The attempt does not recreate the storage directory, so nothing is written to a path that is no longer storage.
         expect(fs.existsSync(h.storageDir)).toBe(false);
@@ -480,7 +577,10 @@ describe('BackupService (#2111)', () => {
       h = await makeReadyHarness({ dataSource });
       await h.service.start(actor);
       await waitForIdle(h.service);
-      expect(h.service.getStatus().lastAttempt).toMatchObject({ result: 'failed', failedStep: 'snapshot' });
+      expect(h.service.getStatus().lastAttempt).toMatchObject({
+        result: 'failed',
+        failedStep: 'snapshot',
+      });
       expect(h.runner.calls.some((call) => call.command === 'pg_dump')).toBe(false);
       expect(backupDirs(h.storageDir)).toEqual([]);
     });
@@ -519,7 +619,10 @@ describe('BackupService (#2111)', () => {
 
       expect(closed).toBe(true);
       expect(lockHeldWhileKilling).toBe(true);
-      expect(h.service.getStatus().lastAttempt).toMatchObject({ result: 'failed', failedStep: 'dump' });
+      expect(h.service.getStatus().lastAttempt).toMatchObject({
+        result: 'failed',
+        failedStep: 'dump',
+      });
       expect(h.service.getStatus().running).toBeNull();
     });
 
@@ -535,7 +638,10 @@ describe('BackupService (#2111)', () => {
       await h.service.start(actor);
       await waitForIdle(h.service);
 
-      expect(h.service.getStatus().lastAttempt).toMatchObject({ result: 'failed', failedStep: 'dump' });
+      expect(h.service.getStatus().lastAttempt).toMatchObject({
+        result: 'failed',
+        failedStep: 'dump',
+      });
       expect(h.service.getStatus().running).toBeNull();
       expect(manifestsIn(h.storageDir)).toEqual(['20261126T180000000Z']);
       expect(await h.service.listBackups()).toMatchObject({
@@ -565,7 +671,10 @@ describe('BackupService (#2111)', () => {
 
       finishMove();
       await waitForIdle(h.service, 5000);
-      expect(h.service.getStatus().lastAttempt).toMatchObject({ result: 'failed', failedStep: 'store' });
+      expect(h.service.getStatus().lastAttempt).toMatchObject({
+        result: 'failed',
+        failedStep: 'store',
+      });
       expect(h.service.getStatus().running).toBeNull();
       expect(manifestsIn(h.storageDir)).toEqual([]);
       expect(backupDirs(h.storageDir)).toEqual([]);
@@ -581,7 +690,14 @@ describe('BackupService (#2111)', () => {
         if (String(to).endsWith(MANIFEST_NAME)) {
           // The rename starts before the deadline and completes after the abort.
           return new Promise<void>((resolve, reject) => {
-            setTimeout(() => realRename(from, to).then(() => { renamedAt = Date.now(); resolve(); }, reject), 3300);
+            setTimeout(
+              () =>
+                realRename(from, to).then(() => {
+                  renamedAt = Date.now();
+                  resolve();
+                }, reject),
+              3300,
+            );
           });
         }
         return realRename(from, to);
@@ -590,7 +706,10 @@ describe('BackupService (#2111)', () => {
       await waitForIdle(h.service, 20000);
       const idleAt = Date.now();
 
-      expect(h.service.getStatus().lastAttempt).toMatchObject({ result: 'failed', failedStep: 'manifest' });
+      expect(h.service.getStatus().lastAttempt).toMatchObject({
+        result: 'failed',
+        failedStep: 'manifest',
+      });
       // The withdrawal confirms the final state only after the rename settled, so the attempt cannot report earlier.
       expect(idleAt).toBeGreaterThanOrEqual(renamedAt);
       expect(manifestsIn(h.storageDir)).toEqual([]);
@@ -606,17 +725,23 @@ describe('BackupService (#2111)', () => {
       await h.service.start(actor);
       await waitForIdle(h.service);
 
-      expect(h.service.getStatus().lastAttempt).toMatchObject({ result: 'failed', failedStep: 'publish' });
+      expect(h.service.getStatus().lastAttempt).toMatchObject({
+        result: 'failed',
+        failedStep: 'publish',
+      });
       expect(manifestsIn(h.storageDir)).toEqual([]);
       expect(backupDirs(h.storageDir)).toEqual([]);
-      expect(await h.service.listBackups()).toMatchObject({ state: 'ok', backups: [] });
+      expect(await h.service.listBackups()).toMatchObject({
+        state: 'ok',
+        backups: [],
+      });
     });
 
-    it('fails at encrypt when the plaintext parts cannot be removed, and publishes nothing (#2106)', async () => {
+    it('fails at archive when the plaintext parts cannot be removed, and publishes nothing (#2106)', async () => {
       h = await makeReadyHarness();
       const realRm = fs.promises.rm;
       jest.spyOn(fs.promises, 'rm').mockImplementation(async (target: any, options: any) => {
-        if (String(target).endsWith('backup.tar')) throw new Error('storage refused the delete');
+        if (String(target).endsWith('erp_db.dump')) throw new Error('storage refused the delete');
         return realRm(target, options);
       });
       await h.service.start(actor);
@@ -624,7 +749,7 @@ describe('BackupService (#2111)', () => {
 
       expect(h.service.getStatus().lastAttempt).toMatchObject({
         result: 'failed',
-        failedStep: 'encrypt',
+        failedStep: 'archive',
         error: 'Could not remove the plaintext parts',
       });
       expect(manifestsIn(h.storageDir)).toEqual([]);
@@ -649,24 +774,34 @@ describe('BackupService (#2111)', () => {
       await waitForIdle(h.service);
 
       // The marker is confirmed absent, so the publication is committed. The manifest is never withdrawn.
-      expect(h.service.getStatus().lastAttempt).toMatchObject({ result: 'succeeded' });
+      expect(h.service.getStatus().lastAttempt).toMatchObject({
+        result: 'succeeded',
+      });
       expect(manifestRemovals).toEqual([]);
       expect(manifestsIn(h.storageDir)).toHaveLength(1);
-      expect(await h.service.listBackups()).toMatchObject({ state: 'ok', backups: [{ recoveryPoint: expect.any(String) }] });
+      expect(await h.service.listBackups()).toMatchObject({
+        state: 'ok',
+        backups: [{ recoveryPoint: expect.any(String) }],
+      });
     });
 
-    it('publishes nothing when encryption fails, and keeps unencrypted contents out of Backup storage (#2111)', async () => {
+    it('publishes nothing when packaging fails, and keeps unarchiveed contents out of Backup storage (#2111)', async () => {
       h = await makeReadyHarness();
-      h.runner.on('age', () => {
-        throw new Error('scripted age failure');
+      h.runner.on('tar-package', () => {
+        throw new Error('scripted tar failure');
       });
       await h.service.start(actor);
       await waitForIdle(h.service);
 
-      expect(h.service.getStatus().lastAttempt).toMatchObject({ result: 'failed', failedStep: 'encrypt' });
+      expect(h.service.getStatus().lastAttempt).toMatchObject({
+        result: 'failed',
+        failedStep: 'archive',
+      });
       expect(manifestsIn(h.storageDir)).toEqual([]);
       const plaintext = ['erp_db.dump', 'globals.sql', 'uploads.tar', 'backup.tar'];
-      const leftover = ['', '.tmp'].flatMap((dir) => fs.existsSync(path.join(h.storageDir, dir)) ? fs.readdirSync(path.join(h.storageDir, dir)) : []);
+      const leftover = ['', '.tmp'].flatMap((dir) =>
+        fs.existsSync(path.join(h.storageDir, dir)) ? fs.readdirSync(path.join(h.storageDir, dir)) : [],
+      );
       expect(leftover.filter((name) => plaintext.includes(name))).toEqual([]);
     });
 
@@ -694,7 +829,10 @@ describe('BackupService (#2111)', () => {
 
       finishRename();
       await waitForIdle(h.service, 5000);
-      expect(h.service.getStatus().lastAttempt).toMatchObject({ result: 'failed', failedStep: 'manifest' });
+      expect(h.service.getStatus().lastAttempt).toMatchObject({
+        result: 'failed',
+        failedStep: 'manifest',
+      });
       expect(h.service.getStatus().running).toBeNull();
       expect(manifestsIn(h.storageDir)).toEqual([]);
       expect(backupDirs(h.storageDir)).toEqual([]);
@@ -738,7 +876,10 @@ describe('BackupService (#2111)', () => {
       expect(manifestsIn(h.storageDir)).toEqual([recoveryPoint]);
       expect(h.service.getStatus().unresolvedWarning).toContain(recoveryPoint!);
       // Its publication is unresolved, so it is not listed, not Verified, and not counted for the RPO.
-      expect(await h.service.listBackups()).toMatchObject({ state: 'ok', backups: [] });
+      expect(await h.service.listBackups()).toMatchObject({
+        state: 'ok',
+        backups: [],
+      });
       // The lock is kept, so nothing starts and retention does not run until the process restarts.
       expect(h.service.getStatus().running).not.toBeNull();
       expect(h.service.getStatus().lastRetention).toBeNull();
@@ -761,37 +902,53 @@ describe('BackupService (#2111)', () => {
       await new Promise((resolve) => setTimeout(resolve, 600));
 
       // Past the deadline the listing has not settled, so the lock is still held and nothing else can start.
-      expect(h.service.getStatus().lastAttempt).toMatchObject({ result: 'succeeded' });
+      expect(h.service.getStatus().lastAttempt).toMatchObject({
+        result: 'succeeded',
+      });
       expect(h.service.getStatus().running).not.toBeNull();
       await expect(h.service.start(actor)).rejects.toBeInstanceOf(ConflictException);
 
       finishListing();
       await waitForIdle(h.service, 5000);
-      expect(h.service.getStatus().lastRetention).toMatchObject({ result: 'failed' });
+      expect(h.service.getStatus().lastRetention).toMatchObject({
+        result: 'failed',
+      });
       expect(h.service.getStatus().running).toBeNull();
     });
 
     it('ends a hung database call at the deadline, releases the lock, and reports the attempt failed (#2106)', async () => {
-      h = await makeReadyHarness({ dataSource: hangingDataSource(), timeoutMs: 300 });
+      h = await makeReadyHarness({
+        dataSource: hangingDataSource(),
+        timeoutMs: 300,
+      });
       const started = Date.now();
       await h.service.start(actor);
       await waitForIdle(h.service, 5000);
 
       expect(Date.now() - started).toBeLessThan(900);
-      expect(h.service.getStatus().lastAttempt).toMatchObject({ result: 'failed', failedStep: 'snapshot' });
+      expect(h.service.getStatus().lastAttempt).toMatchObject({
+        result: 'failed',
+        failedStep: 'snapshot',
+      });
       expect(h.service.getStatus().running).toBeNull();
       expect(h.runner.calls.some((call) => call.command === 'pg_dump')).toBe(false);
     });
 
     it('asks a database connection that is still busy at the deadline to end, which stops its query', async () => {
       const destroyed: unknown[] = [];
-      h = await makeReadyHarness({ dataSource: hangingDataSource((reason) => destroyed.push(reason)), timeoutMs: 400 });
+      h = await makeReadyHarness({
+        dataSource: hangingDataSource((reason) => destroyed.push(reason)),
+        timeoutMs: 400,
+      });
       await h.service.start(actor);
       await waitForIdle(h.service, 5000);
 
       expect(destroyed).toHaveLength(1);
       expect(destroyed[0]).toBeInstanceOf(Error);
-      expect(h.service.getStatus().lastAttempt).toMatchObject({ result: 'failed', failedStep: 'snapshot' });
+      expect(h.service.getStatus().lastAttempt).toMatchObject({
+        result: 'failed',
+        failedStep: 'snapshot',
+      });
     });
 
     it('holds the lock until a cancelled database connection has closed, and alarms while it has not (#2106)', async () => {
@@ -800,11 +957,16 @@ describe('BackupService (#2111)', () => {
       const destroy = jest.spyOn(socket, 'destroy').mockImplementation(() => socket as any);
       const error = jest.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
       h = await makeReadyHarness({
-        dataSource: hangingDataSource(undefined, { databaseConnection: { connection: { stream: socket } } }),
+        dataSource: hangingDataSource(undefined, {
+          databaseConnection: { connection: { stream: socket } },
+        }),
         timeoutMs: 400,
       });
       await h.service.start(actor);
-      await waitFor(() => error.mock.calls.some(([message]) => String(message).includes('A database connection has not settled')), 5000);
+      await waitFor(
+        () => error.mock.calls.some(([message]) => String(message).includes('A database connection has not settled')),
+        5000,
+      );
 
       expect(h.service.getStatus().running).not.toBeNull();
       expect(h.service.getStatus().lastAttempt).toBeNull();
@@ -813,7 +975,10 @@ describe('BackupService (#2111)', () => {
       socket.emit('close');
       await waitForIdle(h.service, 5000);
       expect(destroy).toHaveBeenCalled();
-      expect(h.service.getStatus().lastAttempt).toMatchObject({ result: 'failed', failedStep: 'snapshot' });
+      expect(h.service.getStatus().lastAttempt).toMatchObject({
+        result: 'failed',
+        failedStep: 'snapshot',
+      });
       expect(h.service.getStatus().running).toBeNull();
     });
 
@@ -848,7 +1013,13 @@ describe('BackupService (#2111)', () => {
       };
       h = await makeReadyHarness({ dataSource, timeoutMs: 600 });
       await h.service.start(actor);
-      await waitFor(() => error.mock.calls.some(([message]) => String(message).includes('A database connection release has not settled')), 5000);
+      await waitFor(
+        () =>
+          error.mock.calls.some(([message]) =>
+            String(message).includes('A database connection release has not settled'),
+          ),
+        5000,
+      );
 
       // The deadline asked the connection to end, and the release has not returned, so the lock is still held.
       expect(endRequests).toHaveLength(1);
@@ -887,13 +1058,18 @@ describe('BackupService (#2111)', () => {
       // The connection is returned at once. The deadline then passes during a later step.
       h.runner.on('pg_dumpall', async (spec) => {
         await new Promise((resolve) => setTimeout(resolve, 700));
-        fs.writeFileSync(spec.stdoutPath!, 'CREATE ROLE erp_app;\n', { mode: 0o600 });
+        fs.writeFileSync(spec.stdoutPath!, 'CREATE ROLE erp_app;\n', {
+          mode: 0o600,
+        });
         return { stdout: '' };
       });
       await h.service.start(actor);
       await waitForIdle(h.service, 5000);
 
-      expect(h.service.getStatus().lastAttempt).toMatchObject({ result: 'failed', failedStep: 'globals' });
+      expect(h.service.getStatus().lastAttempt).toMatchObject({
+        result: 'failed',
+        failedStep: 'globals',
+      });
       expect(destroy).not.toHaveBeenCalled();
     });
 
@@ -908,7 +1084,9 @@ describe('BackupService (#2111)', () => {
       await h.service.start(actor);
       await waitForIdle(h.service, 15000);
 
-      expect(h.service.getStatus().lastAttempt).toMatchObject({ result: 'succeeded' });
+      expect(h.service.getStatus().lastAttempt).toMatchObject({
+        result: 'succeeded',
+      });
     }, 20000);
 
     it('uses the 20-minute hard timeout', () => {
@@ -953,7 +1131,10 @@ describe('BackupService (#2111)', () => {
       expect(fs.existsSync(path.join(h.storageDir, recoveryPoint, PUBLISHING_MARKER))).toBe(true);
       expect(h.service.getStatus().unresolvedWarning).toContain(recoveryPoint);
       // Not listed and not counted for the RPO. The lock is kept, so retention does not run and nothing starts.
-      expect(await h.service.listBackups()).toMatchObject({ state: 'ok', backups: [] });
+      expect(await h.service.listBackups()).toMatchObject({
+        state: 'ok',
+        backups: [],
+      });
       expect(h.service.getStatus().running).not.toBeNull();
       expect(h.service.getStatus().lastRetention).toBeNull();
       await expect(h.service.start(actor)).rejects.toBeInstanceOf(ServiceUnavailableException);
@@ -977,10 +1158,15 @@ describe('BackupService (#2111)', () => {
 
       await waitForIdle(h.service, 5000);
       // The commit completed after the deadline and is not undone: the Backup is published.
-      expect(h.service.getStatus().lastAttempt).toMatchObject({ result: 'succeeded' });
+      expect(h.service.getStatus().lastAttempt).toMatchObject({
+        result: 'succeeded',
+      });
       expect(h.service.getStatus().running).toBeNull();
       expect(manifestsIn(h.storageDir)).toHaveLength(1);
-      expect(await h.service.listBackups()).toMatchObject({ state: 'ok', backups: [expect.objectContaining({ recoveryPoint: expect.any(String) })] });
+      expect(await h.service.listBackups()).toMatchObject({
+        state: 'ok',
+        backups: [expect.objectContaining({ recoveryPoint: expect.any(String) })],
+      });
     });
 
     it('does not start the commit once the deadline has passed, so the marker is never removed and the publication is withdrawn', async () => {
@@ -1001,9 +1187,15 @@ describe('BackupService (#2111)', () => {
       await waitForIdle(h.service, 5000);
 
       expect(markerRemovals).toBe(0);
-      expect(h.service.getStatus().lastAttempt).toMatchObject({ result: 'failed', failedStep: 'publish' });
+      expect(h.service.getStatus().lastAttempt).toMatchObject({
+        result: 'failed',
+        failedStep: 'publish',
+      });
       expect(manifestsIn(h.storageDir)).toEqual([]);
-      expect(await h.service.listBackups()).toMatchObject({ state: 'ok', backups: [] });
+      expect(await h.service.listBackups()).toMatchObject({
+        state: 'ok',
+        backups: [],
+      });
     });
 
     it('reports a flush the storage did not confirm after the commit, keeps the Backup, and never rolls it back or recreates the marker', async () => {
@@ -1031,7 +1223,10 @@ describe('BackupService (#2111)', () => {
       expect(status.unresolvedWarning).toBeNull();
       expect(fs.existsSync(path.join(h.storageDir, recoveryPoint, PUBLISHING_MARKER))).toBe(false);
       expect(manifestsIn(h.storageDir)).toEqual([recoveryPoint]);
-      expect(await h.service.listBackups()).toMatchObject({ state: 'ok', backups: [{ recoveryPoint }] });
+      expect(await h.service.listBackups()).toMatchObject({
+        state: 'ok',
+        backups: [{ recoveryPoint }],
+      });
     });
   });
 
@@ -1058,7 +1253,9 @@ describe('BackupService (#2111)', () => {
     });
 
     it('does not clear .tmp while the environment is held, and still refuses Backups', async () => {
-      h = await makeReadyHarness({ recovery: loadRecoveryHold({ BACKUP_RECOVERY_ENVIRONMENT: 'true' }) });
+      h = await makeReadyHarness({
+        recovery: loadRecoveryHold({ BACKUP_RECOVERY_ENVIRONMENT: 'true' }),
+      });
       const tmp = path.join(h.storageDir, '.tmp', 'kept');
       fs.mkdirSync(tmp, { recursive: true });
       await h.service.prepareStartup();
@@ -1067,20 +1264,23 @@ describe('BackupService (#2111)', () => {
     });
 
     // Root can write to any directory, so the unwritable case needs a non-root user.
-    (process.getuid?.() !== 0 ? it : it.skip)('does not start Backups when startup cleanup fails, and reports it (#2111)', async () => {
-      const locked = path.join(h.storageDir, '.tmp', 'locked');
-      fs.mkdirSync(locked, { recursive: true });
-      fs.writeFileSync(path.join(locked, 'erp_db.dump'), 'plaintext');
-      fs.chmodSync(locked, 0o500);
-      try {
-        await h.service.prepareStartup();
-        expect(h.service.getStatus().startup).toBe('failed');
-        await expect(h.service.start(actor)).rejects.toThrow('Temporary Backup files could not be cleared');
-        await expect(h.service.start(actor)).rejects.toBeInstanceOf(ServiceUnavailableException);
-      } finally {
-        fs.chmodSync(locked, 0o700);
-      }
-    });
+    (process.getuid?.() !== 0 ? it : it.skip)(
+      'does not start Backups when startup cleanup fails, and reports it (#2111)',
+      async () => {
+        const locked = path.join(h.storageDir, '.tmp', 'locked');
+        fs.mkdirSync(locked, { recursive: true });
+        fs.writeFileSync(path.join(locked, 'erp_db.dump'), 'plaintext');
+        fs.chmodSync(locked, 0o500);
+        try {
+          await h.service.prepareStartup();
+          expect(h.service.getStatus().startup).toBe('failed');
+          await expect(h.service.start(actor)).rejects.toThrow('Temporary Backup files could not be cleared');
+          await expect(h.service.start(actor)).rejects.toBeInstanceOf(ServiceUnavailableException);
+        } finally {
+          fs.chmodSync(locked, 0o700);
+        }
+      },
+    );
 
     it('refuses a .tmp that is a symlink to a directory outside Backup storage, and leaves that directory alone (#2106)', async () => {
       const outside = path.join(h.root, 'outside');
@@ -1110,7 +1310,7 @@ describe('BackupService (#2111)', () => {
   });
 
   describe('listing', () => {
-    it('reports each listed Backup its manifest check results, with decryption not verified (story 38)', async () => {
+    it('reports each listed Backup its manifest check results, without a decryption field (story 38)', async () => {
       seedBackup(h.storageDir, '20260101T000000000Z');
       const listing = await h.service.listBackups();
       expect(listing.state).toBe('ok');
@@ -1119,7 +1319,6 @@ describe('BackupService (#2111)', () => {
         uploadsReferences: 'passed',
         dumpReadable: 'passed',
         applicationRoleInGlobals: 'passed',
-        decryption: 'not verified',
       });
     });
 
@@ -1140,8 +1339,14 @@ describe('BackupService (#2111)', () => {
       if (listing.state !== 'ok') return;
       expect(listing.backups.map((b) => b.recoveryPoint)).toEqual(['20260101T000000000Z']);
       expect(listing.malformed).toEqual([
-        { recoveryPoint: '20260104T000000000Z', reason: `${ARCHIVE_NAME} is missing` },
-        { recoveryPoint: '20260103T000000000Z', reason: 'manifest is not valid JSON' },
+        {
+          recoveryPoint: '20260104T000000000Z',
+          reason: `${ARCHIVE_NAME} is missing`,
+        },
+        {
+          recoveryPoint: '20260103T000000000Z',
+          reason: 'manifest is not valid JSON',
+        },
       ]);
     });
 
@@ -1160,7 +1365,10 @@ describe('BackupService (#2111)', () => {
     it('reports unreadable storage as unavailable, never as an empty list', async () => {
       jest.spyOn(fs.promises, 'readdir').mockRejectedValue(Object.assign(new Error('EIO'), { code: 'EIO' }) as never);
       const listing = await h.service.listBackups();
-      expect(listing).toMatchObject({ state: 'unavailable', reason: 'Backup storage is unavailable' });
+      expect(listing).toMatchObject({
+        state: 'unavailable',
+        reason: 'Backup storage is unavailable',
+      });
       expect(JSON.stringify(listing)).not.toContain(h.storageDir);
     });
 
@@ -1194,7 +1402,10 @@ describe('BackupService (#2111)', () => {
       releaseList();
       await waitForIdle(h.service);
       expect(h.service.getStatus().lastAttempt?.result).toBe('succeeded');
-      expect(h.service.getStatus().lastRetention).toMatchObject({ result: 'succeeded', expiredBackups: 0 });
+      expect(h.service.getStatus().lastRetention).toMatchObject({
+        result: 'succeeded',
+        expiredBackups: 0,
+      });
     });
 
     it('keeps the Backup it just published, which is the newest Verified Backup', async () => {
@@ -1211,8 +1422,15 @@ describe('BackupService (#2111)', () => {
       await waitForIdle(h.service);
 
       const status = h.service.getStatus();
-      expect(status.lastAttempt).toMatchObject({ result: 'succeeded', failedStep: null });
-      expect(status.lastRetention).toMatchObject({ result: 'failed', failedStep: 'list', message: 'Backup storage is unavailable' });
+      expect(status.lastAttempt).toMatchObject({
+        result: 'succeeded',
+        failedStep: null,
+      });
+      expect(status.lastRetention).toMatchObject({
+        result: 'failed',
+        failedStep: 'list',
+        message: 'Backup storage is unavailable',
+      });
       expect(JSON.stringify(status)).not.toContain(h.storageDir);
     });
 
@@ -1220,38 +1438,61 @@ describe('BackupService (#2111)', () => {
       h.runner.fail('pg_dump', 1);
       await h.service.start(actor);
       await waitForIdle(h.service);
-      expect(h.service.getStatus().lastAttempt).toMatchObject({ result: 'failed', failedStep: 'dump' });
-      expect(h.service.getStatus().lastRetention).toMatchObject({ result: 'succeeded' });
+      expect(h.service.getStatus().lastAttempt).toMatchObject({
+        result: 'failed',
+        failedStep: 'dump',
+      });
+      expect(h.service.getStatus().lastRetention).toMatchObject({
+        result: 'succeeded',
+      });
     });
 
     it('holds retention in a recovery environment: no storage calls for it, and the hold is recorded', async () => {
-      h = await makeReadyHarness({ recovery: loadRecoveryHold({ BACKUP_RECOVERY_ENVIRONMENT: 'true' }) });
+      h = await makeReadyHarness({
+        recovery: loadRecoveryHold({ BACKUP_RECOVERY_ENVIRONMENT: 'true' }),
+      });
       const readdir = jest.spyOn(fs.promises, 'readdir');
 
       // A manual start is refused in this environment (#2113), so the retention guard is exercised directly.
       // Retention deletes, so it refuses on its own account rather than relying on how it was reached.
-      await (h.service as unknown as { runRetention(signal: AbortSignal): Promise<void> }).runRetention(new AbortController().signal);
+      await (
+        h.service as unknown as {
+          runRetention(signal: AbortSignal): Promise<void>;
+        }
+      ).runRetention(new AbortController().signal);
 
-      expect(h.service.getStatus().lastRetention).toMatchObject({ result: 'skipped' });
+      expect(h.service.getStatus().lastRetention).toMatchObject({
+        result: 'skipped',
+      });
       expect(h.service.getStatus().lastRetention?.message).toContain('recovery environment');
       expect(readdir).not.toHaveBeenCalled();
     });
 
     it('runs retention once the recovery hold is released by the operator', async () => {
-      const hold = loadRecoveryHold({ BACKUP_RECOVERY_ENVIRONMENT: 'true', BACKUP_RECOVERY_ALLOW_SCHEDULING_AND_RETENTION: 'true' });
+      const hold = loadRecoveryHold({
+        BACKUP_RECOVERY_ENVIRONMENT: 'true',
+        BACKUP_RECOVERY_ALLOW_SCHEDULING_AND_RETENTION: 'true',
+      });
       h = await makeReadyHarness({ recovery: hold });
 
       await h.service.start(actor);
       await waitForIdle(h.service);
 
-      expect(h.service.getStatus().lastRetention).toMatchObject({ result: 'succeeded' });
+      expect(h.service.getStatus().lastRetention).toMatchObject({
+        result: 'succeeded',
+      });
     });
 
     it('skips retention entirely under invalid settings and records the skip, touching no Backup storage', async () => {
       h = await makeReadyHarness({
         stored: {
           state: 'invalid',
-          errors: [{ field: 'retentionDailyCount', message: 'Daily count must be a whole number' }],
+          errors: [
+            {
+              field: 'retentionDailyCount',
+              message: 'Daily count must be a whole number',
+            },
+          ],
           values: {},
         } as any,
       });
@@ -1261,7 +1502,9 @@ describe('BackupService (#2111)', () => {
       await waitForIdle(h.service);
 
       expect(h.service.getStatus().lastAttempt?.result).toBe('succeeded');
-      expect(h.service.getStatus().lastRetention).toMatchObject({ result: 'skipped' });
+      expect(h.service.getStatus().lastRetention).toMatchObject({
+        result: 'skipped',
+      });
       // The Backup's own steps never list the directory, so no listing means retention made none.
       expect(readdir).not.toHaveBeenCalled();
     });
@@ -1281,9 +1524,10 @@ describe('BackupService (#2111)', () => {
       await h.service.prepareStartup();
       await h.service.start(actor);
       await waitForIdle(h.service);
-      expect(h.service.getStatus().lastAttempt).toMatchObject({ result: 'succeeded' });
+      expect(h.service.getStatus().lastAttempt).toMatchObject({
+        result: 'succeeded',
+      });
     });
-
 
     // A crash after the manifest rename leaves a complete-looking Backup, with the publishing marker still in place.
     const leaveUnfinishedPublication = (recoveryPoint: string): void => {
@@ -1294,7 +1538,10 @@ describe('BackupService (#2111)', () => {
     it('withdraws a publication that never finished, so a restart cannot turn it into a Backup', async () => {
       const recoveryPoint = '20261126T180000000Z';
       leaveUnfinishedPublication(recoveryPoint);
-      expect(await h.service.listBackups()).toMatchObject({ state: 'ok', backups: [] });
+      expect(await h.service.listBackups()).toMatchObject({
+        state: 'ok',
+        backups: [],
+      });
 
       await h.service.prepareStartup();
 
@@ -1303,7 +1550,11 @@ describe('BackupService (#2111)', () => {
       expect(fs.existsSync(path.join(h.storageDir, recoveryPoint, PUBLISHING_MARKER))).toBe(false);
       expect(fs.existsSync(path.join(h.storageDir, recoveryPoint, ARCHIVE_NAME))).toBe(true);
       expect(h.service.getStatus().startup).toBe('ready');
-      expect(await h.service.listBackups()).toMatchObject({ state: 'ok', backups: [], malformed: [] });
+      expect(await h.service.listBackups()).toMatchObject({
+        state: 'ok',
+        backups: [],
+        malformed: [],
+      });
     });
 
     it('refuses Backups at restart when an unfinished publication cannot be withdrawn (#2106)', async () => {
@@ -1319,7 +1570,10 @@ describe('BackupService (#2111)', () => {
       expect(h.service.getStatus().startup).toBe('failed');
       expect(h.service.getStatus().startupError).toContain('could not be withdrawn');
       await expect(h.service.start(actor)).rejects.toBeInstanceOf(ServiceUnavailableException);
-      expect(await h.service.listBackups()).toMatchObject({ state: 'ok', backups: [] });
+      expect(await h.service.listBackups()).toMatchObject({
+        state: 'ok',
+        backups: [],
+      });
     });
 
     it('a marker whose directory entry is not flushed stops the publication before any manifest byte is written (#2106)', async () => {
@@ -1339,10 +1593,16 @@ describe('BackupService (#2111)', () => {
       await h.service.start(actor);
       await waitForIdle(h.service);
 
-      expect(h.service.getStatus().lastAttempt).toMatchObject({ result: 'failed', failedStep: 'manifest' });
+      expect(h.service.getStatus().lastAttempt).toMatchObject({
+        result: 'failed',
+        failedStep: 'manifest',
+      });
       expect(manifestWrites).toEqual([]);
       expect(manifestsIn(h.storageDir)).toEqual([]);
-      expect(await h.service.listBackups()).toMatchObject({ state: 'ok', backups: [] });
+      expect(await h.service.listBackups()).toMatchObject({
+        state: 'ok',
+        backups: [],
+      });
     });
 
     it('restart lists an unknown publication whose marker was removed, once it passes the normal Backup validation (#2106)', async () => {
@@ -1362,15 +1622,27 @@ describe('BackupService (#2111)', () => {
       await h.service.start(actor);
       await waitFor(() => h.service.getStatus().lastAttempt !== null, 5000);
       const recoveryPoint = h.service.getStatus().lastAttempt!.recoveryPoint!;
-      expect(h.service.getStatus().lastAttempt).toMatchObject({ result: 'failed', failedStep: 'publish' });
+      expect(h.service.getStatus().lastAttempt).toMatchObject({
+        result: 'failed',
+        failedStep: 'publish',
+      });
 
       // The restart reads the state from storage. The marker is absent, so the directory is judged as a completed Backup.
       jest.restoreAllMocks();
-      const restarted = new BackupService(h.options, h.service['dataSource'], h.postgresClient as any, h.auditLog as any, h.settings as any);
+      const restarted = new BackupService(
+        h.options,
+        h.service['dataSource'],
+        h.postgresClient as any,
+        h.auditLog as any,
+        h.settings as any,
+      );
       await restarted.prepareStartup();
 
       expect(restarted.getStatus().startup).toBe('ready');
-      expect(await restarted.listBackups()).toMatchObject({ state: 'ok', backups: [{ recoveryPoint }] });
+      expect(await restarted.listBackups()).toMatchObject({
+        state: 'ok',
+        backups: [{ recoveryPoint }],
+      });
       expect(manifestsIn(h.storageDir)).toEqual([recoveryPoint]);
     });
 
@@ -1388,7 +1660,10 @@ describe('BackupService (#2111)', () => {
       expect(h.service.getStatus().startupError).toContain('could not be withdrawn or checked');
       await expect(h.service.start(actor)).rejects.toThrow('could not be withdrawn or checked');
       await expect(h.service.start(actor)).rejects.toBeInstanceOf(ServiceUnavailableException);
-      expect(await h.service.listBackups()).toMatchObject({ state: 'ok', backups: [] });
+      expect(await h.service.listBackups()).toMatchObject({
+        state: 'ok',
+        backups: [],
+      });
       // Nothing was withdrawn while the state was unknown.
       expect(manifestsIn(h.storageDir)).toEqual(['20261126T180000000Z']);
     });

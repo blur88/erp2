@@ -104,46 +104,33 @@ psql_ci() {
 assert_manifest() {
   local file=$1 rp=$2 release=$3
   jq -e --arg rp "$rp" --arg rel "$release" '
-    (keys | sort) == ["age_recipient_fingerprint","archive","checks","format_version","postgres","recovery_point","release"]
-    and .format_version == 1
+    (keys | sort) == ["archive","checks","format_version","postgres","recovery_point","release"]
+    and .format_version == 2
     and .recovery_point == $rp
     and .release == $rel
     and .postgres.server_major == 19
     and .postgres.client_major == 19
-    and .archive.name == "backup.tar.age"
+    and .archive.name == "backup.tar"
     and (.archive.size | type == "number")
     and (.archive.sha256 | test("^[0-9a-f]{64}$"))
-    and (.age_recipient_fingerprint | test("^[0-9a-f]{64}$"))
     and .checks.uploads_references == "passed"
     and .checks.dump_readable == "passed"
-    and .checks.application_role_in_globals == "passed"
-    and .checks.decryption == "not verified"' "$file" >/dev/null \
+    and .checks.application_role_in_globals == "passed"' "$file" >/dev/null \
     || fail "manifest does not match the published shape: $(cat "$file")"
   log "ok: manifest shape and values for ${rp}"
 }
 
-# assert_no_secrets FILE... : no database password, JWT secret, or age private key.
+# assert_no_secrets FILE... : no database password, JWT secret, or JWT secret.
 assert_no_secrets() {
   local file pattern
   for file in "$@"; do
-    for pattern in "$PG_PASSWORD" "$JWT_SECRET" 'AGE-SECRET-KEY-'; do
+    for pattern in "$PG_PASSWORD" "$JWT_SECRET"; do
       if [ -n "$pattern" ] && grep -qF -- "$pattern" "$file"; then
         fail "a secret value appeared in ${file}"
       fi
     done
   done
   log "ok: no secret values in the checked files"
-}
-
-# new_age_identity DIR : creates DIR/age-identity.txt with the production image's age-keygen
-# and sets RECIPIENT to its public half. The private half stays in DIR, outside any backend container.
-new_age_identity() {
-  local dir=$1
-  docker run --rm --user "$(id -u):$(id -g)" -v "$dir:/w" --entrypoint age-keygen "$IMAGE" \
-    -o /w/age-identity.txt 2>"$dir/keygen.log" >/dev/null || fail "age-keygen failed"
-  RECIPIENT="$(sed -n 's/^Public key: //p' "$dir/keygen.log" "$dir/age-identity.txt" | head -n 1)"
-  case "$RECIPIENT" in age1*) ;; *) fail "could not read the age recipient" ;; esac
-  export RECIPIENT
 }
 
 # remove_work_dir DIR : removes a scratch directory. The backend writes as its own user, which the
@@ -157,17 +144,15 @@ remove_work_dir() {
 # storage_sh COMMAND : runs COMMAND inside the backend container, as the backend user, against Backup storage.
 storage_sh() { docker exec "$BACKEND" sh -c "$1"; }
 
-# assert_no_plaintext LABEL : no unencrypted Backup content under Backup storage (including .tmp), and none left in
-# the private staging area. Plaintext belongs only in staging, which an attempt removes when it ends (#2106, #2111).
-PLAINTEXT_NAMES='-name erp_db.dump -o -name globals.sql -o -name uploads.tar -o -name backup.tar -o -name server-ca.pem -o -name client-cert.pem -o -name client-key.pem'
-assert_no_plaintext() {
+# assert_backup_permissions LABEL : storage files are 0600, directories 0700, and staging is empty.
+assert_backup_permissions() {
   # The backend's staging parent inside the container: /tmp, which is os.tmpdir() there, because the image sets no TMPDIR.
   # Keep this equal to defaultStagingParent() in backend/src/modules/backup/backup-storage.ts.
   local staging=/tmp/erp-backup-staging found control
   control="$staging/.gate-control"
   # A failed search fails the gate: an empty result is never taken from a command that could not run.
-  found="$(storage_sh "find ${STORAGE} ${PLAINTEXT_NAMES}")" || fail "$1: could not search Backup storage"
-  [ -z "$found" ] || fail "$1: unencrypted Backup content is in Backup storage"
+  found="$(storage_sh "find ${STORAGE} \( -type f ! -perm 0600 \) -o \( -type d ! -perm 0700 \)")" || fail "$1: could not search Backup storage"
+  [ -z "$found" ] || fail "$1: Backup storage has unsafe permissions"
   # Positive control: the staging search must see a file planted for it, so an empty result is real evidence.
   storage_sh "mkdir -p -m 0700 $staging && touch $control" || fail "$1: could not plant the staging control"
   found="$(storage_sh "find $staging -type f")" || fail "$1: could not search the staging area"
@@ -175,5 +160,5 @@ assert_no_plaintext() {
   storage_sh "rm -f ${control}" || fail "$1: could not remove the staging control"
   found="$(storage_sh "find $staging -type f")" || fail "$1: could not search the staging area"
   [ -z "$found" ] || fail "$1: plaintext is left in the staging area after the attempt ended"
-  log "ok: no unencrypted Backup content in Backup storage or staging ($1)"
+  log "ok: Backup permissions and staging cleanup verified ($1)"
 }

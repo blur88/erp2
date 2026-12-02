@@ -12,7 +12,7 @@ export type BackupStepName =
   | 'globals'
   | 'uploads-archive'
   | 'checks'
-  | 'encrypt'
+  | 'archive'
   | 'store'
   | 'manifest'
   | 'publish'
@@ -82,8 +82,6 @@ export interface BackupRecoveryHold {
 }
 
 export interface BackupStatus {
-  configured: boolean
-  missingSettings: string[]
   running: { attemptId: string; startedAt: string } | null
   lastAttempt: BackupAttemptRecord | null
   noAttemptSinceRestart: boolean
@@ -118,7 +116,6 @@ export interface BackupCheckResults {
   uploadsReferences: string
   dumpReadable: string
   applicationRoleInGlobals: string
-  decryption: string
 }
 
 export interface BackupListItem {

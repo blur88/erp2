@@ -1,44 +1,4 @@
-import { buildPostgresToolEnv, loadBackupConfig, loadRecoveryHold, RECOVERY_ENV } from './backup.config';
-import { AGE_RECIPIENT } from './backup-test-fixtures';
-
-const complete = {
-  BACKUP_STORAGE_DIR: '/var/lib/erp-backups',
-  BACKUP_AGE_RECIPIENT: AGE_RECIPIENT,
-};
-
-describe('loadBackupConfig (#2111)', () => {
-  it('reads a complete configuration with only the storage directory and the age recipient', () => {
-    const result = loadBackupConfig(complete);
-    expect(result).toEqual({
-      configured: true,
-      missing: [],
-      invalid: [],
-      config: { storageDir: '/var/lib/erp-backups', ageRecipient: AGE_RECIPIENT },
-    });
-  });
-
-  it('names a missing variable', () => {
-    const { BACKUP_STORAGE_DIR: _omit, ...partial } = complete;
-    expect(loadBackupConfig(partial)).toMatchObject({ configured: false, config: null, missing: ['BACKUP_STORAGE_DIR'] });
-  });
-
-  it('rejects a relative storage directory and a malformed age recipient, naming each without echoing it', () => {
-    const result = loadBackupConfig({ ...complete, BACKUP_STORAGE_DIR: 'relative/dir', BACKUP_AGE_RECIPIENT: 'not-a-recipient' });
-    expect(result.configured).toBe(false);
-    expect(result.invalid).toEqual(['BACKUP_STORAGE_DIR', 'BACKUP_AGE_RECIPIENT']);
-    expect(JSON.stringify(result)).not.toContain('relative/dir');
-  });
-
-  it('no longer reads the retired cloud or monitoring variables', () => {
-    const result = loadBackupConfig({
-      ...complete,
-      BACKUP_S3_BUCKET: 'retired-bucket-name',
-      BACKUP_HEARTBEAT_URL_PRIMARY: 'https://hc.test/x',
-    });
-    expect(result).toMatchObject({ configured: true, missing: [], invalid: [] });
-    expect(JSON.stringify(result)).not.toContain('retired-bucket-name');
-  });
-});
+import { buildPostgresToolEnv, loadRecoveryHold, RECOVERY_ENV } from './backup.config';
 
 describe('buildPostgresToolEnv (#2111)', () => {
   it('passes only the database settings to the PostgreSQL tools', () => {
@@ -49,8 +9,6 @@ describe('buildPostgresToolEnv (#2111)', () => {
       DB_USERNAME: 'erp_app',
       DB_PASSWORD: 'db-pass',
       DB_DATABASE: 'erp',
-      BACKUP_AGE_RECIPIENT: AGE_RECIPIENT,
-      BACKUP_STORAGE_DIR: '/var/lib/erp-backups',
     });
     expect(Object.keys(env).sort()).toEqual(['PATH', 'PGDATABASE', 'PGHOST', 'PGPASSWORD', 'PGPORT', 'PGUSER']);
   });
@@ -115,7 +73,7 @@ describe('loadRecoveryHold (activation guard, #2106, #2113)', () => {
   });
 
   it('does not leak the values of other variables into its reason', () => {
-    const hold = loadRecoveryHold({ [mark]: 'true', BACKUP_STORAGE_DIR: '/secret/location' });
+    const hold = loadRecoveryHold({ BACKUP_RECOVERY_ENVIRONMENT: '/secret/location' });
     expect(JSON.stringify(hold)).not.toContain('/secret/location');
   });
 });

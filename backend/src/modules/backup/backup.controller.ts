@@ -68,7 +68,7 @@ export class BackupController {
   @ApiOperation({ summary: 'Start a Backup now' })
   @ApiResponse({ status: 202, description: 'Accepted' })
   @ApiResponse({ status: 409, description: 'A Backup is already running' })
-  @ApiResponse({ status: 503, description: 'Backups are not configured or not ready' })
+  @ApiResponse({ status: 503, description: 'Backups are not ready' })
   start(
     @CurrentUser('userId') userId: string,
     @CurrentUser() user: { username?: string } | null,

@@ -33,9 +33,9 @@ ENV APP_VERSION=$APP_VERSION
 
 # Install security updates and runtime dependencies. The PostgreSQL client
 # needs the shared libraries listed here (krb5-libs, libldap, lz4-libs,
-# zstd-libs, libedit); age encrypts Backups.
+# zstd-libs, libedit).
 RUN apk upgrade --no-cache && \
-    apk add --no-cache curl dumb-init age krb5-libs libldap lz4-libs zstd-libs libedit && \
+    apk add --no-cache curl dumb-init krb5-libs libldap lz4-libs zstd-libs libedit && \
     rm -rf /usr/local/lib/node_modules/npm && \
     rm -f /usr/local/bin/npm /usr/local/bin/npx
 

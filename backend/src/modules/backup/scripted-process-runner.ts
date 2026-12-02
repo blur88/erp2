@@ -60,11 +60,6 @@ export class ScriptedProcessRunner implements ProcessRunner {
         return { stdout: '' };
       case 'tar-list':
         return { stdout: this.listing };
-      case 'age': {
-        const out = spec.args[spec.args.indexOf('-o') + 1];
-        fs.writeFileSync(out, 'SCRIPTED-CIPHERTEXT', { mode: 0o600 });
-        return { stdout: '' };
-      }
       default:
         return { stdout: '' };
     }

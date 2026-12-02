@@ -1,53 +1,8 @@
-import * as path from 'node:path';
-
-/**
- * Deployment configuration for Backups (#2111). Nothing here is read from the
- * database. Values are only ever used to reach Backup storage and the tools;
- * they are never returned by the API, logged, or written to a manifest.
- */
-export const BACKUP_ENV = {
-  storageDir: 'BACKUP_STORAGE_DIR',
-  ageRecipient: 'BACKUP_AGE_RECIPIENT',
-} as const;
-
-/** An age X25519 recipient: `age1` followed by 58 bech32 characters. */
-const AGE_RECIPIENT = /^age1[qpzry9x8gf2tvdw0s3jn54khce6mua7l]{58}$/;
+/** Fixed container mount destination; a missing mount must never be created by the backend. */
+export const BACKUP_STORAGE_PATH = '/var/lib/erp-backups';
 
 export interface BackupConfig {
-  /** The Backup storage directory inside this container. Bind-mounted from the VM (#2111). */
   storageDir: string;
-  ageRecipient: string;
-}
-
-/** `config` is set exactly when `configured` is true; `missing` and `invalid` name variables only. */
-export interface BackupConfigResult {
-  configured: boolean;
-  config: BackupConfig | null;
-  missing: string[];
-  invalid: string[];
-}
-
-/**
- * Reads Backup configuration from the environment. Pure: it reports the names
- * of missing or invalid variables, never their values.
- */
-export function loadBackupConfig(env: NodeJS.ProcessEnv = process.env): BackupConfigResult {
-  const missing: string[] = [];
-  const invalid: string[] = [];
-  const value = (name: string): string => (env[name] ?? '').trim();
-
-  const storageDir = value(BACKUP_ENV.storageDir);
-  if (!storageDir) missing.push(BACKUP_ENV.storageDir);
-  else if (!path.isAbsolute(storageDir)) invalid.push(BACKUP_ENV.storageDir);
-
-  const ageRecipient = value(BACKUP_ENV.ageRecipient);
-  if (!ageRecipient) missing.push(BACKUP_ENV.ageRecipient);
-  else if (!AGE_RECIPIENT.test(ageRecipient)) invalid.push(BACKUP_ENV.ageRecipient);
-
-  if (missing.length > 0 || invalid.length > 0) {
-    return { configured: false, config: null, missing, invalid };
-  }
-  return { configured: true, missing, invalid, config: { storageDir, ageRecipient } };
 }
 
 /**

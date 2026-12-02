@@ -2,13 +2,12 @@
 # Backup lifecycle gate for the production image (#2111).
 #
 # Runs the real backend image against PostgreSQL 19 with disposable local Backup
-# storage (a host directory bind-mounted at /var/lib/erp-backups) and a throwaway
-# age key whose private half stays outside the backend container. It drives the
+# storage (a host directory bind-mounted at /var/lib/erp-backups) and private staging. It drives the
 # backend only through its HTTP API (from inside the backend container, so nothing
 # is published), and checks:
 #   - non-admins are refused;
 #   - a Backup is created and listed, with the expected files, modes, manifest and
-#     an archive that decrypts with the throwaway key;
+#     an archive that extracts into a readable dump;
 #   - an overlapping start returns 409;
 #   - a missing upload leaves no manifest;
 #   - unwritable Backup storage is reported as unavailable, refused, and written to not at all;
@@ -51,7 +50,9 @@ STORAGE="/var/lib/erp-backups"
 WORK="$(mktemp -d)"
 chmod 0755 "$WORK"
 # Backup storage: the backend writes as uid 1001, which the CI host may not be, so the directory is world-writable.
-mkdir -m 0777 "$WORK/storage"
+mkdir -m 0700 "$WORK/storage"
+chmod 0700 "$WORK/storage"
+docker run --rm -v "$WORK/storage:/storage" --user 0 --entrypoint chown "$IMAGE" 1001:1001 /storage
 export ADMIN_TOKEN=""
 
 cleanup() {
@@ -84,8 +85,6 @@ else
   DB_TLS_FLAGS=(-e DB_SSL=false)
 fi
 
-log "generating a throwaway age key (its private half never enters the backend container)"
-new_age_identity "$WORK"
 
 log "starting the production backend image against PostgreSQL 19, with local Backup storage"
 docker run -d --name "$BACKEND" --network "$NET" \
@@ -95,14 +94,13 @@ docker run -d --name "$BACKEND" --network "$NET" \
   -e DB_DATABASE="$PG_DATABASE" -e DB_SYNCHRONIZE=false \
   -e REDIS_HOST="$REDIS_HOST" -e REDIS_PORT=6379 \
   -e JWT_SECRET="$JWT_SECRET" -e PORT="$API_PORT" -e ADMIN_PASSWORD="$ADMIN_PASSWORD" \
-  -e BACKUP_STORAGE_DIR="$STORAGE" -e BACKUP_AGE_RECIPIENT="$RECIPIENT" \
   -e BACKUP_RECOVERY_ENVIRONMENT=false \
   "$IMAGE" >/dev/null
 wait_for_backend
 
-# The image's PostgreSQL tools and age run as its non-root user and report their versions (#2110).
-versions="$(docker exec "$BACKEND" sh -c 'test "$(id -u)" != 0 && pg_dump --version && pg_dumpall --version && pg_restore --version && psql --version && age --version')" \
-  || fail "a PostgreSQL tool or age did not run as the non-root image user"
+# The image's PostgreSQL tools run as its non-root user and report their versions (#2110).
+versions="$(docker exec "$BACKEND" sh -c 'test "$(id -u)" != 0 && pg_dump --version && pg_dumpall --version && pg_restore --version && psql --version')" \
+  || fail "a PostgreSQL tool did not run as the non-root image user"
 log "the image's tools run as its non-root user: $(printf '%s' "$versions" | tr '\n' ' ')"
 
 # ---- Users and authentication -------------------------------------------------
@@ -150,31 +148,30 @@ api GET /backups "$ADMIN_TOKEN"; expect_code 200 "list Backups"
 [ "$(jq_body '.backups[0].recoveryPoint')" = "$RP1" ] || fail "listed Backup is not ${RP1}"
 
 log "the Backup directory holds exactly the two files, with the expected modes"
-assert_no_plaintext "after a successful Backup"
+assert_backup_permissions "after a successful Backup"
 FILES="$(storage_sh "ls -A ${STORAGE}/${RP1}" | sort | tr '\n' ' ')"
-[ "$FILES" = "backup.tar.age manifest.json " ] || fail "unexpected files under ${RP1}: ${FILES}"
-MODES="$(storage_sh "stat -c %a ${STORAGE}/${RP1} ${STORAGE}/${RP1}/backup.tar.age ${STORAGE}/${RP1}/manifest.json" | tr '\n' ' ')"
+[ "$FILES" = "backup.tar manifest.json " ] || fail "unexpected files under ${RP1}: ${FILES}"
+MODES="$(storage_sh "stat -c %a ${STORAGE}/${RP1} ${STORAGE}/${RP1}/backup.tar ${STORAGE}/${RP1}/manifest.json" | tr '\n' ' ')"
 [ "$MODES" = "700 600 600 " ] || fail "unexpected modes (directory, archive, manifest): ${MODES}"
 storage_sh "cat ${STORAGE}/${RP1}/manifest.json" > "$WORK/manifest.json"
 assert_manifest "$WORK/manifest.json" "$RP1" "1.0.0"
 man_sha="$(jq -r .archive.sha256 "$WORK/manifest.json")"
 man_size="$(jq -r .archive.size "$WORK/manifest.json")"
-stored="$(storage_sh "sha256sum ${STORAGE}/${RP1}/backup.tar.age | cut -d' ' -f1; stat -c %s ${STORAGE}/${RP1}/backup.tar.age")"
+stored="$(storage_sh "sha256sum ${STORAGE}/${RP1}/backup.tar | cut -d' ' -f1; stat -c %s ${STORAGE}/${RP1}/backup.tar")"
 stored_sha="$(echo "$stored" | sed -n 1p)"
 stored_size="$(echo "$stored" | sed -n 2p)"
 log "archive in Backup storage: sha256=${stored_sha} size=${stored_size}; manifest: sha256=${man_sha} size=${man_size}"
 [ "$stored_sha" = "$man_sha" ] && [ "$stored_size" = "$man_size" ] \
   || fail "the stored archive does not match the manifest (sha256 ${stored_sha} vs ${man_sha}; size ${stored_size} vs ${man_size})"
 assert_no_secrets "$WORK/manifest.json"
-storage_sh "cat ${STORAGE}/${RP1}/backup.tar.age" > "$WORK/archive.tar.age"
+storage_sh "cat ${STORAGE}/${RP1}/backup.tar" > "$WORK/archive.tar"
 
-log "the archive decrypts with the throwaway key, outside the backend container"
+log "the archive extracts directly, outside the backend container"
 docker run --rm --user "$(id -u):$(id -g)" -v "$WORK:/w" --entrypoint sh "$IMAGE" -c '
   set -e
-  age -d -i /w/age-identity.txt -o /w/plain.tar /w/archive.tar.age
-  tar -tf /w/plain.tar | sort > /w/members.txt
-  mkdir -p /w/parts && tar -xf /w/plain.tar -C /w/parts erp_db.dump
-  pg_restore --exit-on-error --file=/dev/null /w/parts/erp_db.dump' || fail "the archive did not decrypt into a readable dump"
+  tar -tf /w/archive.tar | sort > /w/members.txt
+  mkdir -p /w/parts && tar -xf /w/archive.tar -C /w/parts erp_db.dump
+  pg_restore --exit-on-error --file=/dev/null /w/parts/erp_db.dump' || fail "the archive did not contain a readable dump"
 [ "$(tr '\n' ' ' < "$WORK/members.txt")" = "erp_db.dump globals.sql uploads.tar " ] \
   || fail "unexpected archive members: $(cat "$WORK/members.txt")"
 log "ok: archive members and dump readability"
@@ -188,7 +185,7 @@ api POST /backups "$ADMIN_TOKEN"; expect_code 202 "start with a missing referenc
 wait_until_idle 240
 [ "$(jq_body .lastAttempt.failedStep)" = "checks" ] || fail "expected failure at checks: $HTTP_BODY"
 [ "$(count_manifests)" = "$before" ] || fail "a manifest was published for a failed Backup"
-assert_no_plaintext "after a failed Backup"
+assert_backup_permissions "after a failed Backup"
 psql_ci 'UPDATE "company_settings" SET "logoUrl" = NULL' >/dev/null
 
 # ---- An interrupted publish leaves nothing listed ----------------------------
@@ -207,7 +204,7 @@ function interrupted() {
   for (const entry of fs.readdirSync(root, { withFileTypes: true })) {
     if (!entry.isDirectory() || entry.name.startsWith(".") || baseline.has(entry.name)) continue;
     const dir = path.join(root, entry.name);
-    if (fs.existsSync(path.join(dir, "backup.tar.age")) && !fs.existsSync(path.join(dir, "manifest.json"))) return entry.name;
+    if (fs.existsSync(path.join(dir, "backup.tar")) && !fs.existsSync(path.join(dir, "manifest.json"))) return entry.name;
   }
   return null;
 }
@@ -218,7 +215,7 @@ function appPids() {
 }
 // Records plaintext under Backup storage at any tick, so a plaintext file that appears mid-attempt is caught even
 // if it is removed before the gate looks.
-const PLAIN = new Set(["erp_db.dump", "globals.sql", "uploads.tar", "backup.tar", "server-ca.pem", "client-cert.pem", "client-key.pem"]);
+const PLAIN = new Set(["erp_db.dump", "globals.sql", "uploads.tar", "server-ca.pem", "client-cert.pem", "client-key.pem"]);
 function plaintextIn(dir, depth) {
   if (depth > 3) return false;
   for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
@@ -254,8 +251,8 @@ log "ok: the application was stopped after the archive was stored and before the
 
 docker start "$BACKEND" >/dev/null
 wait_for_backend
-assert_no_plaintext "after an interrupted publish"
-[ "$(storage_sh "test -f ${STORAGE}/${RP3}/backup.tar.age && echo yes || echo no")" = "yes" ] \
+assert_backup_permissions "after an interrupted publish"
+[ "$(storage_sh "test -f ${STORAGE}/${RP3}/backup.tar && echo yes || echo no")" = "yes" ] \
   || fail "the interrupted Backup's archive is missing"
 [ "$(storage_sh "test -e ${STORAGE}/${RP3}/manifest.json && echo yes || echo no")" = "no" ] \
   || fail "the interrupted Backup has a manifest: it was published"
@@ -277,7 +274,7 @@ api GET /backups "$ADMIN_TOKEN"; expect_code 200 "list while storage is not writ
 [ "$(jq_body '.backups // [] | length')" = "0" ] || fail "unavailable storage returned backups"
 api POST /backups "$ADMIN_TOKEN"; expect_code 503 "start while storage is not writable"
 [ "$(storage_entries)" = "$SNAPSHOT_BEFORE" ] || fail "a refused Backup wrote to Backup storage"
-docker exec -u 0 "$BACKEND" chmod 0777 "$STORAGE"
+docker exec -u 0 "$BACKEND" chmod 0700 "$STORAGE"
 [ "$(count_manifests)" = "1" ] || fail "the outage changed the published Backups"
 
 api GET /backups "$ADMIN_TOKEN"; expect_code 200 "listing after storage is writable again"
@@ -285,25 +282,29 @@ api GET /backups "$ADMIN_TOKEN"; expect_code 200 "listing after storage is writa
   || fail "listing does not show exactly ${RP1}: $HTTP_BODY"
 
 # ---- A missing or non-directory storage path is reported as unavailable, and nothing is written (#2111) ----
-# Each probe is its own backend whose BACKUP_STORAGE_DIR is not a directory: nothing is mounted there. Its state
+# Each probe is its own backend with a missing or non-directory mount. Its state
 # before and after the refused start is compared, so a write would show.
 storage_path_state() { # NAME PATH : what the path is and holds, read inside the probe container
   docker exec "$1" sh -c "stat -c '%F %s %Y' '$2' 2>&1; sha256sum '$2' 2>&1; true"
 }
 
-storage_path_probe() { # NAME PATH PORT REASON
+storage_path_probe() { # NAME PORT REASON
   # The probe listens on its own PORT: the CI job shares the host network with the gate backend, so a probe on the
   # gate's port would answer for the gate instead. REASON is a fragment the listing must give, so each probe fails
   # for its own cause.
-  local name=$1 path=$2 port=$3 reason=$4 saved=$BACKEND saved_port=$API_PORT before after token
+  local name=$1 path=$STORAGE port=$2 reason=$3 saved=$BACKEND saved_port=$API_PORT before after token
+  local -a mounts=()
+  if [[ $name == *not_directory ]]; then
+    touch "$WORK/not-directory"
+    mounts=(-v "$WORK/not-directory:$STORAGE:ro")
+  fi
   PROBE="$name"
   API_PORT="$port"
-  docker run -d --name "$name" --network "$NET" -e NODE_ENV=development "${DB_TLS_FLAGS[@]}" \
+  docker run -d --name "$name" "${mounts[@]}" --network "$NET" -e NODE_ENV=development "${DB_TLS_FLAGS[@]}" \
     -e DB_HOST="$PG_HOST" -e DB_PORT=5432 -e DB_USERNAME="$PG_USER" -e DB_PASSWORD="$PG_PASSWORD" \
     -e DB_DATABASE="$PG_DATABASE" -e DB_SYNCHRONIZE=false \
     -e REDIS_HOST="$REDIS_HOST" -e REDIS_PORT=6379 \
     -e JWT_SECRET="$JWT_SECRET" -e PORT="$API_PORT" -e ADMIN_PASSWORD="$ADMIN_PASSWORD" \
-    -e BACKUP_STORAGE_DIR="$path" -e BACKUP_AGE_RECIPIENT="$RECIPIENT" \
     -e BACKUP_RECOVERY_ENVIRONMENT=false \
     "$IMAGE" >/dev/null
   BACKEND="$name"
@@ -325,21 +326,25 @@ storage_path_probe() { # NAME PATH PORT REASON
   PROBE=""
 }
 
-storage_path_probe erp_ci_probe_missing "/var/lib/erp-backups-missing" 3002 "missing"
-storage_path_probe erp_ci_probe_not_directory "/etc/hostname" 3003 "not a directory"
+storage_path_probe erp_ci_probe_missing 3002 "missing"
+storage_path_probe erp_ci_probe_not_directory 3003 "not a directory"
 
 # ---- A production build without a release version logs a configuration error and keeps serving (#2109) ----
 # The probe runs the image as production with APP_VERSION empty, on its own port, against the same database.
 production_version_probe() { # NAME PORT
   local name=$1 port=$2 saved=$BACKEND saved_port=$API_PORT token
+  local -a mounts=()
+  if [[ $name == *not_directory ]]; then
+    touch "$WORK/not-directory"
+    mounts=(-v "$WORK/not-directory:$STORAGE:ro")
+  fi
   PROBE="$name"
   API_PORT="$port"
-  docker run -d --name "$name" --network "$NET" -e NODE_ENV=production -e APP_VERSION= "${DB_TLS_FLAGS[@]}" \
+  docker run -d --name "$name" "${mounts[@]}" --network "$NET" -e NODE_ENV=production -e APP_VERSION= "${DB_TLS_FLAGS[@]}" \
     -e DB_HOST="$PG_HOST" -e DB_PORT=5432 -e DB_USERNAME="$PG_USER" -e DB_PASSWORD="$PG_PASSWORD" \
     -e DB_DATABASE="$PG_DATABASE" -e DB_SYNCHRONIZE=false \
     -e REDIS_HOST="$REDIS_HOST" -e REDIS_PORT=6379 \
     -e JWT_SECRET="$JWT_SECRET" -e PORT="$API_PORT" \
-    -e BACKUP_STORAGE_DIR=/var/lib/erp-backups -e BACKUP_AGE_RECIPIENT="$RECIPIENT" \
     -e BACKUP_RECOVERY_ENVIRONMENT=false \
     "$IMAGE" >/dev/null
   BACKEND="$name"
@@ -377,7 +382,7 @@ plant_verified_copy() {
   jq --arg rp "$rp" '.recovery_point = $rp' "$WORK/manifest.json" > "$WORK/planted-manifest.json"
   # The archive comes from the host copy made at the first Backup, so later deletions in the gate cannot remove it.
   storage_sh "mkdir -m 0700 ${STORAGE}/${rp}"
-  docker cp "$WORK/archive.tar.age" "$BACKEND:${STORAGE}/${rp}/backup.tar.age"
+  docker cp "$WORK/archive.tar" "$BACKEND:${STORAGE}/${rp}/backup.tar"
   docker cp "$WORK/planted-manifest.json" "$BACKEND:${STORAGE}/${rp}/manifest.json"
 }
 
@@ -469,11 +474,11 @@ api GET /backups "$ADMIN_TOKEN"; expect_code 200 "list after retention"
 printf '%s' "$HTTP_BODY" | jq -e --arg rp "$EXP_RP" '[.backups[].recoveryPoint] | index($rp) == null' >/dev/null \
   || fail "the expired Backup is still listed: $HTTP_BODY"
 FILES_NEW="$(storage_sh "ls -A ${STORAGE}/${RP_NEW}" | sort | tr '\n' ' ')"
-[ "$FILES_NEW" = "backup.tar.age manifest.json " ] || fail "the newest Verified Backup does not have both files: ${FILES_NEW}"
+[ "$FILES_NEW" = "backup.tar manifest.json " ] || fail "the newest Verified Backup does not have both files: ${FILES_NEW}"
 log "ok: ${EXP_RP} removed; ${RP_NEW} kept as the newest Verified Backup"
 
 # The directory of the interrupted publish is younger than 24 hours, so it must stay.
-[ "$(storage_sh "test -f ${STORAGE}/${RP3}/backup.tar.age && echo yes || echo no")" = "yes" ] \
+[ "$(storage_sh "test -f ${STORAGE}/${RP3}/backup.tar && echo yes || echo no")" = "yes" ] \
   || fail "an incomplete attempt younger than 24 hours was removed"
 log "ok: the incomplete attempt for ${RP3} is kept until it is 24 hours old"
 

@@ -27,14 +27,14 @@ function fixtureDirectory(t) {
 // Writes a Backup's manifest and archive into `dir`, the way the Restore commands expect them.
 function writeBackup(dir, { release = '1.4.2', recoveryPoint = '20261128T100000000Z', archiveBytes = 'ciphertext' } = {}) {
   const archive = Buffer.from(archiveBytes);
-  writeFileSync(join(dir, 'backup.tar.age'), archive);
+  writeFileSync(join(dir, 'backup.tar'), archive);
   const manifest = {
-    format_version: 1,
+    format_version: 2,
     recovery_point: recoveryPoint,
     release,
     postgres: { server_major: 19, client_major: 19 },
     archive: {
-      name: 'backup.tar.age',
+      name: 'backup.tar',
       size: archive.length,
       sha256: createHash('sha256').update(archive).digest('hex'),
     },
@@ -42,7 +42,6 @@ function writeBackup(dir, { release = '1.4.2', recoveryPoint = '20261128T1000000
       uploads_references: 'passed',
       dump_readable: 'passed',
       application_role_in_globals: 'passed',
-      decryption: 'not verified',
     },
   };
   writeFileSync(join(dir, 'manifest.json'), JSON.stringify(manifest, null, 2));
@@ -64,10 +63,10 @@ function runCheck(dir, env = {}) {
 }
 
 test('the Restore commands section holds every step, in order, as bash blocks', () => {
-  for (const step of ['Fetch the Backup', 'Check the manifest', 'Decrypt and unpack', 'Confirm before overwriting', 'Restore globals, then the database, then uploads']) {
+  for (const step of ['Fetch the Backup', 'Check the manifest', 'Unpack the archive', 'Confirm before overwriting', 'Restore globals, then the database, then uploads']) {
     assert.ok(runbook.includes(`### ${step}`), `missing step: ${step}`);
   }
-  const order = ['manifest="$RESTORE_DIR', 'age -d -i', 'psql -d postgres -Atc', 'pg_restore --exit-on-error --create', 'tar -xf "$RESTORE_DIR/parts/uploads.tar"'];
+  const order = ['manifest="$RESTORE_DIR', 'members="$(tar -tf', 'psql -d postgres -Atc', 'pg_restore --exit-on-error --create', 'tar -xf "$RESTORE_DIR/parts/uploads.tar"'];
   let at = -1;
   for (const marker of order) {
     const next = restoreSection.indexOf(marker, at + 1);
@@ -92,7 +91,7 @@ test('the check block accepts a Backup whose manifest, checksum and Release matc
 test('the check block refuses an archive whose bytes differ from the manifest checksum', (t) => {
   const dir = fixtureDirectory(t);
   writeBackup(dir);
-  writeFileSync(join(dir, 'backup.tar.age'), 'tampered-bytes-of-another-length');
+  writeFileSync(join(dir, 'backup.tar'), 'tampered-bytes-of-another-length');
   const result = runCheck(dir);
   assert.notEqual(result.status, 0);
   assert.match(result.stderr, /does not match the manifest checksum or size/);
@@ -206,8 +205,8 @@ test('the globals step stops when the bootstrap CREATE ROLE is repeated', (t) =>
 });
 
 // The restore commands run against a fixture Backup in a local copy. Each accepted TLS setting must reach
-// the next expected step, which the fixture stops with a recorded `age` call. Each refused setting must stop
-// in the fetch-and-check blocks, before any file is copied, `age` runs, or the target is contacted.
+// the next expected step, which the fixture stops with a recorded `tar` call. Each refused setting must stop
+// in the fetch-and-check blocks, before any file is copied, `tar` runs, or the target is contacted.
 function restoreFixture(t) {
   const dir = fixtureDirectory(t);
   const restoreDir = join(dir, 'restore');
@@ -221,8 +220,8 @@ function restoreFixture(t) {
   writeFileSync(join(uploads, 'sentinel.png'), 'do not touch');
   const bin = join(dir, 'bin');
   mkdirSync(bin);
-  // age stops the fixture where the decrypt step starts. Other tools record any call.
-  writeFileSync(join(bin, 'age'), `#!/usr/bin/env bash\nprintf '%s\\n' "$*" >> "${dir}/age.calls"\necho "fixture: age reached" >&2\nexit 7\n`, { mode: 0o755 });
+  // tar stops the fixture where archive extraction starts. Other tools record any call.
+  writeFileSync(join(bin, 'tar'), `#!/usr/bin/env bash\nprintf '%s\\n' "$*" >> "${dir}/tar.calls"\necho "fixture: tar reached" >&2\nexit 7\n`, { mode: 0o755 });
   for (const name of ['psql', 'pg_restore']) {
     writeFileSync(join(bin, name), `#!/usr/bin/env bash\nprintf '%s\\n' "$*" >> "${dir}/${name}.calls"\nexit 0\n`, { mode: 0o755 });
   }
@@ -235,7 +234,6 @@ function restoreFixture(t) {
     RESTORE_RECOVERY_POINT: '20261128T100000000Z',
     RESTORE_STORAGE_DIR: copy,
     RESTORE_RELEASE: '1.4.2',
-    AGE_IDENTITY_FILE: join(dir, 'identity.txt'),
     RESTORE_UPLOADS_DIR: uploads,
     PGHOST: 'restored.example',
     PGPORT: '5432',
@@ -253,14 +251,14 @@ function expectRefused(fixture, result, pattern) {
   assert.notEqual(result.status, 0);
   assert.match(result.stderr, pattern);
   assert.equal(existsSync(join(fixture.restoreDir, 'manifest.json')), false, 'nothing was copied');
-  assert.equal(existsSync(join(fixture.dir, 'age.calls')), false, 'age did not run');
+  assert.equal(existsSync(join(fixture.dir, 'tar.calls')), false, 'tar did not run');
   assert.equal(readFileSync(join(fixture.uploads, 'sentinel.png'), 'utf8'), 'do not touch', 'the uploads are untouched');
 }
 
-function expectReachedDecrypt(fixture, result) {
+function expectReachedArchive(fixture, result) {
   assert.equal(result.status, 7, result.stderr);
-  assert.match(result.stderr, /fixture: age reached/);
-  assert.match(readFileSync(join(fixture.dir, 'age.calls'), 'utf8'), /^-d -i /m);
+  assert.match(result.stderr, /fixture: tar reached/);
+  assert.match(readFileSync(join(fixture.dir, 'tar.calls'), 'utf8'), /^-tf /m);
   assert.equal(existsSync(join(fixture.dir, 'psql.calls')), false, 'the target was not contacted before the checks');
   assert.equal(readFileSync(join(fixture.uploads, 'sentinel.png'), 'utf8'), 'do not touch', 'the uploads are untouched');
 }
@@ -273,9 +271,9 @@ test('the restore commands refuse a PGSSLMODE that does not verify the server, b
   expectRefused(fixture, fixture.run({}), /PGSSLMODE is not set/);
 });
 
-test('the restore commands accept disable, and move on to decryption', (t) => {
+test('the restore commands accept disable, and move on to archive extraction', (t) => {
   const fixture = restoreFixture(t);
-  expectReachedDecrypt(fixture, fixture.run({ PGSSLMODE: 'disable' }));
+  expectReachedArchive(fixture, fixture.run({ PGSSLMODE: 'disable' }));
 });
 
 test('verify-full needs a PGSSLROOTCERT: refused when absent, when unreadable, and accepted for system or a CA file', (t) => {
@@ -286,13 +284,13 @@ test('verify-full needs a PGSSLROOTCERT: refused when absent, when unreadable, a
     fixture.run({ PGSSLMODE: 'verify-full', PGSSLROOTCERT: join(fixture.dir, 'missing-ca.pem') }),
     /PGSSLROOTCERT is not a readable file/,
   );
-  expectReachedDecrypt(fixture, fixture.run({ PGSSLMODE: 'verify-full', PGSSLROOTCERT: 'system' }));
+  expectReachedArchive(fixture, fixture.run({ PGSSLMODE: 'verify-full', PGSSLROOTCERT: 'system' }));
 
   // A second accepted run needs an empty restore directory, so it gets its own fixture.
   const withCa = restoreFixture(t);
   const ca = join(withCa.dir, 'ca.pem');
   writeFileSync(ca, 'fixture CA file');
-  expectReachedDecrypt(withCa, withCa.run({ PGSSLMODE: 'verify-full', PGSSLROOTCERT: ca }));
+  expectReachedArchive(withCa, withCa.run({ PGSSLMODE: 'verify-full', PGSSLROOTCERT: ca }));
 });
 
 // The confirm block is the first to contact the target. Under verify-full it must stop on a connection that

@@ -84,7 +84,7 @@ export async function runBackupAttempt(
 ): Promise<BackupAttemptResult> {
   const { config, runner } = deps;
   const root = config.storageDir;
-  // tar and age need only PATH. Neither is given the database connection settings (#2106).
+  // tar needs only PATH. It is not given the database connection settings (#2106).
   const commandEnv: NodeJS.ProcessEnv = { PATH: deps.toolEnv.PATH };
   const now = deps.now ?? (() => new Date());
   // Set once the snapshot is taken. Every path below the storage root is derived from it.
@@ -130,7 +130,9 @@ export async function runBackupAttempt(
       if (!storageAvailability(root).available) throw new BackupStepError('storage', 'Backup storage is unavailable');
     });
 
-    attemptDir = await enter('prepare', 'Could not create the temporary directory', () => prepareAttemptDir(root, attemptId));
+    attemptDir = await enter('prepare', 'Could not create the temporary directory', () =>
+      prepareAttemptDir(root, attemptId),
+    );
     stagingDir = await enter('prepare', 'Could not create the staging directory', () =>
       createStagingDir(root, attemptId, deps.stagingParent),
     );
@@ -141,7 +143,9 @@ export async function runBackupAttempt(
     }));
 
     // 2. Version check, before any dump.
-    const status = await enter('version-check', 'The PostgreSQL version check could not complete', () => deps.versionCheck());
+    const status = await enter('version-check', 'The PostgreSQL version check could not complete', () =>
+      deps.versionCheck(),
+    );
     if (status.state === 'mismatch') {
       throw new BackupStepError('version-check', 'The PostgreSQL client and server major versions do not match');
     }
@@ -220,7 +224,15 @@ export async function runBackupAttempt(
     // 5. Globals.
     const globalsPath = path.join(stagingDir, 'globals.sql');
     await enter('globals', 'pg_dumpall --globals-only failed', () =>
-      runner.run({ command: 'pg_dumpall', args: ['--globals-only'], env: pgEnv, stdoutPath: globalsPath }, signal),
+      runner.run(
+        {
+          command: 'pg_dumpall',
+          args: ['--globals-only'],
+          env: pgEnv,
+          stdoutPath: globalsPath,
+        },
+        signal,
+      ),
     );
 
     // 6. Uploads archive. A missing uploads directory is acceptable only when no logo refers to it.
@@ -231,11 +243,18 @@ export async function runBackupAttempt(
         if (references.length > 0) {
           throw new BackupStepError('uploads-archive', 'The uploads directory is missing, but a logo refers to it');
         }
-        logger.warn('The uploads directory does not exist; archiving an empty uploads set because no logo refers to it');
+        logger.warn(
+          'The uploads directory does not exist; archiving an empty uploads set because no logo refers to it',
+        );
         uploadsSource = await makeEmptyDir(stagingDir);
       }
       await runner.run(
-        { command: 'tar', args: ['-cf', '-', '-C', uploadsSource, '.'], env: commandEnv, stdoutPath: uploadsTarPath },
+        {
+          command: 'tar',
+          args: ['-cf', '-', '-C', uploadsSource, '.'],
+          env: commandEnv,
+          stdoutPath: uploadsTarPath,
+        },
         signal,
       );
     });
@@ -243,7 +262,12 @@ export async function runBackupAttempt(
     // 7, 8, 9. Checks.
     await enter('checks', 'A referenced upload is missing from the uploads archive', async () => {
       const listing = await runner.run(
-        { command: 'tar', args: ['-tf', uploadsTarPath], env: commandEnv, captureStdout: true },
+        {
+          command: 'tar',
+          args: ['-tf', uploadsTarPath],
+          env: commandEnv,
+          captureStdout: true,
+        },
         signal,
       );
       const entries = new Set(
@@ -258,7 +282,11 @@ export async function runBackupAttempt(
 
     await enter('checks', 'The database dump could not be read by pg_restore', () =>
       runner.run(
-        { command: 'pg_restore', args: ['--exit-on-error', '--file=/dev/null', dumpPath], env: pgEnv },
+        {
+          command: 'pg_restore',
+          args: ['--exit-on-error', '--file=/dev/null', dumpPath],
+          env: pgEnv,
+        },
         signal,
       ),
     );
@@ -268,53 +296,44 @@ export async function runBackupAttempt(
       if (!hasRoleStatement(globals, deps.appRole)) throw new Error('role missing from globals');
     });
 
-    // 10. Package the three parts once, then encrypt. The plaintext is removed here.
-    const tarPath = path.join(stagingDir, 'backup.tar');
-    await enter('encrypt', 'Could not package the backup', () =>
+    // 10. Package the three parts into one unencrypted archive.
+    const archivePath = path.join(attemptDir, ARCHIVE_NAME);
+    await enter('archive', 'Could not package the backup', () =>
       runner.run(
         {
           command: 'tar',
           args: ['-cf', '-', '-C', stagingDir, 'erp_db.dump', 'globals.sql', 'uploads.tar'],
           env: commandEnv,
-          stdoutPath: tarPath,
+          stdoutPath: archivePath,
         },
         signal,
       ),
     );
-    const archivePath = path.join(attemptDir, ARCHIVE_NAME);
-    await enter('encrypt', 'Encryption with age failed', async () => {
-      // Created with mode 0600 before age writes it, whatever the process umask.
-      await fsp.writeFile(archivePath, '', { mode: 0o600 });
-      await fsp.chmod(archivePath, 0o600);
-    });
-    await enter('encrypt', 'Encryption with age failed', () =>
-      runner.run({ command: 'age', args: ['-r', config.ageRecipient, '-o', archivePath, tarPath], env: commandEnv }, signal),
-    );
-    await enter('encrypt', 'Could not remove the plaintext parts', () =>
-      removeFiles(stagingDir, ['erp_db.dump', 'globals.sql', 'uploads.tar', 'backup.tar']),
+    await enter('archive', 'Could not remove the plaintext parts', () =>
+      removeFiles(stagingDir, ['erp_db.dump', 'globals.sql', 'uploads.tar']),
     );
 
     // Recorded here; the store step must reproduce exactly these values from the final location.
-    const archive = await enter('encrypt', 'Could not read the encrypted archive', () => hashFile(archivePath));
+    const archive = await enter('archive', 'Could not read the archive', () => hashFile(archivePath));
 
     // 11. Move the archive into the Backup's own directory. An existing directory is refused, never reused.
     const storedArchive = path.join(recoveryDir, ARCHIVE_NAME);
-    await enter('store', 'Could not store the encrypted archive', async () => {
+    await enter('store', 'Could not store the archive', async () => {
       await fsp.mkdir(recoveryDir, { mode: 0o700 });
       recoveryDirCreated = true;
       await fsp.chmod(recoveryDir, 0o700);
     });
-    await enter('store', 'Could not store the encrypted archive', async () => {
+    await enter('store', 'Could not store the archive', async () => {
       await fsp.rename(archivePath, storedArchive);
       await fsyncPath(storedArchive);
       await fsyncPath(recoveryDir);
     });
 
     // 12. Read the archive again from its final location and compare it with the values recorded above.
-    await enter('store', 'Could not store the encrypted archive', async () => {
+    await enter('store', 'Could not store the archive', async () => {
       const stored = await hashFile(storedArchive);
       if (stored.size !== archive.size || stored.sha256 !== archive.sha256) {
-        throw new BackupStepError('store', 'The stored archive did not match the encrypted archive');
+        throw new BackupStepError('store', 'The stored archive did not match the archive');
       }
     });
 
@@ -326,7 +345,6 @@ export async function runBackupAttempt(
       clientMajor: status.clientMajor,
       archiveSize: archive.size,
       archiveSha256: archive.sha256,
-      ageRecipient: config.ageRecipient,
     });
     const manifestText = `${JSON.stringify(manifest, null, 2)}\n`;
     const manifestPath = path.join(recoveryDir, MANIFEST_NAME);
@@ -369,7 +387,11 @@ export async function runBackupAttempt(
       () => false,
     );
     await untilSettled(flush, 'The directory flush after a Backup commit', signal, deps.settleAlarmMs);
-    return { recoveryPoint, manifest, durability: (await flush) ? 'confirmed' : 'unconfirmed' };
+    return {
+      recoveryPoint,
+      manifest,
+      durability: (await flush) ? 'confirmed' : 'unconfirmed',
+    };
   } catch (error) {
     // Nothing is decided while an operation is still running. Each one is awaited however long it takes; the deadline
     // only reports it. The lock is released only after this returns (#2106).
@@ -388,7 +410,8 @@ export async function runBackupAttempt(
     if (manifestRequested) {
       withdrawn = await withdrawManifest(recoveryDir);
     }
-    if (recoveryDirCreated && withdrawn) await fsp.rm(recoveryDir, { recursive: true, force: true }).catch(() => undefined);
+    if (recoveryDirCreated && withdrawn)
+      await fsp.rm(recoveryDir, { recursive: true, force: true }).catch(() => undefined);
     if (!withdrawn) logger.error('The manifest of a failed Backup could not be confirmed removed');
     const failure = withdrawn ? error : new WithdrawalUnconfirmedError();
     if (failure instanceof BackupStepError) throw failure;
@@ -435,7 +458,11 @@ type CommitOutcome = 'committed' | 'not-committed' | 'unknown';
  * its rejection is settled by the marker's state: absent means committed, present means not committed, and a marker
  * that cannot be read means unknown. Nothing else decides the outcome.
  */
-async function commitPublication(markerPath: string, signal: AbortSignal, alarmAfterAbortMs: number): Promise<CommitOutcome> {
+async function commitPublication(
+  markerPath: string,
+  signal: AbortSignal,
+  alarmAfterAbortMs: number,
+): Promise<CommitOutcome> {
   const removal = fsp.rm(markerPath).then(
     () => null,
     (error: unknown) => ({ error }),
@@ -455,7 +482,9 @@ async function commitPublication(markerPath: string, signal: AbortSignal, alarmA
  * socket has closed, so it proves nothing about the socket (#2106). A runner without the method falls back to release.
  */
 function requestConnectionEnd(queryRunner: QueryRunner, reason: unknown): void {
-  const runner = queryRunner as unknown as { releasePostgresConnection?: (error: unknown) => Promise<void> };
+  const runner = queryRunner as unknown as {
+    releasePostgresConnection?: (error: unknown) => Promise<void>;
+  };
   const ended = runner.releasePostgresConnection ? runner.releasePostgresConnection(reason) : queryRunner.release();
   ended.catch(() => undefined);
 }
@@ -466,7 +495,11 @@ function requestConnectionEnd(queryRunner: QueryRunner, reason: unknown): void {
  * against the installed typeorm version).
  */
 async function closeConnection(queryRunner: QueryRunner): Promise<void> {
-  const client = (queryRunner as unknown as { databaseConnection?: { connection?: { stream?: unknown } } }).databaseConnection;
+  const client = (
+    queryRunner as unknown as {
+      databaseConnection?: { connection?: { stream?: unknown } };
+    }
+  ).databaseConnection;
   const socket = client?.connection?.stream;
   if (!(socket instanceof net.Socket) || socket.closed) return;
   const closed = new Promise<void>((resolve) => socket.once('close', () => resolve()));
@@ -479,10 +512,16 @@ async function closeConnection(queryRunner: QueryRunner): Promise<void> {
  * local /uploads/ path, including soft-deleted rows, as archive entries.
  */
 export async function readUploadReferences(queryRunner: QueryRunner): Promise<string[]> {
-  const companies = await queryRunner.manager.find(CompanySettings, { withDeleted: true });
-  const prints = await queryRunner.manager.find(PrintSettings, { withDeleted: true });
+  const companies = await queryRunner.manager.find(CompanySettings, {
+    withDeleted: true,
+  });
+  const prints = await queryRunner.manager.find(PrintSettings, {
+    withDeleted: true,
+  });
   const entries = new Set<string>();
-  for (const row of [...companies, ...prints] as Array<{ logoUrl?: string | null }>) {
+  for (const row of [...companies, ...prints] as Array<{
+    logoUrl?: string | null;
+  }>) {
     const entry = referenceToEntry(row.logoUrl ?? '');
     if (entry) entries.add(entry);
   }

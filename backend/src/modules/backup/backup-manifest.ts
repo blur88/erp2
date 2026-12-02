@@ -1,7 +1,5 @@
-import { createHash } from 'node:crypto';
-
-export const MANIFEST_FORMAT_VERSION = 1;
-export const ARCHIVE_NAME = 'backup.tar.age';
+export const MANIFEST_FORMAT_VERSION = 2;
+export const ARCHIVE_NAME = 'backup.tar';
 export const MANIFEST_NAME = 'manifest.json';
 /** Written first under this name, then renamed to MANIFEST_NAME, which publishes the Backup (#2111). */
 export const MANIFEST_TEMP_NAME = 'manifest.json.tmp';
@@ -30,12 +28,10 @@ export interface BackupManifest {
   release: string;
   postgres: { server_major: number; client_major: number };
   archive: { name: string; size: number; sha256: string };
-  age_recipient_fingerprint: string;
   checks: {
     uploads_references: 'passed';
     dump_readable: 'passed';
     application_role_in_globals: 'passed';
-    decryption: 'not verified';
   };
 }
 
@@ -58,11 +54,6 @@ export function isRecoveryPoint(value: string): boolean {
   return RECOVERY_POINT.test(value);
 }
 
-/** SHA-256 of the recipient string, so the manifest identifies the key without holding it. */
-export function fingerprintOf(ageRecipient: string): string {
-  return createHash('sha256').update(ageRecipient, 'utf8').digest('hex');
-}
-
 export interface ManifestInput {
   recoveryPoint: string;
   release: string;
@@ -70,7 +61,6 @@ export interface ManifestInput {
   clientMajor: number;
   archiveSize: number;
   archiveSha256: string;
-  ageRecipient: string;
 }
 
 export function buildManifest(input: ManifestInput): BackupManifest {
@@ -78,14 +68,19 @@ export function buildManifest(input: ManifestInput): BackupManifest {
     format_version: MANIFEST_FORMAT_VERSION,
     recovery_point: input.recoveryPoint,
     release: input.release,
-    postgres: { server_major: input.serverMajor, client_major: input.clientMajor },
-    archive: { name: ARCHIVE_NAME, size: input.archiveSize, sha256: input.archiveSha256 },
-    age_recipient_fingerprint: fingerprintOf(input.ageRecipient),
+    postgres: {
+      server_major: input.serverMajor,
+      client_major: input.clientMajor,
+    },
+    archive: {
+      name: ARCHIVE_NAME,
+      size: input.archiveSize,
+      sha256: input.archiveSha256,
+    },
     checks: {
       uploads_references: 'passed',
       dump_readable: 'passed',
       application_role_in_globals: 'passed',
-      decryption: 'not verified',
     },
   };
 }
@@ -118,7 +113,10 @@ export function parseManifest(text: string, expectedRecoveryPoint: string): Mani
     return { manifest: null, reason: 'unsupported manifest format version' };
   }
   if (raw.recovery_point !== expectedRecoveryPoint) {
-    return { manifest: null, reason: 'recovery point does not match its prefix' };
+    return {
+      manifest: null,
+      reason: 'recovery point does not match its prefix',
+    };
   }
   if (typeof raw.release !== 'string' || !RELEASE.test(raw.release)) {
     return { manifest: null, reason: 'release is not a version or unreleased' };
@@ -134,16 +132,12 @@ export function parseManifest(text: string, expectedRecoveryPoint: string): Mani
   ) {
     return { manifest: null, reason: 'archive description is invalid' };
   }
-  if (typeof raw.age_recipient_fingerprint !== 'string' || !SHA256_HEX.test(raw.age_recipient_fingerprint)) {
-    return { manifest: null, reason: 'age recipient fingerprint is invalid' };
-  }
   const checks = raw.checks;
   if (
     !checks ||
     checks.uploads_references !== 'passed' ||
     checks.dump_readable !== 'passed' ||
-    checks.application_role_in_globals !== 'passed' ||
-    checks.decryption !== 'not verified'
+    checks.application_role_in_globals !== 'passed'
   ) {
     return { manifest: null, reason: 'check results are invalid' };
   }

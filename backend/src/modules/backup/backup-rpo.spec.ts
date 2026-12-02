@@ -2,7 +2,6 @@ import { jest } from '@jest/globals';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { Harness, makeReadyHarness, seedBackup } from './backup-test-fixtures';
-import { loadBackupConfig } from './backup.config';
 
 describe('listBackups protection view (#2115)', () => {
   let h: Harness;
@@ -94,13 +93,6 @@ describe('listBackups protection view (#2115)', () => {
       expect((await h.service.listBackups()).storage).toEqual({ available: false, reason: 'Backup storage is not a directory' });
     });
 
-    it('is unavailable when the deployment configuration is incomplete, and the listing says so', async () => {
-      h = await makeReadyHarness();
-      h.options.config = loadBackupConfig({});
-      const listing = await h.service.listBackups();
-      expect(listing.state).toBe('unavailable');
-      expect(listing.storage).toEqual({ available: false, reason: 'Backup storage is not configured' });
-    });
   });
 
   describe('catch-up storage check and startup settling (#2112)', () => {
@@ -121,7 +113,7 @@ describe('listBackups protection view (#2115)', () => {
       // An interrupted publish leaves the archive in its Recovery point directory and no manifest (#2111).
       const dir = path.join(h.storageDir, '20261128T020000000Z');
       fs.mkdirSync(dir, { mode: 0o700 });
-      fs.writeFileSync(path.join(dir, 'backup.tar.age'), 'interrupted publish', { mode: 0o600 });
+      fs.writeFileSync(path.join(dir, 'backup.tar'), 'interrupted publish', { mode: 0o600 });
       await expect(h.service.hasCompleteBackupSince(new Date('2026-11-28T02:00:00.000Z'))).resolves.toBe(false);
     });
 

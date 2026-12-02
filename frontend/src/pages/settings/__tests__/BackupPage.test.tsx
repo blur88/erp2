@@ -57,8 +57,6 @@ type Status = Record<string, unknown>
 
 function status(overrides: Partial<Status> = {}): Status {
   return {
-    configured: true,
-    missingSettings: [],
     running: null,
     lastAttempt: null,
     noAttemptSinceRestart: true,
@@ -89,7 +87,7 @@ const listOk = {
       release: '1.2.3',
       archiveSize: 2 * 1024 * 1024,
       postgres: { serverMajor: 19, clientMajor: 19 },
-      checks: { uploadsReferences: 'passed', dumpReadable: 'passed', applicationRoleInGlobals: 'passed', decryption: 'not verified' },
+      checks: { uploadsReferences: 'passed', dumpReadable: 'passed', applicationRoleInGlobals: 'passed' },
     },
   ],
   malformed: [],
@@ -152,12 +150,12 @@ describe('BackupPage (#2111)', () => {
     expect(within(table).getByText('2.0 MiB')).toBeInTheDocument()
   });
 
-  it('shows the check results of each Backup, and says decryption is not verified', () => {
+  it('shows the check results of each Backup, without a decryption field', () => {
     setHooks()
     renderPage()
     const table = screen.getByRole('table', { name: 'Backups' })
     expect(within(table).getByTestId('backup-checks')).toHaveTextContent(
-      'uploads, dump and role passed; decryption not verified',
+      'uploads, dump and role passed',
     )
   })
 
@@ -209,12 +207,12 @@ describe('BackupPage (#2111)', () => {
           endedAt: '2026-11-28T10:16:00.000Z',
           result: 'failed',
           failedStep: 'store',
-          error: 'Could not store the encrypted archive',
+          error: 'Could not store the archive',
         },
       }),
     })
     renderPage()
-    expect(screen.getByTestId('backup-last-attempt')).toHaveTextContent('Failed at Storing the archive: Could not store the encrypted archive')
+    expect(screen.getByTestId('backup-last-attempt')).toHaveTextContent('Failed at Storing the archive: Could not store the archive')
   })
 
   it('shows a failed retention pass separately from a successful last attempt', () => {
@@ -291,12 +289,6 @@ describe('BackupPage (#2111)', () => {
     expect(screen.getByTestId('backup-retention')).toHaveTextContent('No retention pass since restart.')
   })
 
-  it('names missing settings without showing values', () => {
-    setHooks({ statusValue: status({ configured: false, missingSettings: ['BACKUP_STORAGE_DIR'] }) })
-    renderPage()
-    expect(screen.getByText(/Missing or invalid settings: BACKUP_STORAGE_DIR/)).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Back up now' })).toBeDisabled()
-  })
 
   it('blocks Backups and says why on a PostgreSQL major mismatch', () => {
     setHooks({
@@ -650,19 +642,16 @@ describe('BackupPage protection (#2115)', () => {
   it('shows every configuration warning at once', () => {
     setHooks({
       statusValue: status({
-        configured: false,
-        missingSettings: ['BACKUP_STORAGE_DIR'],
         postgresClient: { state: 'mismatch', clientMajor: 18, serverMajor: 19 },
         release: { version: 'unreleased', status: 'misconfigured', configurationError: 'APP_VERSION missing' },
       }),
-      listValue: { state: 'unavailable', reason: 'Backup storage is unavailable', rpo: rpo('unknown', null, null), storage: { available: false, reason: 'Backup storage is not configured' } },
+      listValue: { state: 'unavailable', reason: 'Backup storage is unavailable', rpo: rpo('unknown', null, null), storage: { available: false, reason: 'Backup storage directory is missing' } },
       settingsValue: { state: 'invalid', errors: [{ field: 'backupTime', message: 'Backup time must be a 24-hour time from 00:00 to 23:59, in HH:mm form' }], values: { backupTime: '25:00' } },
     })
     renderPage()
-    expect(screen.getByText(/Missing or invalid settings: BACKUP_STORAGE_DIR/)).toBeInTheDocument()
     expect(screen.getByText(/does not match the database server major 19/)).toBeInTheDocument()
     expect(screen.getByText('APP_VERSION missing')).toBeInTheDocument()
-    expect(screen.getByTestId('backup-storage')).toHaveTextContent('Backup storage is unavailable: Backup storage is not configured.')
+    expect(screen.getByTestId('backup-storage')).toHaveTextContent('Backup storage is unavailable: Backup storage directory is missing.')
     expect(screen.getByTestId('backup-unavailable')).toBeInTheDocument()
     expect(screen.getByTestId('backup-settings-invalid')).toBeInTheDocument()
   })

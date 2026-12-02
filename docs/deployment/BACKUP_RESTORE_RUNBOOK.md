@@ -1,7 +1,7 @@
 # Backup & Restore runbook
 
 This is the only procedure for restoring ERP2 from a Backup. It needs the Backup's
-two files from Backup storage, the `age` private key and standard tools. It does
+two files from Backup storage and standard tools. It does
 not need ERP2 to be running, and it does not use the ERP2 interface. Terms such as
 Backup, Verified Backup, Recovery point and Restore drill are defined in
 [GLOSSARY.md](../../GLOSSARY.md). The design is in
@@ -17,18 +17,12 @@ from VM backups. See [Residual risks](#residual-risks).
 
 ## Before you start
 
-Keep the `age` private key off the production machine. Retrieve it only for the
-restore, and remove the local copy afterwards.
-
-- **The `age` private key** that matches `BACKUP_AGE_RECIPIENT`. The production
-  machine holds only the public recipient. Store the key in a password manager
-  or offline store that you can reach without this host.
-- **The Backup's two files**: `backup.tar.age` and `manifest.json`, from the
+- **The Backup's two files**: `backup.tar` and `manifest.json`, from the
   Backup's directory in Backup storage (`./data/backup-storage` in the ERP2
   install directory on the production host, shown as `/var/lib/erp-backups` inside the backend). Use a
   copy taken while no Backup is being published. Copy the Backup's directory
   as it is; do not change or rename its files.
-- **Standard tools** on the restore host: `age` 1.x, `jq`, `sha256sum`, `tar`,
+- **Standard tools** on the restore host: `jq`, `sha256sum`, `tar`,
   and the PostgreSQL 19 client (`psql` and `pg_restore`). The PostgreSQL client
   must be major version 19, the same major as the server it restores into. Use the
   matching client from the `postgres:19` image if your host has none.
@@ -81,7 +75,7 @@ The install directory is trusted and operator-controlled. Backup storage and its
 parent must be real host directories; host-side symlinks are unsupported. The
 installer skips their preparation, but Docker may follow a host symlink when
 bind-mounting it. The backend then sees an ordinary directory and may report
-storage available; its existing container-visible path validation cannot detect
+storage available; its container-visible storage availability checks cannot detect
 the host symlink. Resolve the invalid host path before enabling or continuing
 Backup operations. Otherwise Backup and retention may operate against an
 unintended mounted directory. Before production approval, #2118 still requires
@@ -96,7 +90,7 @@ reason. No Backup starts, and no catch-up Backup is taken at startup. `GET /api/
 shows the reason in `recoveryHold`, reports scheduling as `unavailable` with the same reason,
 and records the last retention pass as `skipped`.
 
-A recovery environment has no storage credential and no write key. Its boot block mounts an
+A recovery environment is held from Backup operations. Its boot block mounts an
 empty host directory that you create for it, never the production Backup storage. That is the
 only storage it can reach, and the hold keeps it from writing even there.
 
@@ -173,7 +167,6 @@ self-contained. Set the variables first:
 | `RESTORE_STORAGE_DIR` | The Backup storage root, or a directory that holds a copy of the Backup's directory as `<recovery point>/`. Read only. |
 | `RESTORE_RELEASE` | The version of the Release you are restoring with, for example `1.4.2`. |
 | `RESTORE_ALLOW_UNRELEASED` | Set to `1` only for an unreleased Backup. |
-| `AGE_IDENTITY_FILE` | The `age` private key file, copied from off the machine. Delete it afterwards. |
 | `RESTORE_UPLOADS_DIR` | The empty uploads directory the restored ERP2 will mount. |
 | `RESTORE_CONFIRM` | The recovery point, typed by the operator, when the target holds data. |
 | `PGHOST`, `PGPORT`, `PGUSER`, `PGPASSWORD` | The clean PostgreSQL 19 server. `PGUSER` is its bootstrap superuser. |
@@ -194,7 +187,7 @@ the restore before anything on the target changes. The commands never retry with
 ```bash
 set -euo pipefail
 fail() { printf 'restore: %s\n' "$*" >&2; exit 1; }
-for name in RESTORE_DIR RESTORE_RECOVERY_POINT RESTORE_STORAGE_DIR RESTORE_RELEASE AGE_IDENTITY_FILE \
+for name in RESTORE_DIR RESTORE_RECOVERY_POINT RESTORE_STORAGE_DIR RESTORE_RELEASE \
   RESTORE_UPLOADS_DIR PGHOST PGPORT PGUSER PGPASSWORD PGSSLMODE; do
   [ -n "${!name:-}" ] || fail "$name is not set"
 done
@@ -213,10 +206,10 @@ esac
 printf '%s' "$RESTORE_RECOVERY_POINT" | grep -Eq '^[0-9]{8}T[0-9]{9}Z$' || fail "RESTORE_RECOVERY_POINT is not a recovery point"
 [ -d "$RESTORE_DIR" ] && [ -z "$(ls -A "$RESTORE_DIR")" ] || fail "RESTORE_DIR must be an empty directory"
 [ -f "$RESTORE_STORAGE_DIR/$RESTORE_RECOVERY_POINT/manifest.json" ] \
-  && [ -f "$RESTORE_STORAGE_DIR/$RESTORE_RECOVERY_POINT/backup.tar.age" ] \
+  && [ -f "$RESTORE_STORAGE_DIR/$RESTORE_RECOVERY_POINT/backup.tar" ] \
   || fail "the Backup's two files are not in RESTORE_STORAGE_DIR for ${RESTORE_RECOVERY_POINT}"
 cp "$RESTORE_STORAGE_DIR/$RESTORE_RECOVERY_POINT/manifest.json" "$RESTORE_DIR/manifest.json"
-cp "$RESTORE_STORAGE_DIR/$RESTORE_RECOVERY_POINT/backup.tar.age" "$RESTORE_DIR/backup.tar.age"
+cp "$RESTORE_STORAGE_DIR/$RESTORE_RECOVERY_POINT/backup.tar" "$RESTORE_DIR/backup.tar"
 ```
 
 ### Check the manifest, checksum and Release
@@ -227,11 +220,11 @@ Do this before anything touches the target. Every check must pass.
 set -euo pipefail
 fail() { printf 'restore: %s\n' "$*" >&2; exit 1; }
 manifest="$RESTORE_DIR/manifest.json"
-archive="$RESTORE_DIR/backup.tar.age"
+archive="$RESTORE_DIR/backup.tar"
 jq -e --arg rp "$RESTORE_RECOVERY_POINT" '
-  .format_version == 1
+  .format_version == 2
   and .recovery_point == $rp
-  and .archive.name == "backup.tar.age"
+  and .archive.name == "backup.tar"
   and .postgres.server_major == 19
   and .postgres.client_major == 19
   and .checks.uploads_references == "passed"
@@ -256,19 +249,18 @@ fi
 printf 'restore: manifest, checksum and Release (%s) checked\n' "$release"
 ```
 
-### Decrypt and unpack
+### Unpack the archive
 
 ```bash
 set -euo pipefail
 fail() { printf 'restore: %s\n' "$*" >&2; exit 1; }
-age -d -i "$AGE_IDENTITY_FILE" -o "$RESTORE_DIR/backup.tar" "$RESTORE_DIR/backup.tar.age"
 members="$(tar -tf "$RESTORE_DIR/backup.tar" | sort | tr '\n' ' ')"
 [ "$members" = "erp_db.dump globals.sql uploads.tar " ] || fail "unexpected archive members: $members"
 mkdir -m 0700 "$RESTORE_DIR/parts"
 tar -xf "$RESTORE_DIR/backup.tar" -C "$RESTORE_DIR/parts"
 pg_restore --exit-on-error --file=/dev/null "$RESTORE_DIR/parts/erp_db.dump" || fail "the database dump cannot be read"
 rm -f "$RESTORE_DIR/backup.tar"
-printf 'restore: archive decrypted and unpacked\n'
+printf 'restore: archive unpacked\n'
 ```
 
 ### Confirm before overwriting
@@ -347,8 +339,6 @@ docker run -d --name erp-recovery --network <recovery-network> \
   -v "$RESTORE_UPLOADS_DIR:/app/uploads" \
   -v "<host-directory-for-the-recovery-storage>:/var/lib/erp-backups" \
   -e BACKUP_RECOVERY_ENVIRONMENT=true \
-  -e BACKUP_STORAGE_DIR=/var/lib/erp-backups \
-  -e BACKUP_AGE_RECIPIENT=<age-public-recipient> \
   -e DB_HOST=<restored-server> -e DB_PORT=<restored-server-port> -e DB_USERNAME="$PGUSER" \
   -e DB_PASSWORD="$PGPASSWORD" -e DB_DATABASE=<database-from-the-backup> \
   -e DB_SSL=false -e DB_SYNCHRONIZE=false \
@@ -424,11 +414,10 @@ These are the limits of Local Backup. None is mitigated by ERP2.
 - **VM backups are outside this runbook.** A VM backup is an infrastructure procedure
   and is not a Backup. This runbook does not restore a VM backup, and no recovery point
   objective or off-host protection is claimed from one.
-- **Plaintext staging inside the backend container.** A Backup's unencrypted contents exist only in a private
-  staging directory in the container's temporary area while an attempt runs. They are never under Backup storage.
-  An interrupted attempt can leave them there until the next start clears the directory.
-- **Age key custody.** The restore needs the `age` private key from outside the machine.
-  If that key is lost, no Backup can be decrypted.
+- **Backups are unencrypted.** Anyone who obtains a Backup, including through an external VM backup,
+  can read business data and password hashes. The owner accepts this confidentiality risk.
+  Private staging, 0700 directories, 0600 files and application and host access controls remain essential.
+  An interrupted attempt can leave staging files until the next start clears them.
 - **Booting a copy of the production configuration outside the boot block.** A copy of
   the production `.env` that still says `false` is a production host to ERP2: its Backups
   and retention run against the Backup storage it mounts. ERP2 cannot tell the copy from
