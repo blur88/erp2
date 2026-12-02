@@ -179,11 +179,21 @@ plaintext_check() {
 @test "assert_backup_permissions fails on a directory with unsafe permissions under .tmp in Backup storage" {
   plaintext_setup
   mkdir -p "$BATS_TEST_TMPDIR/storage/.tmp/attempt"
-  touch "$BATS_TEST_TMPDIR/storage/.tmp/attempt/erp_db.dump"
-  chmod 0755 "$BATS_TEST_TMPDIR/storage"
+  touch "$BATS_TEST_TMPDIR/storage/.tmp/attempt/backup.tar"
+  chmod 0700 "$BATS_TEST_TMPDIR/storage/.tmp" "$BATS_TEST_TMPDIR/storage/.tmp/attempt"
+  chmod 0600 "$BATS_TEST_TMPDIR/storage/.tmp/attempt/backup.tar"
+  plaintext_check
+  [ "$status" -eq 0 ]
+
+  # Only the per-attempt directory is unsafe; the root, .tmp and archive remain private.
+  chmod 0755 "$BATS_TEST_TMPDIR/storage/.tmp/attempt"
   plaintext_check
   [ "$status" -ne 0 ]
   [[ "$output" == *"Backup storage has unsafe permissions"* ]]
+
+  chmod 0700 "$BATS_TEST_TMPDIR/storage/.tmp/attempt"
+  plaintext_check
+  [ "$status" -eq 0 ]
 }
 
 @test "assert_backup_permissions fails on a file with unsafe permissions in Backup storage" {

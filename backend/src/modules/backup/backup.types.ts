@@ -96,7 +96,7 @@ export interface BackupAttemptRecord {
   error: string | null;
 }
 
-/** The check results recorded in a Backup's manifest (spec story 38). Decryption is never verified by a Backup. */
+/** The integrity check results recorded in a Backup's manifest (spec story 38). */
 export interface BackupCheckResults {
   uploadsReferences: 'passed';
   dumpReadable: 'passed';

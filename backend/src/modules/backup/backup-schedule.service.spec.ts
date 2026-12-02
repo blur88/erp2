@@ -288,7 +288,7 @@ describe('BackupScheduleService (#2112)', () => {
       await h.schedule.onModuleDestroy();
     });
 
-    it('takes no catch-up under invalid settings, under a hold, or without deployment configuration', async () => {
+    it('takes no catch-up under invalid settings or a recovery hold', async () => {
       const invalid = await makeHarness({ stored: { state: 'missing' }, completeSince: false });
       await invalid.schedule.onApplicationBootstrap();
       await invalid.schedule.catchUpOnStartup;

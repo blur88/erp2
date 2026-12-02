@@ -73,7 +73,7 @@ const formatDate = (iso: string | null): string => (iso ? new Date(iso).toLocale
 
 const formatMiB = (bytes: number): string => `${(bytes / 2 ** 20).toFixed(1)} MiB`
 
-/** The manifest's check results for one Backup. Decryption is shown as not verified, never as passed (spec story 38). */
+/** The manifest's integrity check results for one Backup (spec story 38). */
 function checksSummary(checks: BackupCheckResults): string {
   const allPassed = checks.uploadsReferences === 'passed' && checks.dumpReadable === 'passed' && checks.applicationRoleInGlobals === 'passed'
   const parts = allPassed ? 'uploads, dump and role passed' : 'a check did not pass'
@@ -159,7 +159,7 @@ export default function BackupPage() {
       <Stack spacing={3}>
         <PageHeader
           title="Backup & Restore"
-          subtitle="Encrypted Backups published to off-host storage"
+          subtitle="Local Backups stored inside this ERP2 VM"
           primaryAction={{
             label: 'Back up now',
             onClick: onBackUp,

@@ -130,6 +130,12 @@ beforeEach(() => {
 })
 
 describe('BackupPage (#2111)', () => {
+  it('describes Backups as local to this ERP2 VM', () => {
+    setHooks()
+    renderPage()
+    expect(screen.getByText('Local Backups stored inside this ERP2 VM')).toBeInTheDocument()
+  })
+
   it('links to the Backup & Restore runbook, which is the only restore procedure', () => {
     setHooks()
     renderPage()
