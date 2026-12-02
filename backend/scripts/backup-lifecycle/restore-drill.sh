@@ -72,7 +72,8 @@ RESTORE_STORAGE="$WORK/restore-storage"
 RESTORED_STORAGE="$WORK/restored-storage"
 mkdir -m 0700 "$RESTORE_DIR"
 mkdir -m 0755 "$UPLOADS_DIR" "$RESTORE_STORAGE"
-mkdir -m 0777 "$RESTORED_STORAGE"
+mkdir -m 0700 "$RESTORED_STORAGE"
+docker run --rm --user 0 -v "$RESTORED_STORAGE:/storage" --entrypoint chown "$IMAGE" 1001:1001 /storage
 mkdir -m 0755 "$SHIMS"
 export ADMIN_TOKEN=""
 
@@ -112,7 +113,9 @@ start_backend() { # NAME STORAGE_DIR DB_HOST DB_PORT DB UPLOADS [extra -e flags.
     "$@" "$IMAGE" >/dev/null
 }
 
-mkdir -m 0777 "$WORK/source-storage" "$WORK/source-uploads"
+mkdir -m 0700 "$WORK/source-storage"
+docker run --rm --user 0 -v "$WORK/source-storage:/storage" --entrypoint chown "$IMAGE" 1001:1001 /storage
+mkdir -m 0777 "$WORK/source-uploads"
 # DRILL_UNRELEASED=1 makes the source a build without a version (APP_VERSION empty), so its Backup is
 # "unreleased". The restore then needs RESTORE_ALLOW_UNRELEASED=1, as the runbook describes (#2113).
 EXPECTED_RELEASE=1.0.0

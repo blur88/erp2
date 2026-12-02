@@ -49,7 +49,7 @@ export PG_PASSWORD JWT_SECRET
 STORAGE="/var/lib/erp-backups"
 WORK="$(mktemp -d)"
 chmod 0755 "$WORK"
-# Backup storage: the backend writes as uid 1001, which the CI host may not be, so the directory is world-writable.
+# Backup storage is private and owned by the same uid as the backend.
 mkdir -m 0700 "$WORK/storage"
 chmod 0700 "$WORK/storage"
 docker run --rm -v "$WORK/storage:/storage" --user 0 --entrypoint chown "$IMAGE" 1001:1001 /storage

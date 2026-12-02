@@ -107,7 +107,7 @@ test('install from one script creates a private production env and starts checke
   assert.equal(statSync(join(f.dir, '.env')).mode & 0o777, 0o600);
   for (const directory of ['uploads', 'logs', 'data/postgres']) assert.equal(statSync(join(f.dir, directory)).mode & 0o777, 0o755, directory);
   assert.doesNotMatch(r.output, new RegExp(env.match(/DATABASE_PASSWORD=(.*)/)[1]));
-  assert.match(r.output, /Backups.*unconfigured/);
+  assert.doesNotMatch(r.output, /Backups.*unconfigured|BACKUP_AGE_RECIPIENT|BACKUP_STORAGE_DIR/);
   const state = JSON.parse(readFileSync(join(f.dir, 'docker-state.json')));
   assert.ok(state.up);
   assert.equal(state.tags['blur88/erp2:latest-backend'], 'sha256:checked-backend');
