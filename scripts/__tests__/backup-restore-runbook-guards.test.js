@@ -361,3 +361,19 @@ test('unified Compose Backup storage uses the fixed install directory', () => {
     assert.doesNotMatch(readFileSync(join(repo, file), 'utf8'), /BACKUP_STORAGE_HOST_DIR/);
   }
 });
+
+test('the recovery boot stops before starting ERP2 when restored upload ownership cannot be prepared', (t) => {
+  const dir = fixtureDirectory(t);
+  const bin = join(dir, 'bin');
+  mkdirSync(bin);
+  writeFileSync(join(bin, 'docker'), `#!/usr/bin/env bash\nprintf '%s\\n' "$*" >> "${dir}/calls"\nexit 1\n`, { mode: 0o755 });
+  const boot = extractSection(runbook, '## Boot the recovery environment').replace(/<[a-z][a-z-]*>/g, 'fixture');
+  const result = spawnSync('bash', ['-c', boot], {
+    env: { PATH: `${bin}:${process.env.PATH}`, RESTORE_UPLOADS_DIR: join(dir, 'uploads'), PGUSER: 'fixture', PGPASSWORD: 'fixture' },
+    encoding: 'utf8',
+  });
+  assert.notEqual(result.status, 0);
+  const calls = readFileSync(join(dir, 'calls'), 'utf8');
+  assert.match(calls, /--entrypoint chown/);
+  assert.doesNotMatch(calls, /run -d/);
+});

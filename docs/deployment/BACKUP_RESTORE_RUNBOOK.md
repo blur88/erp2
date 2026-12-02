@@ -334,7 +334,13 @@ Do not start a recovery environment from a copy of the production `.env`, and do
 `.env` and from the shell. Booting a copy that way bypasses this procedure. That is the accepted residual
 risk in [Residual risks](#residual-risks).
 
+The first command gives the restored uploads to the backend image's user (UID/GID 1001).
+It touches only the restored uploads directory, and a failure stops startup.
+
 ```bash
+set -euo pipefail
+docker run --rm --user 0 -v "$RESTORE_UPLOADS_DIR:/recovered-uploads" \
+  --entrypoint chown erp-backend:<release-version> -R 1001:1001 /recovered-uploads
 docker run -d --name erp-recovery --network <recovery-network> \
   -v "$RESTORE_UPLOADS_DIR:/app/uploads" \
   -v "<host-directory-for-the-recovery-storage>:/var/lib/erp-backups" \
