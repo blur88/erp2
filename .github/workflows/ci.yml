@@ -162,8 +162,22 @@ jobs:
       - name: Type check (test sources)
         run: npm run type-check:spec
 
+      # Prints the process timezone the suite actually runs under (#2127).
       - name: Unit tests
-        run: npm run test -- --no-coverage
+        run: |
+          node -e "console.log('Process timezone:', Intl.DateTimeFormat().resolvedOptions().timeZone, '| offset on 2026-01-15:', new Date('2026-01-15T00:00:00Z').getTimezoneOffset())"
+          npm run test -- --no-coverage
+
+      # Backup behaviour must follow Asia/Kuala_Lumpur whatever the process
+      # timezone is (#2127), so every Backup spec runs again under a
+      # non-Malaysian zone. Focused rather than moving the step above, because
+      # sales-analytics.service.spec.ts fails under this zone.
+      - name: Backup unit tests under a non-Malaysian timezone
+        env:
+          TZ: America/New_York
+        run: |
+          node -e "console.log('Process timezone:', Intl.DateTimeFormat().resolvedOptions().timeZone, '| offset on 2026-01-15:', new Date('2026-01-15T00:00:00Z').getTimezoneOffset())"
+          npm run test -- --no-coverage src/modules/backup/
 
       - name: E2E tests
         run: npm run test:e2e
