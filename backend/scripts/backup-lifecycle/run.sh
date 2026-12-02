@@ -213,19 +213,19 @@ function appPids() {
     try { return fs.readFileSync(`/proc/${p}/cmdline`, "utf8").split("\0").includes("dist/main"); } catch { return false; }
   });
 }
-// Records plaintext under Backup storage at any tick, so a plaintext file that appears mid-attempt is caught even
-// if it is removed before the gate looks.
-const PLAIN = new Set(["erp_db.dump", "globals.sql", "uploads.tar", "server-ca.pem", "client-cert.pem", "client-key.pem"]);
-function plaintextIn(dir, depth) {
-  if (depth > 3) return false;
+// Sample actual permissions during the interrupted attempt.
+function unsafePermissions(dir) {
+  if ((fs.statSync(dir).mode & 0o777) !== 0o700) return true;
   for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
-    if (PLAIN.has(entry.name)) return true;
-    if (entry.isDirectory() && plaintextIn(path.join(dir, entry.name), depth + 1)) return true;
+    const file = path.join(dir, entry.name);
+    try {
+      if (entry.isDirectory() ? unsafePermissions(file) : (fs.statSync(file).mode & 0o777) !== 0o600) return true;
+    } catch (error) { if (error.code !== "ENOENT") throw error; }
   }
   return false;
 }
 function tick() {
-  if (plaintextIn(root, 0)) fs.writeFileSync("/tmp/plaintext-seen", "1");
+  if (unsafePermissions(root)) fs.writeFileSync("/tmp/unsafe-permissions-seen", "1");
   const rp = interrupted();
   if (rp) {
     fs.writeFileSync("/tmp/interrupt.rp", rp);
@@ -333,14 +333,9 @@ storage_path_probe erp_ci_probe_not_directory 3003 "not a directory"
 # The probe runs the image as production with APP_VERSION empty, on its own port, against the same database.
 production_version_probe() { # NAME PORT
   local name=$1 port=$2 saved=$BACKEND saved_port=$API_PORT token
-  local -a mounts=()
-  if [[ $name == *not_directory ]]; then
-    touch "$WORK/not-directory"
-    mounts=(-v "$WORK/not-directory:$STORAGE:ro")
-  fi
   PROBE="$name"
   API_PORT="$port"
-  docker run -d --name "$name" "${mounts[@]}" --network "$NET" -e NODE_ENV=production -e APP_VERSION= "${DB_TLS_FLAGS[@]}" \
+  docker run -d --name "$name" --network "$NET" -e NODE_ENV=production -e APP_VERSION= "${DB_TLS_FLAGS[@]}" \
     -e DB_HOST="$PG_HOST" -e DB_PORT=5432 -e DB_USERNAME="$PG_USER" -e DB_PASSWORD="$PG_PASSWORD" \
     -e DB_DATABASE="$PG_DATABASE" -e DB_SYNCHRONIZE=false \
     -e REDIS_HOST="$REDIS_HOST" -e REDIS_PORT=6379 \
@@ -384,6 +379,7 @@ plant_verified_copy() {
   storage_sh "mkdir -m 0700 ${STORAGE}/${rp}"
   docker cp "$WORK/archive.tar" "$BACKEND:${STORAGE}/${rp}/backup.tar"
   docker cp "$WORK/planted-manifest.json" "$BACKEND:${STORAGE}/${rp}/manifest.json"
+  docker exec -u 0 "$BACKEND" sh -c "chown -R 1001:1001 ${STORAGE}/${rp}; chmod 0600 ${STORAGE}/${rp}/*"
 }
 
 log "settings are admin-only and an invalid update is refused"
@@ -535,9 +531,29 @@ wait_for_catch_up_decision "$BEFORE"
 wait_until_idle 60
 [ "$(count_manifests)" = "1" ] || fail "a catch-up was taken although a manual Backup followed the occurrence"
 
-# The watcher ran for the whole interrupted attempt, so any plaintext it saw under Backup storage is recorded.
-[ "$(docker exec "$BACKEND" sh -c 'test -e /tmp/plaintext-seen && echo yes || echo no')" = "no" ] \
-  || fail "unencrypted Backup content appeared in Backup storage during an attempt"
-log "ok: the sampler, which checked Backup storage every 5 ms during the attempts, saw no unencrypted Backup content"
+# The interrupted-attempt sampler records actual filesystem permissions.
+[ "$(docker exec "$BACKEND" sh -c 'test -e /tmp/unsafe-permissions-seen && echo yes || echo no')" = "no" ] \
+  || fail "unsafe Backup permissions appeared during an attempt"
+
+# An unsupported v1 directory never becomes Verified and survives retention and startup.
+storage_sh "rm -rf ${STORAGE}/2*"
+V1_RP=20000101T000000000Z
+storage_sh "mkdir -m 0700 ${STORAGE}/${V1_RP}"
+jq --arg rp "$V1_RP" '.format_version = 1 | .recovery_point = $rp | .archive.name = "backup.tar.age" | .age_recipient_fingerprint = ("a" * 64) | .checks.decryption = "not verified"' "$WORK/manifest.json" > "$WORK/v1-manifest.json"
+docker cp "$WORK/archive.tar" "$BACKEND:${STORAGE}/${V1_RP}/backup.tar.age"
+docker cp "$WORK/v1-manifest.json" "$BACKEND:${STORAGE}/${V1_RP}/manifest.json"
+docker exec -u 0 "$BACKEND" sh -c "chown -R 1001:1001 ${STORAGE}/${V1_RP}; chmod 0600 ${STORAGE}/${V1_RP}/*"
+api GET /backups "$ADMIN_TOKEN"; expect_code 200 "list unsupported v1"
+printf '%s' "$HTTP_BODY" | jq -e '.backups == [] and .rpo.state == "none" and .malformed[0].reason == "unsupported manifest format version"' >/dev/null || fail "v1 was counted or not reported unsupported"
+api POST /backups "$ADMIN_TOKEN"; expect_code 202 "Backup and retention with v1 present"
+wait_until_idle 240
+[ "$(jq_body .lastAttempt.result)" = succeeded ] && [ "$(jq_body .lastRetention.result)" = succeeded ] || fail "Backup or retention failed with v1 present"
+docker restart "$BACKEND" >/dev/null
+wait_for_backend
+storage_sh "cat ${STORAGE}/${V1_RP}/manifest.json" > "$WORK/v1-after.json"
+cmp "$WORK/v1-manifest.json" "$WORK/v1-after.json" || fail "retention or startup changed v1"
+storage_sh "test -f ${STORAGE}/${V1_RP}/backup.tar.age" || fail "retention or startup deleted v1"
+log "ok: unsupported v1 is not Verified and survives retention and startup"
+assert_backup_permissions "after retention and startup"
 
 log "all Backup lifecycle checks passed"
