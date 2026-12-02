@@ -22,7 +22,7 @@ _Avoid_: Main repo, `blur88/all`
 The ERP2 installation that holds real business data and runs published Release images. Routine installation, Updates and service management are performed through `setup.sh`; Restore and Major upgrades follow their runbooks.
 
 **Development VM**:
-The separate environment where ERP2 source code is developed, tested and built locally. Its data, credentials, encryption keys and locally built images are independent of the Production VM.
+The separate environment where ERP2 source code is developed, tested and built locally. Its data, credentials and locally built images are independent of the Production VM.
 
 **Update**:
 Moving the Production VM to a newer published Release through `setup.sh`, after a fresh Verified Backup is confirmed.
@@ -47,7 +47,7 @@ _Avoid_: Dump, snapshot, archive
 The point in time represented by a Backup's database snapshot. ERP2 records the snapshot request time as a conservative estimate of that point. The restored database may include changes committed between the recorded time and actual snapshot acquisition. An attempt's start time is not its Recovery point.
 
 **Verified Backup**:
-A Backup whose every part passed its integrity checks, whose encrypted archive was read back intact from Backup storage, and whose Release is known. Verified says the Backup is whole; it does not say the Backup has been decrypted or restored. Only a Restore drill shows that.
+A Backup whose every part passed its integrity checks, whose archive was read back intact from Backup storage, and whose Release is known. Verified says the Backup is whole; it does not say the Backup has been restored. Only a Restore drill shows that.
 _Avoid_: Tested backup, restorable backup
 
 **Backup storage**:
