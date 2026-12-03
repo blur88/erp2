@@ -6,8 +6,8 @@ PostgreSQL. ERP2 creates no Redis keys.
 
 ## Verify a rollout
 
-Check the running settings against the applicable Compose file. Redis runs
-without persistence (#2108): `save` is empty and `appendonly` is `no`. It
+Check the running settings against the current Compose file. Redis runs
+without automatic persistence (#2108): `save` is empty and `appendonly` is `no`. It
 keeps the `noeviction` policy and the 256 MB cap. Redis has no data volume, so
 it starts empty after every container recreation, and monitoring history and
 alert state come from PostgreSQL. Run the Redis checks from the deployment
@@ -34,7 +34,7 @@ should report no background save or rewrite activity.
 ### Legacy Redis data files
 
 Before #2108 Redis mounted `./data/redis` at `/data` and wrote `dump.rdb` and
-`appendonlydir/` there. The current Compose files no longer mount that
+`appendonlydir/` there. The current Compose file no longer mounts that
 directory, so Redis never reads those files and never deletes them. After a
 rollout is verified, an operator may remove `data/redis` by hand. Automated
 steps must not delete it, and nothing in ERP2 needs it. The deployment
@@ -111,7 +111,7 @@ Samples and alert state are stored in **Postgres**, never in Redis. The monitori
 | Sample history (`redis_memory_samples`) | Yes — the detail view keeps its full window |
 | OOM watermark (baseline, observed, acknowledged values) | Yes — keyed by the Redis `run_id` row |
 | Pressure/OOM episode history | Yes |
-| The sampler's live pressure streak | No — it rebuilds from new samples (see `insufficient-samples` below) |
+| The sampler's live pressure streak | No — it rebuilds from new samples (see [Recognizing partial post-restart history](#recognizing-partial-post-restart-history)) |
 
 A **Redis** restart (which changes `run_id`) starts a new alert-state row
 rather than clearing the watermark: the old row is retained for diagnostics
@@ -120,12 +120,11 @@ watermark" — the alert does not carry across to the new identity — without
 destroying the evidence.
 
 The application never saves Redis data (#2108: automatic RDB snapshots and AOF
-are disabled in the Compose files). A manual `SAVE` or `BGSAVE` can write
-`dump.rdb`, and a restart of the
-same container reloads it, so keys can survive a restart when someone saves them
-by hand. Recreating the container discards its container layer, and anything
-written there with it. Each Redis process start changes `run_id`, whether or
-not keys survived it. Everything ERP2 needs to survive a restart is already in
+are disabled in the Compose file). A manual `SAVE` or `BGSAVE` can write
+`dump.rdb`, and a restart of the same container reloads it, so keys can survive
+a restart when someone saves them by hand. With no Redis data mount, recreating
+the container discards its writable layer and the snapshot written there. Each
+Redis process start changes `run_id`, whether or not keys survived it. Everything ERP2 needs to survive a restart is already in
 Postgres.
 
 ### SAVE and BGSAVE access evaluation (#2122)
@@ -133,12 +132,21 @@ Postgres.
 The Redis health indicator in [`AppService.getHealth()`](../../backend/src/app.service.ts)
 and the memory-monitoring sampler in
 [`RedisMemorySamplerService.performSample()`](../../backend/src/modules/monitoring/redis-memory-sampler.service.ts)
-use password authentication (`AUTH`), `PING`, and `INFO`. The sampler reads
-`server`, `memory`, `stats`, and `errorstats` information. Neither path needs
-`SAVE`, `BGSAVE`, or any other persistence command.
+explicitly call `PING` for connectivity; the sampler also calls `INFO` for
+`server`, `memory`, `stats`, and `errorstats` information. Both clients configure
+password authentication. Neither application path needs `SAVE`, `BGSAVE`, or
+any other persistence command.
 [`TypeOrmRedisMemoryHistoryStore`](../../backend/src/modules/monitoring/typeorm-redis-memory-history.store.ts)
 and [`RedisAlertStateRepository`](../../backend/src/modules/monitoring/redis-alert-state.repository.ts)
 store monitoring samples and alert state in PostgreSQL.
+
+Connection setup also sends commands automatically. With the current RESP2
+configuration, ioredis 6.0.0 sends `AUTH`, attempts `CLIENT SETINFO LIB-VER` and
+`CLIENT SETINFO LIB-NAME`, and issues an unqualified `INFO` for its enabled
+ready check. `CLIENT SETINFO` failures are ignored, so those metadata commands
+are not mandatory for application operation. The ready check skips its check
+with a warning if `INFO` returns `NOPERM`; the sampler still requires `INFO`
+for monitoring. These connection commands do not save Redis data.
 
 No ACL restriction, extra user, or extra credential is adopted. The current
 `requirepass` configuration authenticates the `default` user; there is no
@@ -150,7 +158,7 @@ disabling automatic persistence does not prevent that.
 
 Reconsider an ACL if Redis usage expands beyond health checks and monitoring,
 its network exposure changes, or a material security requirement is
-demonstrated. Any future ACL rollout must follow the verification gates above
+demonstrated. Any future ACL rollout must follow [Verify a rollout](#verify-a-rollout)
 and be verified on disposable Redis before deployment. This decision does not
 require deleting any existing Redis data files.
 
@@ -181,7 +189,7 @@ curl -s -H "Authorization: Bearer <admin-token>" \
 `truncated: true` in the response means more rows matched than were
 returned; `totalMatching` says how many. `allInstances=true` widens the
 read across every sampler that ever wrote to this database (see the
-identity contract below), and every returned sample carries its
+[Instance identity contract](#instance-identity-contract)), and every returned sample carries its
 `instanceId` so mixed reads are never merged into one bogus trend line.
 
 ## The unreadable-run_id gap
@@ -214,7 +222,7 @@ The sampler stamps every row with `MONITORING_INSTANCE_ID` (falling back
 to `HOSTNAME`, then to a random id with a startup warning). In Docker this
 **must** be pinned: `container_name` does not make the hostname stable —
 `docker compose up -d` after a rebuild recreates the container and assigns
-a new one. Both compose files set `MONITORING_INSTANCE_ID=erp_backend` by
+a new one. The Compose file sets `MONITORING_INSTANCE_ID=erp_backend` by
 default; the variable must be **stable across restarts** and **unique per
 running sampler** (multi-replica deployments need one value per replica).
 
@@ -233,8 +241,8 @@ limit. Automatic RDB snapshots and AOF are disabled (#2108), but an
 authenticated client can still create a manual snapshot. Check Redis logs for
 OOM, startup, or manual snapshot activity. A changed `run_id` indicates a new
 Redis process and fresh process counters; keys can be reloaded from a manually
-created `dump.rdb` when the same container restarts (see the restart section
-above).
+created `dump.rdb` when the same container restarts (see
+[What survives a restart](#what-survives-a-restart--and-what-does-not)).
 
 Unexpected keys or growing key counts warrant checking which clients use the
 instance. Inspect `INFO keyspace` and use incremental `SCAN` to identify owners
@@ -244,9 +252,9 @@ warrants checking the active policy and identifying affected clients.
 
 Capture the pressure state, sample window, counter deltas, Redis configuration,
 container memory and backend transition logs before changing the cap. Evaluate
-sustained utilization and leave room for RSS overhead. With automatic RDB snapshots and AOF disabled
-(#2108), scheduled snapshot forks and AOF buffers do not add to RSS; a manual
-`BGSAVE` can still fork and increase memory pressure.
+sustained utilization and leave room for RSS overhead. With automatic RDB
+snapshots and AOF disabled (#2108), scheduled snapshot forks and AOF buffers
+do not add to RSS; a manual `BGSAVE` can still fork and increase memory pressure.
 
 ## In-app alerting
 
