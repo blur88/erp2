@@ -1,18 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import {
-  addDays,
-  addMonths,
-  addWeeks,
-  addYears,
-  differenceInCalendarDays,
-  format,
-  getISOWeek,
-  getISOWeekYear,
-  subDays,
-  subMonths,
-  subYears,
-} from 'date-fns';
+import { DateTime } from 'luxon';
 import { ObjectLiteral, Repository, SelectQueryBuilder } from 'typeorm';
 import { SalesOrder, SalesOrderStatus } from '../../../database/entities/sales-order.entity';
 import { Payment, PaymentStatus } from '../../../database/entities/payment.entity';
@@ -29,6 +17,7 @@ import {
   SalesPipelineResponseDto,
   PipelineStageDto,
   CustomerAnalyticsQueryDto,
+  DateRange,
   CustomerMetricsDto,
   GroupByPeriod,
   SalesAnalyticsPeriodBlockDto,
@@ -94,7 +83,7 @@ export class SalesAnalyticsService {
 
   async getSalesAnalytics(query: SalesAnalyticsQueryDto): Promise<SalesAnalyticsResponseDto> {
     const { timezone } = await this.settingsService.getRegionalSettings();
-    const { startDate, endDate } = resolveDateRange(
+    const { startDate, endDate } = this.resolveSalesDateRange(
       timezone,
       query.dateRange,
       query.startDate,
@@ -102,14 +91,14 @@ export class SalesAnalyticsService {
     );
     const groupBy = query.groupBy ?? GroupByPeriod.MONTH;
     const comparePeriod = query.compareWith
-      ? this.computeComparePeriod(startDate, endDate, query.compareWith)
+      ? this.computeComparePeriod(startDate, endDate, query.compareWith, timezone)
       : null;
 
     const [metrics, periodData, topCustomers, topProducts] = await Promise.all([
-      this.calculateSalesMetrics(startDate, endDate, query),
-      this.getPeriodData(startDate, endDate, groupBy, query),
-      this.getTopCustomers(startDate, endDate, 10, query),
-      this.getTopProducts(startDate, endDate, 10, query),
+      this.calculateSalesMetrics(startDate, endDate, query, timezone),
+      this.getPeriodData(startDate, endDate, groupBy, query, timezone),
+      this.getTopCustomers(startDate, endDate, 10, query, timezone),
+      this.getTopProducts(startDate, endDate, 10, query, timezone),
     ]);
 
     const current: SalesAnalyticsPeriodBlockDto = {
@@ -122,8 +111,19 @@ export class SalesAnalyticsService {
     let comparison: SalesAnalyticsPeriodBlockDto | undefined;
     if (comparePeriod) {
       const [compareMetrics, comparePeriodData] = await Promise.all([
-        this.calculateSalesMetrics(comparePeriod.compareStart, comparePeriod.compareEnd, query),
-        this.getPeriodData(comparePeriod.compareStart, comparePeriod.compareEnd, groupBy, query),
+        this.calculateSalesMetrics(
+          comparePeriod.compareStart,
+          comparePeriod.compareEnd,
+          query,
+          timezone,
+        ),
+        this.getPeriodData(
+          comparePeriod.compareStart,
+          comparePeriod.compareEnd,
+          groupBy,
+          query,
+          timezone,
+        ),
       ]);
 
       comparison = {
@@ -144,7 +144,7 @@ export class SalesAnalyticsService {
 
   async getSalesPipeline(query: SalesPipelineQueryDto): Promise<SalesPipelineResponseDto> {
     const { timezone } = await this.settingsService.getRegionalSettings();
-    const { startDate, endDate } = resolveDateRange(
+    const { startDate, endDate } = this.resolveSalesDateRange(
       timezone,
       query.dateRange,
       query.startDate,
@@ -153,10 +153,10 @@ export class SalesAnalyticsService {
 
     let queryBuilder = this.salesOrderRepository
       .createQueryBuilder('order')
-      .where('order.orderDate BETWEEN :startDate AND :endDate', {
-        startDate,
-        endDate,
-      });
+      .where(
+        'order.orderDate BETWEEN :startDate AND :endDate',
+        this.calendarDateParams(startDate, endDate, timezone),
+      );
 
     if (query.customerId) {
       queryBuilder = queryBuilder.andWhere('order.customerId = :customerId', {
@@ -217,7 +217,7 @@ export class SalesAnalyticsService {
     }
 
     const { timezone } = await this.settingsService.getRegionalSettings();
-    const { startDate, endDate } = resolveDateRange(
+    const { startDate, endDate } = this.resolveSalesDateRange(
       timezone,
       query.dateRange,
       query.startDate,
@@ -236,18 +236,18 @@ export class SalesAnalyticsService {
     const ordersQuery = this.salesOrderRepository
       .createQueryBuilder('order')
       .where('order.customerId = :customerId', { customerId: query.customerId })
-      .andWhere('order.orderDate BETWEEN :startDate AND :endDate', {
-        startDate,
-        endDate,
-      });
+      .andWhere(
+        'order.orderDate BETWEEN :startDate AND :endDate',
+        this.calendarDateParams(startDate, endDate, timezone),
+      );
 
     const orderStats = await ordersQuery
       .select([
         'COUNT(*) as "totalOrders"',
         'COALESCE(SUM(order.totalAmount), 0) as "totalRevenue"',
         'COALESCE(AVG(order.totalAmount), 0) as "averageOrderValue"',
-        'MIN(order.orderDate) as "firstOrderDate"',
-        'MAX(order.orderDate) as "lastOrderDate"',
+        `MIN(order.orderDate)::timestamp AT TIME ZONE 'UTC' as "firstOrderDate"`,
+        `MAX(order.orderDate)::timestamp AT TIME ZONE 'UTC' as "lastOrderDate"`,
       ])
       .getRawOne();
 
@@ -275,8 +275,6 @@ export class SalesAnalyticsService {
       daysSinceLastOrder,
     };
   }
-
-  
 
   async getDashboardMetrics(): Promise<{
     today: SalesMetricsDto;
@@ -306,19 +304,55 @@ export class SalesAnalyticsService {
     };
   }
 
+  // Custom inputs are calendar dates encoded by the DTO as UTC-midnight Dates.
+  // Keep the shared resolver unchanged for Purchasing and Inventory.
+  private resolveSalesDateRange(
+    timezone: string,
+    preset?: DateRange,
+    start?: Date,
+    end?: Date,
+  ): { startDate: Date; endDate: Date } {
+    if (start && end) {
+      return {
+        startDate: DateTime.fromISO(new Date(start).toISOString().slice(0, 10), { zone: timezone })
+          .startOf('day')
+          .toJSDate(),
+        endDate: DateTime.fromISO(new Date(end).toISOString().slice(0, 10), {
+          zone: timezone,
+        })
+          .endOf('day')
+          .toJSDate(),
+      };
+    }
+    return resolveDateRange(timezone, preset);
+  }
+
+  private calendarDateParams(startDate: Date, endDate: Date, timezone?: string) {
+    // The legacy dashboard endpoint keeps its existing process-calendar behavior.
+    return timezone
+      ? {
+          startDate: DateTime.fromJSDate(startDate, {
+            zone: timezone,
+          }).toISODate(),
+          endDate: DateTime.fromJSDate(endDate, { zone: timezone }).toISODate(),
+        }
+      : { startDate, endDate };
+  }
+
   // Private helper methods
 
   private async calculateSalesMetrics(
     startDate: Date,
     endDate: Date,
     query?: SalesAnalyticsQueryDto,
+    timezone?: string,
   ): Promise<SalesMetricsDto> {
     const orderQuery = this.salesOrderRepository
       .createQueryBuilder('order')
-      .where('order.orderDate BETWEEN :startDate AND :endDate', {
-        startDate,
-        endDate,
-      });
+      .where(
+        'order.orderDate BETWEEN :startDate AND :endDate',
+        this.calendarDateParams(startDate, endDate, timezone),
+      );
 
     if (query) {
       applySalesOrderFilters(orderQuery, query, 'order');
@@ -326,10 +360,10 @@ export class SalesAnalyticsService {
 
     const fulfilledQuery = this.salesOrderRepository
       .createQueryBuilder('order')
-      .where('order.orderDate BETWEEN :startDate AND :endDate', {
-        startDate,
-        endDate,
-      })
+      .where(
+        'order.orderDate BETWEEN :startDate AND :endDate',
+        this.calendarDateParams(startDate, endDate, timezone),
+      )
       .andWhere('order.status = :status', {
         status: SalesOrderStatus.FULFILLED,
       });
@@ -373,10 +407,10 @@ export class SalesAnalyticsService {
       // Payment statistics for conversion rate
       this.paymentRepository
         .createQueryBuilder('payment')
-        .where('payment.paymentDate BETWEEN :startDate AND :endDate', {
-          startDate,
-          endDate,
-        })
+        .where(
+          'payment.paymentDate BETWEEN :startDate AND :endDate',
+          this.calendarDateParams(startDate, endDate, timezone),
+        )
         .andWhere('payment.status = :completed', {
           completed: PaymentStatus.COMPLETED,
         })
@@ -409,6 +443,7 @@ export class SalesAnalyticsService {
     endDate: Date,
     groupBy: string,
     query?: SalesAnalyticsQueryDto,
+    timezone?: string,
   ): Promise<PeriodMetricDto[]> {
     let dateFormat: string;
     let dateInterval: string;
@@ -438,10 +473,10 @@ export class SalesAnalyticsService {
 
     const periodQuery = this.salesOrderRepository
       .createQueryBuilder('order')
-      .where('order.orderDate BETWEEN :startDate AND :endDate', {
-        startDate,
-        endDate,
-      });
+      .where(
+        'order.orderDate BETWEEN :startDate AND :endDate',
+        this.calendarDateParams(startDate, endDate, timezone),
+      );
 
     if (query) {
       applySalesOrderFilters(periodQuery, query, 'order');
@@ -464,13 +499,14 @@ export class SalesAnalyticsService {
       .where('customer.createdAt BETWEEN :startDate AND :endDate', {
         startDate,
         endDate,
+        timezone: timezone ?? 'UTC',
       })
       .select([
-        `TO_CHAR(customer.createdAt, '${dateFormat}') as period`,
+        `TO_CHAR(customer.createdAt AT TIME ZONE :timezone, '${dateFormat}') as period`,
         'COUNT(*) as "newCustomers"',
       ])
-      .groupBy(`TO_CHAR(customer.createdAt, '${dateFormat}')`)
-      .orderBy(`TO_CHAR(customer.createdAt, '${dateFormat}')`, 'ASC')
+      .groupBy(`TO_CHAR(customer.createdAt AT TIME ZONE :timezone, '${dateFormat}')`)
+      .orderBy(`TO_CHAR(customer.createdAt AT TIME ZONE :timezone, '${dateFormat}')`, 'ASC')
       .getRawMany();
 
     const customerMap = new Map(
@@ -485,7 +521,18 @@ export class SalesAnalyticsService {
       averageOrderValue: parseFloat(item.averageOrderValue) || 0,
     }));
 
-    return this.fillPeriodGaps(mapped, startDate, endDate, groupBy);
+    for (const [period, newCustomers] of customerMap) {
+      if (!mapped.some((item) => item.period === period)) {
+        mapped.push({
+          period,
+          newCustomers,
+          revenue: 0,
+          orders: 0,
+          averageOrderValue: 0,
+        });
+      }
+    }
+    return this.fillPeriodGaps(mapped, startDate, endDate, groupBy, timezone);
   }
 
   private async getTopCustomers(
@@ -493,14 +540,15 @@ export class SalesAnalyticsService {
     endDate: Date,
     limit: number,
     query?: SalesAnalyticsQueryDto,
+    timezone?: string,
   ): Promise<TopCustomerDto[]> {
     const topCustomersQuery = this.salesOrderRepository
       .createQueryBuilder('order')
       .leftJoin('order.customer', 'customer')
-      .where('order.orderDate BETWEEN :startDate AND :endDate', {
-        startDate,
-        endDate,
-      });
+      .where(
+        'order.orderDate BETWEEN :startDate AND :endDate',
+        this.calendarDateParams(startDate, endDate, timezone),
+      );
 
     if (query) {
       applySalesOrderFilters(topCustomersQuery, query, 'order');
@@ -514,7 +562,7 @@ export class SalesAnalyticsService {
         'COUNT(*) as "totalOrders"',
         'COALESCE(SUM(order.totalAmount), 0) as "totalRevenue"',
         'COALESCE(AVG(order.totalAmount), 0) as "averageOrderValue"',
-        'MAX(order.orderDate) as "lastOrderDate"',
+        `MAX(order.orderDate)::timestamp AT TIME ZONE 'UTC' as "lastOrderDate"`,
       ])
       .groupBy('customer.id')
       .addGroupBy('customer.name')
@@ -539,15 +587,16 @@ export class SalesAnalyticsService {
     endDate: Date,
     limit: number,
     query?: SalesAnalyticsQueryDto,
+    timezone?: string,
   ): Promise<TopProductDto[]> {
     const topProductsQuery = this.salesOrderItemRepository
       .createQueryBuilder('item')
       .leftJoin('item.product', 'product')
       .leftJoin('item.salesOrder', 'order')
-      .where('order.orderDate BETWEEN :startDate AND :endDate', {
-        startDate,
-        endDate,
-      });
+      .where(
+        'order.orderDate BETWEEN :startDate AND :endDate',
+        this.calendarDateParams(startDate, endDate, timezone),
+      );
 
     if (query) {
       applySalesOrderFilters(topProductsQuery, query, 'order');
@@ -581,50 +630,36 @@ export class SalesAnalyticsService {
     }));
   }
 
-  
-
   private fillPeriodGaps(
     data: PeriodMetricDto[],
     startDate: Date,
     endDate: Date,
     groupBy: string,
+    timezone = 'UTC',
   ): PeriodMetricDto[] {
     const dataMap = new Map(data.map((item) => [item.period, item]));
     const labels: string[] = [];
-    let cursor = new Date(startDate);
-
-    while (cursor <= endDate) {
-      let label: string;
-
-      switch (groupBy) {
-        case 'day':
-          label = format(cursor, 'yyyy-MM-dd');
-          cursor = addDays(cursor, 1);
-          break;
-        case 'week': {
-          const isoYear = getISOWeekYear(cursor);
-          const isoWeek = String(getISOWeek(cursor)).padStart(2, '0');
-          label = `${isoYear}-${isoWeek}`;
-          cursor = addWeeks(cursor, 1);
-          break;
-        }
-        case 'quarter': {
-          const q = Math.floor(cursor.getMonth() / 3) + 1;
-          label = `${cursor.getFullYear()}-Q${q}`;
-          cursor = addMonths(cursor, 3);
-          break;
-        }
-        case 'year':
-          label = String(cursor.getFullYear());
-          cursor = addYears(cursor, 1);
-          break;
-        default:
-          label = format(cursor, 'yyyy-MM');
-          cursor = addMonths(cursor, 1);
-          break;
-      }
-
-      labels.push(label);
+    const unit =
+      groupBy === 'day'
+        ? 'day'
+        : groupBy === 'week'
+          ? 'week'
+          : groupBy === 'quarter'
+            ? 'quarter'
+            : groupBy === 'year'
+              ? 'year'
+              : 'month';
+    let cursor = DateTime.fromJSDate(startDate, { zone: timezone }).startOf(unit);
+    const end = DateTime.fromJSDate(endDate, { zone: timezone });
+    while (cursor <= end) {
+      labels.push(
+        unit === 'week'
+          ? cursor.toFormat('kkkk-WW')
+          : unit === 'quarter'
+            ? `${cursor.year}-Q${cursor.quarter}`
+            : cursor.toFormat(unit === 'day' ? 'yyyy-MM-dd' : unit === 'year' ? 'yyyy' : 'yyyy-MM'),
+      );
+      cursor = cursor.plus({ [unit]: 1 });
     }
 
     return labels.map(
@@ -643,26 +678,21 @@ export class SalesAnalyticsService {
     start: Date,
     end: Date,
     compareWith: 'previous_period' | 'last_month' | 'last_year',
+    timezone = 'UTC',
   ): { compareStart: Date; compareEnd: Date } {
+    const first = DateTime.fromJSDate(start, { zone: timezone }).startOf('day');
+    const last = DateTime.fromJSDate(end, { zone: timezone }).startOf('day');
     if (compareWith === 'previous_period') {
-      const dayCount = differenceInCalendarDays(end, start) + 1;
-      const compareEnd = subDays(start, 1);
-      const compareStart = subDays(compareEnd, dayCount - 1);
-      return { compareStart, compareEnd };
-    }
-
-    if (compareWith === 'last_month') {
+      const dayCount = Math.round(last.diff(first, 'days').days) + 1;
       return {
-        compareStart: subMonths(start, 1),
-        compareEnd: subMonths(end, 1),
+        compareStart: first.minus({ days: dayCount }).toJSDate(),
+        compareEnd: first.minus({ days: 1 }).endOf('day').toJSDate(),
       };
     }
-
+    const offset = compareWith === 'last_month' ? { months: 1 } : { years: 1 };
     return {
-      compareStart: subYears(start, 1),
-      compareEnd: subYears(end, 1),
+      compareStart: first.minus(offset).toJSDate(),
+      compareEnd: last.minus(offset).endOf('day').toJSDate(),
     };
   }
 }
-
-  
