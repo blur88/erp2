@@ -8,6 +8,7 @@ import { Customer } from '../../../database/entities/customer.entity';
 import { SalesOrderItem } from '../../../database/entities/sales-order-item.entity';
 import { SalesAnalyticsQueryDto } from '../dto/sales-analytics.dto';
 import { SettingsService } from '../../settings/settings.service';
+import { createGlobalValidationPipe } from '@/common/validation/global-validation-pipe';
 
 const d = (s: string) => new Date(`${s}T00:00:00.000Z`);
 
@@ -73,6 +74,172 @@ describe('SalesAnalyticsService', () => {
     }).compile();
 
     service = module.get<SalesAnalyticsService>(SalesAnalyticsService);
+  });
+
+  describe("business calendar results", () => {
+    beforeEach(() => {
+      settingsService.getRegionalSettings.mockResolvedValue({
+        timezone: "Asia/Kuala_Lumpur",
+      });
+      for (const name of [
+        "salesOrderRepository",
+        "paymentRepository",
+        "customerRepository",
+        "salesOrderItemRepository",
+      ]) {
+        (service as any)[name].createQueryBuilder.mockReturnValue(
+          makeChainableQb(),
+        );
+      }
+    });
+
+    it('binds business dates for every order and payment aggregate', async () => {
+      const order = makeChainableQb();
+      const payment = makeChainableQb();
+      const item = makeChainableQb();
+      (service as any).salesOrderRepository.createQueryBuilder.mockReturnValue(order);
+      (service as any).paymentRepository.createQueryBuilder.mockReturnValue(payment);
+      (service as any).salesOrderItemRepository.createQueryBuilder.mockReturnValue(item);
+      await service.getSalesAnalytics({ startDate: d('2026-03-01'), endDate: d('2026-03-15'), groupBy: 'month' } as any);
+      expect(order.where).toHaveBeenCalledTimes(4);
+      for (const call of order.where.mock.calls) {
+        expect(call).toEqual(['order.orderDate BETWEEN :startDate AND :endDate', { startDate: '2026-03-01', endDate: '2026-03-15' }]);
+      }
+      expect(payment.where).toHaveBeenCalledWith('payment.paymentDate BETWEEN :startDate AND :endDate', { startDate: '2026-03-01', endDate: '2026-03-15' });
+      expect(item.where).toHaveBeenCalledWith('order.orderDate BETWEEN :startDate AND :endDate', { startDate: '2026-03-01', endDate: '2026-03-15' });
+    });
+
+    it('retains new customers in periods without orders', async () => {
+      const customers = makeChainableQb();
+      customers.getRawMany.mockResolvedValue([{ period: '2026-03-02', newCustomers: '3' }]);
+      (service as any).customerRepository.createQueryBuilder.mockReturnValue(customers);
+      const result = await service.getSalesAnalytics({ startDate: d('2026-03-01'), endDate: d('2026-03-02'), groupBy: 'day' } as any);
+      expect(result.current.periodData[1]).toEqual({ period: '2026-03-02', newCustomers: 3, orders: 0, revenue: 0, averageOrderValue: 0 });
+    });
+
+    it.each(['this_week', 'last_week'])('preserves Sunday-start %s presets', async dateRange => {
+      jest.useFakeTimers().setSystemTime(new Date('2026-03-18T04:00:00Z'));
+      try {
+        const result = await service.getSalesAnalytics({ dateRange, groupBy: 'day' } as any);
+        expect(new Date(result.current.periodStart).toISOString()).toBe(dateRange === 'this_week' ? '2026-03-14T16:00:00.000Z' : '2026-03-07T16:00:00.000Z');
+      } finally { jest.useRealTimers(); }
+    });
+
+    it.each([
+      ["day", "2026-03-31", "2026-04-01", ["2026-03-31", "2026-04-01"]],
+      ["week", "2025-12-28", "2025-12-29", ["2025-52", "2026-01"]],
+      ["month", "2026-01-31", "2026-03-01", ["2026-01", "2026-02", "2026-03"]],
+      ["quarter", "2026-03-31", "2026-04-01", ["2026-Q1", "2026-Q2"]],
+      ["year", "2025-12-31", "2026-01-01", ["2025", "2026"]],
+    ])(
+      "includes partial %s buckets once",
+      async (groupBy, start, end, labels) => {
+        const result = await service.getSalesAnalytics({
+          startDate: d(start as string),
+          endDate: d(end as string),
+          groupBy,
+        } as any);
+        expect(result.current.periodData.map((p) => p.period)).toEqual(labels);
+      },
+    );
+
+    it.each([
+      [
+        "America/New_York",
+        "2026-03-08",
+        "2026-03-09",
+        "previous_period",
+        "2026-03-06T05:00:00.000Z",
+        "2026-03-08T04:59:59.999Z",
+      ],
+      [
+        "America/New_York",
+        "2026-11-01",
+        "2026-11-02",
+        "previous_period",
+        "2026-10-30T04:00:00.000Z",
+        "2026-11-01T03:59:59.999Z",
+      ],
+      [
+        "Asia/Kuala_Lumpur",
+        "2024-03-01",
+        "2024-03-31",
+        "last_month",
+        "2024-01-31T16:00:00.000Z",
+        "2024-02-29T15:59:59.999Z",
+      ],
+      [
+        "Asia/Kuala_Lumpur",
+        "2024-02-29",
+        "2024-02-29",
+        "last_year",
+        "2023-02-27T16:00:00.000Z",
+        "2023-02-28T15:59:59.999Z",
+      ],
+    ])(
+      "compares whole business days in %s for %s..%s with %s",
+      async (timezone, start, end, compareWith, expectedStart, expectedEnd) => {
+        settingsService.getRegionalSettings.mockResolvedValue({ timezone });
+        const result = await service.getSalesAnalytics({
+          startDate: d(start),
+          endDate: d(end),
+          groupBy: "day",
+          compareWith,
+        } as any);
+        expect(new Date(result.comparison!.periodStart).toISOString()).toBe(
+          expectedStart,
+        );
+        expect(new Date(result.comparison!.periodEnd).toISOString()).toBe(
+          expectedEnd,
+        );
+      },
+    );
+
+    it("uses the business month for presets", async () => {
+      jest.useFakeTimers().setSystemTime(new Date("2026-03-15T04:00:00Z"));
+      try {
+        const result = await service.getSalesAnalytics({
+          dateRange: "this_month",
+          groupBy: "month",
+          compareWith: "last_month",
+        } as any);
+        expect(new Date(result.current.periodStart).toISOString()).toBe(
+          "2026-02-28T16:00:00.000Z",
+        );
+        expect(result.current.periodData.map((p) => p.period)).toEqual([
+          "2026-03",
+        ]);
+        expect(new Date(result.comparison!.periodStart).toISOString()).toBe(
+          "2026-01-31T16:00:00.000Z",
+        );
+      } finally {
+        jest.useRealTimers();
+      }
+    });
+
+    it("preserves custom business dates and whole previous days", async () => {
+      const query = await createGlobalValidationPipe().transform({
+        startDate: '2026-03-01', endDate: '2026-03-02',
+        groupBy: 'day', compareWith: 'previous_period',
+      }, { type: 'query', metatype: SalesAnalyticsQueryDto });
+      const result = await service.getSalesAnalytics(query);
+      expect(new Date(result.current.periodStart).toISOString()).toBe(
+        "2026-02-28T16:00:00.000Z",
+      );
+      expect(new Date(result.current.periodEnd).toISOString()).toBe(
+        "2026-03-02T15:59:59.999Z",
+      );
+      expect(result.current.periodData.map((p) => p.period)).toEqual([
+        "2026-03-01",
+        "2026-03-02",
+      ]);
+      expect(new Date(result.comparison!.periodEnd).toISOString()).toBe(
+        "2026-02-28T15:59:59.999Z",
+      );
+      expect(new Date(result.comparison!.periodStart).toISOString()).toBe(
+        "2026-02-26T16:00:00.000Z",
+      );
+    });
   });
 
   describe('computeComparePeriod', () => {
