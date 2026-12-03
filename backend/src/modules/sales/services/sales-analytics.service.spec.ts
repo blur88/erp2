@@ -8,6 +8,7 @@ import { Customer } from '../../../database/entities/customer.entity';
 import { SalesOrderItem } from '../../../database/entities/sales-order-item.entity';
 import { SalesAnalyticsQueryDto } from '../dto/sales-analytics.dto';
 import { SettingsService } from '../../settings/settings.service';
+import { createGlobalValidationPipe } from '@/common/validation/global-validation-pipe';
 
 const d = (s: string) => new Date(`${s}T00:00:00.000Z`);
 
@@ -217,12 +218,11 @@ describe('SalesAnalyticsService', () => {
     });
 
     it("preserves custom business dates and whole previous days", async () => {
-      const result = await service.getSalesAnalytics({
-        startDate: d("2026-03-01"),
-        endDate: d("2026-03-02"),
-        groupBy: "day",
-        compareWith: "previous_period",
-      } as any);
+      const query = await createGlobalValidationPipe().transform({
+        startDate: '2026-03-01', endDate: '2026-03-02',
+        groupBy: 'day', compareWith: 'previous_period',
+      }, { type: 'query', metatype: SalesAnalyticsQueryDto });
+      const result = await service.getSalesAnalytics(query);
       expect(new Date(result.current.periodStart).toISOString()).toBe(
         "2026-02-28T16:00:00.000Z",
       );

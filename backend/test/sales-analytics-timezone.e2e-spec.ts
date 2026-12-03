@@ -115,6 +115,7 @@ describe('Sales Analytics business calendar (PostgreSQL)', () => {
         startDate: new Date('2026-03-01T00:00:00Z'),
         endDate: new Date('2026-03-15T00:00:00Z'),
         groupBy: GroupByPeriod.DAY,
+        compareWith: 'previous_period',
       };
       const result = await service.getSalesAnalytics(query);
       jest.useFakeTimers({
@@ -136,12 +137,16 @@ describe('Sales Analytics business calendar (PostgreSQL)', () => {
         const preset = await service.getSalesAnalytics({
           dateRange: DateRange.THIS_MONTH,
           groupBy: GroupByPeriod.DAY,
+          compareWith: 'previous_period',
         });
         expect(preset).toEqual(result);
       } finally {
         jest.useRealTimers();
       }
-      expect(paymentCounts).toEqual([2, 2]);
+      expect(paymentCounts).toEqual([2, 1, 2, 1]);
+      expect(result.comparison!.metrics.totalRevenue).toBe(1);
+      expect(result.comparison!.metrics.totalOrders).toBe(1);
+      expect(result.comparison!.periodData.find((p) => p.period === '2026-02-28')?.revenue).toBe(1);
       expect(result.current.metrics.totalRevenue).toBe(110);
       expect(result.current.metrics.totalOrders).toBe(2);
       expect(result.current.metrics.newCustomers).toBe(1);
@@ -157,6 +162,16 @@ describe('Sales Analytics business calendar (PostgreSQL)', () => {
       expect(result.topCustomers[0].totalRevenue).toBe(110);
       expect(result.topCustomers[0].lastOrderDate.toISOString()).toBe('2026-03-15T00:00:00.000Z');
       expect(result.topProducts[0].totalRevenue).toBe(110);
+      for (const [groupBy, label] of [
+        [GroupByPeriod.WEEK, '2026-10'],
+        [GroupByPeriod.MONTH, '2026-03'],
+        [GroupByPeriod.QUARTER, '2026-Q1'],
+        [GroupByPeriod.YEAR, '2026'],
+      ] as const) {
+        const grouped = await service.getSalesAnalytics({ ...query, groupBy });
+        expect(grouped.current.periodData.find((p) => p.period === label)?.newCustomers).toBe(1);
+        expect(grouped.current.periodData.reduce((sum, p) => sum + p.newCustomers, 0)).toBe(1);
+      }
       const pipeline = await service.getSalesPipeline(query);
       expect(pipeline.totalOrders).toBe(2);
       expect(pipeline.totalValue).toBe(110);
