@@ -119,14 +119,40 @@ and simply no longer consulted. This satisfies "a Redis restart clears the
 watermark" — the alert does not carry across to the new identity — without
 destroying the evidence.
 
-The application never saves Redis data (#2108: RDB snapshots and AOF are off in
-the Compose files). A manual `BGSAVE` can write `dump.rdb`, and a restart of the
+The application never saves Redis data (#2108: automatic RDB snapshots and AOF
+are disabled in the Compose files). A manual `SAVE` or `BGSAVE` can write
+`dump.rdb`, and a restart of the
 same container reloads it, so keys can survive a restart when someone saves them
 by hand. Recreating the container discards its container layer, and anything
-written there with it. The ACL does not restrict `SAVE` or `BGSAVE`: any client with the Redis
-password can run them. This is documented, not changed. Each Redis process start changes `run_id`, whether or not
-keys survived it. Everything ERP2 needs to survive a restart is already in
+written there with it. Each Redis process start changes `run_id`, whether or
+not keys survived it. Everything ERP2 needs to survive a restart is already in
 Postgres.
+
+### SAVE and BGSAVE access evaluation (#2122)
+
+The Redis health indicator in [`AppService.getHealth()`](../../backend/src/app.service.ts)
+and the memory-monitoring sampler in
+[`RedisMemorySamplerService.performSample()`](../../backend/src/modules/monitoring/redis-memory-sampler.service.ts)
+use password authentication (`AUTH`), `PING`, and `INFO`. The sampler reads
+`server`, `memory`, `stats`, and `errorstats` information. Neither path needs
+`SAVE`, `BGSAVE`, or any other persistence command.
+[`TypeOrmRedisMemoryHistoryStore`](../../backend/src/modules/monitoring/typeorm-redis-memory-history.store.ts)
+and [`RedisAlertStateRepository`](../../backend/src/modules/monitoring/redis-alert-state.repository.ts)
+store monitoring samples and alert state in PostgreSQL.
+
+No ACL restriction, extra user, or extra credential is adopted. The current
+`requirepass` configuration authenticates the `default` user; there is no
+separate application user. ERP2 stores no data in Redis, and only clients
+holding the Redis password can issue `SAVE` or `BGSAVE`. Introducing a separate
+application identity and credential rollout solely to prevent manual snapshots
+is not justified for this usage. Authenticated clients can still save manually;
+disabling automatic persistence does not prevent that.
+
+Reconsider an ACL if Redis usage expands beyond health checks and monitoring,
+its network exposure changes, or a material security requirement is
+demonstrated. Any future ACL rollout must follow the verification gates above
+and be verified on disposable Redis before deployment. This decision does not
+require deleting any existing Redis data files.
 
 ## Recognizing partial post-restart history
 
@@ -203,9 +229,12 @@ by the Redis `run_id`, not the instance id.
 Start with the monitoring window covering the alert. Review utilization and
 peak memory alongside counter deltas and the reported Redis identity. Compare
 `used_memory` and `used_memory_rss` with the Redis cap and container memory
-limit. Persistence is off (#2108), so Redis writes no snapshot or AOF files;
-check Redis logs for OOM or startup messages instead. A changed `run_id`
-indicates a Redis restart, and every key and counter starts empty after it.
+limit. Automatic RDB snapshots and AOF are disabled (#2108), but an
+authenticated client can still create a manual snapshot. Check Redis logs for
+OOM, startup, or manual snapshot activity. A changed `run_id` indicates a new
+Redis process and fresh process counters; keys can be reloaded from a manually
+created `dump.rdb` when the same container restarts (see the restart section
+above).
 
 Unexpected keys or growing key counts warrant checking which clients use the
 instance. Inspect `INFO keyspace` and use incremental `SCAN` to identify owners
@@ -215,8 +244,9 @@ warrants checking the active policy and identifying affected clients.
 
 Capture the pressure state, sample window, counter deltas, Redis configuration,
 container memory and backend transition logs before changing the cap. Evaluate
-sustained utilization and leave room for RSS overhead. With persistence off
-(#2108), fork and AOF buffers no longer add to RSS.
+sustained utilization and leave room for RSS overhead. With automatic RDB snapshots and AOF disabled
+(#2108), scheduled snapshot forks and AOF buffers do not add to RSS; a manual
+`BGSAVE` can still fork and increase memory pressure.
 
 ## In-app alerting
 
