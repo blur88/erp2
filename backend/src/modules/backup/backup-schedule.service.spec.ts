@@ -25,6 +25,8 @@ interface Harness {
   backupStart: jest.Mock<(...args: unknown[]) => Promise<unknown>>;
   registry: SchedulerRegistry;
   backupHarness: Awaited<ReturnType<typeof makeReadyHarness>>;
+  /** Each started Backup attempt, whose promise settles once the attempt and its retention pass have ended. */
+  attempts: jest.SpiedFunction<(accepted: unknown) => Promise<void>>;
   healthStatus: { startup: string; startupError: string | null };
   /** Resolves when startup cleanup has finished, which the catch-up waits for. */
   startupSettled: { resolve: () => void };
@@ -97,6 +99,8 @@ async function makeHarness(
     backupStart,
     registry,
     backupHarness,
+    // BackupService exposes no completion signal, so the test observes the private attempt runner directly.
+    attempts: jest.spyOn(backupHarness.service as any, 'execute') as any,
     healthStatus,
     startupSettled: { resolve: resolveSettled },
     errorLog: jest.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined),
@@ -104,13 +108,31 @@ async function makeHarness(
   };
 }
 
-/** Lets a Backup that is held open run to its end, yielding to the real event loop between steps. */
+/**
+ * Real time a released Backup attempt gets to finish. The attempt needs no fake time: it ends when its real file I/O,
+ * about five fsyncs, settles. That took about 0.1 s on an idle disk and 0.55 s with 100 ms per fsync, which already
+ * exhausted the earlier bound of 20,000 event-loop turns, about 0.5 s (#2141). 4 s allows about 0.8 s per fsync and stays
+ * inside Jest's 5 s test timeout, so a stuck attempt fails with the message below.
+ */
+const ATTEMPT_FINISH_MS = 4000;
+
+/** Lets the one Backup that is held open run to its end, and waits for the attempt itself to settle. */
 async function finishRunningBackup(h: Harness, release: () => void): Promise<void> {
+  expect(h.attempts).toHaveBeenCalledTimes(1);
+  const attempt = h.attempts.mock.results[0].value;
   release();
-  const realSetImmediate = jest.requireActual<typeof import('node:timers')>('node:timers').setImmediate;
-  for (let i = 0; i < 20000 && h.backupHarness.service.getStatus().running; i += 1) {
-    await jest.advanceTimersByTimeAsync(1);
-    await new Promise<void>((resolve) => realSetImmediate(resolve));
+  const realTimers = jest.requireActual<typeof import('node:timers')>('node:timers');
+  let timer: ReturnType<typeof realTimers.setTimeout> | undefined;
+  const stuck = new Promise<never>((_, reject) => {
+    timer = realTimers.setTimeout(
+      () => reject(new Error(`The Backup attempt did not finish within ${ATTEMPT_FINISH_MS} ms of real time`)),
+      ATTEMPT_FINISH_MS,
+    );
+  });
+  try {
+    await Promise.race([attempt, stuck]);
+  } finally {
+    realTimers.clearTimeout(timer);
   }
   expect(h.backupHarness.service.getStatus().running).toBeNull();
 }
@@ -540,14 +562,7 @@ describe('BackupScheduleService (#2112)', () => {
       expect(h.warnLog).toHaveBeenCalledWith(expect.stringContaining('already running'));
       expect(h.backupHarness.service.getStatus().running).not.toBeNull();
 
-      release();
-      // The attempt does real asynchronous I/O, which completes in real time, so each step yields to the real event
-      // loop. A bounded count is still a hard stop, so a stuck attempt fails the assertion below.
-      const realSetImmediate = jest.requireActual<typeof import('node:timers')>('node:timers').setImmediate;
-      for (let i = 0; i < 20000 && h.backupHarness.service.getStatus().running; i += 1) {
-        await jest.advanceTimersByTimeAsync(1);
-        await new Promise<void>((resolve) => realSetImmediate(resolve));
-      }
+      await finishRunningBackup(h, release);
       expect(h.backupHarness.service.getStatus().lastAttempt?.result).toBe('succeeded');
       // The skipped run was not queued: the next scheduled start is the next day's Backup time.
       expect(h.schedule.getSchedulingStatus()).toMatchObject({ nextRunAt: '2026-11-29T18:00:00.000Z' });
