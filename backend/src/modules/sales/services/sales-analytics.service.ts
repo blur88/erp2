@@ -170,15 +170,15 @@ export class SalesAnalyticsService {
       });
     }
 
-    // Get pipeline data (status column removed, so we show fulfillment status instead)
+    // Group stored statuses into the existing fulfillment stages.
     const stagesData = await queryBuilder
       .select([
-        'order.isFulfilled',
-        'COUNT(*) as orderCount',
-        'COALESCE(SUM(order.totalAmount), 0) as totalValue',
-        'COALESCE(AVG(order.totalAmount), 0) as averageValue',
+        `(order.status = 'FULFILLED') as "order_isFulfilled"`,
+        'COUNT(*) as "orderCount"',
+        'COALESCE(SUM(order.totalAmount), 0) as "totalValue"',
+        'COALESCE(AVG(order.totalAmount), 0) as "averageValue"',
       ])
-      .groupBy('order.isFulfilled')
+      .groupBy("(order.status = 'FULFILLED')")
       .getRawMany();
 
     const totalOrders = stagesData.reduce((sum, stage) => sum + parseInt(stage.orderCount), 0);
@@ -379,8 +379,8 @@ export class SalesAnalyticsService {
           'COALESCE(SUM(order.totalAmount), 0) as "totalRevenue"',
           'COUNT(*) as "totalOrders"',
           'COALESCE(AVG(order.totalAmount), 0) as "averageOrderValue"',
-          'COUNT(CASE WHEN order.isFulfilled = true THEN 1 END) as "completedOrders"',
-          'COUNT(CASE WHEN order.isFulfilled = false THEN 1 END) as "confirmedOrders"',
+          `COUNT(CASE WHEN order.status = 'FULFILLED' THEN 1 END) as "completedOrders"`,
+          `COUNT(CASE WHEN order.status <> 'FULFILLED' THEN 1 END) as "confirmedOrders"`,
           '0 as "draftOrders"',
         ])
         .getRawOne(),

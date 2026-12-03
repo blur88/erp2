@@ -37,6 +37,78 @@ describe('Sales Analytics business calendar (PostgreSQL)', () => {
     await runner.release();
   });
 
+  it('pipeline returns finite fulfillment stages and preserves its response contract', async () => {
+    const [customer] = await runner.query(
+      `INSERT INTO customers (name) VALUES ('Pipeline calendar') RETURNING id`,
+    );
+    for (const [status, amount] of [
+      ['FULFILLED', 40],
+      ['READY', 30],
+      ['DRAFT', 20],
+      ['CANCELLED', 10],
+    ]) {
+      await runner.query(
+        `INSERT INTO sales_orders ("orderNumber", "orderDate", "customerId", status, "totalAmount") VALUES ($1, '2026-03-15', $2, $3, $4)`,
+        [`pipeline-${status}`, customer.id, status, amount],
+      );
+    }
+    await runner.query(
+      `INSERT INTO sales_orders ("orderNumber", "orderDate", "customerId", status, "totalAmount") VALUES ('pipeline-outside', '2026-03-16', $1, 'FULFILLED', 1000)`,
+      [customer.id],
+    );
+    const service = new SalesAnalyticsService(
+      runner.manager.getRepository(SalesOrder),
+      runner.manager.getRepository(Payment),
+      runner.manager.getRepository(Customer),
+      runner.manager.getRepository(SalesOrderItem),
+      { getRegionalSettings: async () => ({ timezone: 'Asia/Kuala_Lumpur' }) } as SettingsService,
+    );
+    const result = await service.getSalesPipeline({
+      startDate: new Date('2026-03-01T00:00:00Z'),
+      endDate: new Date('2026-03-15T00:00:00Z'),
+    });
+    expect({
+      ...result,
+      stages: [...result.stages].sort((a, b) => a.status.localeCompare(b.status)),
+    }).toEqual({
+      stages: [
+        {
+          status: 'fulfilled',
+          statusLabel: 'Fulfilled',
+          orderCount: 1,
+          totalValue: 40,
+          averageValue: 40,
+          percentage: 25,
+        },
+        {
+          status: 'pending',
+          statusLabel: 'Pending Fulfillment',
+          orderCount: 3,
+          totalValue: 60,
+          averageValue: 20,
+          percentage: 75,
+        },
+      ],
+      totalOrders: 4,
+      totalValue: 100,
+      averageOrderValue: 25,
+      conversionRate: 25,
+      periodStart: new Date('2026-02-28T16:00:00Z'),
+      periodEnd: new Date('2026-03-15T15:59:59.999Z'),
+    });
+    const empty = await service.getSalesPipeline({
+      startDate: new Date('2026-04-01T00:00:00Z'),
+      endDate: new Date('2026-04-01T00:00:00Z'),
+    });
+    expect(empty).toMatchObject({
+      stages: [],
+      totalOrders: 0,
+      totalValue: 0,
+      averageOrderValue: 0,
+      conversionRate: 0,
+    });
+  });
+
   it.each(['Asia/Kuala_Lumpur', 'America/New_York'])(
     'selects exact dates in %s',
     async (timezone) => {
