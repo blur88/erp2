@@ -33,6 +33,8 @@ FROM nginx:1.30.8-alpine3.24-slim AS production
 # Update Alpine packages and install curl for health checks
 RUN apk upgrade --no-cache && \
     apk add --no-cache curl
+# Alpine nginx packages use this runtime PID directory.
+RUN mkdir -p /run/nginx
 
 # Copy custom nginx configuration
 COPY nginx.conf /etc/nginx/conf.d/default.conf
