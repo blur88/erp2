@@ -25,7 +25,7 @@ Whoever runs the review states the level and a one-line reason in both reviewer 
 
 ## Plan before editing
 
-1. Identify the active skill and its owner from the loaded source path. See [Matt Pocock skill entry points](#matt-pocock-skill-entry-points) for that plugin. Read the issue or spec and the repository's [Testing Guidelines](../../AGENTS.md#testing-guidelines) and [Change-Scoped Verification](../../AGENTS.md#change-scoped-verification-required-before-pr).
+1. Identify the active skill and its owner from the loaded source path. See [Matt Pocock skill entry points](#matt-pocock-skill-entry-points) for that plugin. Read the issue or spec and, for an existing issue, follow [existing-work discovery](#discover-existing-issue-work) before planning implementation. Read the repository's [Testing Guidelines](../../AGENTS.md#testing-guidelines) and [Change-Scoped Verification](../../AGENTS.md#change-scoped-verification-required-before-pr).
 2. Search for existing regression tests and map them to each acceptance criterion.
    - Record the test path and behavior it covers, any new or updated test needed, and any behavior that needs a real component to verify. For criteria with no applicable automated test, record the planned manual verification.
    - When planning a runbook rehearsal, read [Runbook rehearsal evidence](../../CODING_STANDARDS.md#runbook-rehearsal-evidence).
@@ -34,12 +34,21 @@ Whoever runs the review states the level and a one-line reason in both reviewer 
    - For Dockerfile package upgrades, see [Alpine package upgrade evidence](../deployment/DOCKER_SCOUT_BASE_IMAGE_RECOMMENDATIONS.md#alpine-package-upgrade-evidence).
 3. Scale this plan to the [risk level](#risk-levels). Record the focused commands to use during implementation and the applicable final commands selected from the planned file changes. Follow [Verification waits](verification-waits.md) to choose local or CI execution for each applicable full suite. Use focused checks while editing and collect final verification on the review candidate. Revisit the plan when the changed files or criteria change. For persistent evidence handoff between sessions before a PR exists, use `.scratch/<issue>/evidence-<sha>.md` in the relevant worktree as described in [Hand off review evidence](#hand-off-review-evidence).
 
+## Discover existing issue work
+
+Before giving issue-specific advice, starting implementation, or reviewing existing issue work:
+
+1. Look for the issue's PRs (including closed and merged PRs), the current branch, matching local and remote branches, `git worktree list`, and the target branch the ticket documents. A clean default-branch checkout does not establish that no work exists. Resolve refs and inspect work in place, preserving the current checkout and uncommitted work throughout discovery.
+2. Confirm each candidate belongs to the issue by a head branch starting with the [issue-linked](../../AGENTS.md#commit--pull-request-guidelines) `<type>/<issue>-` prefix or a PR body reference that claims the work, such as `Closes #<issue>` or `Tracks #<issue>`. For a PR using `Refs #<issue>`, use the issue-linked branch prefix to confirm the claim. A number search or a passing mention alone also matches unrelated PRs.
+3. Inspect the confirmed work's changes, PR and merge status, and available verification or review evidence to decide whether to continue implementation, review it, or treat its implementation as already complete. An explicitly requested review still proceeds when implementation is complete; follow the applicable review-range resolution requirements. Reuse suitable existing work instead of creating a duplicate branch or restarting completed implementation. Before repeating checks, inspect existing qualifying evidence in the PR or `.scratch/<issue>/evidence-<sha>.md` in the relevant worktree; see [Hand off review evidence](#hand-off-review-evidence).
+4. Report ambiguous or conflicting matches without guessing or switching branches automatically. When no work is found, report that result before starting new implementation.
+
 ## Resolve an issue-only review
 
 Use this convention for `/code-review <issue-number>` and equivalent requests. An explicit starting commit or comparison range from the maintainer takes precedence.
 
 1. Read the issue and its acceptance criteria. For a parent spec, resolve the child tickets (sub-issues) whose work is under review, usually the open ones with a PR, in its place.
-2. Find the ticket's PR. Confirm each candidate by a head branch starting with the [issue-linked](../../AGENTS.md#commit--pull-request-guidelines) `<type>/<issue>-` prefix or a PR body reference that claims the work, such as `Closes #<issue>` or `Tracks #<issue>`. For a PR using `Refs #<issue>`, use the issue-linked branch prefix to confirm the claim. A number search or a passing mention alone also matches unrelated PRs. Without a PR, check the current branch, matching local and remote branches, `git worktree list`, and the target branch the ticket documents. Resolve refs in place and preserve the current checkout and uncommitted work. Before repeating checks, inspect existing qualifying evidence in the PR or `.scratch/<issue>/evidence-<sha>.md` in the relevant worktree; see [Hand off review evidence](#hand-off-review-evidence).
+2. Follow [existing-work discovery](#discover-existing-issue-work) to find and confirm the ticket's work and existing evidence.
 3. Take the target from the PR's `baseRefName`, or without a PR from the ticket's documented target, such as an [integration branch](../../AGENTS.md#commit--pull-request-guidelines). Use `main` only when it is the intended target. Review the PR's `headRefOid` (or the branch head) and, after refreshing `origin/<target>`, record its merge base with that head as the fixed base SHA. For a merged PR, compute the merge base against the merge commit's first parent instead. Record both SHAs in the [review evidence](#hand-off-review-evidence).
 4. Report any ambiguity that remains, such as no match, several plausible matches or an unclear target, instead of guessing.
 
