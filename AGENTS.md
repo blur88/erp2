@@ -3,6 +3,7 @@
 ## Workflow Entry Points
 
 - Before specification, planning, or implementation decisions, read the [engineering principles](CODING_STANDARDS.md#principles).
+- Before starting or recommending implementation for an existing issue, including advice that edits no files, follow [existing-work discovery](docs/agents/skill-verification.md#discover-existing-issue-work).
 - Before implementation, follow [Commit & Pull Request Guidelines](#commit--pull-request-guidelines).
 - Before editing for a ticket or spec, follow [implementation verification planning](docs/agents/skill-verification.md#plan-before-editing).
 - Before drafting or publishing an issue or agent brief, or verifying a claim during triage, read [acceptance-criterion verification guidance](docs/agents/issue-tracker.md#before-writing-or-publishing-issues-and-agent-briefs).
