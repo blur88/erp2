@@ -28,11 +28,15 @@ ENV VITE_APP_VERSION=$VITE_APP_VERSION
 RUN npm run build
 
 # Production stage
-FROM nginx:1.30.7-alpine3.24-slim AS production
+FROM nginx:1.30.8-alpine3.24-slim AS production
 
 # Update Alpine packages and install curl for health checks
+RUN cp /etc/nginx/nginx.conf /tmp/nginx.conf
 RUN apk upgrade --no-cache && \
-    apk add --no-cache curl
+    apk add --no-cache curl && \
+    mv /tmp/nginx.conf /etc/nginx/nginx.conf
+# Keep upgraded NGINX temporary files on the existing writable cache mount.
+RUN sed -i '/http {/a\    client_body_temp_path /var/cache/nginx/client_temp;\n    proxy_temp_path /var/cache/nginx/proxy_temp;\n    fastcgi_temp_path /var/cache/nginx/fastcgi_temp;\n    uwsgi_temp_path /var/cache/nginx/uwsgi_temp;\n    scgi_temp_path /var/cache/nginx/scgi_temp;' /etc/nginx/nginx.conf
 
 # Copy custom nginx configuration
 COPY nginx.conf /etc/nginx/conf.d/default.conf
