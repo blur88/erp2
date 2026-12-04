@@ -41,13 +41,14 @@ Primary language is TypeScript.
 - Follow ESLint + Prettier in backend; ESLint + TypeScript checks in frontend.
 - Use 2-space indentation and keep imports organized by feature/domain.
 - Naming: `PascalCase` for React components/classes, `camelCase` for variables/functions, `kebab-case` for filenames where established.
-- Keep DTOs/entities/services grouped by module in backend.
+- Keep DTOs and services grouped by module in backend. Shared entities live in `backend/src/database/entities`; module-local entities also exist in accounting, bank-reconciliations, owner-equity and provider-settlements modules.
 - Follow [CODING_STANDARDS.md](CODING_STANDARDS.md) for repository standards.
 
 ## Testing Guidelines
-- Backend: Jest (`*.spec.ts`) and e2e under `backend/test/e2e`.
+- Backend: Jest (`*.spec.ts`) and E2E specs (`*.e2e-spec.ts`) under `backend/test/`.
 - Frontend: Vitest + Testing Library; co-locate tests in `__tests__` or `*.test.ts(x)`.
 - Add or update tests for any behavior change.
+- When planning tests for new or changed query behavior whose correctness depends on PostgreSQL semantics, follow the [PostgreSQL evidence requirement](CODING_STANDARDS.md#acceptance-criterion-evidence-in-reviews).
 
 ## Change-Scoped Verification (Required Before PR)
 This section is the single source of truth for pre-PR verification. Select checks from the files touched; combine applicable rows and run each command only once.
@@ -75,7 +76,7 @@ Backend `npm run type-check` compiles both production sources (`type-check:build
 
 Frontend `npm run test:coverage` executes the complete test suite with coverage instrumentation, satisfying both frontend `test` and `test:coverage` requirements in one run. A successful full-suite `test:coverage` CI run on the PR's current head commit satisfies both requirements; do not repeat the same suite locally solely for documentation or review.
 
-E2E verification is required for backend entity/migration changes and e2e-test changes; ordinary backend source changes retain the source checks above.
+E2E verification is required for backend entity/migration changes and e2e-test changes. For new or changed query behavior whose correctness depends on PostgreSQL semantics, also apply the [PostgreSQL evidence requirement](CODING_STANDARDS.md#acceptance-criterion-evidence-in-reviews); other backend source changes retain the source checks above.
 
 For dependency changes, decide E2E applicability from the behavior affected and the existing requirements above; a dependency change alone neither requires nor exempts E2E.
 
