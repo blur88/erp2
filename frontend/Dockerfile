@@ -31,8 +31,10 @@ RUN npm run build
 FROM nginx:1.30.8-alpine3.24-slim AS production
 
 # Update Alpine packages and install curl for health checks
-RUN apk upgrade --no-cache && \
-    apk add --no-cache curl
+RUN cp /etc/nginx/nginx.conf /tmp/nginx.conf && \
+    apk upgrade --no-cache && \
+    apk add --no-cache curl && \
+    mv /tmp/nginx.conf /etc/nginx/nginx.conf
 # Alpine nginx packages use this runtime PID directory.
 RUN mkdir -p /run/nginx
 
