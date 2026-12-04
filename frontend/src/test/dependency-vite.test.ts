@@ -1,52 +1,79 @@
-// The production bundler must preserve axios' default export (#2165).
-import { test, expect } from 'vitest'
+// Verify the application's current Axios ESM consumer in production output (#2165).
+// This does not claim to reproduce the historical Rolldown rc.17 CJS defect.
+import { test, expect, vi } from 'vitest'
 import { build } from 'vite'
 import { mkdtemp, writeFile, rm } from 'node:fs/promises'
-import { join } from 'node:path'
+import { join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 
-test('Vite production output can create an axios client and dispatch a request', async () => {
-  // Keep the entry in the project so its imports resolve the installed tree.
+test('production output resolves Axios ESM and executes the application auth client', async () => {
   const directory = await mkdtemp(
     join(process.cwd(), 'node_modules/.axios-bundle-'),
   )
+  const axiosResolutions: Array<{ importer: string; id: string }> = []
   try {
     const entry = join(directory, 'entry.js')
     await writeFile(
       entry,
       `
       import axios from 'axios';
-      const client = axios.create({ baseURL: 'https://erp.invalid/api' });
-      client.interceptors.request.use(config => {
-        config.headers.set('X-ERP-Test', 'bundled');
-        return config;
-      });
       export async function request() {
-        const response = await client.get('/health', { adapter: async config => ({
-          data: { url: client.getUri(config), header: config.headers.get('X-ERP-Test') },
+        axios.defaults.adapter = async config => ({
+          data: { url: axios.getUri(config), method: config.method,
+            body: JSON.parse(config.data), contentType: config.headers.get('Content-Type') },
           status: 200, statusText: 'OK', headers: {}, config,
-        }) });
-        return response.data;
+        });
+        // Load the real consumer after configuring the transport boundary.
+        // authApi's module initialization calls the real bundled axios.create.
+        const { authApi } = await import(${JSON.stringify(resolve('src/services/authApi.ts'))});
+        const response = await authApi.login({ username: 'compatibility', password: 'fixture' });
+        return { createType: typeof axios.create, data: response.data };
       }
     `,
     )
     await build({
-      configFile: false,
+      configFile: resolve('vite.config.ts'),
+      mode: 'production',
       logLevel: 'silent',
+      plugins: [
+        {
+          name: 'record-axios-entry',
+          moduleParsed({ id, importedIds }) {
+            for (const imported of importedIds) {
+              if (imported.includes('/axios/'))
+                axiosResolutions.push({ importer: id, id: imported })
+            }
+          },
+        },
+      ],
       build: {
         outDir: join(directory, 'output'),
+        sourcemap: false,
         lib: { entry, formats: ['es'], fileName: () => 'bundle.mjs' },
       },
+    })
+    const authResolution = axiosResolutions.find(({ importer }) =>
+      importer.endsWith('/src/services/authApi.ts'),
+    )
+    expect(authResolution?.id).toMatch(/\/axios\/index\.js$/)
+    vi.stubGlobal('window', {
+      __ENV__: { VITE_API_BASE_URL: 'https://erp.invalid/api' },
     })
     const bundled = await import(
       /* @vite-ignore */ pathToFileURL(join(directory, 'output/bundle.mjs'))
         .href
     )
     await expect(bundled.request()).resolves.toEqual({
-      url: 'https://erp.invalid/api/health',
-      header: 'bundled',
+      createType: 'function',
+      data: {
+        url: 'https://erp.invalid/api/auth/login',
+        method: 'post',
+        body: { username: 'compatibility', password: 'fixture' },
+        contentType: 'application/json',
+      },
     })
   } finally {
+    vi.unstubAllGlobals()
     await rm(directory, { recursive: true, force: true })
   }
-})
+}, 60000)

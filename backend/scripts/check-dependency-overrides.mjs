@@ -283,7 +283,7 @@ try {
   const args = process.argv.slice(2);
   if (args.length !== 3) {
     throw new Error(
-      "Usage: node check-dependency-overrides.mjs <project-dir> <documentation.md> <allowlist.json>",
+      "Usage: node check-dependency-overrides.mjs <project-dir> <documentation.md[#section]> <allowlist.json>",
     );
   }
   await checkDependencyOverrides(...args);

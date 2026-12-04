@@ -61,9 +61,10 @@ for verification requirements.
 
 The frontend uses the same authoritative checker and exact exception policy.
 Its [exception allowlist](../../frontend/scripts/dependency-override-allowlist.json)
-records the verified consumer below. Run `cd frontend && npm run check:overrides`. It reuses the backend
-checker, reads only this section, and loads the installed Vitest configuration
-and test discovery for all projects in `frontend/vite.config.ts`. Exception
+records the verified exception. Run `cd frontend && npm run check:overrides`.
+The command reuses the backend checker, reads only this section, and loads the
+installed Vitest configuration and test discovery for all projects in
+`frontend/vite.config.ts`. Exception
 specs must be tracked files discovered by that configuration; use paths relative
 to `frontend/`. Exact exception matching and consumer coverage follow the same
 policy described in the [Backend section](#backend).
@@ -78,7 +79,7 @@ Removed overrides and the checks to run before reintroducing them:
 |---|---|---|
 | eslint-plugin-react-hooks | Aligned the plugin with the direct 7.1.1 pin. | The direct pin already selects 7.1.1; `npm explain eslint-plugin-react-hooks` and `npm run lint` verify resolution and use. |
 | flatted | Patched prototype pollution (GHSA-rf6f-7fwh-wjgh) with 3.4.2. | Consumers now resolve patched 3.6.0 within their declared ranges; check `npm explain flatted`, `npm audit`, and `src/test/dependency-flatted.test.ts` (flat-cache persistence and Vitest HTML reporting). |
-| rolldown | Worked around axios CJS default-export interop in 1.0.0-rc.17 (5c2515752). | Vite now resolves its supported Rolldown range; run `src/test/dependency-vite.test.ts`, which executes bundled axios client creation and request dispatch, and `npm run build`. |
+| rolldown | Commit 5c2515752 records an axios CJS default-export workaround for 1.0.0-rc.17; historical reproduction is not established here. | Vite now resolves its supported Rolldown range; run `src/test/dependency-vite.test.ts`, which verifies the current ESM import and executes the bundled application auth client’s creation and request dispatch, and `npm run build`. This demonstrates current compatibility, not reproduction of the historical CJS defect. Vite remains at 8.3.8; Vite 8.4.x has not been tested in this issue. |
 
 For future override rows, use the [Backend documentation format](#backend).
 Historical rows above do not cover a newly retained override.

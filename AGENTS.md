@@ -61,6 +61,7 @@ Before starting or waiting on long-running local verification or PR checks, read
 | Release workflow, release configuration, or root scripts and tests (`.github/workflows/release.yml`, `release.config.cjs`, `scripts/**`) | `npm run test:release` (root) |
 | Published-image settings (tags, attestations, build-args in `.github/workflows/release.yml`) | Add or update a targeted assertion under `scripts/__tests__/`, covered by `npm run test:release` |
 | Backend scripts (`backend/scripts/**`) | `cd backend && npm run test:scripts` (Bats) |
+| Shared override checker (`backend/scripts/check-dependency-overrides.mjs`) or its shared documentation, project exception allowlists, checker fixtures, or Jest/Vitest discovery configuration | Backend Bats regression coverage (`cd backend && npm run test:scripts`), frontend checker regressions (`cd frontend && npm run test -- src/test/dependency-overrides.test.ts`), and each affected project’s `npm run check:overrides`. Combine with other applicable rows. The full frontend coverage suite includes these frontend regressions. |
 | Backend source (`backend/src/**`) | `cd backend && npm run lint && npm run type-check && npm run test` |
 | Backend test sources (`backend/test/**`) | `cd backend && npm run type-check`; run `cd backend && npm run test` for unit-test changes and `cd backend && npm run test:e2e` for e2e-test changes |
 | Backend entities or migrations | Backend source checks, plus `cd backend && npm run migration:run && npm run test:e2e` |
@@ -68,7 +69,7 @@ Before starting or waiting on long-running local verification or PR checks, read
 | Dependency manifests or lockfiles (`package.json` / `package-lock.json` at root, `backend/`, or `frontend/`) | Apply the source checks above for each affected app and combine the applicable dependency rows below. |
 | Backend dependency manifests or lockfiles (`backend/package.json`, `backend/package-lock.json`), override documentation (`docs/agents/dependency-overrides.md`), or the exception allowlist (`backend/scripts/dependency-override-allowlist.json`) | `cd backend && npm run check:overrides` |
 | Frontend dependency manifests or lockfiles (`frontend/package.json`, `frontend/package-lock.json`), override documentation (`docs/agents/dependency-overrides.md`), or the frontend exception allowlist (`frontend/scripts/dependency-override-allowlist.json`) | `cd frontend && npm run check:overrides` |
-| Frontend dependency changes that can affect the production build | `cd frontend && npm run build`; qualifying current-head production image CI evidence may satisfy this command. |
+| Frontend dependency changes that can affect the production build | `cd frontend && npm run build` |
 | Backend dependency changes that can affect the production build or runtime | Also run in order: `cd backend && npm run build && npx tsc -p tsconfig.cli.json && npm run verify:dist`. |
 | Root release-tooling dependency changes | `npm run test:release` |
 | ioredis dependency changes, including changed resolved versions in the backend lockfile | `cd backend && npm run test:e2e` against disposable Redis, including application startup and Redis memory monitoring |

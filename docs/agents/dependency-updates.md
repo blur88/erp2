@@ -24,8 +24,8 @@
    dependency.
 3. Review the affected project’s [override reasons](dependency-overrides.md)
    before changing backend or frontend dependencies. Keep exact overrides aligned
-   with direct pins to avoid
-   `EOVERRIDE`; check whether an override prevents a desired security fix.
+   with direct pins to avoid `EOVERRIDE`; check whether an override prevents a
+   desired security fix.
 4. Regenerate the affected lockfile with npm, then inspect its diff for changed
    resolved versions, including transitive major bumps. Run
    `npm explain <installed-package-path>` from that directory for each relevant

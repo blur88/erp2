@@ -50,6 +50,7 @@ setup() {
   run node "$checker" "$fixtures/rimraf" "$fixtures/documented.md"
   [ "$status" -eq 2 ]
   [[ "$output" == 'Could not check dependency overrides: Usage:'* ]]
+  [[ "$output" == *'<documentation.md[#section]>'* ]]
 }
 
 @test "rejects a documented key for a removed override" {

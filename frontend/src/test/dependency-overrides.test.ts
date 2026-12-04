@@ -76,19 +76,18 @@ function fixture() {
   return { directory, entries }
 }
 
-function check({ directory, entries }, spec) {
+function check(
+  { directory, entries },
+  spec,
+  documentation = join(fixtures, 'documented.md'),
+) {
   writeFileSync(
     join(directory, 'allowlist.json'),
     JSON.stringify(entries.map((entry) => ({ ...entry, spec }))),
   )
   return spawnSync(
     process.execPath,
-    [
-      checker,
-      directory,
-      join(fixtures, 'documented.md'),
-      join(directory, 'allowlist.json'),
-    ],
+    [checker, directory, documentation, join(directory, 'allowlist.json')],
     { encoding: 'utf8' },
   )
 }
@@ -179,42 +178,15 @@ test(
       docs,
       '# Overrides\n\n## Backend\n\n| `glob` | Backend only | Remove later |\n\n## Frontend\n\n| `other` | Frontend only | Remove later |\n',
     )
-    writeFileSync(join(project.directory, 'allowlist.json'), '[]')
-    const result = spawnSync(
-      process.execPath,
-      [
-        checker,
-        project.directory,
-        `${docs}#frontend`,
-        join(project.directory, 'allowlist.json'),
-      ],
-      { encoding: 'utf8' },
-    )
+    const withoutExceptions = { ...project, entries: [] }
+    const result = check(withoutExceptions, undefined, `${docs}#frontend`)
     assert.equal(result.status, 1, result.stderr)
     assert.match(result.stderr, /Undocumented override key "glob"/)
     assert.match(result.stderr, /Stale documented override key "other"/)
-    const backend = spawnSync(
-      process.execPath,
-      [
-        checker,
-        project.directory,
-        `${docs}#backend`,
-        join(project.directory, 'allowlist.json'),
-      ],
-      { encoding: 'utf8' },
-    )
+    const backend = check(withoutExceptions, undefined, `${docs}#backend`)
     assert.equal(backend.status, 1, backend.stderr)
     assert.doesNotMatch(backend.stderr, /documented override key/)
-    const missing = spawnSync(
-      process.execPath,
-      [
-        checker,
-        project.directory,
-        `${docs}#missing`,
-        join(project.directory, 'allowlist.json'),
-      ],
-      { encoding: 'utf8' },
-    )
+    const missing = check(withoutExceptions, undefined, `${docs}#missing`)
     assert.equal(missing.status, 2, missing.stderr)
     assert.match(missing.stderr, /Missing documentation section/)
   },
@@ -262,16 +234,10 @@ test(
         join(project.directory, 'docs.md'),
         '| `rolldown` | Historical workaround | Remove after interop test passes |\n',
       )
-      writeFileSync(join(project.directory, 'allowlist.json'), '[]')
-      const result = spawnSync(
-        process.execPath,
-        [
-          checker,
-          project.directory,
-          join(project.directory, 'docs.md'),
-          join(project.directory, 'allowlist.json'),
-        ],
-        { encoding: 'utf8' },
+      const result = check(
+        { ...project, entries: [] },
+        undefined,
+        join(project.directory, 'docs.md'),
       )
       assert.equal(result.status, 1, result.stderr)
       assert.ok(
