@@ -3,6 +3,7 @@ import { execFileSync } from "node:child_process";
 import { readFileSync, realpathSync, statSync } from "node:fs";
 import { createRequire } from "node:module";
 import { isAbsolute, join, relative, resolve, sep } from "node:path";
+import { pathToFileURL } from "node:url";
 
 const exceptionIdentityFields = [
   "parent",
@@ -36,6 +37,18 @@ function documentedKeys(markdown) {
     }
   }
   return keys;
+}
+
+function documentationText(reference) {
+  const [path, section] = reference.split("#");
+  const markdown = readFileSync(path, "utf8");
+  if (!section) return markdown;
+  const sections = markdown.split(/^## /mu).slice(1);
+  const selected = sections.find(
+    (text) => text.split(/\r?\n/u)[0].trim().toLowerCase() === section,
+  );
+  if (!selected) throw new Error(`Missing documentation section "${section}"`);
+  return selected;
 }
 
 function describeIncompatibility({
@@ -72,6 +85,28 @@ function jestSuite(projectDirectory, { jest = {} }) {
     patterns.some((pattern) => new RegExp(pattern).test(path));
 }
 
+// Ask the installed Vitest to load its real config and discover every project.
+// Discovery does not execute specs or setup files.
+async function compatibilitySuite(projectDirectory, manifest) {
+  if (manifest.jest) {
+    return { name: "Jest", includes: jestSuite(projectDirectory, manifest) };
+  }
+  const fromProject = createRequire(join(projectDirectory, "package.json"));
+  const { createVitest } = await import(
+    pathToFileURL(fromProject.resolve("vitest/node")).href
+  );
+  const context = await createVitest({ root: projectDirectory, watch: false });
+  try {
+    const specifications = await context.globTestSpecifications();
+    const files = new Set(
+      specifications.map(({ moduleId }) => realpathSync(moduleId)),
+    );
+    return { name: "Vitest", includes: (path) => files.has(path) };
+  } finally {
+    await context.close();
+  }
+}
+
 function gitRepository(projectDirectory) {
   const root = realpathSync(
     execFileSync("git", ["rev-parse", "--show-toplevel"], {
@@ -98,7 +133,7 @@ function gitRepository(projectDirectory) {
 function specReferenceProblem(
   { spec },
   projectDirectory,
-  { inSuite, repository },
+  { suite, repository },
 ) {
   if (spec === undefined) return "Missing spec reference";
   if (typeof spec !== "string" || !spec.trim() || isAbsolute(spec))
@@ -110,7 +145,8 @@ function specReferenceProblem(
   if (!repository.contains(realPath))
     return `Spec "${spec}" is outside the repository`;
   if (!repository.tracks(realPath)) return `Untracked spec "${spec}"`;
-  if (!inSuite(realPath)) return `Spec "${spec}" is not in the Jest test suite`;
+  if (!suite.includes(realPath))
+    return `Spec "${spec}" is not in the ${suite.name} test suite`;
   return null;
 }
 
@@ -119,7 +155,7 @@ async function checkDependencyOverrides(project, documentation, allowlist) {
   const manifest = JSON.parse(
     readFileSync(join(projectDirectory, "package.json"), "utf8"),
   );
-  const documented = documentedKeys(readFileSync(documentation, "utf8"));
+  const documented = documentedKeys(documentationText(documentation));
   const exceptions = JSON.parse(readFileSync(allowlist, "utf8"));
   const requiredFields = [...exceptionIdentityFields, "reason"];
   if (
@@ -215,7 +251,7 @@ async function checkDependencyOverrides(project, documentation, allowlist) {
   const matched = exceptions.filter((entry) => !unusedExceptions.has(entry));
   if (matched.length) {
     const specContext = {
-      inSuite: jestSuite(projectDirectory, manifest),
+      suite: await compatibilitySuite(projectDirectory, manifest),
       repository: gitRepository(projectDirectory),
     };
     for (const entry of matched) {

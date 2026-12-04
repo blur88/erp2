@@ -55,6 +55,15 @@ test('the ruleset-required frontend job rejects any image validation result othe
     name: 'Require production image validation',
     if: "always() && needs.validate-production-images.result != 'success'",
     'working-directory': '.',
-    run: 'echo "::error::Production image validation did not succeed."\nexit 1\n',
+    run: 'echo "::error::Production image validation did not succeed. Inspect Production Images - Frontend and Reverse Proxy for the upstream failure."\nexit 1\n',
   });
+});
+
+test('frontend override verification runs after dependency installation', () => {
+  const steps = workflow.jobs['test-frontend'].steps;
+  const install = steps.findIndex(step => step.run === 'npm ci');
+  const check = steps.findIndex(step => step.run === 'npm run check:overrides');
+  assert.ok(install >= 0 && check > install);
+  assert.equal(steps[check].if, undefined);
+  assert.equal(steps[check]['continue-on-error'], undefined);
 });
