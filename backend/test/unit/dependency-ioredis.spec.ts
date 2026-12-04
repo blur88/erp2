@@ -80,8 +80,7 @@ function fakeRedis(received: string[][]) {
 }
 
 // The `typeorm → ioredis` override resolves TypeORM's optional peer (declared
-// ^5.0.4) to the backend's direct ioredis. See the allowlist entry in
-// scripts/dependency-override-allowlist.json.
+// ^5.0.4 || ^6.0.0) to the backend's direct ioredis.
 describe("ioredis override resolution", () => {
   it("typeorm resolves the backend's direct ioredis", () => {
     // typeorm's exports map hides its package.json, so resolve from its entry.

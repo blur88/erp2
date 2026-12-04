@@ -13,9 +13,8 @@ const { Sender } = WebSocket as unknown as {
 
 const requireDependency = createRequire(import.meta.url);
 
-// engine.io and socket.io-adapter declare ws ~8.21.0; the backend `ws`
-// override resolves them to a later 8.x. See the allowlist entries in
-// scripts/dependency-override-allowlist.json.
+// engine.io and socket.io-adapter resolve ws through the backend `ws`
+// override; their declared ranges (^8.23.0) accept the resolved version.
 describe("ws override resolutions", () => {
   it.each([
     ["engine.io", () => requireDependency.resolve("engine.io")],
