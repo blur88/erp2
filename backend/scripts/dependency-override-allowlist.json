@@ -13,13 +13,13 @@
     "parentVersion": "30.5.2",
     "dependency": "glob",
     "declared": "^13.0.6",
-    "resolved": "14.0.6",
+    "resolved": "14.0.7",
     "reason": "CoverageReporter uses the named glob export’s sync method with a pattern and options, which glob 14 provides.",
     "spec": "test/unit/dependency-glob.spec.ts"
   },
   {
     "parent": "@nestjs/swagger",
-    "parentVersion": "12.1.2",
+    "parentVersion": "12.1.3",
     "dependency": "js-yaml",
     "declared": "5.5.0",
     "resolved": "5.4.2",
@@ -40,7 +40,7 @@
     "parentVersion": "2.1.0",
     "dependency": "glob",
     "declared": "^7.1.4",
-    "resolved": "14.0.6",
+    "resolved": "14.0.7",
     "reason": "file.expand calls the top-level glob.sync(pattern, options) export, which glob 14 provides.",
     "spec": "test/unit/dependency-glob.spec.ts"
   },
@@ -49,18 +49,9 @@
     "parentVersion": "3.0.4",
     "dependency": "glob",
     "declared": "^7.2.3",
-    "resolved": "14.0.6",
+    "resolved": "14.0.7",
     "reason": "file.expand calls the top-level glob.sync(pattern, options) export, which glob 14 provides.",
     "spec": "test/unit/dependency-glob.spec.ts"
-  },
-  {
-    "parent": "engine.io",
-    "parentVersion": "6.6.12",
-    "dependency": "ws",
-    "declared": "~8.21.0",
-    "resolved": "8.23.0",
-    "reason": "The server uses ws.Server and handleUpgrade. The transport receives messages, sends normally or through _sender.sendFrame, and closes the connection. These interfaces retain the call shapes used by Engine.IO.",
-    "spec": "test/unit/dependency-ws.spec.ts"
   },
   {
     "parent": "exceljs",
@@ -85,7 +76,7 @@
     "parentVersion": "30.5.2",
     "dependency": "glob",
     "declared": "^13.0.6",
-    "resolved": "14.0.6",
+    "resolved": "14.0.7",
     "reason": "Project glob expansion calls the named glob export’s sync method with a pattern and options, which glob 14 provides.",
     "spec": "test/unit/dependency-glob.spec.ts"
   },
@@ -94,25 +85,16 @@
     "parentVersion": "30.5.2",
     "dependency": "glob",
     "declared": "^13.0.6",
-    "resolved": "14.0.6",
+    "resolved": "14.0.7",
     "reason": "Manual mock lookup calls the named glob export’s sync method with a pattern and options, which glob 14 provides.",
     "spec": "test/unit/dependency-glob.spec.ts"
-  },
-  {
-    "parent": "socket.io-adapter",
-    "parentVersion": "2.5.8",
-    "dependency": "ws",
-    "declared": "~8.21.0",
-    "resolved": "8.23.0",
-    "reason": "The adapter uses Sender.frame to precompute text broadcast frames in the format Engine.IO passes to _sender.sendFrame. Both interfaces are available in ws 8.23.0.",
-    "spec": "test/unit/dependency-ws.spec.ts"
   },
   {
     "parent": "test-exclude",
     "parentVersion": "7.0.2",
     "dependency": "glob",
     "declared": "^10.4.1",
-    "resolved": "14.0.6",
+    "resolved": "14.0.7",
     "reason": "The package calls the named glob export and the sync method on that export, both provided by glob 14.",
     "spec": "test/unit/dependency-glob.spec.ts"
   },
@@ -124,14 +106,5 @@
     "resolved": "11.0.9",
     "reason": "Uses the named minimatch(path, pattern, { dot: true }) export for inclusion, exclusion and negated exclusion. That call works with minimatch 11.",
     "spec": "test/unit/dependency-test-exclude.spec.ts"
-  },
-  {
-    "parent": "typeorm",
-    "parentVersion": "1.1.3",
-    "dependency": "ioredis",
-    "declared": "^5.0.4",
-    "resolved": "6.0.0",
-    "reason": "The optional query cache uses the Redis and Cluster constructors plus set with PX, get, del, flushdb, and quit. ioredis 6 provides those constructors and accepts the command arguments TypeORM passes.",
-    "spec": "test/unit/dependency-ioredis.spec.ts"
   }
 ]
