@@ -85,7 +85,24 @@ After exit 0, or exit 2 with every ignored path confirmed, and with those limita
 
 If cleanup reports a blocker, preserve the work and report the Git error or the branch state that prevented cleanup. Once resolved, rerun the cleanup command for the same PR. If it already switched to `main`, retry from there.
 
-Once cleanup completes, report the worktree-to-branch mapping from `git worktree list`.
+After a final integration PR merges into `main`, reconcile its leftover ticket worktrees using the steps below, including when branch cleanup is deferred. Once cleanup completes, report the worktree-to-branch mapping from `git worktree list`.
+
+### Reconcile leftover ticket worktrees after a final integration merge
+
+1. Identify the integration PR and its merged ticket PRs. Inspect Git's registered worktrees with `git worktree list --porcelain`. Relate entries to those PRs using branch names and commit history, including detached HEADs left at integration commits by the ticket procedure. Directory names alone do not establish which worktrees belong to the integration. Keep uncertain matches in place and report the uncertainty.
+2. Refresh the authoritative `main` reference with `git fetch --no-tags origin +refs/heads/main:refs/remotes/origin/main`. If fetching fails, stop reconciliation and report preservation as unknown. For each relevant registered worktree, read its current HEAD with `git -C "$wt" rev-parse HEAD` and run `git merge-base --is-ancestor "$head" refs/remotes/origin/main`, setting `wt` and `head` to that entry's absolute path and observed HEAD. Exit 0 establishes that HEAD is preserved in `origin/main`; exit 1 means it is not an ancestor; any other non-zero exit leaves preservation unknown. Keep worktrees whose preservation is not established.
+3. Run the existing [pre-removal check](#check-before-removing-a-worktree) for each relevant worktree and apply its exit-status rules and limitations. Report each path, branch or detached state, HEAD, ancestry result and pre-removal check result, including blockers and ignored paths. Ancestry in `origin/main` alone does not establish that a worktree is safe to remove. Preserve active worktrees, user work, private evidence and ignored files that are not demonstrably disposable; apply every applicable branch-retention requirement from the merge procedure above.
+4. Discovery and inspection remain read-only apart from refreshing the remote reference: do not switch or detach worktrees, alter their files, or delete branches or worktrees. Present the inspection results and obtain explicit owner authorization for each identified leftover worktree before removing it. Authorization does not override blockers or retention requirements. Immediately before an authorized removal, recheck HEAD preservation and run the linked pre-removal check again; remove only eligible worktrees from another checkout following that check's instructions. Report what was removed and what remains, with reasons.
+
+### Report remote branch existence
+
+Use an authoritative remote lookup when reporting whether a branch exists, including during deferred cleanup and retries. Local remote-tracking refs (`git branch -r`) can be stale and do not establish remote existence. With `branch` set to the exact branch name, run `git ls-remote --exit-code --heads origin "refs/heads/$branch"` and record its exit status:
+
+- **Exit 0:** the branch exists; report the returned tip.
+- **Exit 2:** the branch is absent. A branch GitHub already removed is absent, not pending deletion.
+- **Any other non-zero exit:** the lookup failed; report existence as unknown and preserve the branch pending a successful lookup.
+
+This lookup is read-only and does not authorize deletion or bypass branch-retention requirements.
 
 ## Ticket PRs into an integration branch
 
