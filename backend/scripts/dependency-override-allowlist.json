@@ -19,7 +19,7 @@
   },
   {
     "parent": "@nestjs/swagger",
-    "parentVersion": "12.1.2",
+    "parentVersion": "12.1.3",
     "dependency": "js-yaml",
     "declared": "5.5.0",
     "resolved": "5.4.2",
