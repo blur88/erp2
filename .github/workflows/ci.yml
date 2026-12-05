@@ -689,6 +689,9 @@ jobs:
           --add-host backend:127.0.0.1
           erp-frontend:ci nginx -t
 
+      - name: Verify NGINX runtime under Compose filesystem constraints
+        run: bash scripts/verify-nginx-runtime.sh
+
   test-frontend:
     name: Frontend - Lint, Type Check, Tests
     runs-on: ubuntu-latest

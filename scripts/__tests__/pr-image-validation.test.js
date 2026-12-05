@@ -27,11 +27,13 @@ test('every pull request to main or an upgrade/** integration branch runs both p
     'Check the reverse-proxy NGINX configuration',
     'Build the frontend production image',
     'Check the frontend NGINX configuration',
+    'Verify NGINX runtime under Compose filesystem constraints',
   ]);
   assert.match(checks[0].run, /^docker build .*erp-nginx:ci \.\/nginx$/);
   assert.match(checks[1].run, /^docker run --rm --network none .*backend:127\.0\.0\.1.*frontend:127\.0\.0\.1 erp-nginx:ci nginx -t$/);
   assert.match(checks[2].run, /^docker build --build-arg VITE_APP_VERSION=\S+ .*erp-frontend:ci \.\/frontend$/);
   assert.match(checks[3].run, /^docker run --rm --network none .*backend:127\.0\.0\.1 erp-frontend:ci nginx -t$/);
+  assert.equal(checks[4].run, 'bash scripts/verify-nginx-runtime.sh');
   for (const step of images.steps) {
     assert.equal(step.if, undefined, step.name);
     assert.equal(step['continue-on-error'], undefined, step.name);
