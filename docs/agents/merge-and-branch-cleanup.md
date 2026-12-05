@@ -52,7 +52,9 @@ wt=/path/to/worktree
 ```
 
 - **Exit 1, stop.** Either kind of blocker stops removal. Modified tracked files and untracked files are user work, whoever owns them and whether or not you can delete them. Filesystem blockers are non-empty directories you cannot write to or traverse; deleting an entry depends on the directory that holds it, not on who owns the entry. Resolve what the check printed, then rerun it. For prevention, see [containers that write into a worktree](docker-from-worktrees.md#containers-that-write-into-a-worktree).
-- **Exit 2, confirm.** Ignored files are not disposable by default. Remove the worktree only after confirming that every listed path is regenerable, such as a dependency install or build output. Look inside a listed directory when its name does not settle that. Any other ignored path, such as a local environment file or notes, stops removal.
+- **Exit 2, confirm.** Ignored files are not disposable by default. Remove the worktree only after confirming that every listed path is regenerable, such as a dependency install or build output, or is temporary evidence confirmed disposable under the conditions below. Look inside a listed directory when its name does not settle that. Any other ignored path, such as a local environment file or notes, stops removal.
+
+  Temporary `.scratch/<issue>/` evidence can be confirmed disposable only after the associated PR has merged and its durable review and verification records are complete under the [evidence lifecycle](skill-verification.md#hand-off-review-evidence). Inspect the actual contents; the directory name alone does not establish disposability. Confirm that durable PR records do not depend on temporary local file references. Preserve unique required evidence, private evidence that must be retained, user work, and anything whose disposability cannot be established. Confirming evidence disposable does not waive any other pre-removal check, active-use check, commit-preservation requirement or owner-authorization requirement.
 - **Exit 0.** No blockers or ignored paths were found.
 
 The check does not detect two ways removal can lose work:
