@@ -453,10 +453,10 @@ test('the confirm block accepts disable without a TLS check', (t) => {
   assert.equal(result.status, 0, result.stderr);
 });
 
-test('the recovery boot passes the database password and JWT secret by name, never as command arguments', () => {
+test('the recovery boot passes the database password, JWT secret and Redis password by name, never as command arguments', () => {
   const boot = extractSection(runbook, '## Boot the recovery environment');
   assert.match(boot, /DB_PASSWORD="\$PGPASSWORD" docker run -d/);
-  for (const name of ['DB_PASSWORD', 'JWT_SECRET']) {
+  for (const name of ['DB_PASSWORD', 'JWT_SECRET', 'REDIS_PASSWORD']) {
     assert.match(boot, new RegExp(`-e ${name} `));
     assert.doesNotMatch(boot, new RegExp(`-e ${name}=`));
   }
@@ -507,4 +507,16 @@ test('the recovery boot stops before starting ERP2 when restored upload ownershi
   assert.notEqual(result.status, 0);
   assert.match(calls, /--entrypoint chown/);
   assert.doesNotMatch(calls, /run -d/);
+});
+
+
+test('recovery Redis settings match the authoritative Compose redis service', () => {
+  const { parse } = require('yaml');
+  const redis = parse(readFileSync(join(repo, 'docker-compose.yml'), 'utf8')).services.redis;
+  const bootSection = runbook.split('## Boot the recovery environment')[1].split('## Check ERP2')[0];
+  assert.ok(bootSection.includes('`' + redis.image + '`'), 'same Redis image');
+  for (const flag of ['--maxmemory', '--maxmemory-policy', '--save', '--appendonly']) {
+    const setting = redis.command.match(new RegExp(flag + ' ("[^"]*"|\\S+)'))[0];
+    assert.ok(bootSection.includes('`' + setting + '`'), 'same Redis setting: ' + setting);
+  }
 });

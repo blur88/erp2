@@ -190,9 +190,10 @@ are not needed either. The recovered ERP2 still needs secrets of its own:
 
 - a new `JWT_SECRET`, which you export before the [boot block](#boot-the-recovery-environment). Existing
   sessions end.
-- the recovery environment's own Redis. The boot block passes only `REDIS_HOST`. If that Redis needs a
-  password or another port, export `REDIS_PASSWORD` or `REDIS_PORT` and add `-e REDIS_PASSWORD` or
-  `-e REDIS_PORT` to the block's `docker run`, by name and without a value.
+- the recovery environment's own Redis password, exported as `REDIS_PASSWORD` before the boot block.
+  Configure Redis as described in [Boot the recovery environment](#boot-the-recovery-environment).
+  If it uses another port, export `REDIS_PORT` and add `-e REDIS_PORT` to the block's `docker run`,
+  by name and without a value.
 
 The Backup itself holds the two names you need, the database and the bootstrap role. If you do not know
 them:
@@ -456,7 +457,14 @@ risk in [Residual risks](#residual-risks).
 
 Before the block, generate a new JWT secret for this environment and export it:
 `export JWT_SECRET="$(openssl rand -hex 48)"`. The block stops if `JWT_SECRET` is not exported. It passes
-`JWT_SECRET` and the database password to Docker by name, so neither is a command argument.
+`JWT_SECRET`, `DB_PASSWORD` and `REDIS_PASSWORD` to Docker by name, without secret values as command arguments.
+Export the recovery environment's own Redis password as `REDIS_PASSWORD` before running it.
+
+The recovery Redis must use the same settings as the `redis` service in the recovery Release's
+[`docker-compose.yml`](../../docker-compose.yml), which is authoritative: image `redis:8.6.8-alpine3.23`,
+`--maxmemory 256mb`, `--maxmemory-policy noeviction`, and persistence off (`--save ""`, `--appendonly no`).
+Enable `--requirepass` with this recovery environment's own password, never the source installation's.
+Provision it through private configuration; do not put the password value on a command line.
 
 The first command gives the restored uploads to the backend image's user (UID/GID 1001).
 It touches only the restored uploads directory, and a failure stops startup.
@@ -473,7 +481,7 @@ DB_PASSWORD="$PGPASSWORD" docker run -d --name erp-recovery --network <recovery-
   -e DB_HOST=<restored-server> -e DB_PORT=<restored-server-port> -e DB_USERNAME="$PGUSER" \
   -e DB_PASSWORD -e DB_DATABASE=<database-from-the-backup> \
   -e DB_SSL=false -e DB_SYNCHRONIZE=false \
-  -e JWT_SECRET -e REDIS_HOST=<redis> \
+  -e JWT_SECRET -e REDIS_PASSWORD -e REDIS_HOST=<redis> \
   erp-backend:<release-version>
 ```
 
@@ -494,9 +502,28 @@ the hold keeps any Backup, cleanup or retention from writing to it until the ope
 ## Check ERP2 and the restored settings
 
 Before scheduling and retention resume, confirm the restored system is what you
-expect. Sign in as an administrator and check each item:
+expect. Keep the recovery hold active throughout these checks and any retries. Run the first check
+without an admin token; sign in as an administrator for the remaining checks.
 
-1. `GET /api/health` returns `200`.
+1. Use `setup.sh` from the same Release as the recovery image. Once the backend answers, run the
+   existing operational health gate in container-ID mode (no published port is needed):
+
+   ```bash
+   bash ./setup.sh check-health http://localhost:3001/api/health erp-recovery
+   ```
+
+   Use the recovery container's name or ID if it differs. See the Redis runbook's
+   [Interpreting the pressure state](REDIS_MEMORY_PRESSURE_RUNBOOK.md#interpreting-the-pressure-state)
+   for the definition of operational health. HTTP success alone establishes liveness.
+
+   The Redis sampler takes a sample at backend startup, then one each minute. It needs 10 consecutive
+   valid samples (`REDIS_PRESSURE_WINDOW_SAMPLES`), roughly nine minutes after backend start. Until
+   then Redis reports `degraded` with `insufficient-samples`. Restored monitoring history does not
+   shorten this warm-up: the pressure streak lives in memory and rebuilds after every start.
+   The gate polls every 30 seconds during warm-up, for up to ten minutes (600 seconds) from the gate's
+   own start. Start it only after the backend answers: a refused connection fails immediately.
+   Starting later adds margin; rerunning after a timeout starts a new ten-minute window.
+   The gate needs no admin token and changes nothing.
 2. The Backup settings are the ones you expect: `GET /api/backups/settings` returns
    `"state": "valid"` with the intended Backup time and retention counts. If the
    state is `invalid` or `missing`, correct them with `PUT /api/backups/settings`
@@ -508,6 +535,11 @@ expect. Sign in as an administrator and check each item:
    Settings page, which shows that its upload file was restored.
 5. A representative business read works: list customers.
 6. A login as a user you know works.
+
+Release the recovery hold only after the gate exits 0 and every other check has passed.
+Any non-zero gate exit, including a timeout, means stop: leave the hold in place, correct the cause,
+and run the gate again. This includes an unhealthy service, Redis degraded for a reason other than
+warm-up, invalid health JSON, or a refused connection.
 
 Only then allow scheduling and retention. Remove the recovery container with
 `docker rm -f erp-recovery`, then run the boot block again with
@@ -573,6 +605,9 @@ Backups, retention, the recovery hold, database TLS, or this runbook.
 3. Time the procedure from the first fetch to a successful login and business read.
 4. Record the start and end times, the Backup's recovery point and Release, the
    image used, and the checks in [Check ERP2 and the restored settings](#check-erp2-and-the-restored-settings).
+   Record the operational gate's duration and exit status separately from the fetch-to-login-and-business-read
+   time. Record that the recovery hold remained active through the gate and retries, and release it only
+   after the gate exits 0 and all other checks pass.
 5. Review the retained Backups: list them, and confirm that the newest Verified Backup is
    present and that the retention result matches the configured counts.
 6. Keep the record with the release notes or the operations log.
