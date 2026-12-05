@@ -2,9 +2,13 @@
 
 ## Worktrees
 
+Before selecting, switching or continuing on an implementation branch, identify the designated primary deployment checkout, the directory the running stack is deployed from, using reliable environment evidence. For example, inspect the running Compose project's `com.docker.compose.project.working_dir` container label, or use deployment configuration or owner confirmation that identifies the directory. Compare it with the current checkout and inspect the deployment checkout's branch. If its identity cannot be established reliably, report the uncertainty and obtain owner clarification before proceeding.
+
+Reserve the designated deployment checkout for `main`. If it is unexpectedly on another branch, stop and report the condition; do not automatically switch or reset it. This check precedes implementation checkout selection and continuation on an existing topic branch, including in a separate worktree. Creating another worktree does not bypass it. Use separate worktrees for topic and integration branches.
+
 Before creating or repurposing a worktree, state its path, branch and purpose. Reuse a suitable existing checkout from `git worktree list` when one is available. Name a long-lived integration checkout after its branch, such as `erp2-postgres-19` for `upgrade/postgres-19`, and a temporary implementation checkout after its ticket, such as `erp2-2071`.
 
-Reserve the designated primary deployment checkout, the directory the running stack is deployed from, for `main`. Use separate worktrees for topic and integration branches. Before live operator commands, confirm the deployment directory, the intended branch, no tracked changes (`git status --porcelain --untracked-files=no` prints nothing), and that `git rev-parse HEAD` is the approved deployment revision. When the procedure needs the current `main`, run `git fetch origin main` and require `HEAD` to equal `origin/main`. Intentional pinned-release and rollback procedures keep their pinned revision; compare against that instead. Stop on unexpected divergence or local changes. Never reset, force-switch or overwrite deployment work automatically.
+Before live operator commands, confirm the deployment directory, the intended branch, no tracked changes (`git status --porcelain --untracked-files=no` prints nothing), and that `git rev-parse HEAD` is the approved deployment revision. When the procedure needs the current `main`, run `git fetch origin main` and require `HEAD` to equal `origin/main`. Intentional pinned-release and rollback procedures keep their pinned revision; compare against that instead. Stop on unexpected divergence or local changes. Never reset, force-switch or overwrite deployment work automatically.
 
 When reporting remote branch existence during worktree discovery or other inspection, including retrospectives, follow [authoritative remote lookup](#report-remote-branch-existence).
 
