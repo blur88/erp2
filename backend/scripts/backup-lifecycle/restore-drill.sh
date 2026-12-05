@@ -510,7 +510,8 @@ docker logs "$RESTORE_PG" > "$WORK/restore-pg.log" 2>&1 || fail "the new cluster
 # Positive control: the restore's own role statements are in the log, so a missing password is real evidence.
 grep -q 'statement:.*ALTER ROLE' "$WORK/restore-pg.log" || fail "the new cluster's log does not hold the restore's statements"
 for secret in "$PG_PASSWORD" "$RECOVERY_PG_PASSWORD" "$ADMIN_PASSWORD" "$VIEWER_PASSWORD"; do
-  if grep -qF -- "$secret" "$WORK/restore-pg.log"; then fail "a plaintext password is in the new cluster's log"; fi
+  # The pattern comes from a file descriptor, so the password is not in grep's arguments.
+  if grep -qF -f <(printf '%s\n' "$secret") "$WORK/restore-pg.log"; then fail "a plaintext password is in the new cluster's log"; fi
 done
 log "ok: no plaintext password in the new cluster's log, with every statement logged"
 

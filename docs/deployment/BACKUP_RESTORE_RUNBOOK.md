@@ -186,9 +186,13 @@ the restore before anything on the target changes. The commands never retry with
 
 The Restore needs nothing from the source installation: not its database password, not its `.env`.
 The recovery server has its own password, and keeps it. The original `JWT_SECRET` and `REDIS_PASSWORD`
-are not needed either. The recovered ERP2 still needs secrets of its own: generate a new `JWT_SECRET`, as
-the [boot block](#boot-the-recovery-environment) does, and use the recovery environment's own Redis and
-its credentials. Existing sessions end.
+are not needed either. The recovered ERP2 still needs secrets of its own:
+
+- a new `JWT_SECRET`, for example from `openssl rand -hex 48`, in place of `<new-jwt-secret>` in the
+  [boot block](#boot-the-recovery-environment). Existing sessions end.
+- the recovery environment's own Redis. The boot block passes only `REDIS_HOST`. If that Redis needs a
+  password or another port, export `REDIS_PASSWORD` or `REDIS_PORT` and add `-e REDIS_PASSWORD` or
+  `-e REDIS_PORT` to the block's `docker run`, by name and without a value.
 
 The Backup itself holds the two names you need, the database and the bootstrap role. If you do not know
 them:
@@ -204,9 +208,15 @@ them:
    continue with [Confirm before overwriting](#confirm-before-overwriting). Use the printed database name
    in the boot block.
 
-If the identification block stops, the Backup does not name a single database and bootstrap role that
-these commands can restore safely. Its message says why. Do not guess a name and do not edit the Backup:
-keep it unchanged, and try another Verified Backup.
+If the identification block stops, the server has not been changed, and the message says why. If the
+dump's table of contents cannot be read, check that `pg_restore` is the PostgreSQL 19 client. Any other
+stop means the Backup does not name a single database and bootstrap role that these commands can restore
+safely. Do not guess a name and do not edit the Backup: keep it unchanged. Another Verified Backup helps
+only if the source's roles or database differed when it was taken. If none passes, these commands cannot
+restore the installation, and the cause needs investigation before any Restore.
+
+If you open a new shell, export the variables again and run the identification block again before the
+globals block.
 
 ### After a failed attempt
 
@@ -300,8 +310,9 @@ printf 'restore: archive unpacked\n'
 
 This block reads only the unpacked Backup. It contacts no server. The database is the one the dump names,
 and the bootstrap role is the database's owner. The globals must hold exactly one `CREATE ROLE` and one
-`ALTER ROLE ... WITH` for that role, and the role must be a superuser that can log in. Other `ALTER ROLE`
-lines for it may only be role settings. Anything else stops the restore.
+`ALTER ROLE ... WITH` for that role, and the role must be a superuser that can log in, with no password
+expiry other than `infinity`: a date could lock the server out once the globals are applied. Other
+`ALTER ROLE` lines for it may only be role settings. Anything else stops the restore.
 
 The block writes the globals that the restore applies. It removes two things only: the bootstrap role's
 `CREATE ROLE` line, because the new server already has that role, and the `PASSWORD` clause of its
