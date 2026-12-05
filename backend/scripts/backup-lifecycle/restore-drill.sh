@@ -7,8 +7,9 @@
 # 2. Stops the source backend (the writer), then copies the Backup's two files, as an operator would.
 # 3. Restores with the runbook's own commands: every bash block under "## Restore commands" in
 #    docs/deployment/BACKUP_RESTORE_RUNBOOK.md is extracted and run, unchanged, against a fresh PostgreSQL 19 cluster
-#    and an empty uploads directory. Only PATH adapters are added: `pg_restore` and `psql` run from the
-#    production image and the PostgreSQL 19 client image.
+#    and an empty uploads directory. The new cluster has its own random password, enforces it on every TCP
+#    connection, and logs every statement; the restore and the boot never get the source password (#2167).
+#    Only PATH adapters are added: `pg_restore` and `psql` run from the PostgreSQL 19 client image.
 # 4. Boots a second backend from the restored data with the runbook's "## Boot the recovery environment" block,
 #    filled from this drill's values and given an empty directory for its own Backup storage. It checks the snapshot,
 #    records, roles, backup_settings, logos, a login and a business read, and shows that the hold stops Backups.
@@ -55,6 +56,10 @@ LOCKER="${DRILL_LOCKER:-erp_ci_drill_locker}"
 RESTORE_PG="${DRILL_RESTORE_PG:-erp_ci_drill_restore_pg}"
 JWT_SECRET="$(openssl rand -hex 48)"
 ADMIN_PASSWORD="DrillAdmin-$(openssl rand -hex 8)!1"
+# The restore cluster's own password. It must differ from the source's, or a restore that applies the source's
+# password to the new server still passes (#2167).
+RECOVERY_PG_PASSWORD="Recovery-$(openssl rand -hex 24)"
+OTHER_ROLE_VERIFIER="SCRAM-SHA-256\$4096:$(openssl rand -base64 16)\$$(openssl rand -base64 32):$(openssl rand -base64 32)"
 VIEWER_USERNAME="drill-viewer"
 VIEWER_EMAIL="drill-viewer@example.com"
 VIEWER_PASSWORD="DrillViewer-$(openssl rand -hex 6)!1"
@@ -139,7 +144,8 @@ api POST /users "$ADMIN_TOKEN" "$(jq -nc --arg u "$VIEWER_USERNAME" --arg e "$VI
 expect_code 201 "create the drill user"
 
 psql_ci "DROP ROLE IF EXISTS ${RESTORE_ROLE}" >/dev/null
-psql_ci "CREATE ROLE ${RESTORE_ROLE} NOLOGIN" >/dev/null
+# A password verifier, not a password: PostgreSQL stores it as given, so the restored value can be compared exactly.
+psql_ci "CREATE ROLE ${RESTORE_ROLE} NOLOGIN PASSWORD '${OTHER_ROLE_VERIFIER}'" >/dev/null
 docker exec "$SOURCE" sh -c 'mkdir -p /app/uploads/logos && head -c 4096 /dev/urandom > /app/uploads/logos/logo-a.png && head -c 4096 /dev/urandom > /app/uploads/logos/logo-b.png'
 # The first read creates the default company settings row. psql prints "UPDATE n" for an
 # UPDATE, so the row count is checked directly rather than the command's output.
@@ -229,6 +235,12 @@ done
 # The drill must exercise the path it claims: the Backup's own Release is the one the restore expects.
 [ "$(jq -r .release "$RESTORE_STORAGE/$RP_DRILL/manifest.json")" = "$EXPECTED_RELEASE" ] \
   || fail "the drill Backup is not from a ${EXPECTED_RELEASE} build: $(jq -r .release "$RESTORE_STORAGE/$RP_DRILL/manifest.json")"
+# What the restore must reproduce on the new cluster. Verifiers are compared, never printed.
+ROLE_ATTRIBUTES_SQL="SELECT rolsuper, rolinherit, rolcreaterole, rolcreatedb, rolcanlogin, rolreplication, rolbypassrls, rolconnlimit, rolvaliduntil FROM pg_roles WHERE rolname = '${PG_USER}'"
+OTHER_ROLE_SQL="SELECT rolcanlogin, rolsuper, rolpassword FROM pg_authid WHERE rolname = '${RESTORE_ROLE}'"
+SOURCE_ATTRIBUTES="$(psql_ci "$ROLE_ATTRIBUTES_SQL")"
+SOURCE_OTHER_ROLE="$(psql_ci "$OTHER_ROLE_SQL")"
+[ -n "$SOURCE_ATTRIBUTES" ] && [ -n "$SOURCE_OTHER_ROLE" ] || fail "the source roles could not be read"
 log "stopping the source backend, the only writer"
 docker rm -f "$SOURCE" >/dev/null
 if [ "$(docker ps -q --filter "name=^${SOURCE}$" | wc -l)" != 0 ]; then fail "the source backend is still running"; fi
@@ -257,9 +269,11 @@ if [ -n "${DRILL_RESTORE_TLS_DIR:-}" ]; then
   if [ "${DRILL_RESTORE_TRUST:-ca}" = system ]; then RESTORE_ROOT_CERT=system; fi
 fi
 log "starting a fresh PostgreSQL 19 cluster for the restore (TLS: $([ "$RESTORE_PGSSLMODE" = verify-full ] && echo yes || echo no))"
-docker run -d --name "$RESTORE_PG" --network "$NET" "${RESTORE_TLS_MOUNT[@]}" \
-  -e POSTGRES_USER="$PG_USER" -e POSTGRES_PASSWORD="$PG_PASSWORD" -e POSTGRES_DB=postgres \
-  "$PG_CLIENT_IMAGE" postgres -p "$RESTORE_PG_PORT" "${RESTORE_TLS_FLAGS[@]}" >/dev/null
+# --auth-host: the image otherwise trusts loopback connections, and with NET=host every connection is one.
+POSTGRES_PASSWORD="$RECOVERY_PG_PASSWORD" docker run -d --name "$RESTORE_PG" --network "$NET" "${RESTORE_TLS_MOUNT[@]}" \
+  -e POSTGRES_USER="$PG_USER" -e POSTGRES_PASSWORD -e POSTGRES_DB=postgres \
+  -e POSTGRES_INITDB_ARGS=--auth-host=scram-sha-256 \
+  "$PG_CLIENT_IMAGE" postgres -p "$RESTORE_PG_PORT" -c log_statement=all "${RESTORE_TLS_FLAGS[@]}" >/dev/null
 for i in $(seq 1 90); do
   if docker run --rm --network "$NET" "$PG_CLIENT_IMAGE" pg_isready -q -h "$RESTORE_PG_HOST" -p "$RESTORE_PG_PORT" -U "$PG_USER"; then
     break
@@ -268,6 +282,25 @@ for i in $(seq 1 90); do
 done
 docker run --rm --network "$NET" "$PG_CLIENT_IMAGE" pg_isready -q -h "$RESTORE_PG_HOST" -p "$RESTORE_PG_PORT" -U "$PG_USER" \
   || fail "the fresh PostgreSQL 19 cluster never became ready"
+
+# restore_login PASSWORD DATABASE SQL : one statement on the new cluster over TCP. The password goes by name, not argv.
+# Plaintext is stated explicitly: these are probes of a disposable cluster, and the restore's own connection is the
+# one under test.
+restore_login() {
+  PGPASSWORD="$1" docker run --rm --network "$NET" -e PGPASSWORD -e PGSSLMODE=disable "$PG_CLIENT_IMAGE" \
+    psql -h "$RESTORE_PG_HOST" -p "$RESTORE_PG_PORT" -U "$PG_USER" -d "$2" -v ON_ERROR_STOP=1 -tAc "$3"
+}
+# source_password_rejected LABEL : the new cluster must refuse the source password for that reason, and no other.
+source_password_rejected() {
+  local out
+  if out="$(restore_login "$PG_PASSWORD" postgres 'SELECT 1' 2>&1)"; then
+    fail "$1: the new cluster accepts the source password"
+  fi
+  grep -q 'password authentication failed' <<<"$out" || fail "$1: the source password probe failed for another reason: $out"
+}
+[ "$(restore_login "$RECOVERY_PG_PASSWORD" postgres 'SELECT 1')" = 1 ] || fail "the new cluster refuses its own password"
+source_password_rejected "before the restore"
+log "ok: the new cluster enforces its own password, which differs from the source's"
 
 # Adapters: the same binary names the runbook calls, run from the matching image.
 cat > "$SHIMS/psql" <<SHIM
@@ -295,7 +328,9 @@ restore_status=0
   export PATH="$SHIMS:$PATH"
   export RESTORE_DIR RESTORE_RECOVERY_POINT="$RP_DRILL" RESTORE_STORAGE_DIR="$RESTORE_STORAGE"
   export RESTORE_RELEASE=1.0.0 RESTORE_UPLOADS_DIR="$UPLOADS_DIR"
-  export PGHOST="$RESTORE_PG_HOST" PGPORT="$RESTORE_PG_PORT" PGUSER="$PG_USER" PGPASSWORD="$PG_PASSWORD" PGSSLMODE="$RESTORE_PGSSLMODE"
+  export PGHOST="$RESTORE_PG_HOST" PGPORT="$RESTORE_PG_PORT" PGUSER="$PG_USER" PGPASSWORD="$RECOVERY_PG_PASSWORD" PGSSLMODE="$RESTORE_PGSSLMODE"
+  # The restore must not depend on the source password.
+  unset PG_PASSWORD
   if [ "$RESTORE_PGSSLMODE" = verify-full ]; then
     export PGSSLROOTCERT="$RESTORE_ROOT_CERT"
     # With system trust, SSL_CERT_FILE names the fixture bundle that holds the test CA, the drill's stand-in for the OS store.
@@ -316,8 +351,7 @@ if [ "${DRILL_EXPECT_TLS_REFUSAL:-}" = 1 ]; then
   # wrong-root case, and the drill would then report a failed probe instead of the target's state. prefer would also
   # skip verification, but it would pick the transport silently. The restore's own connection is the verified one.
   # If the target required TLS, this query would fail and the drill would stop.
-  user_databases="$(docker run --rm --network "$NET" -e PGPASSWORD="$PG_PASSWORD" -e PGSSLMODE=disable "$PG_CLIENT_IMAGE" \
-    psql -h "$RESTORE_PG_HOST" -p "$RESTORE_PG_PORT" -U "$PG_USER" -d postgres -Atc \
+  user_databases="$(restore_login "$RECOVERY_PG_PASSWORD" postgres \
     "SELECT count(*) FROM pg_database WHERE datname NOT IN ('postgres', 'template0', 'template1')")"
   [ "$user_databases" = 0 ] || fail "the refused restore changed the target"
   log "ok: the restore stopped at its connection check; the target holds no user database"
@@ -373,18 +407,23 @@ export NET RESTORED IMAGE PG_DATABASE JWT_SECRET REDIS_HOST RESTORED_STORAGE
 # shellcheck disable=SC2031
 export RESTORE_PG_HOST RESTORE_PG_PORT RESTORE_UPLOADS_DIR="$UPLOADS_DIR"
 # shellcheck disable=SC2031
-export PGUSER="$PG_USER" PGPASSWORD="$PG_PASSWORD"
+export PGUSER="$PG_USER" PGPASSWORD="$RECOVERY_PG_PASSWORD"
 # The block must not inherit an activation setting from this shell. Set the release flag here, as an operator's
 # shell might. The checks after the boot block show that it does not reach the container.
 export BACKUP_RECOVERY_ALLOW_SCHEDULING_AND_RETENTION=true
-bash "$WORK/boot-block.sh" || fail "the runbook's boot block failed"
+env -u PG_PASSWORD bash "$WORK/boot-block.sh" || fail "the runbook's boot block failed"
 BACKEND="$RESTORED"
 wait_for_backend
 
 psql_restore() { # SQL: one statement against the restored database, from the same client image
-  docker run --rm --network "$NET" -e PGPASSWORD="$PG_PASSWORD" "$PG_CLIENT_IMAGE" \
-    psql -h "$RESTORE_PG_HOST" -p "$RESTORE_PG_PORT" -U "$PG_USER" -d "$PG_DATABASE" -v ON_ERROR_STOP=1 -tAc "$1"
+  restore_login "$RECOVERY_PG_PASSWORD" "$PG_DATABASE" "$1"
 }
+
+log "checking the new cluster's roles and passwords"
+source_password_rejected "after the restore"
+[ "$(psql_restore "$ROLE_ATTRIBUTES_SQL")" = "$SOURCE_ATTRIBUTES" ] || fail "the bootstrap role's attributes differ from the source's"
+[ "$(psql_restore "$OTHER_ROLE_SQL")" = "$SOURCE_OTHER_ROLE" ] || fail "the role ${RESTORE_ROLE} or its password verifier differs from the source's"
+log "ok: the bootstrap role keeps its own password and has the source's attributes; the other role's verifier is unchanged"
 
 log "checking the restored ERP2 against the snapshot"
 api POST /auth/login "" "$(jq -nc --arg u admin --arg p "$ADMIN_PASSWORD" '{username:$u,password:$p}')"
@@ -459,11 +498,20 @@ docker rm -f "$RESTORED" >/dev/null
 # same TLS choice as the first boot, because it is the same rendered block.
 bash "$HERE/boot-block-variant.sh" allow "$WORK/boot-block.sh" "$WORK/boot-block-allow.sh" \
   || fail "the allow flag could not be added to the boot block"
-bash "$WORK/boot-block-allow.sh" || fail "the boot block with the allow flag failed"
+env -u PG_PASSWORD bash "$WORK/boot-block-allow.sh" || fail "the boot block with the allow flag failed"
 wait_for_backend
 api POST /auth/login "" "$(jq -nc --arg u admin --arg p "$ADMIN_PASSWORD" '{username:$u,password:$p}')"
 ADMIN_TOKEN="$(jq_body .accessToken)"
 api GET /backups/status "$ADMIN_TOKEN"; expect_code 200 "status after the operator allows scheduling"
 [ "$(jq_body .scheduling.state)" = "scheduled" ] || fail "scheduling did not resume after the operator allowed it: $HTTP_BODY"
+
+# ---- The new cluster's log, which holds every statement it was sent ----------------
+docker logs "$RESTORE_PG" > "$WORK/restore-pg.log" 2>&1 || fail "the new cluster's log could not be read"
+# Positive control: the restore's own role statements are in the log, so a missing password is real evidence.
+grep -q 'statement:.*ALTER ROLE' "$WORK/restore-pg.log" || fail "the new cluster's log does not hold the restore's statements"
+for secret in "$PG_PASSWORD" "$RECOVERY_PG_PASSWORD" "$ADMIN_PASSWORD" "$VIEWER_PASSWORD"; do
+  if grep -qF -- "$secret" "$WORK/restore-pg.log"; then fail "a plaintext password is in the new cluster's log"; fi
+done
+log "ok: no plaintext password in the new cluster's log, with every statement logged"
 
 log "all restore drill checks passed"

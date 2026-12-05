@@ -169,7 +169,7 @@ self-contained. Set the variables first:
 | `RESTORE_ALLOW_UNRELEASED` | Set to `1` only for an unreleased Backup. |
 | `RESTORE_UPLOADS_DIR` | The empty uploads directory the restored ERP2 will mount. |
 | `RESTORE_CONFIRM` | The recovery point, typed by the operator, when the target holds data. |
-| `PGHOST`, `PGPORT`, `PGUSER`, `PGPASSWORD` | The clean PostgreSQL 19 server. `PGUSER` is its bootstrap superuser. |
+| `PGHOST`, `PGPORT`, `PGUSER`, `PGPASSWORD` | The clean PostgreSQL 19 server. `PGUSER` is its bootstrap superuser, and must be the [Backup's bootstrap role](#identify-the-database-and-bootstrap-role). `PGPASSWORD` is this server's own password: any password you choose. |
 | `PGSSLMODE` | Required, and exported. `verify-full` or `disable`, and no other value. There is no default, because the client's default (`prefer`) falls back to an unencrypted connection that carries `PGPASSWORD`. |
 | `PGSSLROOTCERT` | Required with `verify-full`, and exported: the CA certificate file that signed the server's certificate, or `system` for a certificate that the operating system trusts. |
 
@@ -181,6 +181,39 @@ The restore commands support three configurations. Pick one and export its varia
 
 `verify-full` checks the certificate chain and the host name. A connection that fails that check stops
 the restore before anything on the target changes. The commands never retry without verification.
+
+### Restoring without the source `.env`
+
+The Restore needs nothing from the source installation: not its database password, not its `.env`.
+The recovery server has its own password, and keeps it. The original `JWT_SECRET` and `REDIS_PASSWORD`
+are not needed either. The recovered ERP2 still needs secrets of its own: generate a new `JWT_SECRET`, as
+the [boot block](#boot-the-recovery-environment) does, and use the recovery environment's own Redis and
+its credentials. Existing sessions end.
+
+The Backup itself holds the two names you need, the database and the bootstrap role. If you do not know
+them:
+
+1. Export the variables above with the values you plan to use. A provisional `PGUSER` is enough for now:
+   the first four blocks contact no server.
+2. Run the blocks from [Fetch the Backup](#fetch-the-backup) to
+   [Identify the database and bootstrap role](#identify-the-database-and-bootstrap-role).
+3. Create the recovery server with the printed role as its bootstrap superuser, a new password, and no
+   application database. With the `postgres:19` image: `POSTGRES_USER=<bootstrap role>`,
+   `POSTGRES_PASSWORD=<new password>`, `POSTGRES_DB=postgres`. The Restore creates the database.
+4. In the same shell, export `PGUSER` as the printed role and `PGPASSWORD` as the new password, and
+   continue with [Confirm before overwriting](#confirm-before-overwriting). Use the printed database name
+   in the boot block.
+
+If the identification block stops, the Backup does not name a single database and bootstrap role that
+these commands can restore safely. Its message says why. Do not guess a name and do not edit the Backup:
+keep it unchanged, and try another Verified Backup.
+
+### After a failed attempt
+
+A recovery server that a failed or partial Restore has touched is not clean. Do not repair it. Remove it
+with its data, create a new one, empty the uploads directory and `RESTORE_DIR`, and start again from
+[Fetch the Backup](#fetch-the-backup). This includes a server whose password stopped working because an
+earlier version of these commands applied the source's password to it.
 
 ### Fetch the Backup
 
@@ -263,6 +296,73 @@ rm -f "$RESTORE_DIR/backup.tar"
 printf 'restore: archive unpacked\n'
 ```
 
+### Identify the database and bootstrap role
+
+This block reads only the unpacked Backup. It contacts no server. The database is the one the dump names,
+and the bootstrap role is the database's owner. The globals must hold exactly one `CREATE ROLE` and one
+`ALTER ROLE ... WITH` for that role, and the role must be a superuser that can log in. Other `ALTER ROLE`
+lines for it may only be role settings. Anything else stops the restore.
+
+The block writes the globals that the restore applies. It removes two things only: the bootstrap role's
+`CREATE ROLE` line, because the new server already has that role, and the `PASSWORD` clause of its
+`ALTER ROLE` line, so that the server keeps its own password. The role's other attributes, and every
+other role with its password, are applied as the Backup holds them. The block prints the bootstrap role
+statement it will apply, never a password hash.
+
+```bash
+set -euo pipefail
+fail() { printf 'restore: %s\n' "$*" >&2; exit 1; }
+unset restore_bootstrap_role
+parts="$RESTORE_DIR/parts"
+toc="$(pg_restore --create -l "$parts/erp_db.dump")" || fail "the dump's table of contents cannot be read"
+database="$(sed -n 's/^;[[:space:]]*dbname: //p' <<<"$toc")"
+[ -n "$database" ] && [ "$(wc -l <<<"$database")" -eq 1 ] || fail "the dump does not name exactly one database"
+entry="$(sed -nE 's/^[0-9]+; [0-9]+ [0-9]+ DATABASE - //p' <<<"$toc")"
+[ -n "$entry" ] && [ "$(wc -l <<<"$entry")" -eq 1 ] || fail "the dump does not hold exactly one database entry, so its owner is unknown"
+role="${entry#"$database "}"
+[ "$role" != "$entry" ] && [ -n "$role" ] || fail "the dump's database entry does not match its database name $database"
+# pg_dumpall writes a role name unquoted when it is a plain identifier, and quoted otherwise.
+quoted="CREATE ROLE \"$role\";"
+plain="CREATE ROLE $role;"
+create_count="$(grep -cxF -e "$quoted" -e "$plain" "$parts/globals.sql" || true)"
+[ "$create_count" = 1 ] || fail "expected exactly one CREATE ROLE for the bootstrap role $role, found $create_count"
+create_line="$(grep -xF -e "$quoted" -e "$plain" "$parts/globals.sql")"
+token="${create_line#CREATE ROLE }"
+token="${token%;}"
+# These lines can hold password hashes, so no failure message prints them.
+role_lines="$(awk -v a="ALTER ROLE $role " -v b="ALTER ROLE \"$role\" " 'index($0, a) == 1 || index($0, b) == 1' "$parts/globals.sql")"
+with_count=0
+with_line=""
+while IFS= read -r line; do
+  [ -n "$line" ] || continue
+  case "${line#"ALTER ROLE $token "}" in
+    "SET "* | "IN DATABASE "*) ;;
+    "WITH "*) with_count=$((with_count + 1)); with_line="$line" ;;
+    *) fail "the globals hold an unexpected ALTER ROLE statement for the bootstrap role $role" ;;
+  esac
+done <<<"$role_lines"
+[ "$with_count" -eq 1 ] || fail "expected exactly one ALTER ROLE ... WITH for the bootstrap role $role, found $with_count"
+# The whole statement must match. The groups are what stays (1 and 9) and the PASSWORD clause that goes (8).
+form="^(WITH SUPERUSER (NO)?INHERIT (NO)?CREATEROLE (NO)?CREATEDB LOGIN (NO)?REPLICATION (NO)?BYPASSRLS( CONNECTION LIMIT -?[0-9]+)?)( PASSWORD '[^'\\]*')?(( VALID UNTIL 'infinity')?;)\$"
+attributes="${with_line#"ALTER ROLE $token "}"
+[[ $attributes =~ $form ]] \
+  || fail "the ALTER ROLE statement of the bootstrap role $role is in a form these commands cannot safely change: it must be a superuser that can log in, with at most one PASSWORD clause and no expiry date"
+applied="ALTER ROLE $token ${BASH_REMATCH[1]}${BASH_REMATCH[9]}"
+removed="${BASH_REMATCH[8]}"
+CREATE_LINE="$create_line" WITH_LINE="$with_line" APPLIED="$applied" awk '
+  $0 == ENVIRON["CREATE_LINE"] { next }
+  $0 == ENVIRON["WITH_LINE"] { print ENVIRON["APPLIED"]; next }
+  { print }' "$parts/globals.sql" > "$parts/globals.filtered.sql"
+printf 'restore: this Backup holds database %s, and its bootstrap role is %s\n' "$database" "$role"
+if [ -n "$removed" ]; then
+  printf 'restore: removed only the PASSWORD clause from the bootstrap role statement\n'
+else
+  printf 'restore: the bootstrap role statement holds no PASSWORD clause\n'
+fi
+printf 'restore: bootstrap role statement to apply: %s\n' "$applied"
+restore_bootstrap_role="$role"
+```
+
 ### Confirm before overwriting
 
 The target must be a clean PostgreSQL 19 server. If it already holds a database
@@ -292,20 +392,18 @@ fi
 
 ### Restore globals, then the database, then uploads
 
-Globals hold the roles. The bootstrap superuser already exists on the new
-server, so its `CREATE ROLE` line is removed. That line must appear exactly once,
-or the restore stops.
+Globals hold the roles. This block applies the globals that
+[Identify the database and bootstrap role](#identify-the-database-and-bootstrap-role) wrote, in the same
+shell. It stops before changing the server if that block has not run, or if `PGUSER` is not the Backup's
+bootstrap role. The server keeps its own password, so `PGPASSWORD` works throughout.
 
 ```bash
 set -euo pipefail
 fail() { printf 'restore: %s\n' "$*" >&2; exit 1; }
 parts="$RESTORE_DIR/parts"
-# pg_dumpall writes a role name unquoted when it is a plain identifier, and quoted otherwise.
-quoted="CREATE ROLE \"$PGUSER\";"
-plain="CREATE ROLE $PGUSER;"
-bootstrap_count="$(grep -cxF -e "$quoted" -e "$plain" "$parts/globals.sql" || true)"
-[ "$bootstrap_count" = 1 ] || fail "expected exactly one CREATE ROLE for the bootstrap role, found $bootstrap_count"
-awk -v quoted="$quoted" -v plain="$plain" '$0 != quoted && $0 != plain' "$parts/globals.sql" > "$parts/globals.filtered.sql"
+[ -n "${restore_bootstrap_role:-}" ] || fail "run 'Identify the database and bootstrap role' first, in this shell"
+[ "$PGUSER" = "$restore_bootstrap_role" ] \
+  || fail "PGUSER is $PGUSER, but this Backup's bootstrap role is $restore_bootstrap_role: create the recovery server with that bootstrap superuser, and export PGUSER to match"
 psql -d postgres -v ON_ERROR_STOP=1 --single-transaction -f "$parts/globals.filtered.sql" >/dev/null
 pg_restore --exit-on-error --create -d postgres "$parts/erp_db.dump"
 printf 'restore: globals and database restored\n'
@@ -341,16 +439,19 @@ It touches only the restored uploads directory, and a failure stops startup.
 set -euo pipefail
 docker run --rm --user 0 -v "$RESTORE_UPLOADS_DIR:/recovered-uploads" \
   --entrypoint chown erp-backend:<release-version> -R 1001:1001 /recovered-uploads
-docker run -d --name erp-recovery --network <recovery-network> \
+DB_PASSWORD="$PGPASSWORD" docker run -d --name erp-recovery --network <recovery-network> \
   -v "$RESTORE_UPLOADS_DIR:/app/uploads" \
   -v "<host-directory-for-the-recovery-storage>:/var/lib/erp-backups" \
   -e BACKUP_RECOVERY_ENVIRONMENT=true \
   -e DB_HOST=<restored-server> -e DB_PORT=<restored-server-port> -e DB_USERNAME="$PGUSER" \
-  -e DB_PASSWORD="$PGPASSWORD" -e DB_DATABASE=<database-from-the-backup> \
+  -e DB_PASSWORD -e DB_DATABASE=<database-from-the-backup> \
   -e DB_SSL=false -e DB_SYNCHRONIZE=false \
   -e JWT_SECRET=<new-jwt-secret> -e REDIS_HOST=<redis> \
   erp-backend:<release-version>
 ```
+
+`DB_PASSWORD` is the recovery server's own password. The block passes it to Docker by name, so it is not
+a command argument.
 
 The block sends `DB_PASSWORD` with `DB_SSL=false`, which is plaintext. Use the same TLS choice as the restore:
 if the restore used `PGSSLMODE=verify-full`, set `DB_SSL=true` in place of `DB_SSL=false`, and for a private CA
