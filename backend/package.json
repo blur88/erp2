@@ -180,5 +180,10 @@
       "^@database/(.*)$": "<rootDir>/src/database/$1",
       "^(\\.{1,2}/.*)\\.js$": "$1"
     }
+  },
+  "allowScripts": {
+    "@parcel/watcher": false,
+    "@scarf/scarf": false,
+    "bcrypt": false
   }
 }
