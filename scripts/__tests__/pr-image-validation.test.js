@@ -1,6 +1,7 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { readFileSync } = require('node:fs');
+const { spawnSync } = require('node:child_process');
 const { resolve } = require('node:path');
 const { parse } = require('yaml');
 
@@ -55,6 +56,25 @@ test('the ruleset-required frontend job rejects any image validation result othe
     name: 'Require production image validation',
     if: "always() && needs.validate-production-images.result != 'success'",
     'working-directory': '.',
-    run: 'echo "::error::Production image validation did not succeed."\nexit 1\n',
+    run: 'echo "::error::Production image validation did not succeed. Inspect Production Images - Frontend and Reverse Proxy for the upstream failure."\nexit 1\n',
   });
+});
+
+test('frontend override verification runs after dependency installation', () => {
+  const steps = workflow.jobs['test-frontend'].steps;
+  const install = steps.findIndex(step => step.run === 'npm ci');
+  const check = steps.findIndex(step => step.run === 'npm run check:overrides');
+  assert.ok(install >= 0 && check > install);
+  assert.equal(steps[check].if, undefined);
+  assert.equal(steps[check]['continue-on-error'], undefined);
+});
+
+
+test('production-image failure shell gate exits 1 and identifies the upstream job', () => {
+  // Execute the exact block used by Actions; scheduler conditions are asserted above.
+  const gate = workflow.jobs['test-frontend'].steps[0];
+  const result = spawnSync('bash', ['-c', gate.run], { encoding: 'utf8' });
+  assert.equal(result.status, 1, result.stderr);
+  assert.match(result.stdout, /::error::Production image validation did not succeed/);
+  assert.match(result.stdout, /Inspect Production Images - Frontend and Reverse Proxy/);
 });

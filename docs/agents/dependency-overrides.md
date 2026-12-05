@@ -1,4 +1,6 @@
-# Backend dependency overrides
+# Dependency overrides
+
+## Backend
 
 This table records why each backend dependency override exists and when it can
 be removed. Earlier override reviews are recorded in
@@ -54,3 +56,30 @@ spec, and any spec outside the backend Jest suite (`roots` and `testRegex` in
 
 See [AGENTS.md](../../AGENTS.md#change-scoped-verification-required-before-pr)
 for verification requirements.
+
+## Frontend
+
+The frontend uses the same authoritative checker and exact exception policy.
+Its [exception allowlist](../../frontend/scripts/dependency-override-allowlist.json)
+records the verified exception. Run `cd frontend && npm run check:overrides`.
+The command reuses the backend checker, reads only this section, and loads the
+installed Vitest configuration and test discovery for all projects in
+`frontend/vite.config.ts`. Exception
+specs must be tracked files discovered by that configuration; use paths relative
+to `frontend/`. Exact exception matching and consumer coverage follow the same
+policy described in the [Backend section](#backend).
+
+| Override | Reason | Removal condition |
+|---|---|---|
+| `ws` | Pins 8.23.1 to patch [GHSA-37g9-w4hg-h9qr](https://github.com/advisories/GHSA-37g9-w4hg-h9qr); engine.io-client 6.6.8 still declares `~8.21.0`, whose latest resolution is affected. Its NodeWebSocket APIs are covered by `frontend/src/test/dependency-ws.test.ts`. | Remove when all consumers’ own ranges resolve ws 8.23.0 or later, `npm audit` reports no affected ws, and `frontend/src/test/dependency-ws.test.ts` passes without the override. Remove the exact exception at the same time. |
+
+Removed overrides and the checks to run before reintroducing them:
+
+| Former override | Original reason | Replacement verification |
+|---|---|---|
+| eslint-plugin-react-hooks | Aligned the plugin with the direct 7.1.1 pin. | The direct pin already selects 7.1.1; `npm explain eslint-plugin-react-hooks` and `npm run lint` verify resolution and use. |
+| flatted | Patched prototype pollution (GHSA-rf6f-7fwh-wjgh) with 3.4.2. | Consumers now resolve patched 3.6.0 within their declared ranges; check `npm explain flatted`, `npm audit`, and `src/test/dependency-flatted.test.ts` (flat-cache persistence and Vitest HTML reporting). |
+| rolldown | Commit 5c2515752 records an axios CJS default-export workaround for 1.0.0-rc.17; historical reproduction is not established here. | Vite now resolves its supported Rolldown range; run `src/test/dependency-vite.test.ts`, which verifies the current ESM import and executes the bundled application auth client’s creation and request dispatch, and `npm run build`. This demonstrates current compatibility, not reproduction of the historical CJS defect. Vite remains at 8.3.8; Vite 8.4.x has not been tested in this issue. |
+
+For future override rows, use the [Backend documentation format](#backend).
+Historical rows above do not cover a newly retained override.

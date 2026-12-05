@@ -22,9 +22,10 @@
    State acceptance criteria as invariants of the resolved dependency tree or
    application behaviour so they still apply if the fix removes a transitive
    dependency.
-3. Review [backend override reasons](dependency-overrides.md) before changing
-   backend dependencies. Keep exact overrides aligned with direct pins to avoid
-   `EOVERRIDE`; check whether an override prevents a desired security fix.
+3. Review the affected project’s [override reasons](dependency-overrides.md)
+   before changing backend or frontend dependencies. Keep exact overrides aligned
+   with direct pins to avoid `EOVERRIDE`; check whether an override prevents a
+   desired security fix.
 4. Regenerate the affected lockfile with npm, then inspect its diff for changed
    resolved versions, including transitive major bumps. Run
    `npm explain <installed-package-path>` from that directory for each relevant
@@ -59,7 +60,9 @@
    each affected consumer. The spec must exercise the installed consumer against
    the resulting dependency tree. Consumers with identical usage can share a
    spec that exercises each of them. Put new cross-module compatibility specs in
-   `backend/test/unit/dependency-*.spec.ts` by default.
+   `backend/test/unit/dependency-*.spec.ts` for backend consumers or
+   `frontend/src/test/dependency-*.test.ts` for frontend consumers by default.
+   Frontend specs must be discovered by the actual Vitest configuration.
 
    After CI completes, cite each spec and its CI result for the tested PR head
    SHA in the PR. Record one-off probe results in the PR as supporting evidence.
@@ -74,7 +77,9 @@
    [Redis operator runbook](../deployment/REDIS_MEMORY_PRESSURE_RUNBOOK.md)
    and apply the E2E verification requirements in AGENTS.md.
 6. Select verification and collect evidence using
-   [AGENTS.md's Change-Scoped Verification](../../AGENTS.md#change-scoped-verification-required-before-pr).
+   [AGENTS.md's Change-Scoped Verification](../../AGENTS.md#change-scoped-verification-required-before-pr),
+   including the affected project's override and production-build rows. Use that
+   table's conditions for qualifying current-head CI evidence.
    When batching related bumps, run focused local checks for each bump and use
    one full-suite CI run on the final PR head where it satisfies the applicable
    checks in that table. When writing the PR description,

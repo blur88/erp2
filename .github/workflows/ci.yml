@@ -705,7 +705,7 @@ jobs:
         if: always() && needs.validate-production-images.result != 'success'
         working-directory: .
         run: |
-          echo "::error::Production image validation did not succeed."
+          echo "::error::Production image validation did not succeed. Inspect Production Images - Frontend and Reverse Proxy for the upstream failure."
           exit 1
 
       - name: Checkout
@@ -723,6 +723,9 @@ jobs:
 
       - name: Install dependencies
         run: npm ci
+
+      - name: Check frontend dependency overrides
+        run: npm run check:overrides
 
       - name: Lint
         run: npm run lint
