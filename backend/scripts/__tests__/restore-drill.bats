@@ -48,6 +48,40 @@ setup() {
   ! grep -Eq '^(run|create|pull|build|network|volume) ' "$BATS_TEST_TMPDIR/docker.calls" 2>/dev/null
 }
 
+@test "a failed run's server diagnostics hold error lines only, with verifiers and passwords redacted" {
+  mkdir -p "$BATS_TEST_TMPDIR/stub"
+  cat > "$BATS_TEST_TMPDIR/server.log" <<'LOG'
+2026-12-05 05:00:00.000 UTC [70] LOG:  statement: ALTER ROLE other PASSWORD 'SCRAM-SHA-256$4096:statement-verifier';
+	ALTER ROLE other PASSWORD 'SCRAM-SHA-256$4096:continuation-verifier';
+2026-12-05 05:00:01.000 UTC [70] STATEMENT:  ALTER ROLE other PASSWORD 'md50123456789abcdef0123456789abcdef';
+2026-12-05 05:00:02.000 UTC [71] ERROR:  syntax error at or near "SCRAM-SHA-256$4096:error-verifier"
+2026-12-05 05:00:03.000 UTC [72] FATAL:  password authentication failed for user "erp_ci" pw-secret-value-0005
+LOG
+  printf '#!/usr/bin/env bash\ncat "%s"\n' "$BATS_TEST_TMPDIR/server.log" > "$BATS_TEST_TMPDIR/stub/docker"
+  chmod +x "$BATS_TEST_TMPDIR/stub/docker"
+  PATH="$BATS_TEST_TMPDIR/stub:$PATH"
+  source "$BATS_TEST_DIRNAME/../backup-lifecycle/lib.sh"
+  run server_error_lines any-container pw-secret-value-0005
+  [ "$status" -eq 0 ]
+  [ "${#lines[@]}" -eq 2 ]
+  [[ "$output" == *"ERROR:  syntax error"* ]]
+  [[ "$output" == *"password authentication failed"* ]]
+  [[ "$output" != *"verifier"* ]]
+  [[ "$output" != *"md50123"* ]]
+  [[ "$output" != *"pw-secret-value-0005"* ]]
+}
+
+@test "the password check fails on a file that holds a password, without printing it" {
+  printf 'a line with pw-secret-value-0006 inside\n' > "$BATS_TEST_TMPDIR/leak.log"
+  source "$BATS_TEST_DIRNAME/../backup-lifecycle/lib.sh"
+  run assert_absent "$BATS_TEST_TMPDIR/leak.log" other-value pw-secret-value-0006
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"a plaintext password is in leak.log"* ]]
+  [[ "$output" != *"pw-secret-value-0006"* ]]
+  run assert_absent "$BATS_TEST_TMPDIR/leak.log" other-value
+  [ "$status" -eq 0 ]
+}
+
 # Both TLS-boot refusals stop in the entry guard, before any container call (#2113, #2106).
 @test "DRILL_BOOT_TLS names only ca or system, and starts no container" {
   mkdir -p "$BATS_TEST_TMPDIR/stub"

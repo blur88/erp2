@@ -188,8 +188,8 @@ The Restore needs nothing from the source installation: not its database passwor
 The recovery server has its own password, and keeps it. The original `JWT_SECRET` and `REDIS_PASSWORD`
 are not needed either. The recovered ERP2 still needs secrets of its own:
 
-- a new `JWT_SECRET`, for example from `openssl rand -hex 48`, in place of `<new-jwt-secret>` in the
-  [boot block](#boot-the-recovery-environment). Existing sessions end.
+- a new `JWT_SECRET`, which you export before the [boot block](#boot-the-recovery-environment). Existing
+  sessions end.
 - the recovery environment's own Redis. The boot block passes only `REDIS_HOST`. If that Redis needs a
   password or another port, export `REDIS_PASSWORD` or `REDIS_PORT` and add `-e REDIS_PASSWORD` or
   `-e REDIS_PORT` to the block's `docker run`, by name and without a value.
@@ -310,9 +310,14 @@ printf 'restore: archive unpacked\n'
 
 This block reads only the unpacked Backup. It contacts no server. The database is the one the dump names,
 and the bootstrap role is the database's owner. The globals must hold exactly one `CREATE ROLE` and one
-`ALTER ROLE ... WITH` for that role, and the role must be a superuser that can log in, with no password
-expiry other than `infinity`: a date could lock the server out once the globals are applied. Other
-`ALTER ROLE` lines for it may only be role settings. Anything else stops the restore.
+`ALTER ROLE ... WITH` for that role, and the role must be a superuser that can log in. Other `ALTER ROLE`
+lines for it may only be role settings (`SET`, or `IN DATABASE ... SET`). Anything else stops the restore.
+
+**Limitation: password expiry.** A Backup whose bootstrap role has a password expiry date (`VALID UNTIL`
+anything but `infinity`) cannot be restored with these commands, even when the date is in the future.
+Applying an expired date could lock the server out part way through, and the commands remove no clause but
+`PASSWORD`. The block stops before the server changes, and says that the role has a password expiry date.
+ERP2 sets no expiry, and neither does the `postgres` image for its bootstrap role.
 
 The block writes the globals that the restore applies. It removes two things only: the bootstrap role's
 `CREATE ROLE` line, because the new server already has that role, and the `PASSWORD` clause of its
@@ -344,10 +349,12 @@ token="${token%;}"
 role_lines="$(awk -v a="ALTER ROLE $role " -v b="ALTER ROLE \"$role\" " 'index($0, a) == 1 || index($0, b) == 1' "$parts/globals.sql")"
 with_count=0
 with_line=""
+setting='^(IN DATABASE ("([^"]|"")+"|[^ "]+) )?SET [^ ]'
 while IFS= read -r line; do
   [ -n "$line" ] || continue
-  case "${line#"ALTER ROLE $token "}" in
-    "SET "* | "IN DATABASE "*) ;;
+  rest="${line#"ALTER ROLE $token "}"
+  if [[ $rest =~ $setting ]]; then continue; fi
+  case "$rest" in
     "WITH "*) with_count=$((with_count + 1)); with_line="$line" ;;
     *) fail "the globals hold an unexpected ALTER ROLE statement for the bootstrap role $role" ;;
   esac
@@ -356,8 +363,12 @@ done <<<"$role_lines"
 # The whole statement must match. The groups are what stays (1 and 9) and the PASSWORD clause that goes (8).
 form="^(WITH SUPERUSER (NO)?INHERIT (NO)?CREATEROLE (NO)?CREATEDB LOGIN (NO)?REPLICATION (NO)?BYPASSRLS( CONNECTION LIMIT -?[0-9]+)?)( PASSWORD '[^'\\]*')?(( VALID UNTIL 'infinity')?;)\$"
 attributes="${with_line#"ALTER ROLE $token "}"
+case "$attributes" in
+  *" VALID UNTIL 'infinity';") ;;
+  *" VALID UNTIL "*) fail "the bootstrap role $role has a password expiry date, which these commands do not support: applying it could lock the server out, and they remove only the PASSWORD clause" ;;
+esac
 [[ $attributes =~ $form ]] \
-  || fail "the ALTER ROLE statement of the bootstrap role $role is in a form these commands cannot safely change: it must be a superuser that can log in, with at most one PASSWORD clause and no expiry date"
+  || fail "the ALTER ROLE statement of the bootstrap role $role is in a form these commands cannot safely change: it must be a superuser that can log in, with at most one PASSWORD clause"
 applied="ALTER ROLE $token ${BASH_REMATCH[1]}${BASH_REMATCH[9]}"
 removed="${BASH_REMATCH[8]}"
 CREATE_LINE="$create_line" WITH_LINE="$with_line" APPLIED="$applied" awk '
@@ -443,11 +454,16 @@ Do not start a recovery environment from a copy of the production `.env`, and do
 `.env` and from the shell. Booting a copy that way bypasses this procedure. That is the accepted residual
 risk in [Residual risks](#residual-risks).
 
+Before the block, generate a new JWT secret for this environment and export it:
+`export JWT_SECRET="$(openssl rand -hex 48)"`. The block stops if `JWT_SECRET` is not exported. It passes
+`JWT_SECRET` and the database password to Docker by name, so neither is a command argument.
+
 The first command gives the restored uploads to the backend image's user (UID/GID 1001).
 It touches only the restored uploads directory, and a failure stops startup.
 
 ```bash
 set -euo pipefail
+[ -n "$(printenv JWT_SECRET || true)" ] || { echo 'recovery boot: export a new JWT_SECRET first' >&2; exit 1; }
 docker run --rm --user 0 -v "$RESTORE_UPLOADS_DIR:/recovered-uploads" \
   --entrypoint chown erp-backend:<release-version> -R 1001:1001 /recovered-uploads
 DB_PASSWORD="$PGPASSWORD" docker run -d --name erp-recovery --network <recovery-network> \
@@ -457,12 +473,11 @@ DB_PASSWORD="$PGPASSWORD" docker run -d --name erp-recovery --network <recovery-
   -e DB_HOST=<restored-server> -e DB_PORT=<restored-server-port> -e DB_USERNAME="$PGUSER" \
   -e DB_PASSWORD -e DB_DATABASE=<database-from-the-backup> \
   -e DB_SSL=false -e DB_SYNCHRONIZE=false \
-  -e JWT_SECRET=<new-jwt-secret> -e REDIS_HOST=<redis> \
+  -e JWT_SECRET -e REDIS_HOST=<redis> \
   erp-backend:<release-version>
 ```
 
-`DB_PASSWORD` is the recovery server's own password. The block passes it to Docker by name, so it is not
-a command argument.
+`DB_PASSWORD` is the recovery server's own password.
 
 The block sends `DB_PASSWORD` with `DB_SSL=false`, which is plaintext. Use the same TLS choice as the restore:
 if the restore used `PGSSLMODE=verify-full`, set `DB_SSL=true` in place of `DB_SSL=false`, and for a private CA

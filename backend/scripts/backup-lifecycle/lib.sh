@@ -96,7 +96,7 @@ wait_until_idle() {
 
 # psql_ci SQL : runs one statement against the CI database, with the image's own psql.
 psql_ci() {
-  docker run --rm --network "$NET" -e PGPASSWORD="$PG_PASSWORD" "$PG_CLIENT_IMAGE" \
+  PGPASSWORD="$PG_PASSWORD" docker run --rm --network "$NET" -e PGPASSWORD "$PG_CLIENT_IMAGE" \
     psql -h "$PG_HOST" -U "$PG_USER" -d "$PG_DATABASE" -v ON_ERROR_STOP=1 -tAc "$1"
 }
 
@@ -131,6 +131,34 @@ assert_no_secrets() {
     done
   done
   log "ok: no secret values in the checked files"
+}
+
+# server_error_lines CONTAINER SECRET... : the last error lines of a PostgreSQL server that logs every statement, for
+# a failed run's diagnostics (#2167). Statements are left out, because they hold role password verifiers. A verifier or
+# a given secret inside an error line is redacted.
+server_error_lines() {
+  local container=$1 line secret
+  shift
+  { docker logs "$container" 2>&1 || true; } \
+    | { grep -E '^[0-9]{4}-[0-9]{2}-[0-9]{2} [^[]*\[[0-9]+\] (ERROR|FATAL|PANIC):' || true; } | tail -n 30 \
+    | while IFS= read -r line; do
+      for secret in "$@"; do
+        if [ -n "$secret" ]; then line=${line//"$secret"/<redacted>}; fi
+      done
+      printf '%s\n' "$line"
+    done \
+    | sed -E "s/(SCRAM-SHA-256\\\$|md5[0-9a-f]{8})[^' \"]*/<redacted>/g; s/PASSWORD +'[^']*'/PASSWORD '<redacted>'/g"
+}
+
+# assert_absent FILE SECRET... : no secret is in the file. The pattern comes from a file descriptor, so a secret is not
+# in grep's arguments, and the failure does not print it.
+assert_absent() {
+  local file=$1 secret
+  shift
+  [ -r "$file" ] || fail "cannot read ${file} to check it for passwords"
+  for secret in "$@"; do
+    if grep -qF -f <(printf '%s\n' "$secret") "$file"; then fail "a plaintext password is in ${file##*/}"; fi
+  done
 }
 
 # remove_work_dir DIR : removes a scratch directory. The backend writes as its own user, which the

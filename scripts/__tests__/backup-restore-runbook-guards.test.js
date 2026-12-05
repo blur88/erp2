@@ -152,11 +152,14 @@ test('the extractor fails loudly for a missing heading or a section with no bash
 
 // The identification and globals blocks run as they do in the runbook: one shell, in order. psql and pg_restore are
 // fixtures: pg_restore answers the table-of-contents listing, and both record how they were called.
+// A missing block is reported by the tests that need it, not at load, so each guard still runs against a runbook
+// without it and fails for its own reason.
 function restoreBlock(marker) {
-  const start = restoreSection.lastIndexOf('set -euo pipefail', restoreSection.indexOf(marker));
-  const end = restoreSection.indexOf('set -euo pipefail', start + 1);
-  assert.ok(start > 0 && end > start, `the block holding ${marker} is present`);
-  return restoreSection.slice(start, end);
+  const at = restoreSection.indexOf(marker);
+  if (at === -1) return '';
+  const start = restoreSection.lastIndexOf('set -euo pipefail', at);
+  const end = restoreSection.indexOf('set -euo pipefail', at);
+  return restoreSection.slice(start, end === -1 ? undefined : end);
 }
 const identifyBlock = restoreBlock('toc="$(pg_restore --create -l');
 const globalsBlock = restoreBlock('psql -d postgres -v ON_ERROR_STOP=1 --single-transaction');
@@ -287,11 +290,23 @@ refuses('the bootstrap ALTER ROLE has two PASSWORD clauses', /cannot safely chan
 refuses('the password literal holds a quote', /cannot safely change/, withBootAlter(BOOT_ALTER.replace('$c3RvcmVk', "$c3''RvcmVk")));
 refuses('the password literal holds a backslash', /cannot safely change/, withBootAlter(BOOT_ALTER.replace('$c3RvcmVk', '$c3\\RvcmVk')));
 refuses('the bootstrap ALTER ROLE has text after its terminator', /cannot safely change/, withBootAlter(`${BOOT_ALTER} DROP ROLE x;`));
-refuses('the bootstrap role has an expiry date', /cannot safely change/, withBootAlter(BOOT_ALTER.replace(/;$/, " VALID UNTIL '2030-01-01 00:00:00+00';")));
+refuses('the bootstrap role has an expiry date', /has a password expiry date/, withBootAlter(BOOT_ALTER.replace(/;$/, " VALID UNTIL '2030-01-01 00:00:00+00';")));
+refuses('the database entry names no owner', /database entry does not match/, PG19_GLOBALS, { toc: dumpToc({ databases: ['erp_db '] }) });
+refuses('a per-database line for the bootstrap role is not a setting', /unexpected ALTER ROLE statement/, `${PG19_GLOBALS}ALTER ROLE erp_ci IN DATABASE erp_db RENAME TO other;\n`);
+refuses('a per-database line for the bootstrap role sets a password', /unexpected ALTER ROLE statement/, `${PG19_GLOBALS}ALTER ROLE erp_ci IN DATABASE erp_db WITH PASSWORD '${SOURCE_HASH}';\n`);
+
+test('per-database role settings of the bootstrap role are applied unchanged, with a plain or quoted database name', (t) => {
+  const settings = "ALTER ROLE erp_ci IN DATABASE erp_db SET work_mem TO '8MB';\nALTER ROLE erp_ci IN DATABASE \"Erp \"\"2\"\"\" SET work_mem TO '8MB';\n";
+  const run = runGlobals(t, `${PG19_GLOBALS}${settings}`);
+  assert.equal(run.result.status, 0, run.result.stderr);
+  assert.ok(run.filtered.endsWith(settings), run.filtered);
+});
+
 refuses('PGUSER is not the Backup\'s bootstrap role, although it is another superuser in the globals', /PGUSER is erp_ci_admin, but this Backup's bootstrap role is erp_ci/, PG19_GLOBALS, { pgUser: 'erp_ci_admin' });
 refuses('the identification block has not run in this shell', /run 'Identify the database and bootstrap role' first/, PG19_GLOBALS, { script: globalsBlock });
 
 test('the identification block needs no server settings and contacts no server', (t) => {
+  assert.ok(identifyBlock, 'the identification block is present');
   const run = runGlobals(t, PG19_GLOBALS, { pgUser: '', script: identifyBlock });
   assert.equal(run.result.status, 0, run.result.stderr);
   assert.equal(run.psqlCalls, null);
@@ -438,15 +453,24 @@ test('the confirm block accepts disable without a TLS check', (t) => {
   assert.equal(result.status, 0, result.stderr);
 });
 
-// Unified Compose must refuse to start without an explicit recovery marker. A default would run Backups on a
-// copy that never set it, so the unified file uses the required-variable form and no default.
-test('the recovery boot passes the database password by name, never as a command argument', () => {
+test('the recovery boot passes the database password and JWT secret by name, never as command arguments', () => {
   const boot = extractSection(runbook, '## Boot the recovery environment');
   assert.match(boot, /DB_PASSWORD="\$PGPASSWORD" docker run -d/);
-  assert.match(boot, /-e DB_PASSWORD /);
-  assert.doesNotMatch(boot, /-e DB_PASSWORD=/);
+  for (const name of ['DB_PASSWORD', 'JWT_SECRET']) {
+    assert.match(boot, new RegExp(`-e ${name} `));
+    assert.doesNotMatch(boot, new RegExp(`-e ${name}=`));
+  }
 });
 
+test('the recovery boot stops before any container when JWT_SECRET is not exported', (t) => {
+  const { result, calls } = runBoot(t, {});
+  assert.notEqual(result.status, 0);
+  assert.match(result.stderr, /export a new JWT_SECRET first/);
+  assert.equal(calls, null, 'docker did not run');
+});
+
+// Unified Compose must refuse to start without an explicit recovery marker. A default would run Backups on a
+// copy that never set it, so the unified file uses the required-variable form and no default.
 test('unified Compose requires BACKUP_RECOVERY_ENVIRONMENT and has no default for it', () => {
   const compose = readFileSync(join(repo, 'docker-compose.yml'), 'utf8');
   assert.match(compose, /- BACKUP_RECOVERY_ENVIRONMENT=\$\{BACKUP_RECOVERY_ENVIRONMENT:\?set BACKUP_RECOVERY_ENVIRONMENT/);
@@ -463,18 +487,24 @@ test('unified Compose Backup storage uses the fixed install directory', () => {
   }
 });
 
-test('the recovery boot stops before starting ERP2 when restored upload ownership cannot be prepared', (t) => {
+// The boot block runs with a docker fixture that fails, so a call shows how far the block got.
+function runBoot(t, env) {
   const dir = fixtureDirectory(t);
   const bin = join(dir, 'bin');
   mkdirSync(bin);
   writeFileSync(join(bin, 'docker'), `#!/usr/bin/env bash\nprintf '%s\\n' "$*" >> "${dir}/calls"\nexit 1\n`, { mode: 0o755 });
   const boot = extractSection(runbook, '## Boot the recovery environment').replace(/<[a-z][a-z-]*>/g, 'fixture');
   const result = spawnSync('bash', ['-c', boot], {
-    env: { PATH: `${bin}:${process.env.PATH}`, RESTORE_UPLOADS_DIR: join(dir, 'uploads'), PGUSER: 'fixture', PGPASSWORD: 'fixture' },
+    env: { PATH: `${bin}:${process.env.PATH}`, RESTORE_UPLOADS_DIR: join(dir, 'uploads'), PGUSER: 'fixture', PGPASSWORD: 'fixture', ...env },
     encoding: 'utf8',
   });
+  const calls = existsSync(join(dir, 'calls')) ? readFileSync(join(dir, 'calls'), 'utf8') : null;
+  return { result, calls };
+}
+
+test('the recovery boot stops before starting ERP2 when restored upload ownership cannot be prepared', (t) => {
+  const { result, calls } = runBoot(t, { JWT_SECRET: 'fixture' });
   assert.notEqual(result.status, 0);
-  const calls = readFileSync(join(dir, 'calls'), 'utf8');
   assert.match(calls, /--entrypoint chown/);
   assert.doesNotMatch(calls, /run -d/);
 });
