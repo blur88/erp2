@@ -154,7 +154,8 @@ stray=$(comm -23 <(printf '%s\n' "$erp_names" | grep '^erp_' | sort) <(printf '%
 [ -z "$stray" ] || fail "containers named erp_* that do not belong to INSTALL_DIR exist: $stray"
 cd "$INSTALL_DIR"
 docker compose down
-remaining=$(docker ps -a --format '{{.Names}}' | grep '^erp_' || true)
+erp_names=$(docker ps -a --format '{{.Names}}')
+remaining=$(printf '%s\n' "$erp_names" | grep '^erp_' || true)
 [ -z "$remaining" ] || fail "containers named erp_* remain: $remaining"
 printf 'containers removed; data directories are unchanged\n'
 ```
@@ -174,7 +175,8 @@ fail() { printf 'reinstall: %s\n' "$*" >&2; exit 1; }
 [ -d "$INSTALL_DIR" ] && [ ! -L "$INSTALL_DIR" ] || fail "INSTALL_DIR is not a directory"
 [ "$(realpath -e -- "$INSTALL_DIR")" = "$INSTALL_DIR" ] || fail "INSTALL_DIR is not a canonical path"
 [ -f "$INSTALL_DIR/.env" ] && [ -f "$INSTALL_DIR/docker-compose.yml" ] && [ -f "$INSTALL_DIR/setup.sh" ] || fail "INSTALL_DIR is not an ERP2 installation directory"
-[ -z "$(docker ps -a --format '{{.Names}}' | grep '^erp_' || true)" ] || fail "remove the containers first"
+erp_names=$(docker ps -a --format '{{.Names}}')
+[ -z "$(printf '%s\n' "$erp_names" | grep '^erp_' || true)" ] || fail "remove the containers first"
 archive="$INSTALL_DIR.pre-golive-$(date -u +%Y%m%dT%H%M%SZ)"
 [ ! -e "$archive" ] || fail "$archive already exists"
 printf '%s\n' "$archive" > "$REINSTALL_RECORD/archive-dir"
@@ -352,7 +354,8 @@ if [ -e "$INSTALL_DIR" ]; then
   sudo chmod 0700 "$failed"
   printf 'kept the failed installation as %s (mode 0700)\n' "$failed"
 fi
-[ -z "$(docker ps -a --format '{{.Names}}' | grep '^erp_' || true)" ] || fail "containers named erp_* remain"
+erp_names=$(docker ps -a --format '{{.Names}}')
+[ -z "$(printf '%s\n' "$erp_names" | grep '^erp_' || true)" ] || fail "containers named erp_* remain"
 for service in backend frontend nginx; do
   docker tag "$(sed -n "s/^tag blur88\/erp2:latest-$service: //p" "$REINSTALL_RECORD/before.txt")" "blur88/erp2:latest-$service"
 done

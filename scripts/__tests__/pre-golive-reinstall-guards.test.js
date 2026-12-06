@@ -85,7 +85,7 @@ case "$1" in
     grep -qx -- "$image" "$S/images" || { echo "Error: No such image: $ref" >&2; exit 1; }
     [ "$3" != --format ] || echo "$image" ;;
   ps)
-    if [ -n "${'$'}{STUB_FAIL_PS:-}" ] && [ "$3" = --format ]; then echo 'Cannot connect to the Docker daemon' >&2; exit 1; fi
+    if { [ -n "${'$'}{STUB_FAIL_PS:-}" ] || { [ -n "${'$'}{STUB_FAIL_PS_AFTER_DOWN:-}" ] && grep -q "^docker compose down$" "$S/calls"; }; } && [ "$3" = --format ]; then echo 'Cannot connect to the Docker daemon' >&2; exit 1; fi
     # Each line of containers is "<name> <working_dir label>"; the label may contain spaces.
     case "$4" in
       label=com.docker.compose.project.working_dir=*)
@@ -698,3 +698,25 @@ test('Delete stops on an archive name that does not exist', (t) => {
   const f = deletable(t);
   assertStops(f, DELETE, 'is not a directory', { DELETE_ARCHIVE: `${f.install}.pre-golive-none` });
 });
+
+test('Archive preserves the installation when container inspection fails', (t) => {
+  const f = recorded(t);
+  setContainers(f, []);
+  assertStops(f, ARCHIVE, 'Cannot connect to the Docker daemon', { STUB_FAIL_PS: '1' });
+});
+for (const [name, script, prepare] of [['Stop', STOP, recorded], ['Roll back', ROLLBACK, cleanInstalled]]) {
+  test(`${name} stops when container inspection fails after down`, (t) => {
+    const f = prepare(t);
+    const tags = fs.readFileSync(join(f.state, 'tags'), 'utf8');
+    const result = run(f, script, { STUB_FAIL_PS_AFTER_DOWN: '1' });
+    assert.notEqual(result.status, 0);
+    assert.match(result.stderr, /Cannot connect to the Docker daemon/);
+    assert.equal(fs.readFileSync(join(f.state, 'tags'), 'utf8'), tags);
+    if (name === 'Stop') assert.ok(fs.existsSync(join(f.install, '.env')));
+    else {
+      assert.ok(fs.existsSync(join(f.archive, '.env')));
+      assert.ok(fs.existsSync(join(f.record, 'archive-dir')));
+      assert.doesNotMatch(fs.readFileSync(join(f.state, 'calls'), 'utf8'), /^docker tag /m);
+    }
+  });
+}
