@@ -59,5 +59,5 @@ A copy of the whole ERP2 virtual machine, taken by the infrastructure outside ER
 _Avoid_: Backup (for this meaning), snapshot
 
 **Restore drill**:
-A timed rehearsal that restores a Backup into a clean recovery environment and proves ERP2 works from it.
+A timed rehearsal that restores a Backup into a clean, isolated recovery environment, separate from the installation that took the Backup, and proves ERP2 works from it.
 _Avoid_: Restore test (when meaning the full rehearsal)
