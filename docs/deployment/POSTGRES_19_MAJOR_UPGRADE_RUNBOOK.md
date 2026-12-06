@@ -747,6 +747,8 @@ archives, and anonymous volume pending explicit approval for disposal.
 
 ## Interim manual backup and recovery
 
+> **Superseded.** ERP2 now takes Backups itself ([ADR-0004](../adr/0004-integrated-backup-and-independent-restore.md)). To take and restore Backups, use [the Backup & Restore runbook](BACKUP_RESTORE_RUNBOOK.md). This interim procedure is kept as the historical record and is no longer the backup procedure. Its last instruction, recovering the removed backup tables from the preserved pre-upgrade materials, still applies; the Backup & Restore runbook does not cover it.
+
 Until the replacement backup feature is available, use the official image's
 clients. Quiesce writers and use
 `recovery=$(mktemp -d "${RECOVERY_ROOT:?}/erp-pg19-backup.XXXXXX")` to create a

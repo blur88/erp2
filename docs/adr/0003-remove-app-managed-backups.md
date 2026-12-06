@@ -1,4 +1,10 @@
+---
+status: superseded by ADR-0004
+---
+
 # Remove application-managed Backup & Restore
+
+> **Superseded by [ADR-0004](0004-integrated-backup-and-independent-restore.md).** Backups run inside ERP2 again, and Restore follows [the Backup & Restore runbook](../deployment/BACKUP_RESTORE_RUNBOOK.md). The decision below is kept as the historical record.
 
 The PostgreSQL 19 Major upgrade leaves the application without a compatible
 `pg_dump` client in its Alpine base, so archive creation and recovery move to
