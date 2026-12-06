@@ -263,9 +263,15 @@ Each block stops at its first failed check and prints the reason. Fix the cause,
 - **Archive:** run it again. If the move itself fails, the block removes the `archive-dir` record it wrote, so
   nothing is recorded as archived.
 - **`setup.sh install` or a later step fails:** use [Roll back](#roll-back).
-- **Roll back stops before `kept the failed installation`:** nothing has changed. Run it again.
-- **Roll back stops after `kept the failed installation`:** `INSTALL_DIR` is absent and the archive is unchanged.
-  Run it again: it skips the step that moves `INSTALL_DIR` aside.
+- **Roll back stops before it prints `kept the failed installation`:** no directory has moved and no tag has
+  changed. If it got as far as `docker compose down`, the clean installation's containers are removed. Run it
+  again.
+- **Roll back stops after it prints `kept the failed installation`:** look at `INSTALL_DIR` and the archive path.
+  - If `INSTALL_DIR` is absent and the archive is still there, run Roll back again: it skips the step that moves
+    `INSTALL_DIR` aside.
+  - If `INSTALL_DIR` already holds the archived installation and the archive path is gone, the move back
+    succeeded. Finish by hand: `sudo chmod "$(cat "$REINSTALL_RECORD/install-dir-mode")" "$INSTALL_DIR"`, then
+    `rm -f "$REINSTALL_RECORD/archive-dir"`, then `./setup.sh start` and `./setup.sh health` in `INSTALL_DIR`.
 - **Roll back stops at `./setup.sh start` or `./setup.sh health`:** the archived installation is back in
   `INSTALL_DIR`. Run `./setup.sh start` and `./setup.sh health` in it again.
 
