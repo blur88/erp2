@@ -64,6 +64,7 @@ for name in INSTALL_DIR REINSTALL_RECORD REINSTALL_RELEASE; do
   [ -n "${!name:-}" ] || fail "$name is not set"
 done
 case "$INSTALL_DIR" in /*) ;; *) fail "INSTALL_DIR must be an absolute path" ;; esac
+[ "$(realpath -e -- "$INSTALL_DIR")" = "$INSTALL_DIR" ] || fail "INSTALL_DIR must be the directory's canonical path, without a trailing slash, .. or a symlink"
 case "$REINSTALL_RECORD/" in "$INSTALL_DIR"/*) fail "REINSTALL_RECORD must be outside INSTALL_DIR" ;; esac
 printf '%s' "$REINSTALL_RELEASE" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+$' || fail "REINSTALL_RELEASE is not vX.Y.Z"
 cd "$INSTALL_DIR"
@@ -125,6 +126,7 @@ fail() { printf 'reinstall: %s\n' "$*" >&2; exit 1; }
 [ -f "${REINSTALL_RECORD:?}/before.txt" ] || fail "record the current installation first"
 [ ! -e "$REINSTALL_RECORD/archive-dir" ] || fail "an archive is already recorded: $(cat "$REINSTALL_RECORD/archive-dir")"
 [ -d "${INSTALL_DIR:?}" ] && [ ! -L "$INSTALL_DIR" ] || fail "INSTALL_DIR is not a directory"
+[ "$(realpath -e -- "$INSTALL_DIR")" = "$INSTALL_DIR" ] || fail "INSTALL_DIR is not a canonical path"
 [ -z "$(docker ps -a --format '{{.Names}}' | grep '^erp_' || true)" ] || fail "remove the containers first"
 archive="$INSTALL_DIR.pre-golive-$(date -u +%Y%m%dT%H%M%SZ)"
 [ ! -e "$archive" ] || fail "$archive already exists"
@@ -237,6 +239,11 @@ set -euo pipefail
 fail() { printf 'reinstall: %s\n' "$*" >&2; exit 1; }
 archive=$(cat "${REINSTALL_RECORD:?}/archive-dir")
 [ -d "$archive" ] || fail "the archive $archive is missing"
+for service in backend frontend nginx; do
+  recorded=$(sed -n "s/^tag blur88\/erp2:latest-$service: //p" "$REINSTALL_RECORD/before.txt")
+  [ -n "$recorded" ] || fail "no recorded image for $service"
+  docker image inspect "$recorded" >/dev/null || fail "the recorded $service image $recorded is no longer present"
+done
 if [ -e "${INSTALL_DIR:?}" ]; then
   if [ -f "$INSTALL_DIR/docker-compose.yml" ]; then (cd "$INSTALL_DIR" && docker compose down); fi
   failed="$INSTALL_DIR.failed-$(date -u +%Y%m%dT%H%M%SZ)"
@@ -246,10 +253,7 @@ if [ -e "${INSTALL_DIR:?}" ]; then
 fi
 [ -z "$(docker ps -a --format '{{.Names}}' | grep '^erp_' || true)" ] || fail "containers named erp_* remain"
 for service in backend frontend nginx; do
-  recorded=$(sed -n "s/^tag blur88\/erp2:latest-$service: //p" "$REINSTALL_RECORD/before.txt")
-  [ -n "$recorded" ] || fail "no recorded image for $service"
-  docker image inspect "$recorded" >/dev/null || fail "the recorded $service image $recorded is no longer present"
-  docker tag "$recorded" "blur88/erp2:latest-$service"
+  docker tag "$(sed -n "s/^tag blur88\/erp2:latest-$service: //p" "$REINSTALL_RECORD/before.txt")" "blur88/erp2:latest-$service"
 done
 sudo mv -T -- "$archive" "$INSTALL_DIR"
 sudo chmod "$(cat "$REINSTALL_RECORD/install-dir-mode")" "$INSTALL_DIR"
@@ -259,8 +263,10 @@ cd "$INSTALL_DIR"
 ./setup.sh health
 ```
 
-The rollback restores the recorded images before it starts the archived installation, because Install
-tags the Release it installs as `latest`. After a rollback, start this procedure again from
+The rollback checks that every recorded image is still present before it changes anything. It restores
+those images' `latest` tags before it starts the archived installation, because Install tags the Release
+it installs as `latest`. It changes only the `blur88/erp2:latest-backend`, `latest-frontend` and
+`latest-nginx` tags. After a rollback, start this procedure again from
 [Record the current installation](#record-the-current-installation) with a new `REINSTALL_RECORD`.
 
 ## Keep, then delete, the archive
@@ -276,6 +282,7 @@ set -euo pipefail
 fail() { printf 'reinstall: %s\n' "$*" >&2; exit 1; }
 target=${DELETE_ARCHIVE:?set DELETE_ARCHIVE to the archive path printed by the archive or rollback step}
 case "$target" in "${INSTALL_DIR:?}".pre-golive-*|"$INSTALL_DIR".failed-*) ;; *) fail "not an archive of INSTALL_DIR: $target" ;; esac
+[ "${target%/*}" = "${INSTALL_DIR%/*}" ] || fail "not an archive beside INSTALL_DIR: $target"
 [ -d "$target" ] && [ ! -L "$target" ] || fail "$target is not a directory"
 sudo rm -rf --one-file-system -- "$target"
 printf 'deleted %s\n' "$target"
