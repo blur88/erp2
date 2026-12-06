@@ -98,8 +98,20 @@ describe('runRetentionPass (#2111)', () => {
     it('reports a failed deletion and never leaves a listed Backup without its archive', async () => {
       seedBackup(env.storageDir, NEWEST);
       seedBackup(env.storageDir, OLD);
-      const spy = jest.spyOn(fs.promises, 'rm').mockRejectedValueOnce(new Error('EBUSY'));
+      // fs.promises is process-wide: other work in this Jest worker, such as a Backup attempt left running by an
+      // earlier spec file, can delete files while the spy is active (#2194). So the failure is injected only into the
+      // retention pass's deletion of the expired Backup's manifest, its first step, and every other deletion runs.
+      const failing = path.join(env.storageDir, OLD, MANIFEST_NAME);
+      const realRm = fs.promises.rm;
+      const spy = jest.spyOn(fs.promises, 'rm').mockImplementation(async (target: any, options: any) => {
+        if (String(target) === failing) throw new Error('EBUSY');
+        return realRm(target, options);
+      });
       try {
+        // Stands in for that other work: a deletion outside the retention pass's storage.
+        const outside = path.join(env.root, 'outside');
+        fs.writeFileSync(outside, 'x');
+        await fs.promises.rm(outside, { force: true }).catch(() => undefined);
         const record = await run(depsFor(env));
         expect(record).toMatchObject({ result: 'failed', failedStep: 'expire', expiredBackups: 0 });
       } finally {
