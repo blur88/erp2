@@ -520,3 +520,37 @@ test('recovery Redis settings match the authoritative Compose redis service', ()
     assert.ok(bootSection.includes('`' + setting + '`'), 'same Redis setting: ' + setting);
   }
 });
+
+// Execute the operator-facing copy block; Docker's reader is replaced at its boundary.
+test('private storage copy verifies both files and stops on reader or comparison failure', (t) => {
+  const block = extractSection(runbook, '## Copy from private Backup storage');
+  for (const failure of ['', 'read', 'changed']) {
+    const dir = fixtureDirectory(t);
+    const bin = join(dir, 'bin');
+    const source = join(dir, 'source');
+    mkdirSync(bin);
+    mkdirSync(source);
+    writeFileSync(join(bin, 'docker'), `#!/usr/bin/env bash
+set -eu
+count=0
+[ ! -f '${dir}/count' ] || count=$(cat '${dir}/count')
+count=$((count + 1))
+printf '%s' "$count" > '${dir}/count'
+[ '${failure}' != read ] || exit 9
+if [ '${failure}' = changed ] && [ "$count" -gt 2 ]; then printf changed; else printf 'fixture bytes'; fi
+`, { mode: 0o755 });
+    const result = spawnSync('bash', ['-c', block], {
+      env: { ...process.env, PATH: `${bin}:${process.env.PATH}`, TMPDIR: dir,
+        BACKUP_SOURCE_DIR: source, RESTORE_RECOVERY_POINT: '20261128T100000000Z' },
+      encoding: 'utf8',
+    });
+    if (failure) {
+      assert.notEqual(result.status, 0, failure);
+      assert.doesNotMatch(result.stdout, /Verified private copy/);
+    } else {
+      assert.equal(result.status, 0, result.stderr);
+      assert.match(result.stdout, /Verified private copy/);
+      assert.equal(readFileSync(join(dir, 'count'), 'utf8'), '4');
+    }
+  }
+});
