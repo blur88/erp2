@@ -80,6 +80,8 @@ done
 if findmnt -rn -o TARGET | grep -F -- "$INSTALL_DIR/"; then
   fail "a mount exists inside INSTALL_DIR; this procedure does not cover it"
 fi
+stray=$(docker ps -a --format '{{.Names}} {{.Label "com.docker.compose.project.working_dir"}}' | awk -v dir="$INSTALL_DIR" '$1 ~ /^erp_/ && $2 != dir {print $1}')
+[ -z "$stray" ] || fail "containers named erp_* that do not belong to INSTALL_DIR exist: $stray"
 mkdir -p -m 0700 "$REINSTALL_RECORD"
 [ ! -e "$REINSTALL_RECORD/before.txt" ] || fail "REINSTALL_RECORD already holds a record; use a new directory"
 partial="$REINSTALL_RECORD/before.txt.partial"
@@ -89,7 +91,10 @@ partial="$REINSTALL_RECORD/before.txt.partial"
   printf 'filesystem: %s\n' "$(df -P "$INSTALL_DIR" | tail -n 1)"
   printf 'installation size (KiB): %s\n' "$(sudo du -sk "$INSTALL_DIR" | cut -f1)"
   for container in erp_postgres erp_redis erp_backend erp_frontend erp_nginx; do
-    printf 'container %s: image %s\n' "$container" "$(docker container inspect --format '{{.Image}}' "$container")"
+    image=$(docker container inspect --format '{{.Image}}' "$container" || true)
+    printf 'container %s: image %s\n' "$container" "$image"
+    printf 'reference %s: %s\n' "$container" "$(docker container inspect --format '{{.Config.Image}}' "$container" || true)"
+    printf 'repository digests %s: %s\n' "$container" "$(docker image inspect --format '{{join .RepoDigests " "}}' "$image" 2>/dev/null || true)"
   done
   docker container inspect --format '{{.Name}} {{range .Config.Env}}{{if eq (index (split . "=") 0) "APP_VERSION"}}{{.}}{{end}}{{end}}' erp_backend
   for service in backend frontend nginx; do
@@ -102,19 +107,32 @@ partial="$REINSTALL_RECORD/before.txt.partial"
 } > "$partial"
 chmod 0600 "$partial"
 identities=$(grep -cE '^(container erp_(postgres|redis|backend|frontend|nginx): image|tag blur88/erp2:latest-(backend|frontend|nginx):) sha256:[0-9a-f]{64}$' "$partial" || true)
-if [ "$identities" != 8 ] || ! grep -qE '^/erp_backend APP_VERSION=[0-9]' "$partial"; then
+references=$(grep -cE '^reference erp_(postgres|redis|backend|frontend|nginx): [^[:space:]]+$' "$partial" || true)
+if [ "$identities" != 8 ] || [ "$references" != 5 ] || ! grep -qE '^/erp_backend APP_VERSION=[0-9]' "$partial"; then
   rm -f -- "$partial"
   fail "the record is incomplete: an image or the Release could not be read; start the installation and record again"
 fi
+for container in erp_postgres erp_redis erp_backend erp_frontend erp_nginx; do
+  reference=$(sed -n "s/^reference $container: //p" "$partial")
+  if [ "$(docker image inspect --format '{{.Id}}' "$reference" 2>/dev/null || true)" != "$(sed -n "s/^container $container: image //p" "$partial")" ]; then
+    rm -f -- "$partial"
+    fail "$container does not run the image that $reference names now; resolve the difference, then record again"
+  fi
+done
 printf '%s\n' "$INSTALL_DIR" > "$REINSTALL_RECORD/install-dir"
 mv -- "$partial" "$REINSTALL_RECORD/before.txt"
 cat "$REINSTALL_RECORD/before.txt"
 ```
 
-The record holds no secret values: it lists the `.env` setting names, not their values. The block names the
-record `before.txt` only after it holds all five containers' image IDs, the three `latest` tags' image IDs and
-the Release, and it records the installation directory in `install-dir`. The later blocks act only on that
-recorded directory. Check that the
+The record holds no secret values: it lists the `.env` setting names, not their values. For each container it
+records the image ID, the image reference it was started from (for example `postgres:19.0-alpine3.24`) and the
+image's repository digests, which are empty for an image that was never pulled. The image ID is the digest
+that identifies the image on this host, and it is what a rollback needs. The block stops if any `erp_*`
+container belongs to another directory's Compose project, or if a container does not run the image its
+reference names now, because a start would then change the image. It names the record `before.txt` only after
+it holds all five containers' image IDs and references, the three `latest` tags' image IDs and the Release,
+and it records the installation directory in `install-dir`. The later blocks act only on that recorded
+directory. Check that the
 free space shown is at least the installation size, so the new installation has room to grow to the same
 size. Installing a different Release also needs room for its images.
 
@@ -124,14 +142,21 @@ size. Installing a different Release also needs room for its images.
 set -euo pipefail
 fail() { printf 'reinstall: %s\n' "$*" >&2; exit 1; }
 [ -f "${REINSTALL_RECORD:?}/before.txt" ] || fail "record the current installation first"
-cd "${INSTALL_DIR:?}"
+[ "${INSTALL_DIR:?}" = "$(cat "$REINSTALL_RECORD/install-dir")" ] || fail "INSTALL_DIR is not the recorded installation directory"
+[ ! -e "$REINSTALL_RECORD/archive-dir" ] || fail "the installation is already archived: $(cat "$REINSTALL_RECORD/archive-dir")"
+[ -f "$INSTALL_DIR/.env" ] && [ -f "$INSTALL_DIR/docker-compose.yml" ] || fail "INSTALL_DIR is not an ERP2 installation directory"
+stray=$(docker ps -a --format '{{.Names}} {{.Label "com.docker.compose.project.working_dir"}}' | awk -v dir="$INSTALL_DIR" '$1 ~ /^erp_/ && $2 != dir {print $1}')
+[ -z "$stray" ] || fail "containers named erp_* that do not belong to INSTALL_DIR exist: $stray"
+cd "$INSTALL_DIR"
 docker compose down
 remaining=$(docker ps -a --format '{{.Names}}' | grep '^erp_' || true)
 [ -z "$remaining" ] || fail "containers named erp_* remain: $remaining"
 printf 'containers removed; data directories are unchanged\n'
 ```
 
-`docker compose down` is used without `-v`. Never add `-v` here.
+`docker compose down` is used without `-v`. Never add `-v` here. The block runs it only in the recorded
+installation directory, only before the archive step, and only when every `erp_*` container belongs to that
+directory's Compose project, so it cannot remove another project's containers or the clean installation.
 
 ### Archive the installation directory
 
@@ -274,6 +299,11 @@ Each block stops at its first failed check and prints the reason. Fix the cause,
     `rm -f "$REINSTALL_RECORD/archive-dir"`, then `./setup.sh start` and `./setup.sh health` in `INSTALL_DIR`.
 - **Roll back stops at `./setup.sh start` or `./setup.sh health`:** the archived installation is back in
   `INSTALL_DIR`. Run `./setup.sh start` and `./setup.sh health` in it again.
+- **Roll back stops with `does not run its recorded image`:** the archived installation is back and running,
+  but on a different image. Stop and assess before using it: the original image identities were not restored.
+- **Roll back stops with `no longer names the image`:** nothing was changed. A PostgreSQL or Redis tag now
+  names a different image. Assess it with the owner before going further; the rollback does not retag images
+  other installations or tools may use.
 
 ## Roll back
 
@@ -293,6 +323,12 @@ done
 while read -r image; do
   docker image inspect "$image" >/dev/null 2>&1 || fail "the recorded image $image is no longer present"
 done < <(grep -E '^(container|tag) ' "$REINSTALL_RECORD/before.txt" | grep -oE 'sha256:[0-9a-f]{64}' | sort -u)
+for container in erp_postgres erp_redis; do
+  reference=$(sed -n "s/^reference $container: //p" "$REINSTALL_RECORD/before.txt")
+  [ -n "$reference" ] || fail "no recorded image reference for $container"
+  [ "$(docker image inspect --format '{{.Id}}' "$reference" 2>/dev/null || true)" = "$(sed -n "s/^container $container: image //p" "$REINSTALL_RECORD/before.txt")" ] \
+    || fail "$reference no longer names the image $container ran; nothing was changed"
+done
 stray=$(docker ps -a --format '{{.Names}} {{.Label "com.docker.compose.project.working_dir"}}' | awk -v dir="$INSTALL_DIR" '$1 ~ /^erp_/ && $2 != dir {print $1}')
 [ -z "$stray" ] || fail "containers named erp_* that do not belong to INSTALL_DIR exist: $stray"
 if [ -e "$INSTALL_DIR" ]; then
@@ -312,13 +348,21 @@ rm -f -- "$REINSTALL_RECORD/archive-dir"
 cd "$INSTALL_DIR"
 ./setup.sh start
 ./setup.sh health
+for container in erp_postgres erp_redis erp_backend erp_frontend erp_nginx; do
+  [ "$(docker container inspect --format '{{.Image}}' "$container")" = "$(sed -n "s/^container $container: image //p" "$REINSTALL_RECORD/before.txt")" ] \
+    || fail "$container does not run its recorded image"
+done
+printf 'the archived installation runs its recorded images\n'
 ```
 
 Before it changes anything, the rollback checks that every image the archived installation ran, and every
 recorded `latest` tag's image, is still present, and that no `erp_*` container exists outside `INSTALL_DIR`'s
-Compose project. It restores the recorded images' `latest` tags before it starts the archived installation,
-because Install tags the Release it installs as `latest`, and `setup.sh start` never pulls. It changes only the `blur88/erp2:latest-backend`, `latest-frontend` and
-`latest-nginx` tags. After a rollback, start this procedure again from
+Compose project. It also checks that the PostgreSQL and Redis references still name the images those
+containers ran: Install pulls them again, and a newer image published under the same tag would otherwise
+start in their place. The rollback never retags them. It restores the recorded images' `latest` tags before it
+starts the archived installation, because Install tags the Release it installs as `latest`, and `setup.sh
+start` never pulls. It changes only the `blur88/erp2:latest-backend`, `latest-frontend` and `latest-nginx`
+tags. After the start it checks that all five containers run their recorded images. After a rollback, start this procedure again from
 [Record the current installation](#record-the-current-installation) with a new `REINSTALL_RECORD`.
 
 ## Keep, then delete, the archive

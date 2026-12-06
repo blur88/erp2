@@ -40,6 +40,28 @@ const DELETE = block('## Keep, then delete, the archive');
 const id = (c) => `sha256:${c.repeat(64)}`;
 const IMAGES = { erp_postgres: id('a'), erp_redis: id('b'), erp_backend: id('c'), erp_frontend: id('d'), erp_nginx: id('e') };
 const SERVICES = { backend: IMAGES.erp_backend, frontend: IMAGES.erp_frontend, nginx: IMAGES.erp_nginx };
+const REFERENCES = {
+  erp_postgres: 'postgres:19.0-alpine3.24',
+  erp_redis: 'redis:8.6.8-alpine3.23',
+  erp_backend: 'blur88/erp2:latest-backend',
+  erp_frontend: 'blur88/erp2:latest-frontend',
+  erp_nginx: 'blur88/erp2:latest-nginx',
+};
+const BASE_TAGS = `${REFERENCES.erp_postgres}=${IMAGES.erp_postgres}\n${REFERENCES.erp_redis}=${IMAGES.erp_redis}\n`;
+
+// setup.sh stub: start recreates the five containers from the images their references name now, like
+// docker compose up. STUB_START_IMAGE=<container>=<image> makes one container start on another image.
+const SETUP_STUB = String.raw`#!/bin/sh
+echo "setup.sh $1"
+[ "$1" = start ] || exit 0
+: > "$STUB_STATE/container-images"
+while IFS== read -r c ref; do
+  image=$(sed -n "s|^$ref=||p" "$STUB_STATE/tags")
+  case "$STUB_START_IMAGE" in "$c="*) image=${'$'}{STUB_START_IMAGE#*=} ;; esac
+  echo "$c=$image" >> "$STUB_STATE/container-images"
+  echo "$c $(pwd)" >> "$STUB_STATE/containers"
+done < "$STUB_STATE/container-refs"
+`;
 
 const DOCKER_STUB = String.raw`#!/usr/bin/env bash
 S=${'$'}{STUB_STATE:?}
@@ -51,6 +73,7 @@ case "$1" in
       grep -q "^$c " "$S/containers" || { echo "Error: No such container: $c" >&2; exit 1; }
       case "$fmt" in
         '{{.Image}}') sed -n "s/^$c=//p" "$S/container-images" ;;
+        '{{.Config.Image}}') sed -n "s/^$c=//p" "$S/container-refs" ;;
         *APP_VERSION*) echo "/$c APP_VERSION=4.3.10" ;;
         *Mounts*) echo "mount $(pwd)/data/backup-storage -> /var/lib/erp-backups (bind, rw=true)" ;;
       esac
@@ -78,7 +101,7 @@ function fixture(t) {
   }
   fs.writeFileSync(join(f.install, '.env'), 'JWT_SECRET=test\nBACKUP_RECOVERY_ENVIRONMENT=false\n', { mode: 0o600 });
   fs.writeFileSync(join(f.install, 'docker-compose.yml'), 'services: {}\n');
-  fs.writeFileSync(join(f.install, 'setup.sh'), '#!/bin/sh\necho "setup.sh $1"\n', { mode: 0o755 });
+  fs.writeFileSync(join(f.install, 'setup.sh'), SETUP_STUB, { mode: 0o755 });
   fs.writeFileSync(join(f.install, 'data', 'backup-storage', '20261206T000000000Z', 'backup.tar'), 'drill backup');
   fs.writeFileSync(join(f.install, 'uploads', 'logos', 'logo.png'), 'logo');
   fs.writeFileSync(join(f.install, 'data', 'postgres', 'PG_VERSION'), '19\n');
@@ -88,7 +111,8 @@ function fixture(t) {
   fs.writeFileSync(join(f.bin, 'findmnt'), '#!/bin/sh\ncat "$STUB_STATE/mounts" 2>/dev/null\nexit 0\n', { mode: 0o755 });
   setContainers(f, Object.keys(IMAGES).map((name) => `${name} ${f.install}`));
   fs.writeFileSync(join(f.state, 'container-images'), Object.entries(IMAGES).map(([c, i]) => `${c}=${i}\n`).join(''));
-  fs.writeFileSync(join(f.state, 'tags'), Object.entries(SERVICES).map(([s, i]) => `blur88/erp2:latest-${s}=${i}\n`).join(''));
+  fs.writeFileSync(join(f.state, 'container-refs'), Object.entries(REFERENCES).map(([c, r]) => `${c}=${r}\n`).join(''));
+  fs.writeFileSync(join(f.state, 'tags'), BASE_TAGS + Object.entries(SERVICES).map(([s, i]) => `blur88/erp2:latest-${s}=${i}\n`).join(''));
   fs.writeFileSync(join(f.state, 'images'), `${Object.values(IMAGES).join('\n')}\n`);
   fs.writeFileSync(join(f.state, 'calls'), '');
   return f;
@@ -165,6 +189,8 @@ test('Record writes a complete record of identities and setting names, without v
   const record = fs.readFileSync(join(f.record, 'before.txt'), 'utf8');
   for (const [c, i] of Object.entries(IMAGES)) assert.ok(record.includes(`container ${c}: image ${i}`));
   for (const [s, i] of Object.entries(SERVICES)) assert.ok(record.includes(`tag blur88/erp2:latest-${s}: ${i}`));
+  for (const [c, r] of Object.entries(REFERENCES)) assert.ok(record.includes(`reference ${c}: ${r}`));
+  for (const c of Object.keys(IMAGES)) assert.match(record, new RegExp(`^repository digests ${c}: `, 'm'));
   assert.match(record, /^\/erp_backend APP_VERSION=4\.3\.10$/m);
   assert.match(record, /^JWT_SECRET$/m);
   assert.doesNotMatch(record, /=test/);
@@ -238,9 +264,36 @@ test('Record stops when the record directory already holds a record', (t) => {
 test('Record leaves no record when an image identity cannot be read', (t) => {
   const f = fixture(t);
   fs.mkdirSync(f.record, { mode: 0o700 });
-  fs.writeFileSync(join(f.state, 'tags'), `blur88/erp2:latest-frontend=${SERVICES.frontend}\nblur88/erp2:latest-nginx=${SERVICES.nginx}\n`);
+  fs.writeFileSync(join(f.state, 'tags'), `${BASE_TAGS}blur88/erp2:latest-frontend=${SERVICES.frontend}\nblur88/erp2:latest-nginx=${SERVICES.nginx}\n`);
   assertStops(f, RECORD, 'the record is incomplete');
   assert.deepEqual(fs.readdirSync(f.record), []);
+});
+
+test('Record leaves no record when an image reference cannot be read', (t) => {
+  const f = fixture(t);
+  fs.mkdirSync(f.record, { mode: 0o700 });
+  const refs = join(f.state, 'container-refs');
+  fs.writeFileSync(refs, fs.readFileSync(refs, 'utf8').replace(/^erp_redis=.*\n/m, ''));
+  assertStops(f, RECORD, 'the record is incomplete');
+  assert.deepEqual(fs.readdirSync(f.record), []);
+});
+
+for (const container of ['erp_postgres', 'erp_backend']) {
+  test(`Record leaves no record when ${container} does not run the image its reference names`, (t) => {
+    const f = fixture(t);
+    fs.mkdirSync(f.record, { mode: 0o700 });
+    fs.appendFileSync(join(f.state, 'images'), `${id('f')}\n`);
+    const tags = join(f.state, 'tags');
+    fs.writeFileSync(tags, fs.readFileSync(tags, 'utf8').replace(`${REFERENCES[container]}=${IMAGES[container]}`, `${REFERENCES[container]}=${id('f')}`));
+    assertStops(f, RECORD, `${container} does not run the image that ${REFERENCES[container]} names now`);
+    assert.deepEqual(fs.readdirSync(f.record), []);
+  });
+}
+
+test('Record stops when an erp_* container belongs to another directory', (t) => {
+  const f = fixture(t);
+  setContainers(f, Object.keys(IMAGES).map((name) => `${name} ${name === 'erp_redis' ? join(f.root, 'elsewhere') : f.install}`));
+  assertStops(f, RECORD, 'containers named erp_* that do not belong to INSTALL_DIR exist: erp_redis');
 });
 
 // --- Stop ---
@@ -249,6 +302,43 @@ test('Stop stops without a record and removes no container', (t) => {
   const f = fixture(t);
   assertStops(f, STOP, 'record the current installation first');
   assert.doesNotMatch(fs.readFileSync(join(f.state, 'calls'), 'utf8'), /compose down/);
+});
+
+const noDown = (f) => assert.doesNotMatch(fs.readFileSync(join(f.state, 'calls'), 'utf8'), /compose down/);
+
+test('Stop stops when INSTALL_DIR is not the recorded directory, and removes no container', (t) => {
+  const f = recorded(t);
+  const other = join(f.root, 'other');
+  fs.mkdirSync(other);
+  fs.writeFileSync(join(other, '.env'), 'X=1\n');
+  fs.writeFileSync(join(other, 'docker-compose.yml'), 'services: {}\n');
+  setContainers(f, [...Object.keys(IMAGES).map((name) => `${name} ${f.install}`), `other_app ${other}`]);
+  assertStops(f, STOP, 'INSTALL_DIR is not the recorded installation directory', { INSTALL_DIR: other });
+  noDown(f);
+});
+
+test('Stop stops once the installation is archived, and leaves the clean installation running', (t) => {
+  const f = archived(t);
+  fs.mkdirSync(f.install);
+  fs.writeFileSync(join(f.install, '.env'), 'JWT_SECRET=new\n');
+  fs.writeFileSync(join(f.install, 'docker-compose.yml'), 'services: {}\n');
+  setContainers(f, Object.keys(IMAGES).map((name) => `${name} ${f.install}`));
+  assertStops(f, STOP, 'the installation is already archived');
+  noDown(f);
+});
+
+test('Stop stops when the recorded directory no longer holds an installation', (t) => {
+  const f = recorded(t);
+  fs.rmSync(join(f.install, 'docker-compose.yml'));
+  assertStops(f, STOP, 'INSTALL_DIR is not an ERP2 installation directory');
+  noDown(f);
+});
+
+test('Stop stops when an erp_* container belongs to another directory, and removes no container', (t) => {
+  const f = recorded(t);
+  fs.appendFileSync(join(f.state, 'containers'), `erp_stray ${join(f.root, 'elsewhere')}\n`);
+  assertStops(f, STOP, 'containers named erp_* that do not belong to INSTALL_DIR exist: erp_stray');
+  noDown(f);
 });
 
 test('Stop reports erp_* containers that remain after docker compose down', (t) => {
@@ -382,7 +472,7 @@ function cleanInstalled(t) {
   setContainers(f, Object.keys(IMAGES).map((name) => `${name} ${f.install}`));
   const other = id('f');
   fs.appendFileSync(join(f.state, 'images'), `${other}\n`);
-  fs.writeFileSync(join(f.state, 'tags'), Object.keys(SERVICES).map((s) => `blur88/erp2:latest-${s}=${other}\n`).join('')
+  fs.writeFileSync(join(f.state, 'tags'), BASE_TAGS + Object.keys(SERVICES).map((s) => `blur88/erp2:latest-${s}=${other}\n`).join('')
     + `unrelated/keep:1=${IMAGES.erp_postgres}\n`);
   return f;
 }
@@ -400,7 +490,33 @@ test('Roll back restores the archive, the recorded latest tags and nothing else'
   assert.deepEqual(restored, archive);
   assert.equal(fs.existsSync(join(f.record, 'archive-dir')), false);
   assert.equal(fs.readdirSync(join(f.root, 'srv')).filter((n) => n.startsWith('erp2.failed-')).length, 1);
-  assert.match(result.stdout, /setup\.sh start\n[\s\S]*setup\.sh health/);
+  assert.match(result.stdout, /setup\.sh start\n[\s\S]*setup\.sh health\n[\s\S]*runs its recorded images/);
+  assert.equal(fs.readFileSync(join(f.state, 'container-images'), 'utf8'), Object.entries(IMAGES).map(([c, i]) => `${c}=${i}\n`).join(''));
+});
+
+for (const container of ['erp_postgres', 'erp_redis']) {
+  test(`Roll back stops before changing anything when ${REFERENCES[container]} names another image`, (t) => {
+    const f = cleanInstalled(t);
+    const tags = join(f.state, 'tags');
+    fs.writeFileSync(tags, fs.readFileSync(tags, 'utf8').replace(`${REFERENCES[container]}=${IMAGES[container]}`, `${REFERENCES[container]}=${id('f')}`));
+    assertStops(f, ROLLBACK, `${REFERENCES[container]} no longer names the image ${container} ran; nothing was changed`);
+    noDown(f);
+  });
+}
+
+test('Roll back stops when a PostgreSQL or Redis reference was not recorded', (t) => {
+  const f = cleanInstalled(t);
+  const path = join(f.record, 'before.txt');
+  fs.writeFileSync(path, fs.readFileSync(path, 'utf8').replace(/^reference erp_redis: .*\n/m, ''));
+  assertStops(f, ROLLBACK, 'no recorded image reference for erp_redis');
+});
+
+test('Roll back reports a container that starts on an image other than the recorded one', (t) => {
+  const f = cleanInstalled(t);
+  const result = run(f, ROLLBACK, { STUB_START_IMAGE: `erp_frontend=${id('f')}` });
+  assert.notEqual(result.status, 0);
+  assert.match(result.stderr, /erp_frontend does not run its recorded image/);
+  assert.doesNotMatch(result.stdout, /runs its recorded images/);
 });
 
 test('Roll back stops when no archive is recorded', (t) => {
