@@ -708,7 +708,13 @@ for (const [name, script, prepare] of [['Stop', STOP, recorded], ['Roll back', R
   test(`${name} stops when container inspection fails after down`, (t) => {
     const f = prepare(t);
     const tags = fs.readFileSync(join(f.state, 'tags'), 'utf8');
+    const protectedPath = name === 'Stop' ? f.install : f.archive;
+    const protectedState = () => snapshot(f).filter((line) => line.includes(protectedPath.slice(f.root.length)));
+    const before = protectedState();
+    const archiveRecord = name === 'Stop' ? null : fs.readFileSync(join(f.record, 'archive-dir'), 'utf8');
     const result = run(f, script, { STUB_FAIL_PS_AFTER_DOWN: '1' });
+    assert.deepEqual(protectedState(), before);
+    if (archiveRecord !== null) assert.equal(fs.readFileSync(join(f.record, 'archive-dir'), 'utf8'), archiveRecord);
     assert.notEqual(result.status, 0);
     assert.match(result.stderr, /Cannot connect to the Docker daemon/);
     assert.equal(fs.readFileSync(join(f.state, 'tags'), 'utf8'), tags);
