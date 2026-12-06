@@ -13,7 +13,8 @@ needs a separate authorization (see [Keep, then delete, the archive](#keep-then-
 
 ## Why the containers are removed and the directory is moved
 
-`setup.sh` has no uninstall, and Install refuses an existing installation. It stops with
+`setup.sh` has no uninstall, and Install refuses an existing installation (`refuse_existing_installation` in
+`setup.sh`). It stops with
 "Existing installation found; use Update." when any of these exists in the installation directory or on
 the host:
 
@@ -64,7 +65,10 @@ for name in INSTALL_DIR REINSTALL_RECORD REINSTALL_RELEASE; do
   [ -n "${!name:-}" ] || fail "$name is not set"
 done
 case "$INSTALL_DIR" in /*) ;; *) fail "INSTALL_DIR must be an absolute path" ;; esac
+case "$INSTALL_DIR" in *[[:space:]]*) fail "INSTALL_DIR must not contain spaces" ;; esac
 [ "$(realpath -e -- "$INSTALL_DIR")" = "$INSTALL_DIR" ] || fail "INSTALL_DIR must be the directory's canonical path, without a trailing slash, .. or a symlink"
+case "$REINSTALL_RECORD" in /*) ;; *) fail "REINSTALL_RECORD must be an absolute path" ;; esac
+[ "$(realpath -m -- "$REINSTALL_RECORD")" = "$REINSTALL_RECORD" ] || fail "REINSTALL_RECORD must be a canonical path, without a trailing slash, .. or a symlink"
 case "$REINSTALL_RECORD/" in "$INSTALL_DIR"/*) fail "REINSTALL_RECORD must be outside INSTALL_DIR" ;; esac
 printf '%s' "$REINSTALL_RELEASE" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+$' || fail "REINSTALL_RELEASE is not vX.Y.Z"
 cd "$INSTALL_DIR"
@@ -78,6 +82,7 @@ if findmnt -rn -o TARGET | grep -F -- "$INSTALL_DIR/"; then
 fi
 mkdir -p -m 0700 "$REINSTALL_RECORD"
 [ ! -e "$REINSTALL_RECORD/before.txt" ] || fail "REINSTALL_RECORD already holds a record; use a new directory"
+partial="$REINSTALL_RECORD/before.txt.partial"
 {
   printf 'recorded: %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
   printf 'install directory: %s (%s)\n' "$INSTALL_DIR" "$(stat -c '%U:%G %a' "$INSTALL_DIR")"
@@ -94,12 +99,22 @@ mkdir -p -m 0700 "$REINSTALL_RECORD"
   sudo stat -c 'storage %n: %u:%g %a' data/backup-storage
   printf 'setting names in .env:\n'
   cut -d= -f1 .env | grep -Ev '^[[:space:]]*(#|$)' | sort
-} > "$REINSTALL_RECORD/before.txt"
-chmod 0600 "$REINSTALL_RECORD/before.txt"
+} > "$partial"
+chmod 0600 "$partial"
+identities=$(grep -cE '^(container erp_(postgres|redis|backend|frontend|nginx): image|tag blur88/erp2:latest-(backend|frontend|nginx):) sha256:[0-9a-f]{64}$' "$partial" || true)
+if [ "$identities" != 8 ] || ! grep -qE '^/erp_backend APP_VERSION=[0-9]' "$partial"; then
+  rm -f -- "$partial"
+  fail "the record is incomplete: an image or the Release could not be read; start the installation and record again"
+fi
+printf '%s\n' "$INSTALL_DIR" > "$REINSTALL_RECORD/install-dir"
+mv -- "$partial" "$REINSTALL_RECORD/before.txt"
 cat "$REINSTALL_RECORD/before.txt"
 ```
 
-The record holds no secret values: it lists the `.env` setting names, not their values. Check that the
+The record holds no secret values: it lists the `.env` setting names, not their values. The block names the
+record `before.txt` only after it holds all five containers' image IDs, the three `latest` tags' image IDs and
+the Release, and it records the installation directory in `install-dir`. The later blocks act only on that
+recorded directory. Check that the
 free space shown is at least the installation size, so the new installation has room to grow to the same
 size. Installing a different Release also needs room for its images.
 
@@ -124,16 +139,21 @@ printf 'containers removed; data directories are unchanged\n'
 set -euo pipefail
 fail() { printf 'reinstall: %s\n' "$*" >&2; exit 1; }
 [ -f "${REINSTALL_RECORD:?}/before.txt" ] || fail "record the current installation first"
+[ "${INSTALL_DIR:?}" = "$(cat "$REINSTALL_RECORD/install-dir")" ] || fail "INSTALL_DIR is not the recorded installation directory"
 [ ! -e "$REINSTALL_RECORD/archive-dir" ] || fail "an archive is already recorded: $(cat "$REINSTALL_RECORD/archive-dir")"
-[ -d "${INSTALL_DIR:?}" ] && [ ! -L "$INSTALL_DIR" ] || fail "INSTALL_DIR is not a directory"
+[ -d "$INSTALL_DIR" ] && [ ! -L "$INSTALL_DIR" ] || fail "INSTALL_DIR is not a directory"
 [ "$(realpath -e -- "$INSTALL_DIR")" = "$INSTALL_DIR" ] || fail "INSTALL_DIR is not a canonical path"
+[ -f "$INSTALL_DIR/.env" ] && [ -f "$INSTALL_DIR/docker-compose.yml" ] && [ -f "$INSTALL_DIR/setup.sh" ] || fail "INSTALL_DIR is not an ERP2 installation directory"
 [ -z "$(docker ps -a --format '{{.Names}}' | grep '^erp_' || true)" ] || fail "remove the containers first"
 archive="$INSTALL_DIR.pre-golive-$(date -u +%Y%m%dT%H%M%SZ)"
 [ ! -e "$archive" ] || fail "$archive already exists"
 printf '%s\n' "$archive" > "$REINSTALL_RECORD/archive-dir"
 stat -c '%a' "$INSTALL_DIR" > "$REINSTALL_RECORD/install-dir-mode"
 stat -c '%u:%g' "$INSTALL_DIR" > "$REINSTALL_RECORD/install-dir-owner"
-sudo mv -T -- "$INSTALL_DIR" "$archive"
+if ! sudo mv -T -- "$INSTALL_DIR" "$archive"; then
+  rm -f -- "$REINSTALL_RECORD/archive-dir"
+  fail "the move failed; nothing was archived"
+fi
 sudo chmod 0700 "$archive"
 printf 'archived to %s (mode 0700)\n' "$archive"
 ```
@@ -148,17 +168,22 @@ collide. If the clean installation fails, use [Roll back](#roll-back).
 set -euo pipefail
 fail() { printf 'reinstall: %s\n' "$*" >&2; exit 1; }
 [ -f "${REINSTALL_RECORD:?}/archive-dir" ] || fail "archive the installation first"
-[ ! -e "${INSTALL_DIR:?}" ] || fail "INSTALL_DIR already exists"
+[ "${INSTALL_DIR:?}" = "$(cat "$REINSTALL_RECORD/install-dir")" ] || fail "INSTALL_DIR is not the recorded installation directory"
+[ ! -e "$INSTALL_DIR" ] || fail "INSTALL_DIR already exists"
 owner=$(cat "$REINSTALL_RECORD/install-dir-owner")
 sudo install -d -m "$(cat "$REINSTALL_RECORD/install-dir-mode")" -o "${owner%%:*}" -g "${owner##*:}" -- "$INSTALL_DIR"
 printf 'created empty %s\n' "$INSTALL_DIR"
 ```
 
-Then, in the new empty directory, download `setup.sh` as the README's
+Then change your shell to the new directory with `cd "$INSTALL_DIR"`. A shell whose working directory was the
+installation directory before the archive step is now inside the archive, even though `pwd` still prints the old
+path. In the new empty directory, download `setup.sh` as the README's
 [Production VM](../../README.md#production-vm) section describes, and run Install for the chosen Release:
 
 ```bash
-./setup.sh install "$REINSTALL_RELEASE"
+set -euo pipefail
+cd "${INSTALL_DIR:?}"
+./setup.sh install "${REINSTALL_RELEASE:?}"
 ```
 
 Install asks for `ALLOWED_ORIGINS` and `FRONTEND_URL`. Enter the production values: they are in the
@@ -229,6 +254,21 @@ storage checks above. A matching Release, VM and storage path alone does not est
 affected verification where a material difference invalidates the earlier evidence. Do not repeat the
 full timed Restore drill unless such a difference requires it.
 
+## If a block stops
+
+Each block stops at its first failed check and prints the reason. Fix the cause, then:
+
+- **Record, Stop, Install the clean installation (first block), Verify:** run the same block again. Record
+  leaves no `before.txt` when it stops.
+- **Archive:** run it again. If the move itself fails, the block removes the `archive-dir` record it wrote, so
+  nothing is recorded as archived.
+- **`setup.sh install` or a later step fails:** use [Roll back](#roll-back).
+- **Roll back stops before `kept the failed installation`:** nothing has changed. Run it again.
+- **Roll back stops after `kept the failed installation`:** `INSTALL_DIR` is absent and the archive is unchanged.
+  Run it again: it skips the step that moves `INSTALL_DIR` aside.
+- **Roll back stops at `./setup.sh start` or `./setup.sh health`:** the archived installation is back in
+  `INSTALL_DIR`. Run `./setup.sh start` and `./setup.sh health` in it again.
+
 ## Roll back
 
 Use this if the clean installation fails before go-live. It removes the clean installation's containers,
@@ -237,14 +277,19 @@ keeps its directory as a second archive, and restarts the archived test installa
 ```bash
 set -euo pipefail
 fail() { printf 'reinstall: %s\n' "$*" >&2; exit 1; }
-archive=$(cat "${REINSTALL_RECORD:?}/archive-dir")
+[ -f "${REINSTALL_RECORD:?}/archive-dir" ] || fail "no archive is recorded in REINSTALL_RECORD"
+[ "${INSTALL_DIR:?}" = "$(cat "$REINSTALL_RECORD/install-dir")" ] || fail "INSTALL_DIR is not the recorded installation directory"
+archive=$(cat "$REINSTALL_RECORD/archive-dir")
 [ -d "$archive" ] || fail "the archive $archive is missing"
 for service in backend frontend nginx; do
-  recorded=$(sed -n "s/^tag blur88\/erp2:latest-$service: //p" "$REINSTALL_RECORD/before.txt")
-  [ -n "$recorded" ] || fail "no recorded image for $service"
-  docker image inspect "$recorded" >/dev/null || fail "the recorded $service image $recorded is no longer present"
+  grep -q "^tag blur88/erp2:latest-$service: sha256:" "$REINSTALL_RECORD/before.txt" || fail "no recorded image for $service"
 done
-if [ -e "${INSTALL_DIR:?}" ]; then
+while read -r image; do
+  docker image inspect "$image" >/dev/null 2>&1 || fail "the recorded image $image is no longer present"
+done < <(grep -E '^(container|tag) ' "$REINSTALL_RECORD/before.txt" | grep -oE 'sha256:[0-9a-f]{64}' | sort -u)
+stray=$(docker ps -a --format '{{.Names}} {{.Label "com.docker.compose.project.working_dir"}}' | awk -v dir="$INSTALL_DIR" '$1 ~ /^erp_/ && $2 != dir {print $1}')
+[ -z "$stray" ] || fail "containers named erp_* that do not belong to INSTALL_DIR exist: $stray"
+if [ -e "$INSTALL_DIR" ]; then
   if [ -f "$INSTALL_DIR/docker-compose.yml" ]; then (cd "$INSTALL_DIR" && docker compose down); fi
   failed="$INSTALL_DIR.failed-$(date -u +%Y%m%dT%H%M%SZ)"
   sudo mv -T -- "$INSTALL_DIR" "$failed"
@@ -263,9 +308,10 @@ cd "$INSTALL_DIR"
 ./setup.sh health
 ```
 
-The rollback checks that every recorded image is still present before it changes anything. It restores
-those images' `latest` tags before it starts the archived installation, because Install tags the Release
-it installs as `latest`. It changes only the `blur88/erp2:latest-backend`, `latest-frontend` and
+Before it changes anything, the rollback checks that every image the archived installation ran, and every
+recorded `latest` tag's image, is still present, and that no `erp_*` container exists outside `INSTALL_DIR`'s
+Compose project. It restores the recorded images' `latest` tags before it starts the archived installation,
+because Install tags the Release it installs as `latest`, and `setup.sh start` never pulls. It changes only the `blur88/erp2:latest-backend`, `latest-frontend` and
 `latest-nginx` tags. After a rollback, start this procedure again from
 [Record the current installation](#record-the-current-installation) with a new `REINSTALL_RECORD`.
 
