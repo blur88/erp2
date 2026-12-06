@@ -80,7 +80,7 @@ done
 if findmnt -rn -o TARGET | grep -F -- "$INSTALL_DIR/"; then
   fail "a mount exists inside INSTALL_DIR; this procedure does not cover it"
 fi
-stray=$(docker ps -a --format '{{.Names}} {{.Label "com.docker.compose.project.working_dir"}}' | awk -v dir="$INSTALL_DIR" '$1 ~ /^erp_/ && $2 != dir {print $1}')
+stray=$(comm -23 <(docker ps -a --format '{{.Names}}' | grep '^erp_' | sort) <(docker ps -a --filter "label=com.docker.compose.project.working_dir=$INSTALL_DIR" --format '{{.Names}}' | sort))
 [ -z "$stray" ] || fail "containers named erp_* that do not belong to INSTALL_DIR exist: $stray"
 mkdir -p -m 0700 "$REINSTALL_RECORD"
 [ ! -e "$REINSTALL_RECORD/before.txt" ] || fail "REINSTALL_RECORD already holds a record; use a new directory"
@@ -128,7 +128,8 @@ The record holds no secret values: it lists the `.env` setting names, not their 
 records the image ID, the image reference it was started from (for example `postgres:19.0-alpine3.24`) and the
 image's repository digests, which are empty for an image that was never pulled. The image ID is the digest
 that identifies the image on this host, and it is what a rollback needs. The block stops if any `erp_*`
-container belongs to another directory's Compose project, or if a container does not run the image its
+container belongs to another directory's Compose project, that is, if its Compose working directory label is
+not exactly `INSTALL_DIR`, or if a container does not run the image its
 reference names now, because a start would then change the image. It names the record `before.txt` only after
 it holds all five containers' image IDs and references, the three `latest` tags' image IDs and the Release,
 and it records the installation directory in `install-dir`. The later blocks act only on that recorded
@@ -145,7 +146,7 @@ fail() { printf 'reinstall: %s\n' "$*" >&2; exit 1; }
 [ "${INSTALL_DIR:?}" = "$(cat "$REINSTALL_RECORD/install-dir")" ] || fail "INSTALL_DIR is not the recorded installation directory"
 [ ! -e "$REINSTALL_RECORD/archive-dir" ] || fail "the installation is already archived: $(cat "$REINSTALL_RECORD/archive-dir")"
 [ -f "$INSTALL_DIR/.env" ] && [ -f "$INSTALL_DIR/docker-compose.yml" ] || fail "INSTALL_DIR is not an ERP2 installation directory"
-stray=$(docker ps -a --format '{{.Names}} {{.Label "com.docker.compose.project.working_dir"}}' | awk -v dir="$INSTALL_DIR" '$1 ~ /^erp_/ && $2 != dir {print $1}')
+stray=$(comm -23 <(docker ps -a --format '{{.Names}}' | grep '^erp_' | sort) <(docker ps -a --filter "label=com.docker.compose.project.working_dir=$INSTALL_DIR" --format '{{.Names}}' | sort))
 [ -z "$stray" ] || fail "containers named erp_* that do not belong to INSTALL_DIR exist: $stray"
 cd "$INSTALL_DIR"
 docker compose down
@@ -281,7 +282,8 @@ full timed Restore drill unless such a difference requires it.
 
 ## If a block stops
 
-Each block stops at its first failed check and prints the reason. Fix the cause, then:
+Each block stops at its first failed check and prints the reason. This section is not part of the procedure's
+sequence: each item applies only to the situation it names. Fix the cause, then:
 
 - **Record, Stop, Install the clean installation (first block), Verify:** run the same block again. Record
   leaves no `before.txt` when it stops.
@@ -296,14 +298,20 @@ Each block stops at its first failed check and prints the reason. Fix the cause,
     `INSTALL_DIR` aside.
   - If `INSTALL_DIR` already holds the archived installation and the archive path is gone, the move back
     succeeded. Finish by hand: `sudo chmod "$(cat "$REINSTALL_RECORD/install-dir-mode")" "$INSTALL_DIR"`, then
-    `rm -f "$REINSTALL_RECORD/archive-dir"`, then `./setup.sh start` and `./setup.sh health` in `INSTALL_DIR`.
+    `rm -f "$REINSTALL_RECORD/archive-dir"`, then `./setup.sh start` and `./setup.sh health` in `INSTALL_DIR`,
+    then [Check the restored images](#check-the-restored-images).
 - **Roll back stops at `./setup.sh start` or `./setup.sh health`:** the archived installation is back in
-  `INSTALL_DIR`. Run `./setup.sh start` and `./setup.sh health` in it again.
-- **Roll back stops with `does not run its recorded image`:** the archived installation is back and running,
-  but on a different image. Stop and assess before using it: the original image identities were not restored.
-- **Roll back stops with `no longer names the image`:** nothing was changed. A PostgreSQL or Redis tag now
-  names a different image. Assess it with the owner before going further; the rollback does not retag images
-  other installations or tools may use.
+  `INSTALL_DIR`. Run `./setup.sh start` and `./setup.sh health` in it again, then
+  [Check the restored images](#check-the-restored-images).
+- **Roll back or Check the restored images stops with `does not run its recorded image`:** the archived
+  installation is back, but not on the images it ran before. Do not use it and do not continue the procedure.
+  Run `./setup.sh stop` in `INSTALL_DIR`, keep the record, and assess with the owner. Never retag, pull or edit
+  an image reference to make the check pass.
+- **Roll back stops with `no longer names the image`:** nothing was changed: the clean installation and the
+  archive are as they were. A PostgreSQL or Redis tag now names a different image from the one the archived
+  installation ran, and the rollback deliberately has no route past this check. Do not retag, pull or edit an
+  image reference to make it pass, and do not start the archived installation any other way. Keep both
+  installations and the record as they are, and assess with the owner.
 
 ## Roll back
 
@@ -329,7 +337,7 @@ for container in erp_postgres erp_redis; do
   [ "$(docker image inspect --format '{{.Id}}' "$reference" 2>/dev/null || true)" = "$(sed -n "s/^container $container: image //p" "$REINSTALL_RECORD/before.txt")" ] \
     || fail "$reference no longer names the image $container ran; nothing was changed"
 done
-stray=$(docker ps -a --format '{{.Names}} {{.Label "com.docker.compose.project.working_dir"}}' | awk -v dir="$INSTALL_DIR" '$1 ~ /^erp_/ && $2 != dir {print $1}')
+stray=$(comm -23 <(docker ps -a --format '{{.Names}}' | grep '^erp_' | sort) <(docker ps -a --filter "label=com.docker.compose.project.working_dir=$INSTALL_DIR" --format '{{.Names}}' | sort))
 [ -z "$stray" ] || fail "containers named erp_* that do not belong to INSTALL_DIR exist: $stray"
 if [ -e "$INSTALL_DIR" ]; then
   if [ -f "$INSTALL_DIR/docker-compose.yml" ]; then (cd "$INSTALL_DIR" && docker compose down); fi
@@ -362,8 +370,27 @@ containers ran: Install pulls them again, and a newer image published under the 
 start in their place. The rollback never retags them. It restores the recorded images' `latest` tags before it
 starts the archived installation, because Install tags the Release it installs as `latest`, and `setup.sh
 start` never pulls. It changes only the `blur88/erp2:latest-backend`, `latest-frontend` and `latest-nginx`
-tags. After the start it checks that all five containers run their recorded images. After a rollback, start this procedure again from
-[Record the current installation](#record-the-current-installation) with a new `REINSTALL_RECORD`.
+tags. After the start it checks that all five containers run their recorded images. If any image check fails,
+do not use the archived installation on other images; see [If a block stops](#if-a-block-stops). After a
+rollback, start this procedure again from [Record the current installation](#record-the-current-installation)
+with a new `REINSTALL_RECORD`.
+
+### Check the restored images
+
+Run this after finishing a rollback by hand, as [If a block stops](#if-a-block-stops) describes. The Roll back
+block runs the same check itself.
+
+```bash
+set -euo pipefail
+fail() { printf 'reinstall: %s\n' "$*" >&2; exit 1; }
+[ -f "${REINSTALL_RECORD:?}/before.txt" ] || fail "no record in REINSTALL_RECORD"
+for container in erp_postgres erp_redis erp_backend erp_frontend erp_nginx; do
+  recorded=$(sed -n "s/^container $container: image //p" "$REINSTALL_RECORD/before.txt")
+  [ -n "$recorded" ] && [ "$(docker container inspect --format '{{.Image}}' "$container" || true)" = "$recorded" ] \
+    || fail "$container does not run its recorded image; do not use this installation"
+done
+printf 'the archived installation runs its recorded images\n'
+```
 
 ## Keep, then delete, the archive
 

@@ -35,6 +35,7 @@ const STOP = block('### Stop and remove the containers');
 const ARCHIVE = block('### Archive the installation directory');
 const MKDIR = block('### Install the clean installation', 1);
 const ROLLBACK = block('## Roll back');
+const CHECK = block('### Check the restored images');
 const DELETE = block('## Keep, then delete, the archive');
 
 const id = (c) => `sha256:${c.repeat(64)}`;
@@ -84,7 +85,13 @@ case "$1" in
     grep -qx -- "$image" "$S/images" || { echo "Error: No such image: $ref" >&2; exit 1; }
     [ "$3" != --format ] || echo "$image" ;;
   ps)
-    if [[ $4 == *working_dir* ]]; then cat "$S/containers"; else cut -d' ' -f1 "$S/containers"; fi ;;
+    # Each line of containers is "<name> <working_dir label>"; the label may contain spaces.
+    case "$4" in
+      label=com.docker.compose.project.working_dir=*)
+        want=${'$'}{4#label=com.docker.compose.project.working_dir=}
+        while IFS= read -r line; do [ "${'$'}{line#* }" != "$want" ] || echo "${'$'}{line%% *}"; done < "$S/containers" ;;
+      *) cut -d' ' -f1 "$S/containers" ;;
+    esac ;;
   compose)
     if [ -z "${'$'}{STUB_DOWN_LEAVES:-}" ]; then awk -v d="$(pwd)" '$2 != d' "$S/containers" > "$S/c.tmp"; mv "$S/c.tmp" "$S/containers"; fi ;;
   tag)
@@ -560,6 +567,18 @@ test('Roll back stops before changing anything when an erp_* container outside t
   assertStops(f, ROLLBACK, 'containers named erp_* that do not belong to INSTALL_DIR exist: erp_stray');
 });
 
+// A label that only starts with INSTALL_DIR names another directory, such as "/srv/erp2 old".
+for (const [label, suffix] of [['a space and more', ' old'], ['a trailing space', ' ']]) {
+  for (const [name, script, prepare] of [['Record', RECORD, fixture], ['Stop', STOP, recorded], ['Roll back', ROLLBACK, (t) => cleanInstalled(t)]]) {
+    test(`${name} stops when an erp_* container's directory label is INSTALL_DIR followed by ${label}`, (t) => {
+      const f = prepare(t);
+      fs.appendFileSync(join(f.state, 'containers'), `erp_stray ${f.install}${suffix}\n`);
+      assertStops(f, script, 'containers named erp_* that do not belong to INSTALL_DIR exist: erp_stray');
+      noDown(f);
+    });
+  }
+}
+
 test('Roll back keeps the archive and the tags when erp_* containers remain after moving the installation aside', (t) => {
   const f = cleanInstalled(t);
   const archive = snapshot(f).filter((line) => line.includes(f.archive.slice(f.root.length)));
@@ -571,6 +590,59 @@ test('Roll back keeps the archive and the tags when erp_* containers remain afte
   assert.equal(fs.readFileSync(join(f.state, 'tags'), 'utf8'), tags);
   assert.equal(fs.existsSync(f.install), false);
   assert.ok(fs.existsSync(join(f.record, 'archive-dir')));
+});
+
+test('Roll back run again after that stop skips the move aside and restores the archive', (t) => {
+  const f = cleanInstalled(t);
+  assert.notEqual(run(f, ROLLBACK, { STUB_DOWN_LEAVES: '1' }).status, 0);
+  setContainers(f, []);
+  const result = run(f, ROLLBACK);
+  assert.equal(result.status, 0, result.stderr);
+  assert.doesNotMatch(result.stdout, /kept the failed installation/);
+  assert.match(result.stdout, /runs its recorded images/);
+  assert.equal(fs.existsSync(join(f.record, 'archive-dir')), false);
+  assert.equal(fs.readdirSync(join(f.root, 'srv')).filter((n) => n.startsWith('erp2.failed-')).length, 1);
+});
+
+// --- Check the restored images ---
+
+function rolledBack(t) {
+  const f = cleanInstalled(t);
+  const result = run(f, ROLLBACK);
+  assert.equal(result.status, 0, result.stderr);
+  return f;
+}
+
+test('Check the restored images passes when all five containers run their recorded images', (t) => {
+  const f = rolledBack(t);
+  const result = run(f, CHECK);
+  assert.equal(result.status, 0, result.stderr);
+  assert.match(result.stdout, /the archived installation runs its recorded images/);
+});
+
+test('Check the restored images stops when a container runs another image', (t) => {
+  const f = rolledBack(t);
+  const images = join(f.state, 'container-images');
+  fs.writeFileSync(images, fs.readFileSync(images, 'utf8').replace(`erp_redis=${IMAGES.erp_redis}`, `erp_redis=${id('f')}`));
+  assertStops(f, CHECK, 'erp_redis does not run its recorded image; do not use this installation');
+});
+
+test('Check the restored images stops when a container is missing', (t) => {
+  const f = rolledBack(t);
+  setContainers(f, Object.keys(IMAGES).filter((c) => c !== 'erp_nginx').map((c) => `${c} ${f.install}`));
+  assertStops(f, CHECK, 'erp_nginx does not run its recorded image');
+});
+
+test('Check the restored images stops when the record lacks a container identity', (t) => {
+  const f = rolledBack(t);
+  const path = join(f.record, 'before.txt');
+  fs.writeFileSync(path, fs.readFileSync(path, 'utf8').replace(/^container erp_backend: .*\n/m, ''));
+  assertStops(f, CHECK, 'erp_backend does not run its recorded image');
+});
+
+test('Check the restored images stops without a record', (t) => {
+  const f = fixture(t);
+  assertStops(f, CHECK, 'no record in REINSTALL_RECORD');
 });
 
 // --- Delete ---
