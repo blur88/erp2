@@ -80,7 +80,9 @@ done
 if findmnt -rn -o TARGET | grep -F -- "$INSTALL_DIR/"; then
   fail "a mount exists inside INSTALL_DIR; this procedure does not cover it"
 fi
-stray=$(comm -23 <(docker ps -a --format '{{.Names}}' | grep '^erp_' | sort) <(docker ps -a --filter "label=com.docker.compose.project.working_dir=$INSTALL_DIR" --format '{{.Names}}' | sort))
+erp_names=$(docker ps -a --format '{{.Names}}')
+own_names=$(docker ps -a --filter "label=com.docker.compose.project.working_dir=$INSTALL_DIR" --format '{{.Names}}')
+stray=$(comm -23 <(printf '%s\n' "$erp_names" | grep '^erp_' | sort) <(printf '%s\n' "$own_names" | sort))
 [ -z "$stray" ] || fail "containers named erp_* that do not belong to INSTALL_DIR exist: $stray"
 mkdir -p -m 0700 "$REINSTALL_RECORD"
 [ ! -e "$REINSTALL_RECORD/before.txt" ] || fail "REINSTALL_RECORD already holds a record; use a new directory"
@@ -146,7 +148,9 @@ fail() { printf 'reinstall: %s\n' "$*" >&2; exit 1; }
 [ "${INSTALL_DIR:?}" = "$(cat "$REINSTALL_RECORD/install-dir")" ] || fail "INSTALL_DIR is not the recorded installation directory"
 [ ! -e "$REINSTALL_RECORD/archive-dir" ] || fail "the installation is already archived: $(cat "$REINSTALL_RECORD/archive-dir")"
 [ -f "$INSTALL_DIR/.env" ] && [ -f "$INSTALL_DIR/docker-compose.yml" ] || fail "INSTALL_DIR is not an ERP2 installation directory"
-stray=$(comm -23 <(docker ps -a --format '{{.Names}}' | grep '^erp_' | sort) <(docker ps -a --filter "label=com.docker.compose.project.working_dir=$INSTALL_DIR" --format '{{.Names}}' | sort))
+erp_names=$(docker ps -a --format '{{.Names}}')
+own_names=$(docker ps -a --filter "label=com.docker.compose.project.working_dir=$INSTALL_DIR" --format '{{.Names}}')
+stray=$(comm -23 <(printf '%s\n' "$erp_names" | grep '^erp_' | sort) <(printf '%s\n' "$own_names" | sort))
 [ -z "$stray" ] || fail "containers named erp_* that do not belong to INSTALL_DIR exist: $stray"
 cd "$INSTALL_DIR"
 docker compose down
@@ -337,7 +341,9 @@ for container in erp_postgres erp_redis; do
   [ "$(docker image inspect --format '{{.Id}}' "$reference" 2>/dev/null || true)" = "$(sed -n "s/^container $container: image //p" "$REINSTALL_RECORD/before.txt")" ] \
     || fail "$reference no longer names the image $container ran; nothing was changed"
 done
-stray=$(comm -23 <(docker ps -a --format '{{.Names}}' | grep '^erp_' | sort) <(docker ps -a --filter "label=com.docker.compose.project.working_dir=$INSTALL_DIR" --format '{{.Names}}' | sort))
+erp_names=$(docker ps -a --format '{{.Names}}')
+own_names=$(docker ps -a --filter "label=com.docker.compose.project.working_dir=$INSTALL_DIR" --format '{{.Names}}')
+stray=$(comm -23 <(printf '%s\n' "$erp_names" | grep '^erp_' | sort) <(printf '%s\n' "$own_names" | sort))
 [ -z "$stray" ] || fail "containers named erp_* that do not belong to INSTALL_DIR exist: $stray"
 if [ -e "$INSTALL_DIR" ]; then
   if [ -f "$INSTALL_DIR/docker-compose.yml" ]; then (cd "$INSTALL_DIR" && docker compose down); fi
@@ -378,7 +384,7 @@ with a new `REINSTALL_RECORD`.
 ### Check the restored images
 
 Run this after finishing a rollback by hand, as [If a block stops](#if-a-block-stops) describes. The Roll back
-block runs the same check itself.
+block compares the same image IDs itself before it prints the same final line.
 
 ```bash
 set -euo pipefail

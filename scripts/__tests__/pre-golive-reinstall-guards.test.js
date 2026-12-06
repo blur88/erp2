@@ -85,6 +85,7 @@ case "$1" in
     grep -qx -- "$image" "$S/images" || { echo "Error: No such image: $ref" >&2; exit 1; }
     [ "$3" != --format ] || echo "$image" ;;
   ps)
+    if [ -n "${'$'}{STUB_FAIL_PS:-}" ] && [ "$3" = --format ]; then echo 'Cannot connect to the Docker daemon' >&2; exit 1; fi
     # Each line of containers is "<name> <working_dir label>"; the label may contain spaces.
     case "$4" in
       label=com.docker.compose.project.working_dir=*)
@@ -577,6 +578,15 @@ for (const [label, suffix] of [['a space and more', ' old'], ['a trailing space'
       noDown(f);
     });
   }
+}
+
+// The stray check must stop, not pass, when Docker cannot list the containers.
+for (const [name, script, prepare] of [['Record', RECORD, fixture], ['Stop', STOP, recorded], ['Roll back', ROLLBACK, (t) => cleanInstalled(t)]]) {
+  test(`${name} stops when docker ps cannot list the containers`, (t) => {
+    const f = prepare(t);
+    assertStops(f, script, 'Cannot connect to the Docker daemon', { STUB_FAIL_PS: '1' });
+    noDown(f);
+  });
 }
 
 test('Roll back keeps the archive and the tags when erp_* containers remain after moving the installation aside', (t) => {
