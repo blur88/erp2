@@ -21,7 +21,8 @@ from VM backups. See [Residual risks](#residual-risks).
   Backup's directory in Backup storage (`./data/backup-storage` in the ERP2
   install directory on the production host, shown as `/var/lib/erp-backups` inside the backend). Use a
   copy taken while no Backup is being published. Copy the Backup's directory
-  as it is; do not change or rename its files.
+  as it is; do not change or rename its files. See
+  [Copy from private Backup storage](#copy-from-private-backup-storage).
 - **Standard tools** on the restore host: `jq`, `sha256sum`, `tar`,
   and the PostgreSQL 19 client (`psql` and `pg_restore`). The PostgreSQL client
   must be major version 19, the same major as the server it restores into. Use the
@@ -36,6 +37,10 @@ refuse to run into a server that holds other databases unless you confirm
 (see [Confirm before overwriting](#confirm-before-overwriting)).
 
 ## Recovery environments
+
+A Restore drill restores into a clean, isolated recovery environment, separate
+from the installation that took the Backup. Follow this section and
+[Boot the recovery environment](#boot-the-recovery-environment) for its configuration.
 
 A copy of ERP2 booted from a restored database inherits the production Backup
 settings, and its scheduled Backups and retention would write to Backup storage.
@@ -79,7 +84,7 @@ storage available; its container-visible storage availability checks cannot dete
 the host symlink. Resolve the invalid host path before enabling or continuing
 Backup operations. Otherwise Backup and retention may operate against an
 unintended mounted directory. Before production approval, #2118 still requires
-host-side real-directory and VM backup-scope verification, plus the production
+host-side real-directory verification, plus the production
 verification and timed Restore drill.
 
 Preparation uses non-recursive `sudo chmod 00700 data/backup-storage` to clear
@@ -153,6 +158,51 @@ hold refuses Backups in a recovery environment, and that is deliberate.
 If the production host is gone, or its database cannot be reached, record that the
 pre-restore Backup could not be taken. Keep the host's PostgreSQL data directory and
 uploads directory as they are, and copy them aside before you overwrite them.
+
+## Copy from private Backup storage
+
+On the source host, while no Backup is being published or removed, select a
+published Backup and run this block as the operator. Keep publication and retention
+stopped until comparison finishes. Docker access and the local `alpine:3` image
+are required. Set `BACKUP_SOURCE_DIR` to the absolute path of the installation's
+`data/backup-storage` real directory, and `RESTORE_RECOVERY_POINT` to the selected
+recovery point. No source credentials are needed. The container has no network,
+runs as `1001:1001`, and mounts only Backup storage, read-only; ownership and modes
+of the source stay unchanged.
+
+```bash
+set -euo pipefail
+: "${BACKUP_SOURCE_DIR:?set the absolute Backup storage path}"
+: "${RESTORE_RECOVERY_POINT:?set the published recovery point}"
+[[ "$BACKUP_SOURCE_DIR" = /* && -d "$BACKUP_SOURCE_DIR" && ! -L "$BACKUP_SOURCE_DIR" ]]
+printf '%s' "$RESTORE_RECOVERY_POINT" | grep -Eq '^[0-9]{8}T[0-9]{9}Z$'
+umask 077
+RESTORE_STORAGE_DIR=$(mktemp -d "${TMPDIR:-/tmp}/erp-backup-copy.XXXXXXXX")
+export RESTORE_STORAGE_DIR
+mkdir "$RESTORE_STORAGE_DIR/$RESTORE_RECOVERY_POINT"
+read_backup_file() {
+  docker run --rm --network none --read-only --user 1001:1001 \
+    --mount "type=bind,src=$BACKUP_SOURCE_DIR,dst=/source,readonly" \
+    alpine:3 cat "/source/$RESTORE_RECOVERY_POINT/$1"
+}
+for file in manifest.json backup.tar; do
+  read_backup_file "$file" > "$RESTORE_STORAGE_DIR/$RESTORE_RECOVERY_POINT/$file"
+done
+for file in manifest.json backup.tar; do
+  # A regular temporary file preserves the reader's exit status as well as cmp's.
+  read_backup_file "$file" > "$RESTORE_STORAGE_DIR/compare.tmp"
+  cmp "$RESTORE_STORAGE_DIR/compare.tmp" "$RESTORE_STORAGE_DIR/$RESTORE_RECOVERY_POINT/$file"
+done
+rm "$RESTORE_STORAGE_DIR/compare.tmp"
+printf 'Verified private copy: %s\n' "$RESTORE_STORAGE_DIR"
+```
+
+Stop on any failure; do not use a partial or unverified copy. Keep the copy private:
+it holds unencrypted data. Use the printed `RESTORE_STORAGE_DIR` in
+[Restore commands](#restore-commands), retaining the recovery-point subdirectory.
+If transferring it to a separate recovery host, use an authenticated private
+transfer, preserve `0700` directories and `0600` files, and compare both transferred
+files byte for byte with this verified copy before use. Keep the source unchanged.
 
 ## Restore commands
 
