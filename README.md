@@ -156,6 +156,8 @@ Backups are local, unencrypted `backup.tar` archives with v2 manifests. Anyone o
 
 The first production deployment is blocked until a successful, timed Local Restore drill has passed. The drill restores a Backup from Backup storage into a clean recovery environment, as described in [the Backup & Restore runbook](docs/deployment/BACKUP_RESTORE_RUNBOOK.md), which is also the procedure for every later restore. Record the drill as described in [runbook rehearsal evidence](CODING_STANDARDS.md#runbook-rehearsal-evidence). The runbook and its Restore drill are the only first-production gate.
 
+For this gate, "first production deployment" means commencing live business use. ERP2 may be installed and operated on the Production VM solely for pre-go-live verification, including Backup storage checks and the timed Local Restore drill. Live business use remains prohibited until the gate is satisfied and all applicable production-readiness blockers are resolved.
+
 ## Contributing
 
 1. Fork the repository
