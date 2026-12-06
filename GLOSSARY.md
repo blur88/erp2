@@ -19,7 +19,7 @@ _Avoid_: Main repo, `blur88/all`
 ## Installations
 
 **Production VM**:
-The ERP2 installation that holds real business data and runs published Release images. Routine installation, Updates and service management are performed through `setup.sh`; Restore and Major upgrades follow their runbooks.
+The ERP2 installation that runs published Release images for live business use and holds its real business data. Before go-live it is used only for pre-go-live verification and may hold representative test data instead (see [First production deployment](README.md#first-production-deployment)). Routine installation, Updates and service management are performed through `setup.sh`; Restore and Major upgrades follow their runbooks.
 
 **Development VM**:
 The separate environment where ERP2 source code is developed, tested and built locally. Its data, credentials and locally built images are independent of the Production VM.
