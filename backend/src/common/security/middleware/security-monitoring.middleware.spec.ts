@@ -34,40 +34,29 @@ describe("SecurityMonitoringMiddleware", () => {
   const response = {} as Response;
   const next = jest.fn();
   let middleware: SecurityMonitoringMiddleware;
-  let logs: {
-    threat: ReturnType<typeof jest.spyOn<SecurityLogger, "logThreatDetection">>;
-    injection: ReturnType<
-      typeof jest.spyOn<SecurityLogger, "logHeaderInjection">
-    >;
-    length: ReturnType<
-      typeof jest.spyOn<SecurityLogger, "logExcessiveHeaderLength">
-    >;
-    contentType: ReturnType<
-      typeof jest.spyOn<SecurityLogger, "logSuspiciousContentType">
-    >;
-    error: ReturnType<typeof jest.spyOn<SecurityLogger, "logError">>;
-  };
+  const spyOnLogger = () => ({
+    threat: jest
+      .spyOn(SecurityLogger.prototype, "logThreatDetection")
+      .mockImplementation(() => {}),
+    injection: jest
+      .spyOn(SecurityLogger.prototype, "logHeaderInjection")
+      .mockImplementation(() => {}),
+    length: jest
+      .spyOn(SecurityLogger.prototype, "logExcessiveHeaderLength")
+      .mockImplementation(() => {}),
+    contentType: jest
+      .spyOn(SecurityLogger.prototype, "logSuspiciousContentType")
+      .mockImplementation(() => {}),
+    error: jest
+      .spyOn(SecurityLogger.prototype, "logError")
+      .mockImplementation(() => {}),
+  });
+  let logs: ReturnType<typeof spyOnLogger>;
 
   beforeEach(() => {
     resetPatterns();
     next.mockClear();
-    logs = {
-      threat: jest
-        .spyOn(SecurityLogger.prototype, "logThreatDetection")
-        .mockImplementation(() => {}),
-      injection: jest
-        .spyOn(SecurityLogger.prototype, "logHeaderInjection")
-        .mockImplementation(() => {}),
-      length: jest
-        .spyOn(SecurityLogger.prototype, "logExcessiveHeaderLength")
-        .mockImplementation(() => {}),
-      contentType: jest
-        .spyOn(SecurityLogger.prototype, "logSuspiciousContentType")
-        .mockImplementation(() => {}),
-      error: jest
-        .spyOn(SecurityLogger.prototype, "logError")
-        .mockImplementation(() => {}),
-    };
+    logs = spyOnLogger();
     middleware = new SecurityMonitoringMiddleware();
   });
 
