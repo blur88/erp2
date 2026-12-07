@@ -5,8 +5,10 @@ import { RequestValidators } from '../threat-detection/validators';
 import { SecurityLogger } from '../logging/security-logger';
 
 /**
- * Security Monitoring Middleware
- * Detects and logs potential security threats without modifying data
+ * Inspects query strings for threats and monitors headers and Content-Type.
+ * Bodies and route parameters are intentionally outside this inspection scope.
+ * Widening inspection would make ordinary requests return 400 and requires a
+ * separate compatibility assessment: https://github.com/blur88/erp2/issues/2198.
  */
 @Injectable()
 export class SecurityMonitoringMiddleware implements NestMiddleware {
@@ -27,19 +29,9 @@ export class SecurityMonitoringMiddleware implements NestMiddleware {
       const shouldSkip = skipPaths.some(path => req.path.startsWith(path));
 
       if (!shouldSkip) {
-        // Monitor request body for threats (detection only)
-        if (req.body) {
-          this.threatDetector.detectThreats(req.body, 'body', req);
-        }
-
         // Monitor query parameters for threats
         if (req.query) {
           this.threatDetector.detectThreats(req.query, 'query', req);
-        }
-
-        // Monitor URL parameters for threats
-        if (req.params) {
-          this.threatDetector.detectThreats(req.params, 'params', req);
         }
 
         // Check for suspicious patterns in headers
