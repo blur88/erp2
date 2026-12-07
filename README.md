@@ -154,7 +154,9 @@ Then run `./setup.sh` and choose **Install**. Use `setup.sh` only on the Product
 
 Backups are local, unencrypted `backup.tar` archives with v2 manifests. Anyone obtaining one, including through an owner-managed external VM backup, can read business data and password hashes; the owner accepts this risk. ERP2 does not manage or verify external VM backups. Restore uses the Backup files and standard tools independently of a running ERP2. Keep Backup storage private (0700 directories and 0600 files).
 
-The first production deployment is blocked until a successful, timed Local Restore drill has passed. The drill restores a Backup from Backup storage into a clean recovery environment, as described in [the Backup & Restore runbook](docs/deployment/BACKUP_RESTORE_RUNBOOK.md), which is also the procedure for every later restore. Record the drill as described in [runbook rehearsal evidence](CODING_STANDARDS.md#runbook-rehearsal-evidence). The runbook and its Restore drill are the only first-production gate.
+The first production deployment is blocked until a successful, timed Local Restore drill has passed. The drill restores a Backup from Backup storage into a clean, isolated recovery environment, separate from the installation that took the Backup, as described in [the Backup & Restore runbook](docs/deployment/BACKUP_RESTORE_RUNBOOK.md), which is also the procedure for every later restore. Record the drill as described in [runbook rehearsal evidence](CODING_STANDARDS.md#runbook-rehearsal-evidence). The runbook and its Restore drill are the only Backup and Restore gate for the first production deployment. Other production-readiness blockers are tracked as GitHub issues.
+
+For this gate, "first production deployment" means commencing live business use. ERP2 may be installed and operated on the Production VM solely for pre-go-live verification, including Backup storage checks and taking the Backup for the timed Local Restore drill, which restores it into the isolated recovery environment. Live business use remains prohibited until the gate is satisfied and all applicable production-readiness blockers are resolved.
 
 ## Contributing
 
