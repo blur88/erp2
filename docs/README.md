@@ -32,6 +32,7 @@ Frontend design references:
 - [deployment/ruleset-drift.md](./deployment/ruleset-drift.md) — Ruleset drift detection and reviewed baseline updates
 - [deployment/BACKUP_RESTORE_RUNBOOK.md](./deployment/BACKUP_RESTORE_RUNBOOK.md) — Backup & Restore runbook, and the first-production Restore drill gate
 - [deployment/LOGO_REFERENCE_CHECK.md](./deployment/LOGO_REFERENCE_CHECK.md) — Read-only check for dangling logo references, run before enabling Backups
+- [deployment/PRE_GO_LIVE_REINSTALL.md](./deployment/PRE_GO_LIVE_REINSTALL.md) — Replace a pre-go-live test installation with a clean Install, with rollback and archive retention
 
 ## Price List Module
 
