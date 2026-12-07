@@ -20,10 +20,12 @@ export class ThreatDetector {
     }
 
     if (typeof obj === 'object') {
-      for (const [key, value] of Object.entries(obj)) {
-        this.checkStringForThreats(key, `${context}.${key}(key)`, req);
-        this.detectThreats(value, `${context}.${key}`, req);
-      }
+      Object.entries(obj).forEach(([key, value], index) => {
+        // Field positions locate matches without trusting detection to identify unsafe names.
+        const fieldContext = `${context}.[field:${index}]`;
+        this.checkStringForThreats(key, `${fieldContext}(key)`, req);
+        this.detectThreats(value, fieldContext, req);
+      });
       return;
     }
 
@@ -50,7 +52,6 @@ export class ThreatDetector {
         method: req.method,
         ip: req.ip,
         userAgent: req.headers['user-agent']?.substring(0, 100),
-        sample: input.substring(0, 200),
       });
       throw new BadRequestException(
         'Request contains potentially malicious content',
@@ -75,7 +76,6 @@ export class ThreatDetector {
         method: req.method,
         ip: req.ip,
         userAgent: req.headers['user-agent']?.substring(0, 100),
-        sample: input.substring(0, 200),
       });
     }
   }

@@ -1,6 +1,7 @@
 import { jest } from '@jest/globals';
 import { BadRequestException } from '@nestjs/common';
 import { ThreatDetector } from './detector';
+import { ThreatPatterns } from './patterns';
 import { SecurityLogger } from '../logging/security-logger';
 
 const mockLogger = {
@@ -15,11 +16,28 @@ const mockReq = {
   headers: { 'user-agent': 'jest' },
 } as any;
 
+// Patterns use global regexes. Isolate every test, including focused and shuffled runs.
+beforeEach(() => {
+  jest.clearAllMocks();
+  for (const pattern of [
+    ...ThreatPatterns.CRITICAL_SQL_PATTERNS,
+    ...ThreatPatterns.CRITICAL_NOSQL_PATTERNS,
+  ])
+    pattern.lastIndex = 0;
+});
+
+afterEach(() => {
+  for (const pattern of [
+    ...ThreatPatterns.CRITICAL_SQL_PATTERNS,
+    ...ThreatPatterns.CRITICAL_NOSQL_PATTERNS,
+  ])
+    pattern.lastIndex = 0;
+});
+
 describe('ThreatDetector', () => {
   let detector: ThreatDetector;
 
   beforeEach(() => {
-    jest.clearAllMocks();
     detector = new ThreatDetector(mockLogger);
   });
 
@@ -139,5 +157,215 @@ describe('ThreatDetector', () => {
         ),
       ).toThrow(BadRequestException);
     });
+  });
+});
+
+describe('ThreatDetector safe log metadata', () => {
+  it.each(
+    [
+      {
+        input: "Synthetic' OR 1=1",
+        threat: 'CRITICAL_SQL_INJECTION',
+        blocks: false,
+      },
+      {
+        input: '$where function synthetic() {}',
+        threat: 'CRITICAL_NOSQL_INJECTION',
+        blocks: false,
+      },
+      {
+        input: '<script>synthetic()</script>',
+        threat: 'CRITICAL_XSS',
+        blocks: true,
+      },
+    ].flatMap((testCase) => [
+      { ...testCase, inKey: false },
+      { ...testCase, inKey: true },
+    ]),
+  )(
+    'removes matched input $input (inKey=$inKey)',
+    ({ input, threat, blocks, inKey }) => {
+      const detector = new ThreatDetector(mockLogger);
+      const run = () =>
+        detector.detectThreats(
+          inKey ? { [input]: 'safe' } : { password: input },
+          'body',
+          mockReq,
+        );
+      if (blocks)
+        expect(run).toThrow(
+          new BadRequestException(
+            'Request contains potentially malicious content',
+          ),
+        );
+      else expect(run).not.toThrow();
+      expect(mockLogger.logThreatDetection).toHaveBeenCalledTimes(1);
+      expect(mockLogger.logThreatDetection).toHaveBeenCalledWith({
+        threats: threat,
+        context: inKey ? 'body.[field:0](key)' : 'body.[field:0]',
+        path: '/test',
+        method: 'POST',
+        ip: '127.0.0.1',
+        userAgent: 'jest',
+      });
+      expect(
+        JSON.stringify((mockLogger.logThreatDetection as jest.Mock).mock.calls),
+      ).not.toContain(input);
+    },
+  );
+
+  it.each(["Synthetic' OR 1=1", '$where function synthetic() {}'])(
+    'never propagates a matched ancestor key into deep object or array paths: %s',
+    (key) => {
+      const detector = new ThreatDetector(mockLogger);
+      detector.detectThreats(
+        {
+          wrapper: {
+            [key]: [
+              {
+                nested: {
+                  '$ne null': [{ password: 'UNION SELECT synthetic' }],
+                },
+              },
+            ],
+          },
+        },
+        'body',
+        mockReq,
+      );
+      const calls = (mockLogger.logThreatDetection as jest.Mock).mock.calls;
+      expect(calls).toHaveLength(3);
+      expect(
+        calls.map(([entry]) => (entry as { context: string }).context),
+      ).toEqual([
+        'body.[field:0].[field:0](key)',
+        'body.[field:0].[field:0][0].[field:0].[field:0](key)',
+        'body.[field:0].[field:0][0].[field:0].[field:0][0].[field:0]',
+      ]);
+      expect(JSON.stringify(calls)).not.toContain(key);
+      expect(JSON.stringify(calls)).not.toContain('$ne null');
+      expect(JSON.stringify(calls)).not.toContain('UNION SELECT synthetic');
+    },
+  );
+
+  it('hides a matched object ancestor from a deeply nested XSS log and still blocks', () => {
+    const detector = new ThreatDetector(mockLogger);
+    expect(() =>
+      detector.detectThreats(
+        {
+          '$regex .*': {
+            nested: { deeper: { note: '<script>synthetic()</script>' } },
+          },
+        },
+        'body',
+        mockReq,
+      ),
+    ).toThrow(
+      new BadRequestException('Request contains potentially malicious content'),
+    );
+    expect(mockLogger.logThreatDetection).toHaveBeenCalledTimes(2);
+    expect(mockLogger.logThreatDetection).toHaveBeenLastCalledWith({
+      threats: 'CRITICAL_XSS',
+      context: 'body.[field:0].[field:0].[field:0].[field:0]',
+      path: '/test',
+      method: 'POST',
+      ip: '127.0.0.1',
+      userAgent: 'jest',
+    });
+    const captured = JSON.stringify(
+      (mockLogger.logThreatDetection as jest.Mock).mock.calls,
+    );
+    expect(captured).not.toContain('$regex .*');
+    expect(captured).not.toContain('<script>synthetic()</script>');
+  });
+
+  it.each([
+    [
+      'UNION SELECT',
+      'UNION SELECT synthetic',
+      ThreatPatterns.CRITICAL_SQL_PATTERNS[0],
+    ],
+    [
+      '$where function',
+      '$where function synthetic() {}',
+      ThreatPatterns.CRITICAL_NOSQL_PATTERNS[0],
+    ],
+  ])(
+    'hides an ancestor key missed by a nonzero regex cursor: %s',
+    (key, nestedValue, pattern) => {
+      // Explicitly reproduce the existing global-regex miss, without a preceding test or request.
+      pattern.lastIndex = key.length;
+      new ThreatDetector(mockLogger).detectThreats(
+        { [key]: { b: nestedValue } },
+        'body',
+        mockReq,
+      );
+      const calls = (mockLogger.logThreatDetection as jest.Mock).mock.calls;
+      expect(calls).toHaveLength(1);
+      expect(JSON.stringify(calls)).not.toContain(key);
+      expect(calls[0]).toEqual([
+        {
+          threats:
+            key === 'UNION SELECT'
+              ? 'CRITICAL_SQL_INJECTION'
+              : 'CRITICAL_NOSQL_INJECTION',
+          context: 'body.[field:0].[field:0]',
+          path: '/test',
+          method: 'POST',
+          ip: '127.0.0.1',
+          userAgent: 'jest',
+        },
+      ]);
+    },
+  );
+
+  it('does not log clean nested input or primitives', () => {
+    const detector = new ThreatDetector(mockLogger);
+    detector.detectThreats(
+      { items: [null, undefined, 42, false, { description: '10 < 20' }] },
+      'body',
+      mockReq,
+    );
+    expect(mockLogger.logThreatDetection).not.toHaveBeenCalled();
+  });
+
+  it('locates a value by field positions and array index without exposing field names', () => {
+    new ThreatDetector(mockLogger).detectThreats(
+      {
+        label: 'safe',
+        records: [
+          { description: 'safe' },
+          {
+            ordinary: 'safe',
+            'synthetic-field-name': 'UNION SELECT synthetic',
+          },
+        ],
+      },
+      'body',
+      mockReq,
+    );
+    expect(mockLogger.logThreatDetection).toHaveBeenCalledTimes(1);
+    expect(mockLogger.logThreatDetection).toHaveBeenCalledWith({
+      threats: 'CRITICAL_SQL_INJECTION',
+      context: 'body.[field:1][1].[field:1]',
+      path: '/test',
+      method: 'POST',
+      ip: '127.0.0.1',
+      userAgent: 'jest',
+    });
+  });
+
+  it('retains a truncated user agent', () => {
+    new ThreatDetector(mockLogger).detectThreats(
+      { search: 'DROP TABLE synthetic' },
+      'query',
+      { ...mockReq, headers: { 'user-agent': 'a'.repeat(120) } },
+    );
+    expect(mockLogger.logThreatDetection).toHaveBeenCalledWith(
+      expect.objectContaining({
+        userAgent: 'a'.repeat(100),
+        context: 'query.[field:0]',
+      }),
+    );
   });
 });

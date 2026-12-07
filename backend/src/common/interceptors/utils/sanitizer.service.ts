@@ -25,10 +25,21 @@ export class DataSanitizerService {
   ];
 
   sanitizeRequestBody(body: any): any {
-    return this.sanitizeObject(body, [
-      ...this.genericSensitiveFields,
-      ...this.erpSensitiveFields,
-    ]);
+    if (!body || typeof body !== 'object') return body;
+    if (Array.isArray(body)) {
+      return body.map((value) => this.sanitizeRequestBody(value));
+    }
+
+    return Object.fromEntries(
+      Object.entries(body).map(([key, value]) => [
+        key,
+        /password|token/i.test(key) ||
+        this.genericSensitiveFields.includes(key) ||
+        this.erpSensitiveFields.includes(key)
+          ? '[REDACTED]'
+          : this.sanitizeRequestBody(value),
+      ]),
+    );
   }
 
   sanitizeResponseBody(body: any): any {
