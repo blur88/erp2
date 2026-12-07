@@ -19,7 +19,11 @@ export class DataSanitizationInterceptor extends BaseLoggingInterceptor {
     super.logRequest(requestInfo);
 
     // Log sanitized request body for debugging (in development only)
-    if (requestInfo.body && Object.keys(requestInfo.body).length > 0) {
+    if (
+      process.env.NODE_ENV === 'development' &&
+      requestInfo.body &&
+      Object.keys(requestInfo.body).length > 0
+    ) {
       const sanitizedBody = this.sanitizer.sanitizeRequestBody(requestInfo.body);
       this.logger.debug(`Request Body: ${JSON.stringify(sanitizedBody)}`);
     }

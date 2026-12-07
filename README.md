@@ -150,6 +150,16 @@ set -o pipefail &&
 
 Then run `./setup.sh` and choose **Install**. Use `setup.sh` only on the Production VM.
 
+### Credential exposure in earlier Releases
+
+Every Release up to and including `v4.3.11` is affected by plaintext credential logging ([#2184](https://github.com/blur88/erp2/issues/2184)). Treat source builds made before this fix as affected too. A new password set through change-password may be in backend logs, including the bootstrap administrator's first password. The confirmation password sent to register may also be logged; no ERP2 screen uses register, so this affects direct API calls only.
+
+Upgrade to a Release containing this fix **before changing any potentially exposed password**, starting with the bootstrap administrator's. Changing a password before upgrading logs it again.
+
+Backend container logs retain up to five rotated files of 50 MB and survive container restarts. Removing or recreating a container discards that container's own log, but copies may remain in exported `docker logs` output, owner-managed VM backups or snapshots that include Docker's data, externally shipped logs, and saved evidence or support files. ERP2 Backups (`backup.tar`) contain the database dump, globals and uploads, not container logs.
+
+Handle remaining copies under the owner's access and retention policy. No single action can be assumed to remove every historical copy.
+
 ### First production deployment
 
 Backups are local, unencrypted `backup.tar` archives with v2 manifests. Anyone obtaining one, including through an owner-managed external VM backup, can read business data and password hashes; the owner accepts this risk. ERP2 does not manage or verify external VM backups. Restore uses the Backup files and standard tools independently of a running ERP2. Keep Backup storage private (0700 directories and 0600 files).

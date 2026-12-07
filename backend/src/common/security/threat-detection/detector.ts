@@ -21,8 +21,13 @@ export class ThreatDetector {
 
     if (typeof obj === 'object') {
       for (const [key, value] of Object.entries(obj)) {
-        this.checkStringForThreats(key, `${context}.${key}(key)`, req);
-        this.detectThreats(value, `${context}.${key}`, req);
+        const keyMatched = this.checkStringForThreats(
+          key,
+          `${context}.[MATCHED_KEY](key)`,
+          req,
+        );
+        const safeKey = keyMatched ? '[MATCHED_KEY]' : key;
+        this.detectThreats(value, `${context}.${safeKey}`, req);
       }
       return;
     }
@@ -36,9 +41,9 @@ export class ThreatDetector {
     input: string,
     context: string,
     req: Request,
-  ): void {
+  ): boolean {
     if (!input || typeof input !== 'string') {
-      return;
+      return false;
     }
 
     // XSS: block immediately after logging.
@@ -50,7 +55,6 @@ export class ThreatDetector {
         method: req.method,
         ip: req.ip,
         userAgent: req.headers['user-agent']?.substring(0, 100),
-        sample: input.substring(0, 200),
       });
       throw new BadRequestException(
         'Request contains potentially malicious content',
@@ -75,9 +79,9 @@ export class ThreatDetector {
         method: req.method,
         ip: req.ip,
         userAgent: req.headers['user-agent']?.substring(0, 100),
-        sample: input.substring(0, 200),
       });
     }
+    return threats.length > 0;
   }
 
   private detectXssThreats(input: string): boolean {

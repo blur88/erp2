@@ -7,7 +7,6 @@ export interface ThreatDetectionLog {
   method: string;
   ip: string;
   userAgent?: string;
-  sample: string;
 }
 
 export interface HeaderInjectionLog {
@@ -45,7 +44,6 @@ export class SecurityLogger {
       method: data.method,
       ip: data.ip,
       userAgent: data.userAgent,
-      sample: data.sample,
     });
   }
 
