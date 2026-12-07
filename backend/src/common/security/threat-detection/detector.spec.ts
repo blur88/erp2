@@ -42,6 +42,86 @@ describe('ThreatDetector', () => {
   });
 
   describe('XSS detection', () => {
+    describe.each(['value', 'array item', 'object key'])('%s', (position) => {
+      const inspect = (input: string) =>
+        detector.detectThreats(
+          position === 'object key'
+            ? { [input]: 'safe' }
+            : position === 'array item'
+              ? { items: [input] }
+              : { note: input },
+          'query',
+          mockReq,
+        );
+
+      it.each([
+        'Smith & Sons',
+        'R&D',
+        'AT&T',
+        'a && b',
+        '&',
+        'a < b & c > d',
+        'R&D &amp; chips',
+      ])('passes bare ampersands in %s without a threat log', (input) => {
+        expect(() => inspect(input)).not.toThrow();
+        expect(mockLogger.logThreatDetection).not.toHaveBeenCalled();
+      });
+
+      it.each([
+        '<script>alert(1)</script>',
+        '<img src=x onerror=alert(1)>',
+        'R&D <script>alert(1)</script>',
+        '<b>bold</b>',
+        'R&D <img src=x onerror=alert(1)>',
+        '&copy;',
+        '&nbsp;',
+        '&#x3C;script&#x3E;',
+        'R&D &copy;',
+        'R&D &nbsp;',
+        'R&D &#x3C;script&#x3E;',
+      ])('logs before rejecting retained XSS/entity case %s', (input) => {
+        let loggedBeforeThrow = false;
+        try {
+          inspect(input);
+        } catch (error) {
+          loggedBeforeThrow =
+            (mockLogger.logThreatDetection as jest.Mock).mock.calls.length ===
+            1;
+          expect(error).toBeInstanceOf(BadRequestException);
+          expect((error as Error).message).toBe(
+            'Request contains potentially malicious content',
+          );
+        }
+        expect(loggedBeforeThrow).toBe(true);
+        expect(mockLogger.logThreatDetection).toHaveBeenCalledWith({
+          threats: 'CRITICAL_XSS',
+          context:
+            position === 'object key'
+              ? 'query.[field:0](key)'
+              : position === 'array item'
+                ? 'query.[field:0][0]'
+                : 'query.[field:0]',
+          path: '/test',
+          method: 'POST',
+          ip: '127.0.0.1',
+          userAgent: 'jest',
+        });
+        expect(
+          JSON.stringify(
+            (mockLogger.logThreatDetection as jest.Mock).mock.calls,
+          ),
+        ).not.toContain(input);
+      });
+
+      it.each(['a < b', 'a > b', 'fish &amp; chips', 'plain text'])(
+        'retains accepted text %s',
+        (input) => {
+          expect(() => inspect(input)).not.toThrow();
+          expect(mockLogger.logThreatDetection).not.toHaveBeenCalled();
+        },
+      );
+    });
+
     it('passes clean input without throwing', () => {
       expect(() =>
         detector.detectThreats({ name: 'Widget A' }, 'body', mockReq),

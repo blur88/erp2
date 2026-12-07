@@ -85,13 +85,16 @@ export class ThreatDetector {
       allowedTags: [],
       allowedAttributes: {},
     });
-    // sanitize-html encodes bare < and > as &lt;/&gt; in plain text (not HTML tags).
-    // Allow that: only block when sanitized output is not simply the bracket-encoded input.
-    return sanitized !== input && sanitized !== this.escapeAngleBrackets(input);
+    // Allow plain-text escaping, preserving canonical entities that sanitize-html
+    // leaves unchanged. Other character-reference transformations still block.
+    return sanitized !== input && sanitized !== this.escapePlainText(input);
   }
 
-  private escapeAngleBrackets(input: string): string {
-    return input.replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  private escapePlainText(input: string): string {
+    return input
+      .replace(/&(?!(?:amp|lt|gt);)/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;');
   }
 
   private detectSqlThreats(input: string): boolean {
