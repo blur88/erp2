@@ -20,15 +20,12 @@ export class ThreatDetector {
     }
 
     if (typeof obj === 'object') {
-      for (const [key, value] of Object.entries(obj)) {
-        const keyMatched = this.checkStringForThreats(
-          key,
-          `${context}.[MATCHED_KEY](key)`,
-          req,
-        );
-        const safeKey = keyMatched ? '[MATCHED_KEY]' : key;
-        this.detectThreats(value, `${context}.${safeKey}`, req);
-      }
+      Object.entries(obj).forEach(([key, value], index) => {
+        // Field positions locate matches without trusting detection to identify unsafe names.
+        const fieldContext = `${context}.[field:${index}]`;
+        this.checkStringForThreats(key, `${fieldContext}(key)`, req);
+        this.detectThreats(value, fieldContext, req);
+      });
       return;
     }
 
@@ -41,9 +38,9 @@ export class ThreatDetector {
     input: string,
     context: string,
     req: Request,
-  ): boolean {
+  ): void {
     if (!input || typeof input !== 'string') {
-      return false;
+      return;
     }
 
     // XSS: block immediately after logging.
@@ -81,7 +78,6 @@ export class ThreatDetector {
         userAgent: req.headers['user-agent']?.substring(0, 100),
       });
     }
-    return threats.length > 0;
   }
 
   private detectXssThreats(input: string): boolean {
