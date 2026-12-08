@@ -36,7 +36,7 @@ export class RedisMemorySamplePruneService {
           .delete()
           .from(RedisMemorySampleEntity)
           .where(
-            `id IN (SELECT id FROM redis_memory_samples WHERE sampled_at < :cutoff LIMIT :limit)`,
+            `id IN (SELECT id FROM redis_memory_samples WHERE "sampledAt" < :cutoff LIMIT :limit)`,
             { cutoff, limit: REDIS_PRUNE_BATCH_SIZE },
           )
           .execute();
