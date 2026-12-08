@@ -3,16 +3,6 @@ import { BadRequestException } from "@nestjs/common";
 import type { Request, Response } from "express";
 import { SecurityMonitoringMiddleware } from "./security-monitoring.middleware";
 import { SecurityLogger } from "../logging/security-logger";
-import { ThreatPatterns } from "../threat-detection/patterns";
-
-const resetPatterns = () => {
-  for (const pattern of [
-    ...ThreatPatterns.CRITICAL_SQL_PATTERNS,
-    ...ThreatPatterns.CRITICAL_NOSQL_PATTERNS,
-  ])
-    pattern.lastIndex = 0;
-};
-
 // Only the request properties read by monitoring are needed at this seam.
 const request = (overrides: Partial<Request> = {}): Request =>
   ({
@@ -54,7 +44,6 @@ describe("SecurityMonitoringMiddleware", () => {
   let logs: ReturnType<typeof spyOnLogger>;
 
   beforeEach(() => {
-    resetPatterns();
     next.mockClear();
     logs = spyOnLogger();
     middleware = new SecurityMonitoringMiddleware();
@@ -62,7 +51,6 @@ describe("SecurityMonitoringMiddleware", () => {
 
   afterEach(() => {
     jest.restoreAllMocks();
-    resetPatterns();
   });
 
   const expectNoLogs = () => {
@@ -122,6 +110,40 @@ describe("SecurityMonitoringMiddleware", () => {
         userAgent: "synthetic-agent",
       });
       expect(JSON.stringify(logs.threat.mock.calls)).not.toContain(value);
+    },
+  );
+
+  it.each(threats.slice(1))(
+    "logs every repeated query %s value across requests without exposing query text",
+    (_name, value, threat) => {
+      for (const count of [2, 3]) {
+        expect(() =>
+          middleware.use(
+            request({ query: { syntheticQueryKey: Array(count).fill(value) } }),
+            response,
+            next,
+          ),
+        ).not.toThrow();
+      }
+      expect(next).toHaveBeenCalledTimes(2);
+      expect(logs.threat.mock.calls).toEqual(
+        [0, 1, 0, 1, 2].map((index) => [
+          {
+            threats: threat,
+            context: `query.[field:0][${index}]`,
+            path: "/api/synthetic",
+            method: "POST",
+            ip: "127.0.0.1",
+            userAgent: "synthetic-agent",
+          },
+        ]),
+      );
+      for (const log of Object.values(logs)) {
+        const captured = JSON.stringify(log.mock.calls);
+        expect(captured).not.toContain(value);
+        expect(captured).not.toContain("syntheticQueryKey");
+      }
+      expect(logs.error).not.toHaveBeenCalled();
     },
   );
 

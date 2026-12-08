@@ -1,7 +1,6 @@
 import { jest } from '@jest/globals';
 import { BadRequestException } from '@nestjs/common';
 import { ThreatDetector } from './detector';
-import { ThreatPatterns } from './patterns';
 import { SecurityLogger } from '../logging/security-logger';
 
 const mockLogger = {
@@ -16,22 +15,8 @@ const mockReq = {
   headers: { 'user-agent': 'jest' },
 } as any;
 
-// Patterns use global regexes. Isolate every test, including focused and shuffled runs.
 beforeEach(() => {
   jest.clearAllMocks();
-  for (const pattern of [
-    ...ThreatPatterns.CRITICAL_SQL_PATTERNS,
-    ...ThreatPatterns.CRITICAL_NOSQL_PATTERNS,
-  ])
-    pattern.lastIndex = 0;
-});
-
-afterEach(() => {
-  for (const pattern of [
-    ...ThreatPatterns.CRITICAL_SQL_PATTERNS,
-    ...ThreatPatterns.CRITICAL_NOSQL_PATTERNS,
-  ])
-    pattern.lastIndex = 0;
 });
 
 describe('ThreatDetector', () => {
@@ -217,6 +202,132 @@ describe('ThreatDetector', () => {
     });
   });
 
+  it.each([
+    ['SQL', 'UNION SELECT synthetic', 'CRITICAL_SQL_INJECTION'],
+    ['NoSQL', '$ne null synthetic', 'CRITICAL_NOSQL_INJECTION'],
+  ])(
+    'logs every repeated %s value across consecutive calls',
+    (_family, value, threat) => {
+      for (const count of [2, 3]) {
+        detector.detectThreats(
+          { q: Array(count).fill(value) },
+          'query',
+          mockReq,
+        );
+      }
+      expect((mockLogger.logThreatDetection as jest.Mock).mock.calls).toEqual(
+        [0, 1, 0, 1, 2].map((index) => [
+          {
+            threats: threat,
+            context: `query.[field:0][${index}]`,
+            path: '/test',
+            method: 'POST',
+            ip: '127.0.0.1',
+            userAgent: 'jest',
+          },
+        ]),
+      );
+      expect(
+        JSON.stringify((mockLogger.logThreatDetection as jest.Mock).mock.calls),
+      ).not.toContain(value);
+    },
+  );
+
+  it.each([
+    ['SQL', 'UNION SELECT synthetic', 'CRITICAL_SQL_INJECTION'],
+    ['NoSQL', '$ne null synthetic', 'CRITICAL_NOSQL_INJECTION'],
+  ])(
+    'keeps %s key and value detections independent across requests',
+    (_family, value, threat) => {
+      const detector = new ThreatDetector(mockLogger);
+      detector.detectThreats({ note: value, [value]: value }, 'query', mockReq);
+      detector.detectThreats({ [value]: 'safe' }, 'query', mockReq);
+      new ThreatDetector(mockLogger).detectThreats(
+        { [value]: 'safe' },
+        'query',
+        mockReq,
+      );
+      expect((mockLogger.logThreatDetection as jest.Mock).mock.calls).toEqual(
+        [
+          'query.[field:0]',
+          'query.[field:1](key)',
+          'query.[field:1]',
+          'query.[field:0](key)',
+          'query.[field:0](key)',
+        ].map((context) => [
+          {
+            threats: threat,
+            context,
+            path: '/test',
+            method: 'POST',
+            ip: '127.0.0.1',
+            userAgent: 'jest',
+          },
+        ]),
+      );
+      expect(
+        JSON.stringify((mockLogger.logThreatDetection as jest.Mock).mock.calls),
+      ).not.toContain(value);
+    },
+  );
+
+  it('combines families once per string and stops at the first XSS', () => {
+    const combined = 'UNION SELECT UNION SELECT $ne null $ne null';
+    detector.detectThreats(
+      { q: ['alpha', combined, 'beta', combined] },
+      'query',
+      mockReq,
+    );
+    expect(() =>
+      detector.detectThreats(
+        {
+          q: [combined, '<script>synthetic()</script>', 'UNION SELECT later'],
+          '$ne null later': 'safe',
+        },
+        'query',
+        mockReq,
+      ),
+    ).toThrow(
+      new BadRequestException('Request contains potentially malicious content'),
+    );
+    expect((mockLogger.logThreatDetection as jest.Mock).mock.calls).toEqual(
+      [
+        [
+          'CRITICAL_SQL_INJECTION, CRITICAL_NOSQL_INJECTION',
+          'query.[field:0][1]',
+        ],
+        [
+          'CRITICAL_SQL_INJECTION, CRITICAL_NOSQL_INJECTION',
+          'query.[field:0][3]',
+        ],
+        [
+          'CRITICAL_SQL_INJECTION, CRITICAL_NOSQL_INJECTION',
+          'query.[field:0][0]',
+        ],
+        ['CRITICAL_XSS', 'query.[field:0][1]'],
+      ].map(([threats, context]) => [
+        {
+          threats,
+          context,
+          path: '/test',
+          method: 'POST',
+          ip: '127.0.0.1',
+          userAgent: 'jest',
+        },
+      ]),
+    );
+    const captured = JSON.stringify(
+      (mockLogger.logThreatDetection as jest.Mock).mock.calls,
+    );
+    for (const input of [
+      combined,
+      '<script>synthetic()</script>',
+      'UNION SELECT later',
+      '$ne null later',
+    ])
+      expect(captured).not.toContain(input);
+  });
+
   describe('nested object traversal', () => {
     it('detects XSS in nested object', () => {
       expect(() =>
@@ -360,30 +471,34 @@ describe('ThreatDetector safe log metadata', () => {
   });
 
   it.each([
-    [
-      'UNION SELECT',
-      'UNION SELECT synthetic',
-      ThreatPatterns.CRITICAL_SQL_PATTERNS[0],
-    ],
-    [
-      '$where function',
-      '$where function synthetic() {}',
-      ThreatPatterns.CRITICAL_NOSQL_PATTERNS[0],
-    ],
+    ['UNION SELECT', 'UNION SELECT synthetic'],
+    ['$where function', '$where function synthetic() {}'],
   ])(
-    'hides an ancestor key missed by a nonzero regex cursor: %s',
-    (key, nestedValue, pattern) => {
-      // Explicitly reproduce the existing global-regex miss, without a preceding test or request.
-      pattern.lastIndex = key.length;
+    'hides a detected ancestor key and its nested value: %s',
+    (key, nestedValue) => {
       new ThreatDetector(mockLogger).detectThreats(
         { [key]: { b: nestedValue } },
         'body',
         mockReq,
       );
       const calls = (mockLogger.logThreatDetection as jest.Mock).mock.calls;
-      expect(calls).toHaveLength(1);
+      expect(calls).toHaveLength(2);
       expect(JSON.stringify(calls)).not.toContain(key);
+      expect(JSON.stringify(calls)).not.toContain(nestedValue);
       expect(calls[0]).toEqual([
+        {
+          threats:
+            key === 'UNION SELECT'
+              ? 'CRITICAL_SQL_INJECTION'
+              : 'CRITICAL_NOSQL_INJECTION',
+          context: 'body.[field:0](key)',
+          path: '/test',
+          method: 'POST',
+          ip: '127.0.0.1',
+          userAgent: 'jest',
+        },
+      ]);
+      expect(calls[1]).toEqual([
         {
           threats:
             key === 'UNION SELECT'
