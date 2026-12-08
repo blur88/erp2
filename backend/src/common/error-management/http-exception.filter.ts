@@ -49,7 +49,6 @@ export class HttpExceptionFilter implements ExceptionFilter {
     // Nest's fallback 404 embeds originalUrl. Leave application messages alone.
     if (
       exception instanceof NotFoundException &&
-      !request.route &&
       message === `Cannot ${request.method} ${request.originalUrl}`
     ) {
       message = `Cannot ${request.method} ${this.errorSanitizer.sanitizePath(request.originalUrl)}`;

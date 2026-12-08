@@ -264,7 +264,7 @@ describe('path-only HTTP responses and emitted application logs (#2207)', () => 
         new ErrorLoggerService(new LogFormatterService(sanitizer), sanitizer),
         new ErrorClassifierService(), sanitizer, new IdGeneratorService(),
       );
-      const req = { ...mockRequest(), url: '/nope%3Fpath?search=QUERY_MARKER', originalUrl: '/api/nope%3Fpath?search=QUERY_MARKER' };
+      const req = { ...mockRequest(), route: { path: '*path' }, url: '/nope%3Fpath?search=QUERY_MARKER', originalUrl: '/api/nope%3Fpath?search=QUERY_MARKER' };
       const res = mockResponse();
       filter.catch(new NotFoundException('Cannot GET /api/nope%3Fpath?search=QUERY_MARKER'), mockHost(req, res) as any);
       expect(res.status).toHaveBeenCalledWith(404);
@@ -303,10 +303,10 @@ describe('path-only HTTP responses and emitted application logs (#2207)', () => 
 });
 
 
-describe('matched-route messages with Nest-like text', () => {
+describe('matched-route messages with unrelated URL text', () => {
   afterEach(() => jest.restoreAllMocks());
 
-  it('preserves application 404 text even when it resembles the fallback message', () => {
+  it('preserves application 404 text that is not the generated request URL', () => {
     jest.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
     const sanitizer = new ErrorSanitizerService();
     const filter = new HttpExceptionFilter(
@@ -316,7 +316,7 @@ describe('matched-route messages with Nest-like text', () => {
     );
     const res = mockResponse();
     const req = { ...mockRequest(), route: { path: '/test' }, originalUrl: '/api/test?example=data' };
-    filter.catch(new NotFoundException('Cannot GET /api/test?example=data'), mockHost(req, res) as any);
-    expect(res.json.mock.calls[0][0]).toMatchObject({ path: '/api/test', message: 'Cannot GET /api/test?example=data' });
+    filter.catch(new NotFoundException('Cannot GET /another/path?example=data'), mockHost(req, res) as any);
+    expect(res.json.mock.calls[0][0]).toMatchObject({ path: '/api/test', message: 'Cannot GET /another/path?example=data' });
   });
 });
