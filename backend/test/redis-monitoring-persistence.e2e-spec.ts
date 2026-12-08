@@ -1,4 +1,5 @@
 import { Test, TestingModule } from '@nestjs/testing';
+import { jest } from '@jest/globals';
 import { ConflictException, INestApplication } from '@nestjs/common';
 import { randomUUID } from 'crypto';
 import { DataSource } from 'typeorm';
@@ -10,6 +11,7 @@ import { RedisAlertStateEntity } from '../src/database/entities/redis-alert-stat
 import { RedisMemorySampleEntity } from '../src/database/entities/redis-memory-sample.entity';
 import { RedisAlertStateRepository } from '../src/modules/monitoring/redis-alert-state.repository';
 import { RedisAlertService } from '../src/modules/monitoring/redis-alert.service';
+import { RedisMemorySamplePruneService } from '../src/modules/monitoring/redis-memory-sample-prune.service';
 import { TypeOrmRedisMemoryHistoryStore } from '../src/modules/monitoring/typeorm-redis-memory-history.store';
 import { applyOomCounter } from '../src/modules/monitoring/redis-alert.transitions';
 import { RedisMemorySample } from '../src/modules/monitoring/redis-memory.types';
@@ -177,6 +179,39 @@ describe('Redis monitoring persistence (e2e)', () => {
     expect(samples).toHaveLength(2);
     expect(samples.map((s) => s.at)).toEqual([older, newer]);
     expect(samples.every((s) => s.instanceId === instanceId)).toBe(true);
+  });
+
+  it('prunes only samples strictly before the 90-day retention cutoff', async () => {
+    const instanceId = uniqueInstance();
+    const samples = ds.getRepository(RedisMemorySampleEntity);
+    // A historical clock keeps other suites' recent rows and startup samples
+    // outside retention, so they cannot exhaust the prune's batch budget.
+    const now = Date.parse('2000-04-01T00:00:00.000Z');
+    const cutoff = Date.parse('2000-01-02T00:00:00.000Z');
+    const [expired, boundary, newer] = await samples.save(
+      [-1, 0, 1].map((offset) =>
+        samples.create({
+          instanceId,
+          sampledAt: new Date(cutoff + offset),
+          ok: true,
+        }),
+      ),
+    );
+
+    const clock = jest.spyOn(Date, 'now').mockReturnValue(now);
+    let result: Awaited<ReturnType<RedisMemorySamplePruneService['prune']>>;
+    try {
+      result = await app.get(RedisMemorySamplePruneService).prune();
+    } finally {
+      clock.mockRestore();
+    }
+
+    expect(await samples.findOneBy({ id: expired.id })).toBeNull();
+    expect(await samples.findOneBy({ id: boundary.id })).not.toBeNull();
+    expect(await samples.findOneBy({ id: newer.id })).not.toBeNull();
+    expect(result.deleted).toBeGreaterThanOrEqual(1);
+    expect(result.remaining).toBe(0);
+    expect(result.hitCeiling).toBe(false);
   });
 
   it('does not return another instance samples by default', async () => {
