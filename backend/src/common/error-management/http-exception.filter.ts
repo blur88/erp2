@@ -1,4 +1,4 @@
-import { ArgumentsHost, Catch, ExceptionFilter, HttpException, HttpStatus, Injectable } from '@nestjs/common';
+import { ArgumentsHost, Catch, ExceptionFilter, HttpException, HttpStatus, Injectable, NotFoundException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import type { Request, Response } from 'express';
 import { QueryFailedError } from 'typeorm';
@@ -46,10 +46,19 @@ export class HttpExceptionFilter implements ExceptionFilter {
       this.errorLogger.logUnexpectedError(exception, requestId, request);
     }
 
+    // Nest's fallback 404 embeds originalUrl. Leave application messages alone.
+    if (
+      exception instanceof NotFoundException &&
+      !request.route &&
+      message === `Cannot ${request.method} ${request.originalUrl}`
+    ) {
+      message = `Cannot ${request.method} ${this.errorSanitizer.sanitizePath(request.originalUrl)}`;
+    }
+
     const errorResponse: StandardizedErrorResponse = {
       statusCode: status,
       timestamp: new Date().toISOString(),
-      path: request.url,
+      path: this.errorSanitizer.sanitizePath(request.url),
       method: request.method,
       error,
       message,

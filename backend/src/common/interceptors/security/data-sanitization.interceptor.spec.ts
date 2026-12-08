@@ -47,7 +47,7 @@ describe('DataSanitizationInterceptor logging', () => {
       );
       const request = {
         method: 'POST',
-        url: '/api/auth/register',
+        url: '/api/auth/register?search=QUERY_MARKER',
         ip: '127.0.0.1',
         headers: {},
         body,
@@ -80,6 +80,7 @@ describe('DataSanitizationInterceptor logging', () => {
         expect(captured).not.toContain(value);
       }
       expect(captured).not.toContain('Synthetic-Nested-1!');
+      expect(captured).not.toContain('QUERY_MARKER');
       if (environment === 'development') {
         expect(debug).toHaveBeenCalledWith(
           `Request Body: ${JSON.stringify({
@@ -98,6 +99,32 @@ describe('DataSanitizationInterceptor logging', () => {
       } else {
         expect(debug).not.toHaveBeenCalled();
       }
+    },
+  );
+});
+
+describe('DataSanitizationInterceptor response exclusions without a query', () => {
+  const originalEnvironment = process.env.NODE_ENV;
+  afterEach(() => {
+    if (originalEnvironment === undefined) delete process.env.NODE_ENV;
+    else process.env.NODE_ENV = originalEnvironment;
+    jest.restoreAllMocks();
+  });
+
+  it.each(['/api/health', '/api/users', '/api/upload', '/api/download', '/api/inventory/products'])(
+    'keeps response bodies excluded for %s', async (url) => {
+      process.env.NODE_ENV = 'development';
+      const debug = jest.spyOn(Logger.prototype, 'debug').mockImplementation(() => undefined);
+      jest.spyOn(Logger.prototype, 'log').mockImplementation(() => undefined);
+      const interceptor = new DataSanitizationInterceptor(new BusinessContextMapperService(), new DataSanitizerService());
+      const context = {
+        switchToHttp: () => ({
+          getRequest: () => ({ method: 'GET', url, headers: {} }),
+          getResponse: () => ({ statusCode: 200 }),
+        }),
+      } as unknown as ExecutionContext;
+      await lastValueFrom(interceptor.intercept(context, { handle: () => of({ privateData: 'excluded' }) }));
+      expect(debug).not.toHaveBeenCalled();
     },
   );
 });
