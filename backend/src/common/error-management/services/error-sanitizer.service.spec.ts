@@ -47,10 +47,16 @@ describe('ErrorSanitizerService', () => {
   });
 
   describe('sanitizePath', () => {
-    it('redacts sensitive query params', () => {
-      expect(service.sanitizePath('/api?password=secret&token=abc')).toBe(
-        '/api?password=[REDACTED]&token=[REDACTED]',
-      );
+    it.each([
+      ['/api/items', '/api/items'],
+      ['/api?search=QUERY_MARKER&access_token=TOKEN_MARKER', '/api'],
+      ['/api?', '/api'],
+      ['/api?search=QUERY_MARKER?more', '/api'],
+      ['/api/items%3Fsearch=PATH_DATA?search=QUERY_MARKER', '/api/items%3Fsearch=PATH_DATA'],
+      ['http://host/api?search=QUERY_MARKER', 'http://host/api'],
+      [undefined, '[UNKNOWN_PATH]'],
+    ])('returns path only for %s', (input, expected) => {
+      expect(service.sanitizePath(input)).toBe(expected);
     });
 
     it('returns [UNKNOWN_PATH] for empty string', () => {

@@ -1,12 +1,12 @@
 import { Injectable, Logger } from '@nestjs/common';
+import { requestPath } from '../../utils/request-path';
 
 @Injectable()
 export class ErrorSanitizerService {
   private readonly logger = new Logger(ErrorSanitizerService.name);
 
   sanitizePath(path: string): string {
-    if (!path) return '[UNKNOWN_PATH]';
-    return path.replace(/([?&])(password|token|key|secret)=[^&]*/gi, '$1$2=[REDACTED]');
+    return requestPath(path);
   }
 
   sanitizeIP(ip: string): string {

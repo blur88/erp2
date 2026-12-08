@@ -1,5 +1,6 @@
 import { ArgumentsHost, BadRequestException, Catch, ExceptionFilter } from '@nestjs/common';
 import type { Request, Response } from 'express';
+import { requestPath } from '../utils/request-path';
 
 @Catch(BadRequestException)
 export class DetailedErrorFilter implements ExceptionFilter {
@@ -21,7 +22,7 @@ export class DetailedErrorFilter implements ExceptionFilter {
         return response.status(status).json({
           statusCode: status,
           timestamp: new Date().toISOString(),
-          path: request.url,
+          path: requestPath(request.url),
           method: request.method,
           ...detailedResponse,
         });
@@ -31,7 +32,7 @@ export class DetailedErrorFilter implements ExceptionFilter {
     response.status(status).json({
       statusCode: status,
       timestamp: new Date().toISOString(),
-      path: request.url,
+      path: requestPath(request.url),
       method: request.method,
       message: typeof exceptionResponse === 'string' ? exceptionResponse : (exceptionResponse as any).message,
     });

@@ -8,6 +8,7 @@ import {
 import { Observable } from 'rxjs';
 import { tap, catchError } from 'rxjs/operators';
 import type { Request, Response } from 'express';
+import { requestPath } from '../../utils/request-path';
 import { BusinessContextMapperService } from '../utils/context-mapper.service';
 
 @Injectable()
@@ -40,7 +41,7 @@ export class BaseLoggingInterceptor implements NestInterceptor {
 
     return {
       method,
-      url,
+      url: requestPath(url),
       ip,
       body,
       userAgent: headers['user-agent'] || '',
