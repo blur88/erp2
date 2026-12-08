@@ -44,6 +44,28 @@ if (args[0] === 'compose') {
   process.exit(1);
 } else if (args[0] === 'logs') {
   console.log('NGINX startup diagnostic');
+  const frontend = args.at(-1).endsWith('-frontend');
+  const lines = frontend ? [
+    ['frontend-api', '"GET /api/orders HTTP/1.1" 404 153 us="502"'],
+    ['spa-path', '"GET /purchasing/orders HTTP/1.1" 200 999'],
+    ['asset-path', '"GET /assets/nginx2209-missing.js HTTP/1.1" 404 999'],
+  ] : [
+    ['edge-api', '"GET /api/products HTTP/1.1" 502 153 us="502"'],
+    ['body', '"POST /api/items HTTP/1.1" 502 153 us="502"'],
+    ['rate-limit', '"GET /api/auth/login HTTP/1.1" 429 153'],
+  ];
+  for (const [key, line] of lines) if (mode !== key) console.log(line);
+  if (frontend && mode === 'mixed-spa-path') console.log('"GET /index.html HTTP/1.1" 200 999');
+  if (frontend && mode === 'mixed-asset-path') console.log('"GET /index.html HTTP/1.1" 404 999');
+  if (mode === 'marker-leak') console.log('NGINX2209_QUERY');
+  for (const stream of ['stdout', 'stderr']) {
+    if (mode === (frontend ? 'frontend-' : 'edge-') + stream) {
+      const emit = stream === 'stderr' ? console.error : console.log;
+      emit('NGINX2209_REFERER NGINX2209_FORWARDED');
+    }
+  }
+  if (!frontend && mode === 'buffer-warning') console.error('buffered to a temporary file');
+  if (!frontend && mode === 'limit-error') console.error('limiting requests');
 }
 `, { mode: 0o755 });
   const result = spawnSync('bash', [resolve(__dirname, '../verify-nginx-runtime.sh')], {
@@ -76,6 +98,21 @@ test('runtime gate uses Compose restrictions and normal image commands, then cle
   for (const run of runs) {
     assert.ok(run.includes('--security-opt'));
     assert.ok(run.includes('no-new-privileges:true'));
+  }
+  const probes = result.calls.filter(a => a[0] === 'exec' && a.includes('sh') &&
+    a.some(value => value.includes('NGINX2209_QUERY')));
+  assert.equal(probes.length, 2);
+  for (const probe of probes) {
+    const script = probe[probe.indexOf('-ec') + 1];
+    assert.match(script, /Referer: .*NGINX2209_REFERER/);
+    assert.match(script, /X-Forwarded-For: NGINX2209_FORWARDED/);
+    for (const path of ['api/products', 'api/items', 'api/auth/login', 'api/orders',
+      'purchasing/orders', 'assets/nginx2209-missing.js']) {
+      assert.ok(script.includes('http://127.0.0.1/' + path + '?search=NGINX2209_QUERY'));
+    }
+    assert.match(script, /head -c 65536/);
+    assert.match(script, /--post-file/);
+    assert.match(script, /for i in 1 2 3 4 5 6/);
   }
   const compose = result.calls.find(a => a[0] === 'compose');
   assert.deepEqual(compose, ['compose', '--env-file', '/dev/null', '-f', resolve(__dirname, '../../docker-compose.yml'), 'config', '--no-interpolate', '--format', 'json']);
@@ -133,5 +170,45 @@ for (const [mode, message, attempts] of [
     assert.equal(result.status, 1, result.stderr);
     assert.match(result.stderr, message);
     assert.equal(result.calls.filter(a => ['run', 'rm'].includes(a[0])).length, 0);
+  });
+}
+
+test('runtime gate rejects sensitive markers and cleans both containers', t => {
+  const result = probe(t, 'marker-leak');
+  assert.equal(result.status, 1, result.stderr);
+  assert.match(result.stderr, /sensitive marker/);
+  assert.equal(result.calls.filter(a => a[0] === 'rm').length, 2);
+});
+
+for (const [mode, message] of [
+  ['frontend-stdout', /sensitive marker/],
+  ['frontend-stderr', /sensitive marker/],
+  ['edge-stdout', /sensitive marker/],
+  ['edge-stderr', /sensitive marker/],
+  ['frontend-api', /original frontend API path/],
+  ['spa-path', /original SPA path/],
+  ['asset-path', /original missing asset path/],
+  ['edge-api', /path-only API GET/],
+  ['body', /path-only buffered POST/],
+  ['rate-limit', /path-only rate-limit rejection/],
+  ['buffer-warning', /suppressed request error wording/],
+  ['limit-error', /suppressed request error wording/],
+]) {
+  test(`logging gate rejects ${mode} and removes every started container`, t => {
+    const result = probe(t, mode);
+    assert.equal(result.status, 1, result.stderr);
+    assert.match(result.stderr, message);
+    assert.equal(result.calls.filter(a => a[0] === 'rm').length,
+      result.calls.filter(a => a[0] === 'run').length);
+  });
+}
+
+for (const mode of ['mixed-spa-path', 'mixed-asset-path']) {
+  test(`logging gate rejects ${mode} alongside correct original paths`, t => {
+    const result = probe(t, mode);
+    assert.equal(result.status, 1, result.stderr);
+    assert.match(result.stderr, /unexpected index.html redirect path/);
+    assert.doesNotMatch(result.stderr, /missing original/);
+    assert.equal(result.calls.filter(a => a[0] === 'rm').length, 2);
   });
 }
