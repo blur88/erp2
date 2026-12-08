@@ -178,6 +178,12 @@ for service in frontend nginx; do
     require_line '"GET /api/orders HTTP/1\.1" [0-9]+ .*us="502"' 'original frontend API path with upstream status'
     require_line '"GET /purchasing/orders HTTP/1\.1" 200 ' 'original SPA path'
     require_line '"GET /assets/nginx2209-missing\.js HTTP/1\.1" 404 ' 'original missing asset path'
+    # Only controlled probes ran here; none requests /index.html directly.
+    # Reject extra rewritten entries even when correct original paths coexist.
+    if grep -Eq '"GET /index\.html HTTP/1\.1" (200|404) ' <<< "$logs"; then
+      echo '::error::frontend logged unexpected index.html redirect path' >&2
+      failed=true
+    fi
   fi
   if [[ "$failed" == true ]]; then
     logging_status=1
@@ -185,4 +191,5 @@ for service in frontend nginx; do
     echo "$service: path-only logging and request error threshold confirmed"
   fi
 done
+# This final assertion sets the gate exit status: success only if all logging checks passed.
 (( logging_status == 0 ))

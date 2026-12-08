@@ -55,6 +55,8 @@ if (args[0] === 'compose') {
     ['rate-limit', '"GET /api/auth/login HTTP/1.1" 429 153'],
   ];
   for (const [key, line] of lines) if (mode !== key) console.log(line);
+  if (frontend && mode === 'mixed-spa-path') console.log('"GET /index.html HTTP/1.1" 200 999');
+  if (frontend && mode === 'mixed-asset-path') console.log('"GET /index.html HTTP/1.1" 404 999');
   if (mode === 'marker-leak') console.log('NGINX2209_QUERY');
   for (const stream of ['stdout', 'stderr']) {
     if (mode === (frontend ? 'frontend-' : 'edge-') + stream) {
@@ -198,5 +200,15 @@ for (const [mode, message] of [
     assert.match(result.stderr, message);
     assert.equal(result.calls.filter(a => a[0] === 'rm').length,
       result.calls.filter(a => a[0] === 'run').length);
+  });
+}
+
+for (const mode of ['mixed-spa-path', 'mixed-asset-path']) {
+  test(`logging gate rejects ${mode} alongside correct original paths`, t => {
+    const result = probe(t, mode);
+    assert.equal(result.status, 1, result.stderr);
+    assert.match(result.stderr, /unexpected index.html redirect path/);
+    assert.doesNotMatch(result.stderr, /missing original/);
+    assert.equal(result.calls.filter(a => a[0] === 'rm').length, 2);
   });
 }
