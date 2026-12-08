@@ -32,6 +32,8 @@ if (args[0] === 'compose') {
   }]));
 } else if (args[0] === 'exec' && (mode === 'exited' || (mode === 'nginx-exited' && args[1].endsWith('-nginx')))) {
   console.error('container is not running'); process.exit(1);
+} else if (args[0] === 'exec' && args[2] === 'curl' && args.includes('%{http_code}')) {
+  console.log(mode.startsWith('client-') ? mode.slice(7) : '502');
 } else if (args[0] === 'exec' && args[2] === 'curl' && mode === 'missing-curl') {
   console.error('curl: executable file not found'); process.exit(127);
 } else if (args[0] === 'exec' && mode === 'wrong-mount') {
@@ -46,7 +48,7 @@ if (args[0] === 'compose') {
   console.log('NGINX startup diagnostic');
   const frontend = args.at(-1).endsWith('-frontend');
   const lines = frontend ? [
-    ['frontend-api', '"GET /api/orders HTTP/1.1" 404 153 us="502"'],
+    ['frontend-api', '"GET /api/orders HTTP/1.1" 502 153 us="502"'],
     ['spa-path', '"GET /purchasing/orders HTTP/1.1" 200 999'],
     ['asset-path', '"GET /assets/nginx2209-missing.js HTTP/1.1" 404 999'],
   ] : [
@@ -54,7 +56,9 @@ if (args[0] === 'compose') {
     ['body', '"POST /api/items HTTP/1.1" 502 153 us="502"'],
     ['rate-limit', '"GET /api/auth/login HTTP/1.1" 429 153'],
   ];
-  for (const [key, line] of lines) if (mode !== key) console.log(line);
+  for (const [key, line] of lines) if (mode !== key) {
+    console.log(key === 'frontend-api' && mode === 'frontend-api-404' ? line.replace('502 153', '404 153') : line);
+  }
   if (frontend && mode === 'mixed-spa-path') console.log('"GET /index.html HTTP/1.1" 200 999');
   if (frontend && mode === 'mixed-asset-path') console.log('"GET /index.html HTTP/1.1" 404 999');
   if (mode === 'marker-leak') console.log('NGINX2209_QUERY');
@@ -92,13 +96,19 @@ test('runtime gate uses Compose restrictions and normal image commands, then cle
   const requests = result.calls.filter(a => a[0] === 'exec').flat();
   assert.ok(requests.includes('http://localhost:80/'));
   assert.ok(requests.includes('http://localhost:8080/health'));
-  const health = result.calls.filter(a => a[0] === 'exec' && ['curl', 'wget'].includes(a[2]));
+  const health = result.calls.filter(a => a[0] === 'exec' && ['curl', 'wget'].includes(a[2]) && !a.includes('%{http_code}'));
   assert.deepEqual(health[0].slice(2), ['curl', '-f', '--connect-timeout', '2', '--max-time', '2', 'http://localhost:80/']);
   assert.deepEqual(health[1].slice(2), ['wget', '--no-verbose', '--tries=1', '--spider', '--timeout=2', 'http://localhost:8080/health']);
   for (const run of runs) {
     assert.ok(run.includes('--security-opt'));
     assert.ok(run.includes('no-new-privileges:true'));
   }
+  const api = result.calls.find(a => a[0] === 'exec' && a[2] === 'curl' && a.includes('%{http_code}'));
+  assert.ok(api.includes('http://127.0.0.1/api/orders?search=NGINX2209_QUERY'));
+  assert.ok(api.includes('Referer: http://127.0.0.1/sales?search=NGINX2209_REFERER'));
+  assert.ok(api.includes('X-Forwarded-For: NGINX2209_FORWARDED'));
+  assert.ok(api.includes('--max-time'));
+  assert.ok(!api.includes('-f'));
   const probes = result.calls.filter(a => a[0] === 'exec' && a.includes('sh') &&
     a.some(value => value.includes('NGINX2209_QUERY')));
   assert.equal(probes.length, 2);
@@ -106,7 +116,7 @@ test('runtime gate uses Compose restrictions and normal image commands, then cle
     const script = probe[probe.indexOf('-ec') + 1];
     assert.match(script, /Referer: .*NGINX2209_REFERER/);
     assert.match(script, /X-Forwarded-For: NGINX2209_FORWARDED/);
-    for (const path of ['api/products', 'api/items', 'api/auth/login', 'api/orders',
+    for (const path of ['api/products', 'api/items', 'api/auth/login',
       'purchasing/orders', 'assets/nginx2209-missing.js']) {
       assert.ok(script.includes('http://127.0.0.1/' + path + '?search=NGINX2209_QUERY'));
     }
@@ -209,6 +219,23 @@ for (const mode of ['mixed-spa-path', 'mixed-asset-path']) {
     assert.equal(result.status, 1, result.stderr);
     assert.match(result.stderr, /unexpected index.html redirect path/);
     assert.doesNotMatch(result.stderr, /missing original/);
+    assert.equal(result.calls.filter(a => a[0] === 'rm').length, 2);
+  });
+}
+
+test('runtime gate rejects frontend API access-log 404 despite upstream 502', t => {
+  const result = probe(t, 'frontend-api-404');
+  assert.equal(result.status, 1, result.stderr);
+  assert.match(result.stderr, /missing original frontend API path with upstream status/);
+  assert.equal(result.calls.filter(a => a[0] === 'rm').length, 2);
+});
+
+for (const status of ['200', '404', '500', '503', '504']) {
+  test(`runtime gate rejects frontend API client ${status} despite access-log 502`, t => {
+    const result = probe(t, `client-${status}`);
+    assert.equal(result.status, 1, result.stderr);
+    assert.match(result.stderr, new RegExp(`frontend API client status must be 502; got ${status}`));
+    assert.doesNotMatch(result.stderr, /missing original frontend API path/);
     assert.equal(result.calls.filter(a => a[0] === 'rm').length, 2);
   });
 }

@@ -122,6 +122,18 @@ for service in frontend nginx; do
   fi
   echo "$service: healthy using ${health[*]}"
 
+  if [[ "$service" == frontend ]]; then
+    client_status=$(docker exec "$container" curl -sS -o /dev/null -w '%{http_code}' \
+      --connect-timeout 2 --max-time 3 \
+      -H 'Referer: http://127.0.0.1/sales?search=NGINX2209_REFERER' \
+      -H 'X-Forwarded-For: NGINX2209_FORWARDED' \
+      'http://127.0.0.1/api/orders?search=NGINX2209_QUERY')
+    if [[ "$client_status" != 502 ]]; then
+      echo "::error::frontend API client status must be 502; got $client_status" >&2
+      logging_status=1
+    fi
+  fi
+
   # HTTP errors are expected with no upstream network. Bound each request and
   # use IPv4 explicitly (busybox wget resolves localhost to ::1).
   docker exec "$container" sh -ec '
@@ -139,7 +151,6 @@ for service in frontend nginx; do
         request "http://127.0.0.1/api/auth/login?search=NGINX2209_QUERY"
       done
     else
-      request "http://127.0.0.1/api/orders?search=NGINX2209_QUERY"
       request "http://127.0.0.1/purchasing/orders?search=NGINX2209_QUERY"
       request "http://127.0.0.1/assets/nginx2209-missing.js?search=NGINX2209_QUERY"
     fi
@@ -165,7 +176,6 @@ for service in frontend nginx; do
     fi
   }
   # Native upstream values describe NGINX attempts, including generated 502s.
-  # Frontend status intentionally stays unconstrained: #2211 is separate.
   if [[ "$service" == nginx ]]; then
     require_line '"GET /api/products HTTP/1\.1" 502 .*us="502"' 'path-only API GET with upstream status'
     require_line '"POST /api/items HTTP/1\.1" 502 .*us="502"' 'path-only buffered POST with upstream status'
@@ -175,7 +185,7 @@ for service in frontend nginx; do
       failed=true
     fi
   else
-    require_line '"GET /api/orders HTTP/1\.1" [0-9]+ .*us="502"' 'original frontend API path with upstream status'
+    require_line '"GET /api/orders HTTP/1\.1" 502 .*us="502"' 'original frontend API path with upstream status'
     require_line '"GET /purchasing/orders HTTP/1\.1" 200 ' 'original SPA path'
     require_line '"GET /assets/nginx2209-missing\.js HTTP/1\.1" 404 ' 'original missing asset path'
     # Only controlled probes ran here; none requests /index.html directly.
