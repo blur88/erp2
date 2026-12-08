@@ -185,4 +185,4 @@ for service in frontend nginx; do
     echo "$service: path-only logging and request error threshold confirmed"
   fi
 done
-exit "$logging_status"
+(( logging_status == 0 ))
