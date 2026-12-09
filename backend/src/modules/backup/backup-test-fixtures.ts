@@ -81,6 +81,7 @@ afterEach(() => settleAndCleanupHarnesses());
 
 type AnyFn = (...args: any[]) => any;
 
+/** Test-scoped: create harnesses per test, never in beforeAll or at module initialization. */
 export interface Harness {
   root: string;
   /** The Backup storage directory: a real directory inside the test root (#2111). */
@@ -95,6 +96,7 @@ export interface Harness {
   settings: { readStored: jest.Mock<AnyFn> };
   service: BackupService;
   options: BackupServiceOptions;
+  /** Defers removal while an attempt is pending; the shared lifecycle hook owns final settlement and cleanup. */
   cleanup: () => void;
 }
 

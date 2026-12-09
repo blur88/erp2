@@ -1,12 +1,15 @@
 import { afterEach, jest } from '@jest/globals';
 import * as fs from 'node:fs';
-import { makeReadyHarness, settleAndCleanupHarnesses } from './backup-test-fixtures';
+import { type Harness, makeReadyHarness, settleAndCleanupHarnesses } from './backup-test-fixtures';
 
 let automaticallyOwned: string[] = [];
-// Registered after the imported fixture's hook: verify its completed cleanup, without invoking it manually.
+let automaticAttempt: Harness | undefined;
+// Registered after the imported fixture's hook: verify completion and cleanup, without invoking it manually.
 afterEach(() => {
   for (const root of automaticallyOwned) expect(fs.existsSync(root)).toBe(false);
+  if (automaticAttempt) expect(automaticAttempt.service.getStatus().lastAttempt?.result).toBe('succeeded');
   automaticallyOwned = [];
+  automaticAttempt = undefined;
 });
 
 const actor = { kind: 'manual' as const, userId: 'admin-1', username: 'admin' };
@@ -16,6 +19,7 @@ describe('Backup harness lifecycle (#2195)', () => {
     const first = await makeReadyHarness();
     const second = await makeReadyHarness();
     automaticallyOwned = [first.root, second.root];
+    automaticAttempt = second;
     jest.spyOn(second.service as any, 'execute');
     jest.restoreAllMocks();
     await second.service.start(actor);
