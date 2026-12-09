@@ -2,7 +2,8 @@ import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { PurchaseOrder } from '../../../database/entities';
-import { differenceInCalendarDays, subDays, subMonths, subYears } from 'date-fns';
+import { DateTime } from 'luxon';
+import { formatDateInTimezone } from '@/common/utils/date-in-timezone';
 import { SettingsService } from '../../settings/settings.service';
 import {
   PurchasingAnalyticsQueryDto,
@@ -45,12 +46,14 @@ export class PurchasingAnalyticsService {
     query: PurchasingAnalyticsQueryDto,
   ): Promise<PurchasingAnalyticsResponseDto> {
     const { timezone } = await this.settingsService.getRegionalSettings();
-    const { startDate, endDate } = resolveDateRange(
+    const range = resolveDateRange(
       timezone,
       query.dateRange,
       query.startDate,
       query.endDate,
     );
+    const startDate = formatDateInTimezone(range.startDate, timezone);
+    const endDate = formatDateInTimezone(range.endDate, timezone);
     const groupBy = query.groupBy ?? GroupByPeriod.MONTH;
     const comparePeriod = query.compareWith
       ? this.computePurchasingComparePeriod(startDate, endDate, query.compareWith)
@@ -72,8 +75,8 @@ export class PurchasingAnalyticsService {
     const current: PurchasingPeriodBlockDto = {
       metrics,
       periodData,
-      periodStart: startDate.toISOString().split('T')[0],
-      periodEnd: endDate.toISOString().split('T')[0],
+      periodStart: startDate,
+      periodEnd: endDate,
     };
 
     let comparison: PurchasingPeriodBlockDto | undefined;
@@ -85,8 +88,8 @@ export class PurchasingAnalyticsService {
       comparison = {
         metrics: compareMetrics,
         periodData: comparePeriodData,
-        periodStart: comparePeriod.compareStart.toISOString().split('T')[0],
-        periodEnd: comparePeriod.compareEnd.toISOString().split('T')[0],
+        periodStart: comparePeriod.compareStart,
+        periodEnd: comparePeriod.compareEnd,
       };
     }
 
@@ -94,8 +97,8 @@ export class PurchasingAnalyticsService {
   }
 
   private async calculatePurchasingMetrics(
-    startDate: Date,
-    endDate: Date,
+    startDate: string,
+    endDate: string,
     filters: PurchasingAnalyticsFilters = {},
   ): Promise<PurchasingMetricsDto> {
     const baseQb = () =>
@@ -143,39 +146,24 @@ export class PurchasingAnalyticsService {
   }
 
   private async getPurchasingPeriodData(
-    startDate: Date,
-    endDate: Date,
+    startDate: string,
+    endDate: string,
     groupBy: string,
     filters: PurchasingAnalyticsFilters = {},
   ): Promise<PurchasingPeriodDataDto[]> {
-    const formatPeriodKey = (date: Date): string => {
-      const y = date.getFullYear();
-      const m = String(date.getMonth() + 1).padStart(2, '0');
-      const d = String(date.getDate()).padStart(2, '0');
+    const formatPeriodKey = (date: string): string => {
+      const day = DateTime.fromISO(date, { zone: 'UTC' });
       switch (groupBy) {
         case 'day':
-          return `${y}-${m}-${d}`;
-        case 'week': {
-          // ISO week: IYYY-IW
-          const jan4 = new Date(y, 0, 4);
-          const startOfWeek1 = new Date(jan4);
-          startOfWeek1.setDate(jan4.getDate() - ((jan4.getDay() + 6) % 7));
-          const diffMs = date.getTime() - startOfWeek1.getTime();
-          const isoWeek = Math.floor(diffMs / 604800000) + 1;
-          const isoYear =
-            isoWeek < 1
-              ? y - 1
-              : isoWeek > 52 && date < new Date(y + 1, 0, 4)
-              ? y
-              : y;
-          return `${isoYear}-${String(isoWeek).padStart(2, '0')}`;
-        }
+          return day.toFormat('yyyy-MM-dd');
+        case 'week':
+          return day.toFormat('kkkk-WW');
         case 'quarter':
-          return `${y}-Q${Math.ceil((date.getMonth() + 1) / 3)}`;
+          return `${day.year}-Q${day.quarter}`;
         case 'year':
-          return `${y}`;
-        default: // month
-          return `${y}-${m}`;
+          return day.toFormat('yyyy');
+        default:
+          return day.toFormat('yyyy-MM');
       }
     };
 
@@ -216,7 +204,7 @@ export class PurchasingAnalyticsService {
 
         if (computedStatus !== filters.paymentStatus) continue;
 
-        const orderDate = po.orderDate instanceof Date ? po.orderDate : new Date(po.orderDate);
+        const orderDate = po.orderDate instanceof Date ? po.orderDate.toISOString().slice(0, 10) : po.orderDate;
         const key = formatPeriodKey(orderDate);
         const existing = periodMap.get(key) ?? { spent: 0, orders: 0 };
         periodMap.set(key, { spent: existing.spent + total, orders: existing.orders + 1 });
@@ -284,8 +272,8 @@ export class PurchasingAnalyticsService {
   }
 
   private async getTopSuppliers(
-    startDate: Date,
-    endDate: Date,
+    startDate: string,
+    endDate: string,
     limit: number,
     filters: PurchasingAnalyticsFilters = {},
   ): Promise<TopSupplierDto[]> {
@@ -390,19 +378,23 @@ export class PurchasingAnalyticsService {
   }
 
   private computePurchasingComparePeriod(
-    start: Date,
-    end: Date,
+    start: string,
+    end: string,
     compareWith: 'previous_period' | 'last_month' | 'last_year',
-  ): { compareStart: Date; compareEnd: Date } {
+  ): { compareStart: string; compareEnd: string } {
+    const first = DateTime.fromISO(start, { zone: 'UTC' });
+    const last = DateTime.fromISO(end, { zone: 'UTC' });
     if (compareWith === 'previous_period') {
-      const dayCount = differenceInCalendarDays(end, start) + 1;
-      const compareEnd = subDays(start, 1);
-      const compareStart = subDays(compareEnd, dayCount - 1);
-      return { compareStart, compareEnd };
+      const dayCount = Math.round(last.diff(first, 'days').days) + 1;
+      return {
+        compareStart: first.minus({ days: dayCount }).toISODate()!,
+        compareEnd: first.minus({ days: 1 }).toISODate()!,
+      };
     }
-    if (compareWith === 'last_month') {
-      return { compareStart: subMonths(start, 1), compareEnd: subMonths(end, 1) };
-    }
-    return { compareStart: subYears(start, 1), compareEnd: subYears(end, 1) };
+    const offset = compareWith === 'last_month' ? { months: 1 } : { years: 1 };
+    return {
+      compareStart: first.minus(offset).toISODate()!,
+      compareEnd: last.minus(offset).toISODate()!,
+    };
   }
 }

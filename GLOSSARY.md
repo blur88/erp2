@@ -61,3 +61,8 @@ _Avoid_: Backup (for this meaning), snapshot
 **Restore drill**:
 A timed rehearsal that restores a Backup into a clean, isolated recovery environment, separate from the installation that took the Backup, and proves ERP2 works from it.
 _Avoid_: Restore test (when meaning the full rehearsal)
+
+## Analytics
+
+**Business calendar**:
+The calendar in the timezone configured in Regional Settings, used to determine business dates and reporting periods. See [ADR-0006](docs/adr/0006-business-calendar.md) for the analytics decision and its [#2147](https://github.com/blur88/erp2/issues/2147) / [PR #2159](https://github.com/blur88/erp2/pull/2159) evidence.

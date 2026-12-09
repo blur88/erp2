@@ -9,13 +9,15 @@ export function resolveDateRange(
   now: Date = new Date(),
 ): { startDate: Date; endDate: Date } {
   if (customStartDate && customEndDate) {
-    const normalizedStart = new Date(customStartDate);
-    normalizedStart.setUTCHours(0, 0, 0, 0);
-
-    const normalizedEnd = new Date(customEndDate);
-    normalizedEnd.setUTCHours(23, 59, 59, 999);
-
-    return { startDate: normalizedStart, endDate: normalizedEnd };
+    // DTO Dates encode yyyy-MM-dd selections at UTC midnight, not instants.
+    return {
+      startDate: DateTime.fromISO(new Date(customStartDate).toISOString().slice(0, 10), {
+        zone: timezone,
+      }).startOf('day').toJSDate(),
+      endDate: DateTime.fromISO(new Date(customEndDate).toISOString().slice(0, 10), {
+        zone: timezone,
+      }).endOf('day').toJSDate(),
+    };
   }
 
   const current = DateTime.fromJSDate(now, { zone: timezone });

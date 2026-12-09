@@ -22,14 +22,28 @@ describe('resolveDateRange', () => {
   }
 
   describe('custom date range', () => {
-    it('returns normalized custom dates regardless of dateRange param', () => {
+    it('interprets custom dates as business days regardless of dateRange param', () => {
       const start = new Date('2026-03-01T00:00:00.000Z');
       const end = new Date('2026-03-31T00:00:00.000Z');
       const { startDate, endDate } = resolveDateRange(TZ, undefined, start, end, fixedUtcNow);
 
-      expect(startDate.toISOString()).toBe('2026-03-01T00:00:00.000Z');
-      expect(endDate.toISOString()).toBe('2026-03-31T23:59:59.999Z');
+      expect(startDate.toISOString()).toBe('2026-02-28T16:00:00.000Z');
+      expect(endDate.toISOString()).toBe('2026-03-31T15:59:59.999Z');
     });
+  });
+
+  it.each([
+    ['2026-03-08', '2026-03-08T05:00:00.000Z', '2026-03-09T03:59:59.999Z'],
+    ['2026-11-01', '2026-11-01T04:00:00.000Z', '2026-11-02T04:59:59.999Z'],
+  ])('custom New York day %s includes its full DST day', (day, start, end) => {
+    const range = resolveDateRange(
+      'America/New_York',
+      undefined,
+      new Date(day),
+      new Date(day),
+    );
+    expect(range.startDate.toISOString()).toBe(start);
+    expect(range.endDate.toISOString()).toBe(end);
   });
 
   describe('TODAY', () => {

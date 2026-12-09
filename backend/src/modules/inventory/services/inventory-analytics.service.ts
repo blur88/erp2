@@ -3,7 +3,8 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { Product, Category, StockMovement } from '../../../database/entities';
 import { PurchaseOrderItem } from '../../../database/entities/purchase-order-item.entity';
-import { differenceInCalendarDays, subDays, subMonths, subYears } from 'date-fns';
+import { DateTime } from 'luxon';
+import { formatDateInTimezone } from '@/common/utils/date-in-timezone';
 import { SettingsService } from '../../settings/settings.service';
 import { resolveDateRange } from '@/common/utils/date-range.util';
 import {
@@ -49,7 +50,7 @@ export class InventoryAnalyticsService {
     );
     const groupBy = query.groupBy ?? GroupByPeriod.DAY;
     const comparePeriod = query.compareWith
-      ? this.computeInventoryComparePeriod(startDate, endDate, query.compareWith)
+      ? this.computeInventoryComparePeriod(startDate, endDate, query.compareWith, timezone)
       : null;
 
     const filters: InventoryDashboardFilters = {
@@ -73,9 +74,9 @@ export class InventoryAnalyticsService {
       await Promise.all([
         this.getInventorySnapshotMetrics(filters),
         this.getInventoryMovementTotals(startDate, endDate, filters),
-        this.getInventoryPeriodData(startDate, endDate, groupBy, filters),
+        this.getInventoryPeriodData(startDate, endDate, groupBy, timezone, filters),
         this.getLowStockAlerts(10, filters),
-        this.getRecentMovements(startDate, endDate, 5, filters),
+        this.getRecentMovements(startDate, endDate, 5, timezone, filters),
       ]);
 
     const currentMetrics: InventoryMetricsDto = { ...snapshotMetrics, ...movementTotals };
@@ -83,22 +84,22 @@ export class InventoryAnalyticsService {
     const current: InventoryPeriodBlockDto = {
       metrics: currentMetrics,
       periodData,
-      periodStart: startDate.toISOString().split('T')[0],
-      periodEnd: endDate.toISOString().split('T')[0],
+      periodStart: formatDateInTimezone(startDate, timezone),
+      periodEnd: formatDateInTimezone(endDate, timezone),
     };
 
     let comparison: InventoryPeriodBlockDto | undefined;
     if (comparePeriod) {
       const [compareMovementTotals, comparePeriodData] = await Promise.all([
         this.getInventoryMovementTotals(comparePeriod.compareStart, comparePeriod.compareEnd, filters),
-        this.getInventoryPeriodData(comparePeriod.compareStart, comparePeriod.compareEnd, groupBy, filters),
+        this.getInventoryPeriodData(comparePeriod.compareStart, comparePeriod.compareEnd, groupBy, timezone, filters),
       ]);
       const compareMetrics: InventoryMetricsDto = { ...snapshotMetrics, ...compareMovementTotals };
       comparison = {
         metrics: compareMetrics,
         periodData: comparePeriodData,
-        periodStart: comparePeriod.compareStart.toISOString().split('T')[0],
-        periodEnd: comparePeriod.compareEnd.toISOString().split('T')[0],
+        periodStart: formatDateInTimezone(comparePeriod.compareStart, timezone),
+        periodEnd: formatDateInTimezone(comparePeriod.compareEnd, timezone),
       };
     }
 
@@ -172,6 +173,7 @@ export class InventoryAnalyticsService {
     startDate: Date,
     endDate: Date,
     groupBy: GroupByPeriod,
+    timezone: string,
     filters: InventoryDashboardFilters = {},
   ): Promise<InventoryPeriodDataDto[]> {
     const threshold = await this.getLowStockThreshold();
@@ -197,7 +199,7 @@ export class InventoryAnalyticsService {
 
     const qb = this.stockMovementRepository
       .createQueryBuilder('movement')
-      .where('movement.movementDate BETWEEN :startDate AND :endDate', { startDate, endDate });
+      .where('movement.movementDate BETWEEN :startDate AND :endDate', { startDate, endDate, timezone });
 
     if (filters.categoryId || filters.productIds !== undefined || filters.stockStatus) {
       qb.innerJoin('movement.product', 'product');
@@ -205,12 +207,12 @@ export class InventoryAnalyticsService {
     }
 
     qb.select([
-        `TO_CHAR(movement.movementDate, '${dateFormat}') as period`,
+        `TO_CHAR(movement.movementDate AT TIME ZONE :timezone, '${dateFormat}') as period`,
         'COALESCE(SUM(CASE WHEN movement.quantity > 0 THEN movement.quantity ELSE 0 END), 0) as "movementsIn"',
         'COALESCE(SUM(CASE WHEN movement.quantity < 0 THEN ABS(movement.quantity) ELSE 0 END), 0) as "movementsOut"',
       ])
-      .groupBy(`TO_CHAR(movement.movementDate, '${dateFormat}')`)
-      .orderBy(`TO_CHAR(movement.movementDate, '${dateFormat}')`, 'ASC');
+      .groupBy(`TO_CHAR(movement.movementDate AT TIME ZONE :timezone, '${dateFormat}')`)
+      .orderBy(`TO_CHAR(movement.movementDate AT TIME ZONE :timezone, '${dateFormat}')`, 'ASC');
 
     const data = await qb.getRawMany();
 
@@ -264,6 +266,7 @@ export class InventoryAnalyticsService {
     startDate: Date,
     endDate: Date,
     limit: number,
+    timezone: string,
     filters: InventoryDashboardFilters = {},
   ): Promise<RecentMovementDto[]> {
     const threshold = await this.getLowStockThreshold();
@@ -296,7 +299,7 @@ export class InventoryAnalyticsService {
         : new Date(movement.movementDate);
 
       return {
-        movementDate: date.toISOString().split('T')[0],
+        movementDate: formatDateInTimezone(date, timezone),
         productName: movement.product?.name || 'Unknown',
         movementType: movement.movementType || '',
         quantity: parseFloat(movement.quantity?.toString() || '0'),
@@ -342,24 +345,21 @@ export class InventoryAnalyticsService {
     start: Date,
     end: Date,
     compareWith: 'previous_period' | 'last_month' | 'last_year',
+    timezone: string,
   ): { compareStart: Date; compareEnd: Date } {
+    const first = DateTime.fromJSDate(start, { zone: timezone }).startOf('day');
+    const last = DateTime.fromJSDate(end, { zone: timezone }).startOf('day');
     if (compareWith === 'previous_period') {
-      const dayCount = differenceInCalendarDays(end, start) + 1;
-      const compareEnd = subDays(start, 1);
-      const compareStart = subDays(compareEnd, dayCount - 1);
-      return { compareStart, compareEnd };
-    }
-
-    if (compareWith === 'last_month') {
+      const dayCount = Math.round(last.diff(first, 'days').days) + 1;
       return {
-        compareStart: subMonths(start, 1),
-        compareEnd: subMonths(end, 1),
+        compareStart: first.minus({ days: dayCount }).toJSDate(),
+        compareEnd: first.minus({ days: 1 }).endOf('day').toJSDate(),
       };
     }
-
+    const offset = compareWith === 'last_month' ? { months: 1 } : { years: 1 };
     return {
-      compareStart: subYears(start, 1),
-      compareEnd: subYears(end, 1),
+      compareStart: first.minus(offset).toJSDate(),
+      compareEnd: last.minus(offset).endOf('day').toJSDate(),
     };
   }
 }

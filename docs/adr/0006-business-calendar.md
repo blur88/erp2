@@ -1,0 +1,5 @@
+# Use the business calendar for analytics
+
+Purchasing Analytics, Inventory Analytics and both Sales analytics endpoints use the [Business calendar](../../GLOSSARY.md#analytics), with Regional Settings authoritative. The container and database session timezones stay UTC. This follows the decision and evidence in [#2147](https://github.com/blur88/erp2/issues/2147) / [PR #2159](https://github.com/blur88/erp2/pull/2159), extended by [#2158](https://github.com/blur88/erp2/issues/2158#issuecomment-7542155613).
+
+Calendar-date values, including PostgreSQL `date` columns and frontend `yyyy-MM-dd` selections, are distinct from timestamp instants. Filters on `date` columns bind business-date strings; frontend custom dates are interpreted in the configured timezone. Timestamp ranges span the start of the first business day through the end of the last, and timestamps are grouped by their business-timezone date. This keeps reports independent of the process timezone without changing infrastructure timezone configuration.

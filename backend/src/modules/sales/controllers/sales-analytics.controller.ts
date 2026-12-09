@@ -354,10 +354,6 @@ export class SalesAnalyticsController {
     @Param('period') period: 'daily' | 'weekly' | 'monthly',
     @Query('days') days: number = 30,
   ) {
-    const endDate = new Date();
-    const startDate = new Date();
-    startDate.setDate(startDate.getDate() - days);
-
     let groupBy: GroupByPeriod;
     switch (period) {
       case 'daily':
@@ -373,11 +369,7 @@ export class SalesAnalyticsController {
         groupBy = GroupByPeriod.DAY;
     }
 
-    const analytics = await this.salesAnalyticsService.getSalesAnalytics({
-      startDate,
-      endDate,
-      groupBy,
-    });
+    const analytics = await this.salesAnalyticsService.getSalesTrendAnalytics(days, groupBy);
 
     // Calculate trends and growth
     const trends = analytics.current.periodData.map((current, index) => {
