@@ -281,20 +281,18 @@ export class SalesAnalyticsService {
     thisMonth: SalesMetricsDto;
     thisYear: SalesMetricsDto;
   }> {
-    const today = new Date();
-    const startOfDay = new Date(today.setHours(0, 0, 0, 0));
-    const endOfDay = new Date(today.setHours(23, 59, 59, 999));
-
-    const startOfMonth = new Date(today.getFullYear(), today.getMonth(), 1);
-    const endOfMonth = new Date(today.getFullYear(), today.getMonth() + 1, 0, 23, 59, 59, 999);
-
-    const startOfYear = new Date(today.getFullYear(), 0, 1);
-    const endOfYear = new Date(today.getFullYear(), 11, 31, 23, 59, 59, 999);
-
+    const { timezone } = await this.settingsService.getRegionalSettings();
+    const today = DateTime.fromJSDate(new Date(), { zone: timezone });
     const [todayMetrics, thisMonthMetrics, thisYearMetrics] = await Promise.all([
-      this.calculateSalesMetrics(startOfDay, endOfDay),
-      this.calculateSalesMetrics(startOfMonth, endOfMonth),
-      this.calculateSalesMetrics(startOfYear, endOfYear),
+      this.calculateSalesMetrics(
+        today.startOf('day').toJSDate(), today.endOf('day').toJSDate(), undefined, timezone,
+      ),
+      this.calculateSalesMetrics(
+        today.startOf('month').toJSDate(), today.endOf('month').toJSDate(), undefined, timezone,
+      ),
+      this.calculateSalesMetrics(
+        today.startOf('year').toJSDate(), today.endOf('year').toJSDate(), undefined, timezone,
+      ),
     ]);
 
     return {
@@ -304,31 +302,30 @@ export class SalesAnalyticsService {
     };
   }
 
-  // Custom inputs are calendar dates encoded by the DTO as UTC-midnight Dates.
-  // Keep the shared resolver unchanged for Purchasing and Inventory.
+  async getSalesTrendAnalytics(
+    days: number,
+    groupBy: GroupByPeriod,
+  ): Promise<SalesAnalyticsResponseDto> {
+    const { timezone } = await this.settingsService.getRegionalSettings();
+    const today = DateTime.fromJSDate(new Date(), { zone: timezone });
+    // The custom-range API consumes calendar dates encoded as UTC-midnight Dates.
+    return this.getSalesAnalytics({
+      startDate: new Date(today.minus({ days }).toISODate()!),
+      endDate: new Date(today.toISODate()!),
+      groupBy,
+    });
+  }
+
   private resolveSalesDateRange(
     timezone: string,
     preset?: DateRange,
     start?: Date,
     end?: Date,
   ): { startDate: Date; endDate: Date } {
-    if (start && end) {
-      return {
-        startDate: DateTime.fromISO(new Date(start).toISOString().slice(0, 10), { zone: timezone })
-          .startOf('day')
-          .toJSDate(),
-        endDate: DateTime.fromISO(new Date(end).toISOString().slice(0, 10), {
-          zone: timezone,
-        })
-          .endOf('day')
-          .toJSDate(),
-      };
-    }
-    return resolveDateRange(timezone, preset);
+    return resolveDateRange(timezone, preset, start, end);
   }
 
   private calendarDateParams(startDate: Date, endDate: Date, timezone?: string) {
-    // The legacy dashboard endpoint keeps its existing process-calendar behavior.
     return timezone
       ? {
           startDate: DateTime.fromJSDate(startDate, {
