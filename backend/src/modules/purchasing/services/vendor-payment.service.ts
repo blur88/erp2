@@ -6,9 +6,7 @@ import {
   PurchaseOrder,
   PaymentMethodEntity,
 } from '../../../database/entities';
-import {
-  CreateVendorPaymentDto,
-} from '../dto';
+import { CreateVendorPaymentDto } from '../dto';
 import { AuditLogService } from '../../audit-logs/services';
 import { repoFor } from '../../../common/db/tx-helpers';
 import { formatScale4 } from '@/common/utils/money';
@@ -36,13 +34,25 @@ export class VendorPaymentService {
     username?: string,
     manager?: EntityManager,
   ): Promise<VendorPayment> {
-    const paymentRepo = repoFor(manager, VendorPayment, this.vendorPaymentRepository);
-    const poRepo = repoFor(manager, PurchaseOrder, this.purchaseOrderRepository);
+    const paymentRepo = repoFor(
+      manager,
+      VendorPayment,
+      this.vendorPaymentRepository,
+    );
+    const poRepo = repoFor(
+      manager,
+      PurchaseOrder,
+      this.purchaseOrderRepository,
+    );
 
     let paymentMethodId = createDto.paymentMethodId;
 
     if (!paymentMethodId) {
-      const methodRepo = repoFor(manager, PaymentMethodEntity, this.paymentMethodRepository);
+      const methodRepo = repoFor(
+        manager,
+        PaymentMethodEntity,
+        this.paymentMethodRepository,
+      );
       const defaultPaymentMethod = await methodRepo.findOne({
         where: { code: 'BANK', isActive: true },
       });
@@ -74,7 +84,7 @@ export class VendorPaymentService {
           status: savedPayment.status,
           referenceNumber: savedPayment.referenceNumber ?? null,
         },
-      }
+      },
     );
 
     return savedPayment;
@@ -104,7 +114,11 @@ export class VendorPaymentService {
    * Soft delete a vendor payment during unpay without additional audit logging.
    */
   async softDeleteForUnpay(id: string, manager?: EntityManager): Promise<void> {
-    const paymentRepo = repoFor(manager, VendorPayment, this.vendorPaymentRepository);
+    const paymentRepo = repoFor(
+      manager,
+      VendorPayment,
+      this.vendorPaymentRepository,
+    );
     const payment = await paymentRepo.findOne({ where: { id } });
     if (!payment) return;
 
@@ -116,7 +130,10 @@ export class VendorPaymentService {
   /**
    * Find all vendor payments for a purchase order
    */
-  async findAllByPurchaseOrder(poId: string, manager?: EntityManager): Promise<VendorPayment[]> {
+  async findAllByPurchaseOrder(
+    poId: string,
+    manager?: EntityManager,
+  ): Promise<VendorPayment[]> {
     return repoFor(manager, VendorPayment, this.vendorPaymentRepository).find({
       where: {
         purchaseOrderId: poId,
@@ -124,5 +141,4 @@ export class VendorPaymentService {
       },
     });
   }
-
 }

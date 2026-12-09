@@ -1,5 +1,12 @@
 // backend/src/modules/accounting/controllers/form-b-mapping.controller.ts
-import { Controller, Get, Put, Body, Param, ParseUUIDPipe } from '@nestjs/common';
+import {
+  Controller,
+  Get,
+  Put,
+  Body,
+  Param,
+  ParseUUIDPipe,
+} from '@nestjs/common';
 import { Auth } from '../../auth/decorators/auth.decorator';
 import { UserRole } from '../../../database/entities/user.entity';
 import { FormBMappingService } from '../services/form-b-mapping.service';

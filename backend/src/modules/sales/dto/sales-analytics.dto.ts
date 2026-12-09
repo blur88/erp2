@@ -1,4 +1,13 @@
-import { IsOptional, IsEnum, IsIn, IsUUID, IsDate, IsInt, Min, IsString } from 'class-validator';
+import {
+  IsOptional,
+  IsEnum,
+  IsIn,
+  IsUUID,
+  IsDate,
+  IsInt,
+  Min,
+  IsString,
+} from 'class-validator';
 import { ApiPropertyOptional, ApiProperty } from '@nestjs/swagger';
 import { format } from 'date-fns';
 import { Transform, Type } from 'class-transformer';
@@ -151,11 +160,15 @@ export class SalesAnalyticsPeriodBlockDto {
   periodData!: PeriodMetricDto[];
 
   @ApiProperty({ example: '2026-03-01' })
-  @Transform(({ value }) => (value instanceof Date ? format(value, 'yyyy-MM-dd') : value))
+  @Transform(({ value }) =>
+    value instanceof Date ? format(value, 'yyyy-MM-dd') : value,
+  )
   periodStart!: string;
 
   @ApiProperty({ example: '2026-03-31' })
-  @Transform(({ value }) => (value instanceof Date ? format(value, 'yyyy-MM-dd') : value))
+  @Transform(({ value }) =>
+    value instanceof Date ? format(value, 'yyyy-MM-dd') : value,
+  )
   periodEnd!: string;
 }
 

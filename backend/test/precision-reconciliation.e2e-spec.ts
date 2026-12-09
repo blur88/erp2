@@ -3,7 +3,11 @@ import { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { DataSource } from 'typeorm';
 import { AppModule } from '../src/app.module';
-import { seedCategory, seedProduct, seedPaymentMethod } from './e2e/helpers/seed';
+import {
+  seedCategory,
+  seedProduct,
+  seedPaymentMethod,
+} from './e2e/helpers/seed';
 import {
   E2E_ADMIN_USERNAMES,
   E2E_ADMIN_PASSWORD,
@@ -48,7 +52,10 @@ describe('precision reconciliation (#1241)', () => {
 
     dataSource = app.get(DataSource);
     await seedSuiteAdmin(dataSource, E2E_ADMIN_USERNAMES.precision);
-    const category = await seedCategory(dataSource, `precision-e2e-${Date.now()}`);
+    const category = await seedCategory(
+      dataSource,
+      `precision-e2e-${Date.now()}`,
+    );
     seededCategoryId = category.id;
     const product = await seedProduct(dataSource, category.id, {
       stockQuantity: 0,
@@ -106,8 +113,12 @@ describe('precision reconciliation (#1241)', () => {
         await dataSource.query(
           `DELETE FROM journal_entry WHERE "sourceDocumentId" = ANY($1) OR "sourceEventId" = ANY($2)`,
           [
-            documentIds.length ? documentIds : ['00000000-0000-0000-0000-000000000000'],
-            eventIds.length ? eventIds : ['00000000-0000-0000-0000-000000000000'],
+            documentIds.length
+              ? documentIds
+              : ['00000000-0000-0000-0000-000000000000'],
+            eventIds.length
+              ? eventIds
+              : ['00000000-0000-0000-0000-000000000000'],
           ],
         );
       }
@@ -176,7 +187,15 @@ describe('precision reconciliation (#1241)', () => {
     // RM100 line less a RM3 line discount -> RM97 order, RM97 payment
     const order = await createOrder({
       customerId,
-      items: [{ productId, quantity: 1, unitPrice: 100, discountType: 'amount', discountAmount: 3 }],
+      items: [
+        {
+          productId,
+          quantity: 1,
+          unitPrice: 100,
+          discountType: 'amount',
+          discountAmount: 3,
+        },
+      ],
     });
     expect(order.totalAmount).toBe('97.0000');
 
@@ -234,7 +253,9 @@ describe('precision reconciliation (#1241)', () => {
       .post(`/purchasing/orders/${po.id}/payments`)
       .set(auth())
       .send({
-        payments: [{ paymentMethodId, amount: '40.00', paymentDate: '2026-09-17' }],
+        payments: [
+          { paymentMethodId, amount: '40.00', paymentDate: '2026-09-17' },
+        ],
       })
       .expect(200);
 
@@ -253,7 +274,9 @@ describe('precision reconciliation (#1241)', () => {
     expect(batches.length).toBe(3);
     const allocatedMinor = batches.reduce(
       (sum, b) =>
-        sum + (toMinorUnits(b.receivedQuantity) * toMinorUnits(b.shippingPerUnit)) / 10000n,
+        sum +
+        (toMinorUnits(b.receivedQuantity) * toMinorUnits(b.shippingPerUnit)) /
+          10000n,
       0n,
     );
     expect(allocatedMinor).toBe(toMinorUnits('10.0000'));
@@ -278,7 +301,9 @@ describe('precision reconciliation (#1241)', () => {
       .post(`/sales-orders/${order.id}/refunds`)
       .set(auth())
       .send({
-        refunds: [{ paymentMethodId, amount: '10.00', paymentDate: '2026-09-17' }],
+        refunds: [
+          { paymentMethodId, amount: '10.00', paymentDate: '2026-09-17' },
+        ],
       })
       .expect(201);
     const refunds = refundRes.body.data ?? refundRes.body;

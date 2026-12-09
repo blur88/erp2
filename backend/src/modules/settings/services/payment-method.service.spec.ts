@@ -52,7 +52,9 @@ describe('PaymentMethodService', () => {
     }).compile();
 
     service = module.get<PaymentMethodService>(PaymentMethodService);
-    paymentMethodRepository = module.get(getRepositoryToken(PaymentMethodEntity));
+    paymentMethodRepository = module.get(
+      getRepositoryToken(PaymentMethodEntity),
+    );
     paymentRepository = module.get(getRepositoryToken(Payment));
     expensePaymentRepository = module.get(getRepositoryToken(ExpensePayment));
   });
@@ -87,12 +89,18 @@ describe('PaymentMethodService', () => {
       expect(qb.take).toHaveBeenCalledWith(20);
     });
 
-    it.each([true, false])('filters useForPurchases = %s when forPurchases is set', async (forPurchases) => {
-      const qb = createQb();
-      paymentMethodRepository.createQueryBuilder.mockReturnValue(qb as any);
-      await service.findAll({ forPurchases } as any);
-      expect(qb.andWhere).toHaveBeenCalledWith('pm.useForPurchases = :forPurchases', { forPurchases });
-    });
+    it.each([true, false])(
+      'filters useForPurchases = %s when forPurchases is set',
+      async (forPurchases) => {
+        const qb = createQb();
+        paymentMethodRepository.createQueryBuilder.mockReturnValue(qb as any);
+        await service.findAll({ forPurchases } as any);
+        expect(qb.andWhere).toHaveBeenCalledWith(
+          'pm.useForPurchases = :forPurchases',
+          { forPurchases },
+        );
+      },
+    );
 
     it('does not filter useForPurchases when forPurchases is omitted', async () => {
       const qb = createQb();
@@ -105,7 +113,9 @@ describe('PaymentMethodService', () => {
   it('findOne should throw NotFoundException when item is missing', async () => {
     paymentMethodRepository.findOne.mockResolvedValue(null);
 
-    await expect(service.findOne('missing-id')).rejects.toThrow(NotFoundException);
+    await expect(service.findOne('missing-id')).rejects.toThrow(
+      NotFoundException,
+    );
   });
 
   it('create should reject duplicate code', async () => {
@@ -143,7 +153,9 @@ describe('PaymentMethodService', () => {
   it('remove should throw NotFoundException when method is missing', async () => {
     paymentMethodRepository.findOne.mockResolvedValue(null);
 
-    await expect(service.remove('missing-id')).rejects.toThrow(NotFoundException);
+    await expect(service.remove('missing-id')).rejects.toThrow(
+      NotFoundException,
+    );
   });
 
   it('getDeletedList should return soft-deleted payment methods', async () => {
@@ -195,7 +207,9 @@ describe('PaymentMethodService', () => {
     paymentRepository.count.mockResolvedValue(2);
     expensePaymentRepository.count.mockResolvedValue(0);
 
-    await expect(service.permanentDelete('pm-1')).rejects.toThrow(ConflictException);
+    await expect(service.permanentDelete('pm-1')).rejects.toThrow(
+      ConflictException,
+    );
     expect(paymentMethodRepository.delete).not.toHaveBeenCalled();
   });
 
@@ -209,7 +223,9 @@ describe('PaymentMethodService', () => {
     paymentRepository.count.mockResolvedValue(0);
     expensePaymentRepository.count.mockResolvedValue(2);
 
-    await expect(service.permanentDelete('pm-1')).rejects.toThrow(ConflictException);
+    await expect(service.permanentDelete('pm-1')).rejects.toThrow(
+      ConflictException,
+    );
     expect(paymentMethodRepository.delete).not.toHaveBeenCalled();
   });
 

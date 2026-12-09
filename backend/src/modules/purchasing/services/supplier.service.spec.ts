@@ -3,7 +3,10 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { SupplierService } from './supplier.service';
-import { Supplier, SupplierType } from '../../../database/entities/supplier.entity';
+import {
+  Supplier,
+  SupplierType,
+} from '../../../database/entities/supplier.entity';
 import { PurchaseOrder } from '../../../database/entities/purchase-order.entity';
 
 import { VendorPayment } from '../../../database/entities/vendor-payment.entity';
@@ -16,7 +19,10 @@ describe('SupplierService', () => {
   let purchaseOrderRepository: any;
   let vendorPaymentRepository: any;
 
-  const createSupplier = (id: string, overrides: Partial<Supplier> = {}): Supplier =>
+  const createSupplier = (
+    id: string,
+    overrides: Partial<Supplier> = {},
+  ): Supplier =>
     ({
       id,
       type: SupplierType.LOCAL,
@@ -109,7 +115,11 @@ describe('SupplierService', () => {
       };
       supplierRepository.createQueryBuilder.mockReturnValue(qb as any);
 
-      const result = await service.findAll({ search: 'Supplier', page: 2, limit: 10 });
+      const result = await service.findAll({
+        search: 'Supplier',
+        page: 2,
+        limit: 10,
+      });
 
       expect(qb.skip).toHaveBeenCalledWith(10);
       expect(qb.take).toHaveBeenCalledWith(10);
@@ -174,9 +184,15 @@ describe('SupplierService', () => {
       const qb = createSortQb();
       supplierRepository.createQueryBuilder.mockReturnValue(qb as any);
 
-      await service.findAll({ sortBy: 'totalPurchases', sortOrder: 'DESC' } as any);
+      await service.findAll({
+        sortBy: 'totalPurchases',
+        sortOrder: 'DESC',
+      } as any);
 
-      expect(qb.orderBy).toHaveBeenCalledWith('supplier.totalPurchases', 'DESC');
+      expect(qb.orderBy).toHaveBeenCalledWith(
+        'supplier.totalPurchases',
+        'DESC',
+      );
       expect(qb.addOrderBy).toHaveBeenCalledWith('supplier.companyName', 'ASC');
     });
 
@@ -184,7 +200,10 @@ describe('SupplierService', () => {
       const qb = createSortQb();
       supplierRepository.createQueryBuilder.mockReturnValue(qb as any);
 
-      await service.findAll({ sortBy: 'companyName', sortOrder: 'DESC' } as any);
+      await service.findAll({
+        sortBy: 'companyName',
+        sortOrder: 'DESC',
+      } as any);
 
       expect(qb.orderBy).toHaveBeenCalledWith('supplier.companyName', 'DESC');
       expect(qb.addOrderBy).not.toHaveBeenCalled();
@@ -229,10 +248,17 @@ describe('SupplierService', () => {
       const findAndCount = purchaseOrderRepository.findAndCount as any;
       findAndCount.mockResolvedValue([[{ id: 'po1' }], 80]);
 
-      const result = await service.getSupplierPurchaseOrders('sup-1', { page: 2, limit: 25 } as any);
+      const result = await service.getSupplierPurchaseOrders('sup-1', {
+        page: 2,
+        limit: 25,
+      } as any);
 
       expect(findAndCount).toHaveBeenCalledWith(
-        expect.objectContaining({ where: { supplierId: 'sup-1' }, skip: 25, take: 25 }),
+        expect.objectContaining({
+          where: { supplierId: 'sup-1' },
+          skip: 25,
+          take: 25,
+        }),
       );
       expect(result).toEqual({ data: [{ id: 'po1' }], meta: { total: 80 } });
     });
@@ -255,10 +281,17 @@ describe('SupplierService', () => {
       const findAndCount = vendorPaymentRepository.findAndCount as any;
       findAndCount.mockResolvedValue([[{ id: 'vp1' }], 60]);
 
-      const result = await service.getSupplierPayments('sup-1', { page: 2, limit: 10 } as any);
+      const result = await service.getSupplierPayments('sup-1', {
+        page: 2,
+        limit: 10,
+      } as any);
 
       expect(findAndCount).toHaveBeenCalledWith(
-        expect.objectContaining({ where: { supplierId: 'sup-1' }, skip: 10, take: 10 }),
+        expect.objectContaining({
+          where: { supplierId: 'sup-1' },
+          skip: 10,
+          take: 10,
+        }),
       );
       expect(result).toEqual({ data: [{ id: 'vp1' }], meta: { total: 60 } });
     });

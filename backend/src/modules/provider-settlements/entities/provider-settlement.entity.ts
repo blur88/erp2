@@ -1,4 +1,12 @@
-import { Entity, Column, Index, OneToMany, ManyToOne, JoinColumn, Check } from 'typeorm';
+import {
+  Entity,
+  Column,
+  Index,
+  OneToMany,
+  ManyToOne,
+  JoinColumn,
+  Check,
+} from 'typeorm';
 import { BaseEntity } from '../../../database/entities/base.entity';
 import type { PaymentMethodEntity } from '../../../database/entities/payment-method.entity';
 import type { ChartOfAccount } from '../../accounting/entities/chart-of-account.entity';
@@ -60,7 +68,11 @@ export class ProviderSettlement extends BaseEntity {
   @Column({ type: 'decimal', precision: 18, scale: 4 })
   settlementAmount: string;
 
-  @Column({ type: 'enum', enum: ProviderSettlementStatus, default: ProviderSettlementStatus.DRAFT })
+  @Column({
+    type: 'enum',
+    enum: ProviderSettlementStatus,
+    default: ProviderSettlementStatus.DRAFT,
+  })
   status: ProviderSettlementStatus;
 
   @Column({ type: 'uuid', nullable: true })

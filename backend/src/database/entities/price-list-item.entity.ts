@@ -1,17 +1,5 @@
-import {
-  Entity,
-  Column,
-  Index,
-  ManyToOne,
-  JoinColumn,
-  Unique,
-} from 'typeorm';
-import {
-  IsUUID,
-  IsNumber,
-  IsBoolean,
-  IsOptional,
-} from 'class-validator';
+import { Entity, Column, Index, ManyToOne, JoinColumn, Unique } from 'typeorm';
+import { IsUUID, IsNumber, IsBoolean, IsOptional } from 'class-validator';
 import { BaseEntity } from './base.entity';
 import type { PriceList } from './price-list.entity';
 import type { Product } from './product.entity';

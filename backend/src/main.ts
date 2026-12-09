@@ -5,7 +5,10 @@ import { ConfigService } from '@nestjs/config';
 import { NestExpressApplication } from '@nestjs/platform-express';
 import { join } from 'path';
 import { AppModule } from './app.module';
-import { SecurityApplicationService, SecurityMonitoringMiddleware } from './common/security';
+import {
+  SecurityApplicationService,
+  SecurityMonitoringMiddleware,
+} from './common/security';
 import { createGlobalValidationPipe } from './common/validation/global-validation-pipe';
 import { resolveAppRelease } from './config/app-release.factory';
 
@@ -19,7 +22,9 @@ async function bootstrap() {
   if (release.configurationError) {
     logger.error(release.configurationError);
   } else if (release.status === 'development') {
-    logger.log('Development build: no release version set, reporting version "unreleased"');
+    logger.log(
+      'Development build: no release version set, reporting version "unreleased"',
+    );
   }
 
   // Serve static files from uploads directory
@@ -32,7 +37,11 @@ async function bootstrap() {
   securityService.applySecurity(app);
 
   // Apply security monitoring middleware
-  app.use(new SecurityMonitoringMiddleware().use.bind(new SecurityMonitoringMiddleware()));
+  app.use(
+    new SecurityMonitoringMiddleware().use.bind(
+      new SecurityMonitoringMiddleware(),
+    ),
+  );
 
   // Global prefix for all routes
   app.setGlobalPrefix('api');
@@ -40,12 +49,13 @@ async function bootstrap() {
   // Enhanced Global Validation Pipe with Security Features
   app.useGlobalPipes(createGlobalValidationPipe());
 
-
   // Swagger documentation setup
   if (configService.get('NODE_ENV') !== 'production') {
     const config = new DocumentBuilder()
       .setTitle('ERP System API')
-      .setDescription('A comprehensive ERP system API with modular architecture')
+      .setDescription(
+        'A comprehensive ERP system API with modular architecture',
+      )
       .setVersion('1.0')
       .addTag('User Management', 'User account management and role control')
       .addTag('Dashboard', 'Dashboard and analytics endpoints')

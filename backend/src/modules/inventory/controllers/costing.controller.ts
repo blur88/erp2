@@ -16,7 +16,8 @@ export class CostingController {
   @Get('method')
   @ApiOperation({
     summary: 'Get current costing method',
-    description: 'Returns the currently configured costing method (AVERAGE, FIFO, LIFO, STANDARD)',
+    description:
+      'Returns the currently configured costing method (AVERAGE, FIFO, LIFO, STANDARD)',
   })
   @ApiResponse({
     status: 200,
@@ -29,7 +30,8 @@ export class CostingController {
     },
   })
   async getCurrentMethod() {
-    const costingMethod = await this.costingStrategyFactory.getCurrentCostingMethod();
+    const costingMethod =
+      await this.costingStrategyFactory.getCurrentCostingMethod();
     const availableMethods = this.costingStrategyFactory.getAvailableMethods();
 
     return {
@@ -41,7 +43,8 @@ export class CostingController {
   @Post('recalculate')
   @ApiOperation({
     summary: 'Recalculate all product costs',
-    description: 'Recalculates base costs for all products using the current costing method. ' +
+    description:
+      'Recalculates base costs for all products using the current costing method. ' +
       'Run this after changing the costing method in settings.',
   })
   @ApiResponse({
@@ -58,7 +61,7 @@ export class CostingController {
             productId: '123-456',
             productName: 'Product A',
             oldCost: 14.0061,
-            newCost: 14.5000,
+            newCost: 14.5,
             success: true,
           },
         ],
@@ -67,9 +70,10 @@ export class CostingController {
   })
   async recalculateAllCosts() {
     this.logger.log('Starting cost recalculation for all products');
-    const result = await this.costingRecalculationService.recalculateAllProductCosts();
+    const result =
+      await this.costingRecalculationService.recalculateAllProductCosts();
     this.logger.log(
-      `Cost recalculation completed: ${result.updated} updated, ${result.errors} errors`
+      `Cost recalculation completed: ${result.updated} updated, ${result.errors} errors`,
     );
     return result;
   }
@@ -77,7 +81,8 @@ export class CostingController {
   @Post('recalculate/:id')
   @ApiOperation({
     summary: 'Recalculate single product cost',
-    description: 'Recalculates base cost for a specific product using the current costing method',
+    description:
+      'Recalculates base cost for a specific product using the current costing method',
   })
   @ApiParam({
     name: 'id',
@@ -92,13 +97,15 @@ export class CostingController {
         productId: '85294f77-4e65-4c4d-9c48-173ed37712cb',
         productName: 'Product A',
         oldCost: 14.0061,
-        newCost: 14.5000,
+        newCost: 14.5,
         costingMethod: 'FIFO',
       },
     },
   })
   async recalculateProductCost(@Param('id') productId: string) {
     this.logger.log(`Recalculating cost for product ${productId}`);
-    return await this.costingRecalculationService.recalculateProductCost(productId);
+    return await this.costingRecalculationService.recalculateProductCost(
+      productId,
+    );
   }
 }

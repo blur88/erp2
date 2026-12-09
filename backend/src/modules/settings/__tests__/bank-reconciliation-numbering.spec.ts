@@ -29,7 +29,9 @@ describe('Bank Reconciliation document numbering', () => {
     } as any;
     const dataSource = { query: async () => [{ next: 1 }] } as any;
 
-    await (makeService(docRepo, dataSource) as any).createDefaultDocumentNumberSettings();
+    await (
+      makeService(docRepo, dataSource) as any
+    ).createDefaultDocumentNumberSettings();
 
     const br = saved.find((r) => r.documentName === 'Bank Reconciliations');
     expect(br).toBeDefined();
@@ -62,7 +64,9 @@ describe('Bank Reconciliation document numbering', () => {
 
     await makeService(docRepo, dataSource).syncDocumentNumbersWithDatabase();
 
-    const brQuery = queries.find((q) => q.includes('bank_statement_reconciliations'));
+    const brQuery = queries.find((q) =>
+      q.includes('bank_statement_reconciliations'),
+    );
     expect(brQuery).toBeDefined();
     expect(brQuery).toContain('reconciliationNo');
     expect(brQuery).toContain('split_part');

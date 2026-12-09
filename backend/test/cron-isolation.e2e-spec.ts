@@ -13,12 +13,12 @@
  * No HTTP requests are made, so the suite leaves no audit_logs/search_queries
  * traces for the leak check to find.
  */
-import { Test, TestingModule } from "@nestjs/testing";
-import { INestApplication } from "@nestjs/common";
-import { SchedulerRegistry } from "@nestjs/schedule";
-import { AppModule } from "../src/app.module";
+import { Test, TestingModule } from '@nestjs/testing';
+import { INestApplication } from '@nestjs/common';
+import { SchedulerRegistry } from '@nestjs/schedule';
+import { AppModule } from '../src/app.module';
 
-describe("Cron isolation (e2e)", () => {
+describe('Cron isolation (e2e)', () => {
   let app: INestApplication;
 
   beforeAll(async () => {
@@ -33,14 +33,14 @@ describe("Cron isolation (e2e)", () => {
     await app?.close();
   });
 
-  it("runs under NODE_ENV=test, the condition that disables cron", () => {
+  it('runs under NODE_ENV=test, the condition that disables cron', () => {
     // Guards the assertion below from passing for the wrong reason: if the
     // suite ran under another NODE_ENV, an empty registry would mean
     // something else is broken, not that isolation works.
-    expect(process.env.NODE_ENV).toBe("test");
+    expect(process.env.NODE_ENV).toBe('test');
   });
 
-  it("registers no cron jobs in a booted test app", () => {
+  it('registers no cron jobs in a booted test app', () => {
     const registry = app.get(SchedulerRegistry);
     // Compare names, not size, so a failure lists which handlers leaked in.
     expect([...registry.getCronJobs().keys()]).toEqual([]);

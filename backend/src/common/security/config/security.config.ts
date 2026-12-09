@@ -46,11 +46,16 @@ export class SecurityConfigBuilder {
    * Build security configuration based on environment
    */
   build(): SecurityConfig {
-    const isProduction = this.configService.get<string>('NODE_ENV') === 'production';
-    const frontendUrl = this.configService.get<string>('FRONTEND_URL', 'http://localhost:3000');
-    const allowedOrigins = this.configService.get<string>('ALLOWED_ORIGINS', frontendUrl)
+    const isProduction =
+      this.configService.get<string>('NODE_ENV') === 'production';
+    const frontendUrl = this.configService.get<string>(
+      'FRONTEND_URL',
+      'http://localhost:3000',
+    );
+    const allowedOrigins = this.configService
+      .get<string>('ALLOWED_ORIGINS', frontendUrl)
       .split(',')
-      .map(origin => origin.trim());
+      .map((origin) => origin.trim());
 
     return {
       helmet: this.buildHelmetConfig(isProduction, allowedOrigins),

@@ -1,4 +1,14 @@
-import { BadRequestException, Controller, Get, Post, Patch, Body, Param, Query, Req } from '@nestjs/common';
+import {
+  BadRequestException,
+  Controller,
+  Get,
+  Post,
+  Patch,
+  Body,
+  Param,
+  Query,
+  Req,
+} from '@nestjs/common';
 import { Auth } from '../../auth/decorators/auth.decorator';
 import { UserRole } from '../../../database/entities/user.entity';
 import { AccountType } from '../entities/account-type.enum';
@@ -13,12 +23,21 @@ export class ChartOfAccountController {
   constructor(private readonly service: ChartOfAccountService) {}
 
   @Get('tree')
-  tree(@Query('search') search?: string, @Query('type') type?: string, @Query('isActive') isActive?: string) {
+  tree(
+    @Query('search') search?: string,
+    @Query('type') type?: string,
+    @Query('isActive') isActive?: string,
+  ) {
     if (isActive !== undefined && isActive !== 'true' && isActive !== 'false') {
       throw new BadRequestException('isActive must be "true" or "false"');
     }
-    if (type !== undefined && !Object.values(AccountType).includes(type as AccountType)) {
-      throw new BadRequestException(`type must be one of: ${Object.values(AccountType).join(', ')}`);
+    if (
+      type !== undefined &&
+      !Object.values(AccountType).includes(type as AccountType)
+    ) {
+      throw new BadRequestException(
+        `type must be one of: ${Object.values(AccountType).join(', ')}`,
+      );
     }
     return this.service.findTree({
       search,
@@ -28,8 +47,16 @@ export class ChartOfAccountController {
   }
 
   @Get()
-  list(@Query('type') type?: string, @Query('activeOnly') activeOnly?: string, @Query('postableOnly') postableOnly?: string) {
-    return this.service.list({ type, activeOnly: activeOnly === 'true', postableOnly: postableOnly === 'true' });
+  list(
+    @Query('type') type?: string,
+    @Query('activeOnly') activeOnly?: string,
+    @Query('postableOnly') postableOnly?: string,
+  ) {
+    return this.service.list({
+      type,
+      activeOnly: activeOnly === 'true',
+      postableOnly: postableOnly === 'true',
+    });
   }
 
   @Post()
@@ -40,7 +67,11 @@ export class ChartOfAccountController {
 
   @Patch(':id')
   @Auth(UserRole.ADMIN)
-  update(@Param('id') id: string, @Body() dto: UpdateAccountDto, @Req() req: any) {
+  update(
+    @Param('id') id: string,
+    @Body() dto: UpdateAccountDto,
+    @Req() req: any,
+  ) {
     return this.service.update(id, dto, req?.user?.username ?? 'system');
   }
 }

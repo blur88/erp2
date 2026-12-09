@@ -29,9 +29,7 @@ import {
 @ApiTags('Stock Management')
 @Controller('inventory/stock')
 export class StockController {
-  constructor(
-    private readonly stockMovementService: StockMovementService,
-  ) {}
+  constructor(private readonly stockMovementService: StockMovementService) {}
 
   // Stock Movements
   @Post('movements')
@@ -41,7 +39,10 @@ export class StockController {
     description: 'Stock movement created successfully',
     type: StockMovementResponseDto,
   })
-  @ApiResponse({ status: 400, description: 'Invalid input data or insufficient stock' })
+  @ApiResponse({
+    status: 400,
+    description: 'Invalid input data or insufficient stock',
+  })
   @ApiResponse({ status: 404, description: 'Product not found' })
   @ApiBody({ type: CreateStockMovementDto })
   async createMovement(
@@ -52,7 +53,8 @@ export class StockController {
 
   @Post('adjustments/bulk')
   @ApiOperation({
-    summary: 'Create bulk stock adjustment with multiple products (DEPRECATED - Use /inventory/stock-adjustments instead)',
+    summary:
+      'Create bulk stock adjustment with multiple products (DEPRECATED - Use /inventory/stock-adjustments instead)',
     deprecated: true,
   })
   @ApiResponse({
@@ -60,7 +62,10 @@ export class StockController {
     description: 'Bulk stock adjustment created successfully',
     type: BulkStockAdjustmentResponseDto,
   })
-  @ApiResponse({ status: 400, description: 'Invalid input data or insufficient stock' })
+  @ApiResponse({
+    status: 400,
+    description: 'Invalid input data or insufficient stock',
+  })
   @ApiResponse({ status: 404, description: 'Product not found' })
   @ApiBody({ type: CreateBulkStockAdjustmentDto })
   async createBulkAdjustment(
@@ -70,16 +75,30 @@ export class StockController {
   }
 
   @Get('movements')
-  @ApiOperation({ summary: 'Get all stock movements with filtering and pagination' })
+  @ApiOperation({
+    summary: 'Get all stock movements with filtering and pagination',
+  })
   @ApiResponse({
     status: 200,
     description: 'Stock movements retrieved successfully',
   })
   @ApiQuery({ name: 'page', required: false, description: 'Page number' })
   @ApiQuery({ name: 'limit', required: false, description: 'Items per page' })
-  @ApiQuery({ name: 'productId', required: false, description: 'Filter by product' })
-  @ApiQuery({ name: 'movementType', required: false, description: 'Filter by movement type' })
-  @ApiQuery({ name: 'fromDate', required: false, description: 'Filter from date' })
+  @ApiQuery({
+    name: 'productId',
+    required: false,
+    description: 'Filter by product',
+  })
+  @ApiQuery({
+    name: 'movementType',
+    required: false,
+    description: 'Filter by movement type',
+  })
+  @ApiQuery({
+    name: 'fromDate',
+    required: false,
+    description: 'Filter from date',
+  })
   @ApiQuery({ name: 'toDate', required: false, description: 'Filter to date' })
   @ApiQuery({ name: 'search', required: false, description: 'Search term' })
   async findAllMovements(@Query() query: QueryStockMovementsDto) {
@@ -95,7 +114,9 @@ export class StockController {
   })
   @ApiResponse({ status: 404, description: 'Stock movement not found' })
   @ApiParam({ name: 'id', description: 'Stock movement ID' })
-  async findOneMovement(@Param('id', ParseUUIDPipe) id: string): Promise<StockMovementResponseDto> {
+  async findOneMovement(
+    @Param('id', ParseUUIDPipe) id: string,
+  ): Promise<StockMovementResponseDto> {
     return this.stockMovementService.findOne(id);
   }
 
@@ -126,7 +147,11 @@ export class StockController {
   })
   @ApiResponse({ status: 404, description: 'Product not found' })
   @ApiParam({ name: 'productId', description: 'Product ID' })
-  @ApiQuery({ name: 'fromDate', required: false, description: 'Summary from date' })
+  @ApiQuery({
+    name: 'fromDate',
+    required: false,
+    description: 'Summary from date',
+  })
   @ApiQuery({ name: 'toDate', required: false, description: 'Summary to date' })
   async getProductStockSummary(
     @Param('productId', ParseUUIDPipe) productId: string,
@@ -135,7 +160,11 @@ export class StockController {
   ): Promise<StockSummaryDto> {
     const from = fromDate ? new Date(fromDate) : undefined;
     const to = toDate ? new Date(toDate) : undefined;
-    return this.stockMovementService.getProductStockSummary(productId, from, to);
+    return this.stockMovementService.getProductStockSummary(
+      productId,
+      from,
+      to,
+    );
   }
 
   @Get('alerts/low-stock')
@@ -182,7 +211,8 @@ export class StockController {
   @ApiParam({ name: 'productId', description: 'Product ID' })
   async recordSale(
     @Param('productId', ParseUUIDPipe) productId: string,
-    @Body() body: {
+    @Body()
+    body: {
       quantity: number;
       unitPrice: number;
       referenceId: string;
@@ -207,7 +237,8 @@ export class StockController {
   @ApiParam({ name: 'productId', description: 'Product ID' })
   async recordPurchaseReceipt(
     @Param('productId', ParseUUIDPipe) productId: string,
-    @Body() body: {
+    @Body()
+    body: {
       quantity: number;
       unitCost: number;
       referenceId: string;

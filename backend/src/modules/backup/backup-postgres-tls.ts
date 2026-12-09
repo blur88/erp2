@@ -14,25 +14,45 @@ import type { DatabaseTlsPolicy } from '../../config/database-tls';
  *
  * @param dir - The attempt's private staging directory, which already has mode 0700
  */
-export async function writeLibpqTlsEnv(policy: DatabaseTlsPolicy, dir: string): Promise<NodeJS.ProcessEnv> {
+export async function writeLibpqTlsEnv(
+  policy: DatabaseTlsPolicy,
+  dir: string,
+): Promise<NodeJS.ProcessEnv> {
   if (!policy.enabled) {
     return { PGSSLMODE: 'disable' };
   }
 
   const env: NodeJS.ProcessEnv = { PGSSLMODE: 'verify-full' };
   // `system` is the libpq 16+ name for the platform trust store. The Backup tools are PostgreSQL 19.
-  env.PGSSLROOTCERT = policy.ca ? await writeSecret(dir, 'server-ca.pem', policy.ca) : 'system';
+  env.PGSSLROOTCERT = policy.ca
+    ? await writeSecret(dir, 'server-ca.pem', policy.ca)
+    : 'system';
   if (policy.clientPair) {
-    env.PGSSLCERT = await writeSecret(dir, 'client-cert.pem', policy.clientPair.cert);
-    env.PGSSLKEY = await writeSecret(dir, 'client-key.pem', policy.clientPair.key);
+    env.PGSSLCERT = await writeSecret(
+      dir,
+      'client-cert.pem',
+      policy.clientPair.cert,
+    );
+    env.PGSSLKEY = await writeSecret(
+      dir,
+      'client-key.pem',
+      policy.clientPair.key,
+    );
   }
   return env;
 }
 
-async function writeSecret(dir: string, name: string, pem: string): Promise<string> {
+async function writeSecret(
+  dir: string,
+  name: string,
+  pem: string,
+): Promise<string> {
   const filePath = path.join(dir, name);
   // `wx` refuses to reuse a file, and the mode is set on creation and again in case the umask widened it.
-  await fsp.writeFile(filePath, pem.endsWith('\n') ? pem : `${pem}\n`, { mode: 0o600, flag: 'wx' });
+  await fsp.writeFile(filePath, pem.endsWith('\n') ? pem : `${pem}\n`, {
+    mode: 0o600,
+    flag: 'wx',
+  });
   await fsp.chmod(filePath, 0o600);
   return filePath;
 }

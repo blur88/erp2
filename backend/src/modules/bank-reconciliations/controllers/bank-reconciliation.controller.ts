@@ -40,14 +40,18 @@ export class BankReconciliationController {
 
   @Post('eligible-lines/search')
   @HttpCode(200)
-  @ApiOperation({ summary: 'Search eligible journal lines for bank reconciliation' })
+  @ApiOperation({
+    summary: 'Search eligible journal lines for bank reconciliation',
+  })
   async search(@Body() dto: EligibleLinesSearchDto) {
     return this.eligibilityService.search(dto);
   }
 
   @Post('preview')
   @HttpCode(200)
-  @ApiOperation({ summary: 'Preview bank reconciliation draft selection and setup changes' })
+  @ApiOperation({
+    summary: 'Preview bank reconciliation draft selection and setup changes',
+  })
   async preview(@Body() dto: PreviewDto) {
     const result = await this.eligibilityService.preview(dto);
     return { data: result };
@@ -56,7 +60,8 @@ export class BankReconciliationController {
   @Get('next-period')
   @ApiOperation({ summary: 'Get next period information for a bank account' })
   async nextPeriod(
-    @Query('bankAccountId', new ParseUUIDPipe({ version: '4' })) bankAccountId: string,
+    @Query('bankAccountId', new ParseUUIDPipe({ version: '4' }))
+    bankAccountId: string,
   ) {
     const result = await this.reconciliationService.nextPeriod(bankAccountId);
     return { data: result };
@@ -91,7 +96,11 @@ export class BankReconciliationController {
     @CurrentUser('userId') userId: string,
     @CurrentUser('username') username: string,
   ) {
-    const result = await this.reconciliationService.create(dto, userId, username);
+    const result = await this.reconciliationService.create(
+      dto,
+      userId,
+      username,
+    );
     return { data: result };
   }
 
@@ -103,20 +112,32 @@ export class BankReconciliationController {
     @CurrentUser('userId') userId: string,
     @CurrentUser('username') username: string,
   ) {
-    const result = await this.reconciliationService.update(id, dto, userId, username);
+    const result = await this.reconciliationService.update(
+      id,
+      dto,
+      userId,
+      username,
+    );
     return { data: result };
   }
 
   @Post(':id/complete')
   @HttpCode(200)
-  @ApiOperation({ summary: 'Complete bank reconciliation and seal immutable version' })
+  @ApiOperation({
+    summary: 'Complete bank reconciliation and seal immutable version',
+  })
   async complete(
     @Param('id', new ParseUUIDPipe({ version: '4' })) id: string,
     @Body() dto: LifecycleDto,
     @CurrentUser('userId') userId: string,
     @CurrentUser('username') username: string,
   ) {
-    const result = await this.lifecycleService.complete(id, dto.lockVersion, userId, username);
+    const result = await this.lifecycleService.complete(
+      id,
+      dto.lockVersion,
+      userId,
+      username,
+    );
     return { data: result };
   }
 
@@ -129,20 +150,32 @@ export class BankReconciliationController {
     @CurrentUser('userId') userId: string,
     @CurrentUser('username') username: string,
   ) {
-    const result = await this.lifecycleService.reopen(id, dto.lockVersion, userId, username);
+    const result = await this.lifecycleService.reopen(
+      id,
+      dto.lockVersion,
+      userId,
+      username,
+    );
     return { data: result };
   }
 
   @Post(':id/cancel-reopen')
   @HttpCode(200)
-  @ApiOperation({ summary: 'Cancel reopen and restore previous completion snapshot' })
+  @ApiOperation({
+    summary: 'Cancel reopen and restore previous completion snapshot',
+  })
   async cancelReopen(
     @Param('id', new ParseUUIDPipe({ version: '4' })) id: string,
     @Body() dto: LifecycleDto,
     @CurrentUser('userId') userId: string,
     @CurrentUser('username') username: string,
   ) {
-    const result = await this.lifecycleService.cancelReopen(id, dto.lockVersion, userId, username);
+    const result = await this.lifecycleService.cancelReopen(
+      id,
+      dto.lockVersion,
+      userId,
+      username,
+    );
     return { data: result };
   }
 
@@ -155,12 +188,18 @@ export class BankReconciliationController {
     @CurrentUser('userId') userId: string,
     @CurrentUser('username') username: string,
   ) {
-    if (lockVersionStr === undefined || lockVersionStr === null || String(lockVersionStr).trim() === '') {
+    if (
+      lockVersionStr === undefined ||
+      lockVersionStr === null ||
+      String(lockVersionStr).trim() === ''
+    ) {
       throw new BadRequestException('lockVersion query parameter is required.');
     }
     const lockVersion = Number(lockVersionStr);
     if (!Number.isInteger(lockVersion) || lockVersion < 1) {
-      throw new BadRequestException('lockVersion query parameter must be a positive integer.');
+      throw new BadRequestException(
+        'lockVersion query parameter must be a positive integer.',
+      );
     }
     await this.reconciliationService.discard(id, lockVersion, userId, username);
   }

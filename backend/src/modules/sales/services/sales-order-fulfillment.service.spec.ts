@@ -53,41 +53,67 @@ describe('SalesOrderFulfillmentService', () => {
     const findOne = (jest.fn as unknown as any)().mockResolvedValue(order);
     const update = (jest.fn as unknown as any)().mockResolvedValue(undefined);
     const manager = {
-      getRepository: (jest.fn as unknown as any)().mockReturnValue({ findOne, update }),
+      getRepository: (jest.fn as unknown as any)().mockReturnValue({
+        findOne,
+        update,
+      }),
     } as unknown as EntityManager;
-    (dataSource.transaction as any).mockImplementation(async (cb: any) => cb(manager));
+    (dataSource.transaction as any).mockImplementation(async (cb: any) =>
+      cb(manager),
+    );
     return { findOne, update, manager };
   }
 
   beforeEach(async () => {
     appTimezone = 'Asia/Kuala_Lumpur';
     settingsService = {
-      getRegionalSettings: (jest.fn as unknown as any)(async () => ({ timezone: appTimezone })),
+      getRegionalSettings: (jest.fn as unknown as any)(async () => ({
+        timezone: appTimezone,
+      })),
     };
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         SalesOrderFulfillmentService,
         {
           provide: getRepositoryToken(SalesOrder),
-          useValue: { findOne: (jest.fn as unknown as any)(), save: (jest.fn as unknown as any)() },
+          useValue: {
+            findOne: (jest.fn as unknown as any)(),
+            save: (jest.fn as unknown as any)(),
+          },
         },
         {
           provide: InventoryIntegrationService,
-          useValue: { adjustStock: (jest.fn as unknown as any)().mockResolvedValue(0n) },
+          useValue: {
+            adjustStock: (jest.fn as unknown as any)().mockResolvedValue(0n),
+          },
         },
         {
           provide: StockMovementService,
           useValue: {
-            deleteByReference: (jest.fn as unknown as any)().mockResolvedValue({ deletedCount: 1 }),
+            deleteByReference: (jest.fn as unknown as any)().mockResolvedValue({
+              deletedCount: 1,
+            }),
           },
         },
         {
           provide: BaseCostCalculatorService,
           useValue: { restoreStock: (jest.fn as unknown as any)() },
         },
-        { provide: AuditLogService, useValue: { log: (jest.fn as unknown as any)() } },
-        { provide: ACCOUNTING_POSTING_PORT, useValue: { postSalesFulfillment: (jest.fn as unknown as any)(), reverseEntriesForDocument: (jest.fn as unknown as any)() } },
-        { provide: DataSource, useValue: { transaction: (jest.fn as unknown as any)() } },
+        {
+          provide: AuditLogService,
+          useValue: { log: (jest.fn as unknown as any)() },
+        },
+        {
+          provide: ACCOUNTING_POSTING_PORT,
+          useValue: {
+            postSalesFulfillment: (jest.fn as unknown as any)(),
+            reverseEntriesForDocument: (jest.fn as unknown as any)(),
+          },
+        },
+        {
+          provide: DataSource,
+          useValue: { transaction: (jest.fn as unknown as any)() },
+        },
         { provide: SettingsService, useValue: settingsService },
       ],
     }).compile();
@@ -105,17 +131,23 @@ describe('SalesOrderFulfillmentService', () => {
   describe('fulfillOrder', () => {
     it('throws NotFoundException when order not found', async () => {
       wireTransaction(null);
-      await expect(service.fulfillOrder('order-1')).rejects.toThrow(NotFoundException);
+      await expect(service.fulfillOrder('order-1')).rejects.toThrow(
+        NotFoundException,
+      );
     });
 
     it('throws ConflictException when already FULFILLED', async () => {
       wireTransaction(mockOrder({ status: SalesOrderStatus.FULFILLED }));
-      await expect(service.fulfillOrder('order-1')).rejects.toThrow(ConflictException);
+      await expect(service.fulfillOrder('order-1')).rejects.toThrow(
+        ConflictException,
+      );
     });
 
     it('throws ConflictException when not READY', async () => {
       wireTransaction(mockOrder({ status: SalesOrderStatus.DRAFT }));
-      await expect(service.fulfillOrder('order-1')).rejects.toThrow(ConflictException);
+      await expect(service.fulfillOrder('order-1')).rejects.toThrow(
+        ConflictException,
+      );
     });
 
     it('throws ConflictException when the order is overpaid (DRAFT)', async () => {
@@ -125,7 +157,9 @@ describe('SalesOrderFulfillmentService', () => {
           paymentStatus: SalesOrderPaymentStatus.OVERPAID,
         }),
       );
-      await expect(service.fulfillOrder('order-1')).rejects.toThrow(ConflictException);
+      await expect(service.fulfillOrder('order-1')).rejects.toThrow(
+        ConflictException,
+      );
     });
 
     it('lock-reads the order and persists status via the manager', async () => {
@@ -173,9 +207,14 @@ describe('SalesOrderFulfillmentService', () => {
         .mockResolvedValueOnce(repricedOrder); // priced re-read before posting
       const update = (jest.fn as unknown as any)().mockResolvedValue(undefined);
       const manager = {
-        getRepository: (jest.fn as unknown as any)().mockReturnValue({ findOne, update }),
+        getRepository: (jest.fn as unknown as any)().mockReturnValue({
+          findOne,
+          update,
+        }),
       } as unknown as EntityManager;
-      (dataSource.transaction as any).mockImplementation(async (cb: any) => cb(manager));
+      (dataSource.transaction as any).mockImplementation(async (cb: any) =>
+        cb(manager),
+      );
 
       await service.fulfillOrder('order-1', 'user-1', 'admin');
 
@@ -203,8 +242,12 @@ describe('SalesOrderFulfillmentService', () => {
       });
       wireTransaction(order);
 
-      await expect(service.fulfillOrder('order-1')).rejects.toThrow(ConflictException);
-      await expect(service.fulfillOrder('order-1')).rejects.toThrow(/out of stock/i);
+      await expect(service.fulfillOrder('order-1')).rejects.toThrow(
+        ConflictException,
+      );
+      await expect(service.fulfillOrder('order-1')).rejects.toThrow(
+        /out of stock/i,
+      );
       expect(inventoryService.adjustStock).not.toHaveBeenCalled();
     });
 
@@ -222,7 +265,9 @@ describe('SalesOrderFulfillmentService', () => {
       });
       wireTransaction(order);
 
-      await expect(service.fulfillOrder('order-1')).rejects.toThrow(ConflictException);
+      await expect(service.fulfillOrder('order-1')).rejects.toThrow(
+        ConflictException,
+      );
     });
 
     it('lists each offending item in the error message', async () => {
@@ -297,7 +342,7 @@ describe('SalesOrderFulfillmentService', () => {
         jest.useRealTimers();
       });
 
-      it("dates the JE by fulfilledAt in the configured timezone, not UTC", async () => {
+      it('dates the JE by fulfilledAt in the configured timezone, not UTC', async () => {
         appTimezone = 'Asia/Kuala_Lumpur';
         wireTransaction(mockOrder({ status: SalesOrderStatus.READY }));
 
@@ -308,7 +353,9 @@ describe('SalesOrderFulfillmentService', () => {
           expect.anything(),
         );
         // The instant itself is unchanged — only the calendar it resolves against.
-        expect(result.fulfilledAt.toISOString()).toBe('2026-08-24T16:30:00.000Z');
+        expect(result.fulfilledAt.toISOString()).toBe(
+          '2026-08-24T16:30:00.000Z',
+        );
       });
 
       it('dates the JE by UTC when UTC is the configured timezone', async () => {
@@ -348,7 +395,9 @@ describe('SalesOrderFulfillmentService', () => {
   describe('unfulfillOrder', () => {
     it('throws ConflictException when order is not FULFILLED', async () => {
       wireTransaction(mockOrder({ status: SalesOrderStatus.DRAFT }));
-      await expect(service.unfulfillOrder('order-1')).rejects.toThrow(ConflictException);
+      await expect(service.unfulfillOrder('order-1')).rejects.toThrow(
+        ConflictException,
+      );
     });
 
     it('lock-reads the order, reverses inventory, and persists status READY via manager', async () => {
@@ -381,8 +430,12 @@ describe('SalesOrderFulfillmentService', () => {
 
     it('rolls back (propagates) when stock-movement deletion fails — no swallow', async () => {
       wireTransaction(mockOrder({ status: SalesOrderStatus.FULFILLED }));
-      stockMovementService.deleteByReference.mockRejectedValue(new Error('delete failed'));
-      await expect(service.unfulfillOrder('order-1')).rejects.toThrow('delete failed');
+      stockMovementService.deleteByReference.mockRejectedValue(
+        new Error('delete failed'),
+      );
+      await expect(service.unfulfillOrder('order-1')).rejects.toThrow(
+        'delete failed',
+      );
     });
 
     it('clears fulfilledAt on unfulfill', async () => {
@@ -436,7 +489,10 @@ describe('SalesOrderFulfillmentService', () => {
       expect(accountingPort.reverseEntriesForDocument).toHaveBeenCalledWith(
         'SALES_ORDER',
         'order-1',
-        expect.arrayContaining(['SALES_FULFILLMENT_REVENUE', 'SALES_FULFILLMENT_COGS']),
+        expect.arrayContaining([
+          'SALES_FULFILLMENT_REVENUE',
+          'SALES_FULFILLMENT_COGS',
+        ]),
         expect.any(String),
         expect.anything(),
         'admin',
@@ -454,7 +510,9 @@ describe('SalesOrderFulfillmentService', () => {
         }),
       );
 
-      await expect(service.fulfillOrder('order-1')).rejects.toThrow('must be Ready');
+      await expect(service.fulfillOrder('order-1')).rejects.toThrow(
+        'must be Ready',
+      );
     });
 
     it('fulfills a READY order -> FULFILLED', async () => {

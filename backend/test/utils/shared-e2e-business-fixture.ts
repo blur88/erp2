@@ -1,4 +1,4 @@
-import { DataSource } from "typeorm";
+import { DataSource } from 'typeorm';
 
 /**
  * Own-rows business cleanup for the six suites that previously called

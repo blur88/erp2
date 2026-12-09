@@ -8,9 +8,16 @@ import { PriceListsController } from './price-lists.controller';
 import { PriceListsService } from './services/price-lists.service';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([PriceList, PriceListItem]), SettingsModule],
+  imports: [
+    TypeOrmModule.forFeature([PriceList, PriceListItem]),
+    SettingsModule,
+  ],
   controllers: [PriceListsController],
-  providers: [PriceListsService, PriceListDefaultService, PriceListsSeederService],
+  providers: [
+    PriceListsService,
+    PriceListDefaultService,
+    PriceListsSeederService,
+  ],
   exports: [PriceListsService],
 })
 export class PriceListsModule {}

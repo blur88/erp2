@@ -25,7 +25,9 @@ const suiteReconciliationIds: string[] = [];
 let contraAccount: { id: string; code: string };
 
 beforeAll(async () => {
-  const moduleFixture = await Test.createTestingModule({ imports: [AppModule] }).compile();
+  const moduleFixture = await Test.createTestingModule({
+    imports: [AppModule],
+  }).compile();
   app = moduleFixture.createNestApplication();
   configureTestAppValidation(app);
   await app.init();
@@ -57,7 +59,11 @@ async function createTestContext(tag: string) {
   return { acct, reconId };
 }
 
-async function makeLine(bankAccountId: string, journalNo: string, date = '2025-12-15') {
+async function makeLine(
+  bankAccountId: string,
+  journalNo: string,
+  date = '2025-12-15',
+) {
   const line = await seedBankJournalLine(ds, {
     bankAccountId,
     contraAccountId: contraAccount.id,
@@ -285,7 +291,9 @@ describe('Bank reconciliation database guards e2e', () => {
            ) VALUES ($1, 1, 'BR-V-1', 1, $2, $3, $4, '2026-01-01', '2026-01-31', 0, 0)`,
           [reconId, acct.id, acct.code, acct.name],
         );
-        await expect(qr.commitTransaction()).rejects.toThrow(/bsr:.*unsealed version/);
+        await expect(qr.commitTransaction()).rejects.toThrow(
+          /bsr:.*unsealed version/,
+        );
       } finally {
         if (qr.isTransactionActive) {
           await qr.rollbackTransaction();
@@ -347,7 +355,10 @@ describe('Bank reconciliation database guards e2e', () => {
       ).rejects.toThrow(/bsr:.*sealed.*immutable/);
 
       await expect(
-        ds.query(`DELETE FROM bank_statement_reconciliation_versions WHERE id = $1`, [v.id]),
+        ds.query(
+          `DELETE FROM bank_statement_reconciliation_versions WHERE id = $1`,
+          [v.id],
+        ),
       ).rejects.toThrow(/bsr:.*versions cannot be deleted/);
     });
 
@@ -395,7 +406,10 @@ describe('Bank reconciliation database guards e2e', () => {
       ).rejects.toThrow(/bsr:.*version lines cannot be updated/);
 
       await expect(
-        ds.query(`DELETE FROM bank_statement_reconciliation_version_lines WHERE id = $1`, [vl.id]),
+        ds.query(
+          `DELETE FROM bank_statement_reconciliation_version_lines WHERE id = $1`,
+          [vl.id],
+        ),
       ).rejects.toThrow(/bsr:.*version lines cannot be deleted/);
     });
 
@@ -520,7 +534,9 @@ describe('Bank reconciliation database guards e2e', () => {
           `UPDATE bank_statement_reconciliations SET "currentVersionNo" = 1 WHERE id = $1`,
           [reconIdB],
         ),
-      ).rejects.toThrow(/FK_bsr_current_version|violates foreign key constraint|bsr:.*sealed version/);
+      ).rejects.toThrow(
+        /FK_bsr_current_version|violates foreign key constraint|bsr:.*sealed version/,
+      );
     });
 
     it('FK_bsr_current_version has the exact columns, target and delete rule', async () => {

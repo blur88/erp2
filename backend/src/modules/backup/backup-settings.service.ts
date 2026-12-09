@@ -13,7 +13,11 @@ export type StoredBackupSettings =
   | { state: 'valid'; settings: BackupSettingsValues }
   | { state: 'missing' }
   /** `values` are the stored raw values, so an administrator can see and correct them. */
-  | { state: 'invalid'; errors: BackupSettingsFieldError[]; values: Record<string, unknown> };
+  | {
+      state: 'invalid';
+      errors: BackupSettingsFieldError[];
+      values: Record<string, unknown>;
+    };
 
 /**
  * Persists the singleton `backup_settings` row (#2112). Validation, the write and
@@ -28,11 +32,14 @@ export class BackupSettingsService {
 
   /** Reads the stored row through the same validation as updates. Never resets anything. */
   async readStored(): Promise<StoredBackupSettings> {
-    const row = await this.dataSource.getRepository(BackupSettings).findOne({ where: { id: true } });
+    const row = await this.dataSource
+      .getRepository(BackupSettings)
+      .findOne({ where: { id: true } });
     if (!row) return { state: 'missing' };
     const values = pickSettings(row);
     const result = validateBackupSettings(values);
-    if (!result.ok || !result.settings) return { state: 'invalid', errors: result.errors ?? [], values };
+    if (!result.ok || !result.settings)
+      return { state: 'invalid', errors: result.errors ?? [], values };
     return { state: 'valid', settings: result.settings };
   }
 
@@ -41,7 +48,10 @@ export class BackupSettingsService {
    * the previous row alone. A successful update that changes a value is audited
    * with the old and new values. A failed write is not audited.
    */
-  async update(input: unknown, actor: { userId: string; username?: string }): Promise<BackupSettingsValues> {
+  async update(
+    input: unknown,
+    actor: { userId: string; username?: string },
+  ): Promise<BackupSettingsValues> {
     const validation = validateBackupSettings(input);
     if (!validation.ok || !validation.settings) {
       // The global error filter keeps only `message` and `code`, so the field errors travel as `message`.
@@ -52,20 +62,33 @@ export class BackupSettingsService {
     }
     const next = validation.settings;
 
-    const { before, after } = await this.dataSource.transaction(async (manager) => {
-      const repository = manager.getRepository(BackupSettings);
-      const existing = await repository.findOne({ where: { id: true }, lock: { mode: 'pessimistic_write' } });
-      await repository.save({ id: true, ...next });
-      return { before: existing ? pickSettings(existing) : null, after: next };
-    });
+    const { before, after } = await this.dataSource.transaction(
+      async (manager) => {
+        const repository = manager.getRepository(BackupSettings);
+        const existing = await repository.findOne({
+          where: { id: true },
+          lock: { mode: 'pessimistic_write' },
+        });
+        await repository.save({ id: true, ...next });
+        return {
+          before: existing ? pickSettings(existing) : null,
+          after: next,
+        };
+      },
+    );
 
     if (!sameSettings(before, after)) {
-      await this.auditLog.log('BACKUP_SETTINGS_UPDATED', 'BackupSettings', 'Backup settings changed', {
-        userId: actor.userId,
-        username: actor.username,
-        oldValues: before,
-        newValues: after,
-      });
+      await this.auditLog.log(
+        'BACKUP_SETTINGS_UPDATED',
+        'BackupSettings',
+        'Backup settings changed',
+        {
+          userId: actor.userId,
+          username: actor.username,
+          oldValues: before,
+          newValues: after,
+        },
+      );
     }
     return after;
   }
@@ -77,7 +100,12 @@ function pickSettings(row: Partial<BackupSettings>): Record<string, unknown> {
   return picked;
 }
 
-function sameSettings(before: Record<string, unknown> | null, after: BackupSettingsValues): boolean {
+function sameSettings(
+  before: Record<string, unknown> | null,
+  after: BackupSettingsValues,
+): boolean {
   if (!before) return false;
-  return BACKUP_SETTINGS_FIELDS.every((field) => before[field] === after[field]);
+  return BACKUP_SETTINGS_FIELDS.every(
+    (field) => before[field] === after[field],
+  );
 }

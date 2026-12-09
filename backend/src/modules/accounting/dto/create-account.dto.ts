@@ -1,4 +1,12 @@
-import { IsString, IsEnum, IsOptional, IsUUID, IsNumberString, IsDateString, IsBoolean } from 'class-validator';
+import {
+  IsString,
+  IsEnum,
+  IsOptional,
+  IsUUID,
+  IsNumberString,
+  IsDateString,
+  IsBoolean,
+} from 'class-validator';
 import { AccountType } from '../entities/account-type.enum';
 
 export class CreateAccountDto {

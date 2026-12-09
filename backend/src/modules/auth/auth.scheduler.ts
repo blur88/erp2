@@ -21,7 +21,9 @@ export class AuthScheduler {
 
     try {
       const deletedCount = await this.authService.cleanupExpiredTokens();
-      this.logger.log(`Token cleanup completed: ${deletedCount} expired tokens removed`);
+      this.logger.log(
+        `Token cleanup completed: ${deletedCount} expired tokens removed`,
+      );
     } catch (error) {
       this.logger.error('Token cleanup failed', error.stack);
     }

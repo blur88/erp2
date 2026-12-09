@@ -21,7 +21,6 @@ import { PurchaseOrder } from '../../database/entities/purchase-order.entity';
 import { PurchaseOrderItem } from '../../database/entities/purchase-order-item.entity';
 import { OwnerEquityDocument } from '../owner-equity/entities/owner-equity-document.entity';
 
-
 // Controllers
 import { ProductController } from './controllers/product.controller';
 import { CategoryController } from './controllers/category.controller';

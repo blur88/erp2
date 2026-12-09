@@ -9,8 +9,16 @@ import {
 import { Cron, CronExpression } from '@nestjs/schedule';
 import Redis from 'ioredis';
 import { REDIS_MEMORY_HISTORY_STORE } from './redis-memory-history.store';
-import type { RedisMemoryHistoryStore, SampleQuery } from './redis-memory-history.store';
-import { parseEvictedKeys, parseOomErrors, parseRedisMemory, parseRunId } from './redis-info.parser';
+import type {
+  RedisMemoryHistoryStore,
+  SampleQuery,
+} from './redis-memory-history.store';
+import {
+  parseEvictedKeys,
+  parseOomErrors,
+  parseRedisMemory,
+  parseRunId,
+} from './redis-info.parser';
 import { RedisMemoryPressureEvaluator } from './redis-memory-pressure.evaluator';
 import { RedisAlertService } from './redis-alert.service';
 import { RedisAlertUnavailableReason } from './redis-alert.types';
@@ -56,7 +64,9 @@ interface CounterTracker {
  * objects.
  */
 @Injectable()
-export class RedisMemorySamplerService implements OnModuleInit, OnModuleDestroy {
+export class RedisMemorySamplerService
+  implements OnModuleInit, OnModuleDestroy
+{
   private readonly redisClient: Redis;
   private inFlight: Promise<void> | null = null;
   private lastIdentity: { runId: string; observedAt: string } | null = null;
@@ -76,7 +86,9 @@ export class RedisMemorySamplerService implements OnModuleInit, OnModuleDestroy 
     @Inject(REDIS_MEMORY_HISTORY_STORE)
     private readonly historyStore: RedisMemoryHistoryStore,
     @Optional()
-    private readonly logger: Logger = new Logger(RedisMemorySamplerService.name),
+    private readonly logger: Logger = new Logger(
+      RedisMemorySamplerService.name,
+    ),
     @Optional()
     private readonly evaluator: RedisMemoryPressureEvaluator = new RedisMemoryPressureEvaluator(),
     @Optional()
@@ -124,7 +136,9 @@ export class RedisMemorySamplerService implements OnModuleInit, OnModuleDestroy 
     if (this.inFlight) {
       const inFlight = this.inFlight;
       await inFlight;
-      await this.recordSample(this.failedSample(new Date().toISOString(), 'overlap-skipped'));
+      await this.recordSample(
+        this.failedSample(new Date().toISOString(), 'overlap-skipped'),
+      );
       return;
     }
 
@@ -151,11 +165,19 @@ export class RedisMemorySamplerService implements OnModuleInit, OnModuleDestroy 
    * recovered tick resume against the same row — it never decides identity
    * novelty, which comes only from the repository insert's affected-row count.
    */
-  getIdentity(): { runId: string | null; reason: RedisAlertUnavailableReason | null } {
-    if (this.lastIdentityAttempt === 'failed' || this.lastIdentityAttempt === 'never') {
+  getIdentity(): {
+    runId: string | null;
+    reason: RedisAlertUnavailableReason | null;
+  } {
+    if (
+      this.lastIdentityAttempt === 'failed' ||
+      this.lastIdentityAttempt === 'never'
+    ) {
       return { runId: null, reason: 'redis-identity-unknown' };
     }
-    const observedAt = this.lastIdentity ? Date.parse(this.lastIdentity.observedAt) : 0;
+    const observedAt = this.lastIdentity
+      ? Date.parse(this.lastIdentity.observedAt)
+      : 0;
     if (!this.lastIdentity || Date.now() - observedAt > REDIS_STALE_AFTER_MS) {
       return { runId: null, reason: 'redis-identity-stale' };
     }
@@ -174,9 +196,13 @@ export class RedisMemorySamplerService implements OnModuleInit, OnModuleDestroy 
     };
   }
 
-  async getDetail(query: RedisMemoryDetailQueryDto = {}): Promise<RedisMemoryDetail> {
-    const identity =
-      this.instanceIdentity ?? { instanceId: 'unknown', source: 'generated' as const };
+  async getDetail(
+    query: RedisMemoryDetailQueryDto = {},
+  ): Promise<RedisMemoryDetail> {
+    const identity = this.instanceIdentity ?? {
+      instanceId: 'unknown',
+      source: 'generated' as const,
+    };
     const storeQuery: SampleQuery = {
       from: query.from ? new Date(query.from) : undefined,
       to: query.to ? new Date(query.to) : undefined,
@@ -187,11 +213,8 @@ export class RedisMemorySamplerService implements OnModuleInit, OnModuleDestroy 
 
     // allInstances wins over instanceId (see spec: a client with a stale
     // instanceId in its query state must not silently get a narrower result).
-    const appliedInstanceFilter: 'current' | 'specific' | 'all' = query.allInstances
-      ? 'all'
-      : query.instanceId
-        ? 'specific'
-        : 'current';
+    const appliedInstanceFilter: 'current' | 'specific' | 'all' =
+      query.allInstances ? 'all' : query.instanceId ? 'specific' : 'current';
 
     const base = {
       configuration: {
@@ -214,20 +237,26 @@ export class RedisMemorySamplerService implements OnModuleInit, OnModuleDestroy 
     };
 
     try {
-      const [samples, totalMatching, knownInstances, history, latestSample, windowStats] =
-        await Promise.all([
-          this.historyStore.recent(storeQuery),
-          this.historyStore.countMatching(storeQuery),
-          this.historyStore.knownInstances(),
-          this.historyStore.stats(),
-          // Fetched INDEPENDENTLY of the filtered query. `latestSample` feeds
-          // the health view, whose meaning is "this instance's most recent
-          // reading". Taking it from the filtered result set would silently
-          // change that meaning whenever an operator widened the range or
-          // asked for all instances.
-          this.getLatestSample(),
-          this.historyStore.windowStats(storeQuery),
-        ]);
+      const [
+        samples,
+        totalMatching,
+        knownInstances,
+        history,
+        latestSample,
+        windowStats,
+      ] = await Promise.all([
+        this.historyStore.recent(storeQuery),
+        this.historyStore.countMatching(storeQuery),
+        this.historyStore.knownInstances(),
+        this.historyStore.stats(),
+        // Fetched INDEPENDENTLY of the filtered query. `latestSample` feeds
+        // the health view, whose meaning is "this instance's most recent
+        // reading". Taking it from the filtered result set would silently
+        // change that meaning whenever an operator widened the range or
+        // asked for all instances.
+        this.getLatestSample(),
+        this.historyStore.windowStats(storeQuery),
+      ]);
 
       return {
         ...base,
@@ -289,7 +318,10 @@ export class RedisMemorySamplerService implements OnModuleInit, OnModuleDestroy 
       return await Promise.race([
         operation,
         new Promise<never>((_, reject) => {
-          timer = setTimeout(() => reject(SAMPLE_TIMEOUT), REDIS_COMMAND_TIMEOUT_MS);
+          timer = setTimeout(
+            () => reject(SAMPLE_TIMEOUT),
+            REDIS_COMMAND_TIMEOUT_MS,
+          );
         }),
       ]);
     } finally {
@@ -308,17 +340,22 @@ export class RedisMemorySamplerService implements OnModuleInit, OnModuleDestroy 
     this.lastIdentityAttempt = 'failed';
 
     try {
-      if (this.redisClient.status === 'wait' || this.redisClient.status === 'end') {
+      if (
+        this.redisClient.status === 'wait' ||
+        this.redisClient.status === 'end'
+      ) {
         await this.redisClient.connect();
       }
       await this.redisClient.ping();
     } catch {
       await this.recordSample(this.failedSample(at, 'connection-failed'));
-      return;   // identity stays 'failed'
+      return; // identity stays 'failed'
     }
 
     try {
-      const runId = parseRunId(await this.withTimeout(this.redisClient.info('server')));
+      const runId = parseRunId(
+        await this.withTimeout(this.redisClient.info('server')),
+      );
       if (runId !== null) {
         this.lastIdentityAttempt = 'ok';
         this.lastIdentity = { runId, observedAt: at };
@@ -344,7 +381,8 @@ export class RedisMemorySamplerService implements OnModuleInit, OnModuleDestroy 
         utilizationPercent = parsed.utilizationPercent;
       }
     } catch (error) {
-      failureReason = error === SAMPLE_TIMEOUT ? 'timeout' : 'connection-failed';
+      failureReason =
+        error === SAMPLE_TIMEOUT ? 'timeout' : 'connection-failed';
     }
 
     // Counter reads are independent of the memory reading: a hanging or
@@ -386,7 +424,9 @@ export class RedisMemorySamplerService implements OnModuleInit, OnModuleDestroy 
       await this.historyStore.append(sample);
     } catch (error) {
       // A diagnostic must never fail a sample or boot.
-      this.logger.warn(`Failed to persist Redis memory sample: ${error.message}`);
+      this.logger.warn(
+        `Failed to persist Redis memory sample: ${error.message}`,
+      );
     }
 
     const before = this.evaluator.snapshot(sample.at).state;
@@ -406,7 +446,11 @@ export class RedisMemorySamplerService implements OnModuleInit, OnModuleDestroy 
       // ONE call, therefore one transaction and one lock per tick.
       await this.alerts?.applySample(
         {
-          pressure: { state: after, utilizationPercent: sample.utilizationPercent, at: sample.at },
+          pressure: {
+            state: after,
+            utilizationPercent: sample.utilizationPercent,
+            at: sample.at,
+          },
           rawOomCounter: sample.ok ? sample.oomErrors : null,
           at: sample.at,
         },
@@ -417,8 +461,18 @@ export class RedisMemorySamplerService implements OnModuleInit, OnModuleDestroy 
     }
 
     if (sample.ok) {
-      this.trackCounter(this.evictedTracker, 'evicted_keys', sample.evictedKeys, sample.at);
-      this.trackCounter(this.oomTracker, 'OOM errors', sample.oomErrors, sample.at);
+      this.trackCounter(
+        this.evictedTracker,
+        'evicted_keys',
+        sample.evictedKeys,
+        sample.at,
+      );
+      this.trackCounter(
+        this.oomTracker,
+        'OOM errors',
+        sample.oomErrors,
+        sample.at,
+      );
     }
   }
 
@@ -448,7 +502,9 @@ export class RedisMemorySamplerService implements OnModuleInit, OnModuleDestroy 
       const delta = value - tracker.value;
       tracker.lastDelta = delta;
       tracker.lastChangedAt = at;
-      this.logger.warn(`Redis ${label} counter increased by ${delta} (now ${value}) at ${at}`);
+      this.logger.warn(
+        `Redis ${label} counter increased by ${delta} (now ${value}) at ${at}`,
+      );
     } else if (value < tracker.value) {
       tracker.lastDelta = 0;
       tracker.lastChangedAt = null;
@@ -456,7 +512,10 @@ export class RedisMemorySamplerService implements OnModuleInit, OnModuleDestroy 
     tracker.value = value;
   }
 
-  private failedSample(at: string, failureReason: SampleFailureReason): RedisMemorySample {
+  private failedSample(
+    at: string,
+    failureReason: SampleFailureReason,
+  ): RedisMemorySample {
     return {
       at,
       ok: false,

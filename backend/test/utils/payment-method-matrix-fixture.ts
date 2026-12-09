@@ -1,4 +1,4 @@
-import { DataSource } from "typeorm";
+import { DataSource } from 'typeorm';
 
 /**
  * Issue #1243. The six payment-method -> GL account pairs the migration
@@ -15,12 +15,12 @@ export interface MatrixCase {
 }
 
 export const MATRIX_CASES: ReadonlyArray<MatrixCase> = [
-  { methodCode: "CASH", accountCode: "1100", accountName: "Cash" },
-  { methodCode: "CIMB", accountCode: "1200", accountName: "CIMB" },
-  { methodCode: "MAYBANK", accountCode: "1210", accountName: "Maybank" },
-  { methodCode: "SHOPEE", accountCode: "1220", accountName: "Shopee" },
-  { methodCode: "TIKTOK", accountCode: "1230", accountName: "TikTok" },
-  { methodCode: "ATOME", accountCode: "1240", accountName: "Atome" },
+  { methodCode: 'CASH', accountCode: '1100', accountName: 'Cash' },
+  { methodCode: 'CIMB', accountCode: '1200', accountName: 'CIMB' },
+  { methodCode: 'MAYBANK', accountCode: '1210', accountName: 'Maybank' },
+  { methodCode: 'SHOPEE', accountCode: '1220', accountName: 'Shopee' },
+  { methodCode: 'TIKTOK', accountCode: '1230', accountName: 'TikTok' },
+  { methodCode: 'ATOME', accountCode: '1240', accountName: 'Atome' },
 ];
 
 export interface JournalLine {
@@ -46,12 +46,12 @@ export interface JournalLine {
  * not an input to round.
  */
 export function cents(v: string | number): number {
-  const s = typeof v === "number" ? String(v) : v.trim();
+  const s = typeof v === 'number' ? String(v) : v.trim();
   const m = /^(-?)(\d+)(?:\.(\d*))?$/.exec(s);
   if (!m)
     throw new Error(`cents(): ${JSON.stringify(v)} is not a decimal string.`);
 
-  const [, sign, whole, frac = ""] = m;
+  const [, sign, whole, frac = ''] = m;
 
   // Digits past the second are permitted ONLY when all of them are zero.
   // '25.0000' is 2500; '25.0001' is a precision defect, not a value to round.
@@ -63,8 +63,8 @@ export function cents(v: string | number): number {
     );
   }
 
-  const value = Number(whole) * 100 + Number(frac.slice(0, 2).padEnd(2, "0"));
-  return sign === "-" ? -value : value;
+  const value = Number(whole) * 100 + Number(frac.slice(0, 2).padEnd(2, '0'));
+  return sign === '-' ? -value : value;
 }
 
 /**

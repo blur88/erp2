@@ -1,5 +1,5 @@
 // Keep Compose, CI, and script image references aligned with development Compose (#2043).
-import { load } from "js-yaml";
+import { load } from 'js-yaml';
 import {
   dockerStageImage,
   dockerStageImages,
@@ -8,15 +8,15 @@ import {
   officialImagePin,
   officialImageRepository,
   unresolvedDockerfileImages,
-} from "../../../scripts/docker-image-pins.cjs";
+} from '../../../scripts/docker-image-pins.cjs';
 
-const canonicalCompose = "docker-compose.yml";
+const canonicalCompose = 'docker-compose.yml';
 // The backend image copies the PostgreSQL client tools from this stage (#2110).
-const clientStageDockerfile = "backend/Dockerfile";
-const clientStageAlias = "pgclient";
+const clientStageDockerfile = 'backend/Dockerfile';
+const clientStageAlias = 'pgclient';
 const exactTags = new Map([
-  ["postgres", /^\d+\.\d+-alpine\d+\.\d+$/],
-  ["redis", /^\d+\.\d+\.\d+-alpine\d+\.\d+$/],
+  ['postgres', /^\d+\.\d+-alpine\d+\.\d+$/],
+  ['redis', /^\d+\.\d+\.\d+-alpine\d+\.\d+$/],
 ]);
 const workflowPath = /^\.github\/workflows\/.*\.ya?ml$/;
 const imageVariable = /(?:^|_)(?:image|img)$/i;
@@ -26,7 +26,7 @@ const imageTagInText =
 
 export function isDatabaseImageSource(file: string): boolean {
   return (
-    !file.split("/").includes("__tests__") &&
+    !file.split('/').includes('__tests__') &&
     (isComposeFile(file) ||
       isDockerfile(file) ||
       workflowPath.test(file) ||
@@ -35,7 +35,7 @@ export function isDatabaseImageSource(file: string): boolean {
 }
 
 function record(value: unknown): Record<string, unknown> {
-  if (value && typeof value === "object" && !Array.isArray(value)) {
+  if (value && typeof value === 'object' && !Array.isArray(value)) {
     return value as Record<string, unknown>;
   }
   return {};
@@ -48,12 +48,12 @@ function* yamlImages(
   scanText = false,
   seen = new WeakSet<object>(),
 ): Generator<string> {
-  if (!node || typeof node !== "object" || seen.has(node)) return;
+  if (!node || typeof node !== 'object' || seen.has(node)) return;
   seen.add(node);
   for (const [key, value] of Object.entries(node)) {
-    if (typeof value === "string") {
-      if (key === "image") yield value;
-      else if (key === "run") yield* shellImages(value);
+    if (typeof value === 'string') {
+      if (key === 'image') yield value;
+      else if (key === 'run') yield* shellImages(value);
       else if (scanText) {
         if (imageVariable.test(key)) yield value;
         yield* imagePinsInText(value);
@@ -67,12 +67,12 @@ function* yamlImages(
 function* workflowImages(node: unknown): Generator<string> {
   for (const job of Object.values(record(record(node).jobs))) {
     const { container, steps } = record(job);
-    if (typeof container === "string") yield container;
+    if (typeof container === 'string') yield container;
     if (!Array.isArray(steps)) continue;
     for (const step of steps) {
       const { uses } = record(step);
-      if (typeof uses === "string" && uses.startsWith("docker://")) {
-        yield uses.slice("docker://".length);
+      if (typeof uses === 'string' && uses.startsWith('docker://')) {
+        yield uses.slice('docker://'.length);
       }
     }
   }
@@ -85,25 +85,25 @@ const commandPrefix =
 const shellToken =
   /#[^\n]*|[\n;&|()]|(?:\$\{\{.*?\}\}|\$\{[^}\n]*\}|"[^"\n]*"|'[^'\n]*'|[^\s"';&|()$]|\$(?!\{))+/g;
 const booleanDockerFlags = new Set([
-  "--all-tags",
-  "--debug",
-  "--detach",
-  "--disable-content-trust",
-  "--help",
-  "--init",
-  "--interactive",
-  "--no-healthcheck",
-  "--oom-kill-disable",
-  "--privileged",
-  "--publish-all",
-  "--quiet",
-  "--read-only",
-  "--rm",
-  "--sig-proxy",
-  "--tls",
-  "--tlsverify",
-  "--tty",
-  "--use-api-socket",
+  '--all-tags',
+  '--debug',
+  '--detach',
+  '--disable-content-trust',
+  '--help',
+  '--init',
+  '--interactive',
+  '--no-healthcheck',
+  '--oom-kill-disable',
+  '--privileged',
+  '--publish-all',
+  '--quiet',
+  '--read-only',
+  '--rm',
+  '--sig-proxy',
+  '--tls',
+  '--tlsverify',
+  '--tty',
+  '--use-api-socket',
 ]);
 
 function positional(
@@ -114,11 +114,11 @@ function positional(
   let index = start;
   while (index < args.length) {
     const arg = args[index];
-    if (!arg.startsWith("-")) break;
-    if (arg === "--") return index + 1;
+    if (!arg.startsWith('-')) break;
+    if (arg === '--') return index + 1;
     const takesValue =
-      (arg.startsWith("--") &&
-        !arg.includes("=") &&
+      (arg.startsWith('--') &&
+        !arg.includes('=') &&
         !booleanDockerFlags.has(arg)) ||
       shortValueFlags?.test(arg);
     index += takesValue ? 2 : 1;
@@ -127,18 +127,18 @@ function positional(
 }
 
 function dockerImage(tokens: string[], start: number): string | undefined {
-  if (tokens[start] !== "docker") return;
+  if (tokens[start] !== 'docker') return;
   const args = tokens.slice(start + 1);
   let index = positional(args, 0, /^-[D]*[cHl]$/);
-  if (args[index] === "container" || args[index] === "image") index++;
+  if (args[index] === 'container' || args[index] === 'image') index++;
   const operation = args[index];
-  if (operation !== "run" && operation !== "create" && operation !== "pull")
+  if (operation !== 'run' && operation !== 'create' && operation !== 'pull')
     return;
   const shortValueFlags =
-    operation === "pull" ? undefined : /^-[diPqt]*[acehlmpuvw]$/;
+    operation === 'pull' ? undefined : /^-[diPqt]*[acehlmpuvw]$/;
   return args[positional(args, index + 1, shortValueFlags)]?.replace(
     /^["']|["']$/g,
-    "",
+    '',
   );
 }
 
@@ -152,11 +152,11 @@ function* imagePinsInText(text: string): Generator<string> {
   const tokens = text.match(shellToken) ?? [];
   for (const index of tokens.keys()) {
     const image = dockerImage(tokens, index);
-    if (image) yield image.replace(/[.,]+$/, "");
+    if (image) yield image.replace(/[.,]+$/, '');
   }
 
   for (const word of text.split(/[\s"'<>()[\],;&|]+/)) {
-    const { image, variable } = resolveImageDefault(word.replace(/\.+$/, ""));
+    const { image, variable } = resolveImageDefault(word.replace(/\.+$/, ''));
     if (variable && imageVariable.test(variable)) {
       yield image;
       continue;
@@ -170,13 +170,13 @@ function* imagePinsInText(text: string): Generator<string> {
 
 // Scan literal Docker commands without evaluating shell or Actions expressions.
 function* shellImages(source: string): Generator<string> {
-  const tokens = source.replace(/\\\r?\n/g, "").match(shellToken) ?? [];
+  const tokens = source.replace(/\\\r?\n/g, '').match(shellToken) ?? [];
   let command: string[] = [];
-  for (const token of [...tokens, "\n"]) {
-    if (token.startsWith("#")) continue;
+  for (const token of [...tokens, '\n']) {
+    if (token.startsWith('#')) continue;
     if (separator.test(token)) {
       const start = command.findIndex((word) => !commandPrefix.test(word));
-      const isChown = /(?:^|\/)chown$/.test(command[start] ?? "");
+      const isChown = /(?:^|\/)chown$/.test(command[start] ?? '');
       // chown operands are ownership specs and paths, even when they look like pins.
       const textTokens = isChown ? command.slice(0, start) : command;
       for (const word of textTokens) {
@@ -210,7 +210,7 @@ function dockerfileMisalignment(
     file === clientStageDockerfile &&
     dockerStageImage(content, clientStageAlias) === undefined
   ) {
-    return `${file}: missing ${clientStageAlias} stage; expected FROM ${expected.get("postgres")} AS ${clientStageAlias}`;
+    return `${file}: missing ${clientStageAlias} stage; expected FROM ${expected.get('postgres')} AS ${clientStageAlias}`;
   }
   for (const image of dockerStageImages(content)) {
     const repository = officialImageRepository(image);
@@ -222,18 +222,18 @@ function dockerfileMisalignment(
 export function findDatabaseImageMisalignment(
   sources: Record<string, string>,
 ): string | undefined {
-  const compose = load(sources[canonicalCompose] ?? "");
+  const compose = load(sources[canonicalCompose] ?? '');
   const services = record(record(compose).services);
   const expected = new Map<string, string>();
 
   for (const [repository, tagPattern] of exactTags) {
     const image = record(services[repository]).image;
-    const pin = typeof image === "string" ? officialImagePin(image) : undefined;
+    const pin = typeof image === 'string' ? officialImagePin(image) : undefined;
     if (
       !pin ||
       pin.repository !== repository ||
       !tagPattern.test(pin.tag) ||
-      image !== repository + ":" + pin.tag
+      image !== repository + ':' + pin.tag
     ) {
       return `${canonicalCompose}: expected an exact Alpine tag for ${repository}, found ${String(image)}`;
     }
@@ -254,7 +254,7 @@ export function findDatabaseImageMisalignment(
     for (const reference of references) {
       const { image } = resolveImageDefault(reference.trim());
       const repository = officialImageRepository(
-        image.replace(/\$\{\{[\s\S]*?\}\}|\$\{[^}]*\}/g, "variable"),
+        image.replace(/\$\{\{[\s\S]*?\}\}|\$\{[^}]*\}/g, 'variable'),
       );
       const pin = repository && expected.get(repository);
       if (pin && image !== pin) {

@@ -2,13 +2,22 @@
 import { formatScale4 } from '@/common/utils/money';
 import { BALANCE_SHEET_LINES, SETTINGS_KEY_LINE } from './balance-sheet.lines';
 import type {
-  Amount, BalanceCheck, BalanceCheckReason, BalanceSheetAccountAmount,
-  BalanceSheetAccountRef, BalanceSheetDerivedTotals, BalanceSheetFinding,
+  Amount,
+  BalanceCheck,
+  BalanceCheckReason,
+  BalanceSheetAccountAmount,
+  BalanceSheetAccountRef,
+  BalanceSheetDerivedTotals,
+  BalanceSheetFinding,
   BalanceSheetRow,
 } from './balance-sheet.types';
 
 export interface AssembleAccount {
-  id: string; code: string; name: string; type: string; isPostable: boolean;
+  id: string;
+  code: string;
+  name: string;
+  type: string;
+  isPostable: boolean;
 }
 
 export interface AssembleInput {
@@ -46,11 +55,15 @@ const CREDIT_NORMAL = new Set(['Liability', 'Equity', 'Income']);
 const BALANCE_SHEET_TYPES = new Set(['Asset', 'Liability', 'Equity']);
 
 /** Same convention as AccountBalanceService.naturalBalance. */
-const natural = (type: string, raw: bigint) => (CREDIT_NORMAL.has(type) ? -raw : raw);
+const natural = (type: string, raw: bigint) =>
+  CREDIT_NORMAL.has(type) ? -raw : raw;
 
 /** Sum of a list of Amounts; null if ANY is null (unknowns propagate). */
 const sumAmounts = (parts: (bigint | null)[]): bigint | null =>
-  parts.reduce<bigint | null>((a, b) => (a === null || b === null ? null : a + b), 0n);
+  parts.reduce<bigint | null>(
+    (a, b) => (a === null || b === null ? null : a + b),
+    0n,
+  );
 
 const fmt = (v: bigint | null): Amount => (v === null ? null : formatScale4(v));
 
@@ -77,7 +90,10 @@ const fmt = (v: bigint | null): Amount => (v === null ? null : formatScale4(v));
  * expressions that agree today and drift later.
  */
 export function deriveTotals(
-  n46: bigint | null, n47: bigint | null, n48: bigint | null, n49: bigint | null,
+  n46: bigint | null,
+  n47: bigint | null,
+  n48: bigint | null,
+  n49: bigint | null,
   n45: bigint | null,
 ): BalanceSheetDerivedTotals & {
   ownersEquityValue: bigint | null;
@@ -95,8 +111,15 @@ export function deriveTotals(
 
 export function assembleBalanceSheet(input: AssembleInput): AssembleOutput {
   const {
-    accounts, atDate, preYear, settingsAccountIds, groupedAccountIds,
-    openingBalanceEquityAccountId, netProfit, priorProfitValid, profitFindings,
+    accounts,
+    atDate,
+    preYear,
+    settingsAccountIds,
+    groupedAccountIds,
+    openingBalanceEquityAccountId,
+    netProfit,
+    priorProfitValid,
+    profitFindings,
   } = input;
 
   const byId = new Map(accounts.map((a) => [a.id, a]));
@@ -141,7 +164,8 @@ export function assembleBalanceSheet(input: AssembleInput): AssembleOutput {
    * no-op rather than a compile or test failure.
    */
   for (const [line, ids] of Object.entries(groupedAccountIds ?? {})) {
-    if (ids.length > 0 && !contributorIds.has(line)) contributorIds.set(line, ids);
+    if (ids.length > 0 && !contributorIds.has(line))
+      contributorIds.set(line, ids);
   }
 
   for (const [line, ids] of contributorIds) {
@@ -159,13 +183,17 @@ export function assembleBalanceSheet(input: AssembleInput): AssembleOutput {
       // natural balance is ALREADY NEGATIVE, and the movement of two negatives is
       // negative. Negating again would render drawings as a positive addition to
       // equity — the exact inversion the 'PERIOD MOVEMENT' test asserts against.
-      const value = line === 'N49'
-        ? naturalAt(accountId, atDate) - naturalAt(accountId, preYear)
-        : naturalAt(accountId, atDate);
+      const value =
+        line === 'N49'
+          ? naturalAt(accountId, atDate) - naturalAt(accountId, preYear)
+          : naturalAt(accountId, atDate);
 
       const list = lineAccounts.get(line) ?? [];
       list.push({
-        accountId, code: account.code, name: account.name, amount: formatScale4(value),
+        accountId,
+        code: account.code,
+        name: account.name,
+        amount: formatScale4(value),
       });
       lineAccounts.set(line, list);
     }
@@ -177,9 +205,10 @@ export function assembleBalanceSheet(input: AssembleInput): AssembleOutput {
     // Re-derive from the same source rather than parsing the formatted string.
     let total = 0n;
     for (const ref of list) {
-      total += line === 'N49'
-        ? naturalAt(ref.accountId, atDate) - naturalAt(ref.accountId, preYear)
-        : naturalAt(ref.accountId, atDate);
+      total +=
+        line === 'N49'
+          ? naturalAt(ref.accountId, atDate) - naturalAt(ref.accountId, preYear)
+          : naturalAt(ref.accountId, atDate);
     }
     return total;
   };
@@ -193,8 +222,10 @@ export function assembleBalanceSheet(input: AssembleInput): AssembleOutput {
   let priorProfit = 0n;
   for (const a of accounts) {
     if (!a.isPostable) continue;
-    if (a.type === 'Income') priorProfit += natural(a.type, preYear.get(a.id) ?? 0n);
-    else if (a.type === 'Expense') priorProfit -= natural(a.type, preYear.get(a.id) ?? 0n);
+    if (a.type === 'Income')
+      priorProfit += natural(a.type, preYear.get(a.id) ?? 0n);
+    else if (a.type === 'Expense')
+      priorProfit -= natural(a.type, preYear.get(a.id) ?? 0n);
   }
   const drawingsId = settingsAccountIds.ownerDrawingsAccountId ?? null;
   // ADDED, not subtracted. naturalBalance() already signs this: Owner Drawings
@@ -202,7 +233,9 @@ export function assembleBalanceSheet(input: AssembleInput): AssembleOutput {
   // balance that reduces the brought-forward figure on its own. Subtracting it
   // would make prior withdrawals INCREASE owner equity.
   const priorDrawings = drawingsId ? naturalAt(drawingsId, preYear) : 0n;
-  const n47: bigint | null = priorProfitValid ? priorProfit + priorDrawings : null;
+  const n47: bigint | null = priorProfitValid
+    ? priorProfit + priorDrawings
+    : null;
 
   // ---- Unmapped balance-sheet accounts with a non-zero closing balance ----
   // By CLOSING BALANCE, not movement: a balance carried in from a prior year is
@@ -216,7 +249,10 @@ export function assembleBalanceSheet(input: AssembleInput): AssembleOutput {
     const bal = naturalAt(a.id, atDate);
     if (bal === 0n) continue;
     unmapped.push({
-      accountId: a.id, code: a.code, name: a.name, amount: formatScale4(bal),
+      accountId: a.id,
+      code: a.code,
+      name: a.name,
+      amount: formatScale4(bal),
     });
   }
 
@@ -239,7 +275,10 @@ export function assembleBalanceSheet(input: AssembleInput): AssembleOutput {
       const bal = naturalAt(obe.id, atDate);
       if (bal !== 0n) {
         obeAccounts.push({
-          accountId: obe.id, code: obe.code, name: obe.name, amount: formatScale4(bal),
+          accountId: obe.id,
+          code: obe.code,
+          name: obe.name,
+          amount: formatScale4(bal),
         });
       }
     }
@@ -278,7 +317,10 @@ export function assembleBalanceSheet(input: AssembleInput): AssembleOutput {
     values.has(line) ? (values.get(line) as bigint | null) : 0n;
 
   values.set('N32', sumAmounts(['N28', 'N29', 'N30', 'N31'].map(v)));
-  values.set('N40', sumAmounts(['N34', 'N35', 'N36', 'N37', 'N38', 'N39'].map(v)));
+  values.set(
+    'N40',
+    sumAmounts(['N34', 'N35', 'N36', 'N37', 'N38', 'N39'].map(v)),
+  );
   values.set('N41', sumAmounts([v('N32'), v('N33'), v('N40')]));
   values.set('N45', sumAmounts(['N42', 'N43', 'N44'].map(v)));
   values.set('N50', sumAmounts([v('N47'), v('N48'), v('N49')]));
@@ -307,7 +349,10 @@ export function assembleBalanceSheet(input: AssembleInput): AssembleOutput {
         `${unmapped.length} Asset, Liability or Equity account(s) hold a non-zero ` +
         `balance but map to no LHDN line. Their balances are NOT included in the ` +
         `official totals.`,
-      accounts: unmapped as [BalanceSheetAccountAmount, ...BalanceSheetAccountAmount[]],
+      accounts: unmapped as [
+        BalanceSheetAccountAmount,
+        ...BalanceSheetAccountAmount[],
+      ],
     });
   }
   if (obeAccounts.length > 0) {
@@ -319,7 +364,10 @@ export function assembleBalanceSheet(input: AssembleInput): AssembleOutput {
       message:
         'Opening Balance Equity holds a non-zero balance. This is a setup/clearing ' +
         'account and must be resolved before the LHDN Balance Sheet is complete.',
-      accounts: obeAccounts as [BalanceSheetAccountAmount, ...BalanceSheetAccountAmount[]],
+      accounts: obeAccounts as [
+        BalanceSheetAccountAmount,
+        ...BalanceSheetAccountAmount[],
+      ],
     });
   }
 
@@ -335,26 +383,38 @@ export function assembleBalanceSheet(input: AssembleInput): AssembleOutput {
   };
   if (netProfit === null) {
     reasons.push({
-      code: 'PROFIT_INTEGRITY', scope: 'selectedYear', affectedLines: ['N48', 'N50'],
-      message: 'Selected-year profit could not be determined, so the owner\'s ' +
-               'current account is unknown.',
+      code: 'PROFIT_INTEGRITY',
+      scope: 'selectedYear',
+      affectedLines: ['N48', 'N50'],
+      message:
+        "Selected-year profit could not be determined, so the owner's " +
+        'current account is unknown.',
       accounts: refsForScope('selectedYear'),
     });
   }
   if (!priorProfitValid) {
     reasons.push({
-      code: 'PROFIT_INTEGRITY', scope: 'priorPeriod', affectedLines: ['N47', 'N50'],
-      message: 'Prior-period profit could not be determined, so the brought-forward ' +
-               'balance is unknown.',
+      code: 'PROFIT_INTEGRITY',
+      scope: 'priorPeriod',
+      affectedLines: ['N47', 'N50'],
+      message:
+        'Prior-period profit could not be determined, so the brought-forward ' +
+        'balance is unknown.',
       accounts: refsForScope('priorPeriod'),
     });
   }
   if (blocking.length > 0) {
     reasons.push({
-      code: 'UNMAPPED_BALANCES', scope: null, affectedLines: ['N41', 'N45', 'N46'],
-      message: 'Unmapped or unresolved clearing balances leave the official totals ' +
-               'incomplete, so the accounting equation cannot be validated.',
-      accounts: blocking as [BalanceSheetAccountAmount, ...BalanceSheetAccountAmount[]],
+      code: 'UNMAPPED_BALANCES',
+      scope: null,
+      affectedLines: ['N41', 'N45', 'N46'],
+      message:
+        'Unmapped or unresolved clearing balances leave the official totals ' +
+        'incomplete, so the accounting equation cannot be validated.',
+      accounts: blocking as [
+        BalanceSheetAccountAmount,
+        ...BalanceSheetAccountAmount[],
+      ],
     });
   }
 
@@ -372,11 +432,16 @@ export function assembleBalanceSheet(input: AssembleInput): AssembleOutput {
   if (reasons.length > 0 || totalAssets === null || totalLiabEquity === null) {
     // A warning alone must never permit a misleading "Balanced".
     const fallback: BalanceCheckReason = {
-      code: 'PROFIT_INTEGRITY', scope: 'selectedYear', affectedLines: ['N48', 'N50'],
-      message: 'A required figure is unavailable.', accounts: [],
+      code: 'PROFIT_INTEGRITY',
+      scope: 'selectedYear',
+      affectedLines: ['N48', 'N50'],
+      message: 'A required figure is unavailable.',
+      accounts: [],
     };
-    const nonEmpty = (reasons.length > 0 ? reasons : [fallback]) as
-      [BalanceCheckReason, ...BalanceCheckReason[]];
+    const nonEmpty = (reasons.length > 0 ? reasons : [fallback]) as [
+      BalanceCheckReason,
+      ...BalanceCheckReason[],
+    ];
     balanceCheck = {
       status: 'unavailable',
       totalAssets: fmt(totalAssets),

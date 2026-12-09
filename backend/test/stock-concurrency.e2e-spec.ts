@@ -3,7 +3,10 @@ import { INestApplication } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import { AppModule } from '../src/app.module';
 import { Product } from '../src/database/entities/product.entity';
-import { StockMovement, StockMovementType } from '../src/database/entities/stock-movement.entity';
+import {
+  StockMovement,
+  StockMovementType,
+} from '../src/database/entities/stock-movement.entity';
 import { StockMovementService } from '../src/modules/inventory/services/stock-movement.service';
 import { seedCategory, seedProduct } from './e2e/helpers/seed';
 import { resetSuiteBusinessRows } from './utils/shared-e2e-business-fixture';
@@ -68,7 +71,9 @@ describe('Stock concurrency (e2e)', () => {
   });
 
   const stockOf = async (productId: string): Promise<number> => {
-    const p = await ds.getRepository(Product).findOneOrFail({ where: { id: productId } });
+    const p = await ds
+      .getRepository(Product)
+      .findOneOrFail({ where: { id: productId } });
     return Number(p.stockQuantity);
   };
 
@@ -79,7 +84,10 @@ describe('Stock concurrency (e2e)', () => {
     });
 
   it('serialises two concurrent decrements without losing an update', async () => {
-    const product = await seedProduct(ds, categoryId, { name: uniqueName(), stockQuantity: 100 });
+    const product = await seedProduct(ds, categoryId, {
+      name: uniqueName(),
+      stockQuantity: 100,
+    });
     ownedProductIds.push(product.id);
 
     // Both start from stockQuantity = 100. Unlocked, both would compute 90 and
@@ -107,7 +115,10 @@ describe('Stock concurrency (e2e)', () => {
   });
 
   it('records a movement ledger that agrees with the final product balance', async () => {
-    const product = await seedProduct(ds, categoryId, { name: uniqueName(), stockQuantity: 50 });
+    const product = await seedProduct(ds, categoryId, {
+      name: uniqueName(),
+      stockQuantity: 50,
+    });
     ownedProductIds.push(product.id);
 
     await Promise.all(
@@ -131,7 +142,9 @@ describe('Stock concurrency (e2e)', () => {
     // final total happens to look right.
     const chained = [...rows].sort((a, b) => a.newBalance - b.newBalance);
     for (let i = 1; i < chained.length; i++) {
-      expect(Number(chained[i].newBalance)).toBe(Number(chained[i - 1].previousBalance));
+      expect(Number(chained[i].newBalance)).toBe(
+        Number(chained[i - 1].previousBalance),
+      );
     }
 
     const finalStock = await stockOf(product.id);
@@ -141,7 +154,10 @@ describe('Stock concurrency (e2e)', () => {
   });
 
   it('serialises an increase against a decrease (receipt vs adjustment)', async () => {
-    const product = await seedProduct(ds, categoryId, { name: uniqueName(), stockQuantity: 20 });
+    const product = await seedProduct(ds, categoryId, {
+      name: uniqueName(),
+      stockQuantity: 20,
+    });
     ownedProductIds.push(product.id);
 
     await Promise.all([
@@ -170,8 +186,14 @@ describe('Stock concurrency (e2e)', () => {
   it('keeps concurrent movements on DIFFERENT products independent', async () => {
     // Guards against over-locking: two products must not serialise on each
     // other, or throughput collapses under load.
-    const a = await seedProduct(ds, categoryId, { name: uniqueName(), stockQuantity: 10 });
-    const b = await seedProduct(ds, categoryId, { name: uniqueName(), stockQuantity: 10 });
+    const a = await seedProduct(ds, categoryId, {
+      name: uniqueName(),
+      stockQuantity: 10,
+    });
+    const b = await seedProduct(ds, categoryId, {
+      name: uniqueName(),
+      stockQuantity: 10,
+    });
     ownedProductIds.push(a.id, b.id);
 
     await Promise.all([
@@ -198,7 +220,10 @@ describe('Stock concurrency (e2e)', () => {
   });
 
   it('rejects a concurrent decrement that would go negative, rather than losing it', async () => {
-    const product = await seedProduct(ds, categoryId, { name: uniqueName(), stockQuantity: 5 });
+    const product = await seedProduct(ds, categoryId, {
+      name: uniqueName(),
+      stockQuantity: 5,
+    });
     ownedProductIds.push(product.id);
 
     const results = await Promise.allSettled([

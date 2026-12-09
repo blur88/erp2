@@ -29,7 +29,7 @@ export class ErrorSanitizerService {
       return stack
         .split('\n')
         .slice(0, maxLines)
-        .map(line => line.replace(/\/[^\s]+\//g, '/[PATH]/'))
+        .map((line) => line.replace(/\/[^\s]+\//g, '/[PATH]/'))
         .join('\n');
     } catch {
       return '[STACK_SANITIZATION_ERROR]';
@@ -47,7 +47,10 @@ export class ErrorSanitizerService {
         .replace(/secret\s*=\s*[^\s]+/gi, 'secret=[REDACTED]')
         .replace(/table\s+"[a-zA-Z0-9_]{1,64}"/gi, 'table "[TABLE]"')
         .replace(/column\s+"[a-zA-Z0-9_]{1,64}"/gi, 'column "[COLUMN]"')
-        .replace(/constraint\s+"[a-zA-Z0-9_]{1,64}"/gi, 'constraint "[CONSTRAINT]"')
+        .replace(
+          /constraint\s+"[a-zA-Z0-9_]{1,64}"/gi,
+          'constraint "[CONSTRAINT]"',
+        )
         .replace(/Key\s+\([a-zA-Z0-9_,\s]{1,200}\)/gi, 'Key ([FIELDS])')
         .replace(/=\s*\([^)]{1,100}\)/gi, '=([VALUE])')
         .replace(/index\s+"[a-zA-Z0-9_]{1,64}"/gi, 'index "[INDEX]"')
@@ -77,7 +80,7 @@ export class ErrorSanitizerService {
         /index\s+"[a-zA-Z0-9_]{1,64}"/i,
         /schema\s+"[a-zA-Z0-9_]{1,64}"/i,
       ];
-      return patterns.some(pattern => pattern.test(message));
+      return patterns.some((pattern) => pattern.test(message));
     } catch {
       return true;
     }

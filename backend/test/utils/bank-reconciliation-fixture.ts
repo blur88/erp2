@@ -199,14 +199,30 @@ export async function removeSuiteBankReconciliations(
   await qr.startTransaction();
   try {
     // Disable triggers for cleanup
-    await qr.query(`ALTER TABLE bank_statement_reconciliation_lines DISABLE TRIGGER trg_bsr_line_classification`);
-    await qr.query(`ALTER TABLE bank_statement_reconciliation_setup_marks DISABLE TRIGGER trg_bsr_mark_classification`);
-    await qr.query(`ALTER TABLE bank_statement_reconciliation_lines DISABLE TRIGGER trg_bsr_line_immutable_ids`);
-    await qr.query(`ALTER TABLE bank_statement_reconciliation_setup_marks DISABLE TRIGGER trg_bsr_mark_immutable_ids`);
-    await qr.query(`ALTER TABLE bank_statement_reconciliation_versions DISABLE TRIGGER trg_bsr_version_guard`);
-    await qr.query(`ALTER TABLE bank_statement_reconciliation_version_lines DISABLE TRIGGER trg_bsr_version_line_guard`);
-    await qr.query(`ALTER TABLE bank_statement_reconciliation_versions DISABLE TRIGGER trg_bsr_version_sealed_at_commit`);
-    await qr.query(`ALTER TABLE bank_statement_reconciliations DISABLE TRIGGER trg_bsr_current_version_sealed`);
+    await qr.query(
+      `ALTER TABLE bank_statement_reconciliation_lines DISABLE TRIGGER trg_bsr_line_classification`,
+    );
+    await qr.query(
+      `ALTER TABLE bank_statement_reconciliation_setup_marks DISABLE TRIGGER trg_bsr_mark_classification`,
+    );
+    await qr.query(
+      `ALTER TABLE bank_statement_reconciliation_lines DISABLE TRIGGER trg_bsr_line_immutable_ids`,
+    );
+    await qr.query(
+      `ALTER TABLE bank_statement_reconciliation_setup_marks DISABLE TRIGGER trg_bsr_mark_immutable_ids`,
+    );
+    await qr.query(
+      `ALTER TABLE bank_statement_reconciliation_versions DISABLE TRIGGER trg_bsr_version_guard`,
+    );
+    await qr.query(
+      `ALTER TABLE bank_statement_reconciliation_version_lines DISABLE TRIGGER trg_bsr_version_line_guard`,
+    );
+    await qr.query(
+      `ALTER TABLE bank_statement_reconciliation_versions DISABLE TRIGGER trg_bsr_version_sealed_at_commit`,
+    );
+    await qr.query(
+      `ALTER TABLE bank_statement_reconciliations DISABLE TRIGGER trg_bsr_current_version_sealed`,
+    );
 
     // Drop partial unique draft index during bulk cleanup to allow temporary DRAFT status
     await qr.query(`DROP INDEX IF EXISTS "UQ_bsr_one_draft_per_account"`);
@@ -248,14 +264,30 @@ export async function removeSuiteBankReconciliations(
     );
 
     // Re-enable triggers
-    await qr.query(`ALTER TABLE bank_statement_reconciliation_lines ENABLE TRIGGER trg_bsr_line_classification`);
-    await qr.query(`ALTER TABLE bank_statement_reconciliation_setup_marks ENABLE TRIGGER trg_bsr_mark_classification`);
-    await qr.query(`ALTER TABLE bank_statement_reconciliation_lines ENABLE TRIGGER trg_bsr_line_immutable_ids`);
-    await qr.query(`ALTER TABLE bank_statement_reconciliation_setup_marks ENABLE TRIGGER trg_bsr_mark_immutable_ids`);
-    await qr.query(`ALTER TABLE bank_statement_reconciliation_versions ENABLE TRIGGER trg_bsr_version_guard`);
-    await qr.query(`ALTER TABLE bank_statement_reconciliation_version_lines ENABLE TRIGGER trg_bsr_version_line_guard`);
-    await qr.query(`ALTER TABLE bank_statement_reconciliation_versions ENABLE TRIGGER trg_bsr_version_sealed_at_commit`);
-    await qr.query(`ALTER TABLE bank_statement_reconciliations ENABLE TRIGGER trg_bsr_current_version_sealed`);
+    await qr.query(
+      `ALTER TABLE bank_statement_reconciliation_lines ENABLE TRIGGER trg_bsr_line_classification`,
+    );
+    await qr.query(
+      `ALTER TABLE bank_statement_reconciliation_setup_marks ENABLE TRIGGER trg_bsr_mark_classification`,
+    );
+    await qr.query(
+      `ALTER TABLE bank_statement_reconciliation_lines ENABLE TRIGGER trg_bsr_line_immutable_ids`,
+    );
+    await qr.query(
+      `ALTER TABLE bank_statement_reconciliation_setup_marks ENABLE TRIGGER trg_bsr_mark_immutable_ids`,
+    );
+    await qr.query(
+      `ALTER TABLE bank_statement_reconciliation_versions ENABLE TRIGGER trg_bsr_version_guard`,
+    );
+    await qr.query(
+      `ALTER TABLE bank_statement_reconciliation_version_lines ENABLE TRIGGER trg_bsr_version_line_guard`,
+    );
+    await qr.query(
+      `ALTER TABLE bank_statement_reconciliation_versions ENABLE TRIGGER trg_bsr_version_sealed_at_commit`,
+    );
+    await qr.query(
+      `ALTER TABLE bank_statement_reconciliations ENABLE TRIGGER trg_bsr_current_version_sealed`,
+    );
 
     await qr.commitTransaction();
   } catch (err) {
@@ -276,8 +308,13 @@ export async function removeSuiteJournalEntries(
   entryIds: string[],
 ): Promise<void> {
   if (!entryIds || entryIds.length === 0) return;
-  await ds.query(`DELETE FROM journal_entry_line WHERE "entryId" = ANY($1::uuid[])`, [entryIds]);
-  await ds.query(`DELETE FROM journal_entry WHERE id = ANY($1::uuid[])`, [entryIds]);
+  await ds.query(
+    `DELETE FROM journal_entry_line WHERE "entryId" = ANY($1::uuid[])`,
+    [entryIds],
+  );
+  await ds.query(`DELETE FROM journal_entry WHERE id = ANY($1::uuid[])`, [
+    entryIds,
+  ]);
 }
 
 export async function removeSuiteAccounts(
@@ -285,8 +322,13 @@ export async function removeSuiteAccounts(
   accountIds: string[],
 ): Promise<void> {
   if (!accountIds || accountIds.length === 0) return;
-  await ds.query(`DELETE FROM journal_entry_line WHERE "accountId" = ANY($1::uuid[])`, [accountIds]);
-  await ds.query(`DELETE FROM chart_of_account WHERE id = ANY($1::uuid[])`, [accountIds]);
+  await ds.query(
+    `DELETE FROM journal_entry_line WHERE "accountId" = ANY($1::uuid[])`,
+    [accountIds],
+  );
+  await ds.query(`DELETE FROM chart_of_account WHERE id = ANY($1::uuid[])`, [
+    accountIds,
+  ]);
 }
 
 export async function journalFingerprint(

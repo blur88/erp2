@@ -4,7 +4,10 @@ import { randomUUID } from 'crypto';
 import { AppModule } from '../src/app.module';
 import { StockAdjustmentService } from '../src/modules/inventory/services/stock-adjustment.service';
 import { DataSource } from 'typeorm';
-import { ACCOUNTING_POSTING_PORT, AccountingPostingPort } from '../src/common/accounting-posting/accounting-posting.port';
+import {
+  ACCOUNTING_POSTING_PORT,
+  AccountingPostingPort,
+} from '../src/common/accounting-posting/accounting-posting.port';
 import { ChartOfAccount } from '../src/modules/accounting/entities/chart-of-account.entity';
 import { AccountingSettings } from '../src/modules/accounting/entities/accounting-settings.entity';
 import { TrialBalanceService } from '../src/modules/accounting/services/trial-balance.service';
@@ -20,34 +23,73 @@ const ADJ_ID = '00000000-0000-0000-0000-000000000020';
 
 async function seedAccounting(ds: DataSource) {
   const coa = ds.getRepository(ChartOfAccount);
-  const groups = [['1000','Assets','Asset'],['2000','Liabilities','Liability'],['3000','Equity','Equity'],
-    ['4000','Income','Income'],['5000','Cost of Sales','Expense'],['6000','Expenses','Expense']] as const;
+  const groups = [
+    ['1000', 'Assets', 'Asset'],
+    ['2000', 'Liabilities', 'Liability'],
+    ['3000', 'Equity', 'Equity'],
+    ['4000', 'Income', 'Income'],
+    ['5000', 'Cost of Sales', 'Expense'],
+    ['6000', 'Expenses', 'Expense'],
+  ] as const;
   for (const [code, name, type] of groups) {
-    if (!(await coa.findOneBy({ code }))) await coa.save(coa.create({ code, name, type, isSystem: true, isPostable: false } as any));
+    if (!(await coa.findOneBy({ code })))
+      await coa.save(
+        coa.create({
+          code,
+          name,
+          type,
+          isSystem: true,
+          isPostable: false,
+        } as any),
+      );
   }
-  const children = [['1100','Cash','Asset','1000'],['1200','Bank','Asset','1000'],['1300','Inventory','Asset','1000'],
-    ['1400','Supplier Deposit','Asset','1000'],['2100','Customer Deposit','Liability','2000'],
-    ['3100','Owner Capital','Equity','3000'],['3200','Opening Balance Equity','Equity','3000'],
-    ['3300','Owner Drawings','Equity','3000'],
-    ['4100','Sales Revenue','Income','4000'],['5100','Cost of Goods Sold','Expense','5000'],
-    ['6990','Other Expenses','Expense','6000']] as const;
+  const children = [
+    ['1100', 'Cash', 'Asset', '1000'],
+    ['1200', 'Bank', 'Asset', '1000'],
+    ['1300', 'Inventory', 'Asset', '1000'],
+    ['1400', 'Supplier Deposit', 'Asset', '1000'],
+    ['2100', 'Customer Deposit', 'Liability', '2000'],
+    ['3100', 'Owner Capital', 'Equity', '3000'],
+    ['3200', 'Opening Balance Equity', 'Equity', '3000'],
+    ['3300', 'Owner Drawings', 'Equity', '3000'],
+    ['4100', 'Sales Revenue', 'Income', '4000'],
+    ['5100', 'Cost of Goods Sold', 'Expense', '5000'],
+    ['6990', 'Other Expenses', 'Expense', '6000'],
+  ] as const;
   for (const [code, name, type, parentCode] of children) {
     if (!(await coa.findOneBy({ code }))) {
       const parent = await coa.findOneByOrFail({ code: parentCode });
-      await coa.save(coa.create({ code, name, type, parentId: parent.id, isSystem: true, isPostable: true } as any));
+      await coa.save(
+        coa.create({
+          code,
+          name,
+          type,
+          parentId: parent.id,
+          isSystem: true,
+          isPostable: true,
+        } as any),
+      );
     }
   }
   const settingsRepo = ds.getRepository(AccountingSettings);
   if (!(await settingsRepo.findOneBy({ id: true } as any))) {
     const id = async (c: string) => (await coa.findOneByOrFail({ code: c })).id;
-    await settingsRepo.save(settingsRepo.create({
-      id: true, cashAccountId: await id('1100'), bankAccountId: await id('1200'),
-      inventoryAccountId: await id('1300'), supplierDepositAccountId: await id('1400'),
-      customerDepositAccountId: await id('2100'), openingBalanceEquityAccountId: await id('3200'),
-      ownerCapitalAccountId: await id('3100'), ownerDrawingsAccountId: await id('3300'),
-      salesRevenueAccountId: await id('4100'), cogsAccountId: await id('5100'),
-      defaultExpenseAccountId: await id('6990'),
-    } as any));
+    await settingsRepo.save(
+      settingsRepo.create({
+        id: true,
+        cashAccountId: await id('1100'),
+        bankAccountId: await id('1200'),
+        inventoryAccountId: await id('1300'),
+        supplierDepositAccountId: await id('1400'),
+        customerDepositAccountId: await id('2100'),
+        openingBalanceEquityAccountId: await id('3200'),
+        ownerCapitalAccountId: await id('3100'),
+        ownerDrawingsAccountId: await id('3300'),
+        salesRevenueAccountId: await id('4100'),
+        cogsAccountId: await id('5100'),
+        defaultExpenseAccountId: await id('6990'),
+      } as any),
+    );
   }
   await ds.query(`INSERT INTO "document_number_settings" ("documentName","prefix","paddingDigits","nextNumber","lastResetYear")
     VALUES ('Journal Entries','JE',3,1, EXTRACT(YEAR FROM now())::int % 100)
@@ -80,7 +122,9 @@ describe('Accounting Source Integration (e2e)', () => {
     trial = moduleFixture.get(TrialBalanceService);
     stockAdjustmentService = moduleFixture.get(StockAdjustmentService);
     await seedAccounting(ds);
-    docNumberSnapshot = await ds.query(`SELECT * FROM document_number_settings`);
+    docNumberSnapshot = await ds.query(
+      `SELECT * FROM document_number_settings`,
+    );
   });
 
   afterAll(async () => {
@@ -153,14 +197,26 @@ describe('Accounting Source Integration (e2e)', () => {
   describe('Purchase receive', () => {
     it('posts a PURCHASE_RECEIVE JE (Inventory ← Supplier Deposit) and stays balanced', async () => {
       await ds.transaction((m) =>
-        posting.postPurchaseReceive({
-          purchaseOrderId: PO_ID, sourceRef: 'PO-001', amount: '1000.0000',
-          entryDate: '2026-07-11', createdBy: 'admin',
-        }, m),
+        posting.postPurchaseReceive(
+          {
+            purchaseOrderId: PO_ID,
+            sourceRef: 'PO-001',
+            amount: '1000.0000',
+            entryDate: '2026-07-11',
+            createdBy: 'admin',
+          },
+          m,
+        ),
       );
 
-      const inventory = await ds.getRepository(ChartOfAccount).findOneByOrFail({ code: '1300' });
-      const gl = await ledger.getLedger({ accountId: inventory.id, fromDate: '2026-07-01', toDate: '2026-07-31' });
+      const inventory = await ds
+        .getRepository(ChartOfAccount)
+        .findOneByOrFail({ code: '1300' });
+      const gl = await ledger.getLedger({
+        accountId: inventory.id,
+        fromDate: '2026-07-01',
+        toDate: '2026-07-31',
+      });
       expect(gl.closingBalance).toBe('1000.0000');
 
       const tb = await trial.getTrialBalance({ asOfDate: '2026-07-31' });
@@ -172,15 +228,28 @@ describe('Accounting Source Integration (e2e)', () => {
   describe('Purchase refund', () => {
     it('posts a PURCHASE_REFUND JE (Supplier Deposit → Bank) and stays balanced', async () => {
       await ds.transaction((m) =>
-        posting.postPurchaseRefund({
-          purchaseOrderId: PO_ID, sourceRef: 'PO-001', refundRowId: randomUUID(),
-          channel: 'BANK', amount: '200.0000',
-          entryDate: '2026-07-12', createdBy: 'admin',
-        }, m),
+        posting.postPurchaseRefund(
+          {
+            purchaseOrderId: PO_ID,
+            sourceRef: 'PO-001',
+            refundRowId: randomUUID(),
+            channel: 'BANK',
+            amount: '200.0000',
+            entryDate: '2026-07-12',
+            createdBy: 'admin',
+          },
+          m,
+        ),
       );
 
-      const supplierDeposit = await ds.getRepository(ChartOfAccount).findOneByOrFail({ code: '1400' });
-      const gl = await ledger.getLedger({ accountId: supplierDeposit.id, fromDate: '2026-07-01', toDate: '2026-07-31' });
+      const supplierDeposit = await ds
+        .getRepository(ChartOfAccount)
+        .findOneByOrFail({ code: '1400' });
+      const gl = await ledger.getLedger({
+        accountId: supplierDeposit.id,
+        fromDate: '2026-07-01',
+        toDate: '2026-07-31',
+      });
       expect(gl.closingBalance).toBe('-200.0000');
 
       const tb = await trial.getTrialBalance({ asOfDate: '2026-07-31' });
@@ -191,17 +260,35 @@ describe('Accounting Source Integration (e2e)', () => {
   describe('Stock adjustment (directional)', () => {
     it('posts a STOCK_ADJUSTMENT JE with increase amount only', async () => {
       await ds.transaction((m) =>
-        posting.postStockAdjustment({
-          adjustmentId: ADJ_ID, sourceRef: 'SA-001',
-          increaseAmount: '150.0000', decreaseAmount: '0.0000',
-          entryDate: '2026-07-13', createdBy: 'admin',
-        }, m),
+        posting.postStockAdjustment(
+          {
+            adjustmentId: ADJ_ID,
+            sourceRef: 'SA-001',
+            increaseAmount: '150.0000',
+            decreaseAmount: '0.0000',
+            entryDate: '2026-07-13',
+            createdBy: 'admin',
+          },
+          m,
+        ),
       );
 
-      const inventory = await ds.getRepository(ChartOfAccount).findOneByOrFail({ code: '1300' });
-      const expense = await ds.getRepository(ChartOfAccount).findOneByOrFail({ code: '6990' });
-      const invGl = await ledger.getLedger({ accountId: inventory.id, fromDate: '2026-07-01', toDate: '2026-07-31' });
-      const expGl = await ledger.getLedger({ accountId: expense.id, fromDate: '2026-07-01', toDate: '2026-07-31' });
+      const inventory = await ds
+        .getRepository(ChartOfAccount)
+        .findOneByOrFail({ code: '1300' });
+      const expense = await ds
+        .getRepository(ChartOfAccount)
+        .findOneByOrFail({ code: '6990' });
+      const invGl = await ledger.getLedger({
+        accountId: inventory.id,
+        fromDate: '2026-07-01',
+        toDate: '2026-07-31',
+      });
+      const expGl = await ledger.getLedger({
+        accountId: expense.id,
+        fromDate: '2026-07-01',
+        toDate: '2026-07-31',
+      });
       expect(invGl.closingBalance).toBe('150.0000');
       expect(expGl.closingBalance).toBe('-150.0000');
 
@@ -211,17 +298,35 @@ describe('Accounting Source Integration (e2e)', () => {
 
     it('posts a STOCK_ADJUSTMENT JE with both directional pairs (gross audit)', async () => {
       await ds.transaction((m) =>
-        posting.postStockAdjustment({
-          adjustmentId: ADJ_ID, sourceRef: 'SA-002',
-          increaseAmount: '100.0000', decreaseAmount: '60.0000',
-          entryDate: '2026-07-14', createdBy: 'admin',
-        }, m),
+        posting.postStockAdjustment(
+          {
+            adjustmentId: ADJ_ID,
+            sourceRef: 'SA-002',
+            increaseAmount: '100.0000',
+            decreaseAmount: '60.0000',
+            entryDate: '2026-07-14',
+            createdBy: 'admin',
+          },
+          m,
+        ),
       );
 
-      const inventory = await ds.getRepository(ChartOfAccount).findOneByOrFail({ code: '1300' });
-      const expense = await ds.getRepository(ChartOfAccount).findOneByOrFail({ code: '6990' });
-      const invGl = await ledger.getLedger({ accountId: inventory.id, fromDate: '2026-07-01', toDate: '2026-07-31' });
-      const expGl = await ledger.getLedger({ accountId: expense.id, fromDate: '2026-07-01', toDate: '2026-07-31' });
+      const inventory = await ds
+        .getRepository(ChartOfAccount)
+        .findOneByOrFail({ code: '1300' });
+      const expense = await ds
+        .getRepository(ChartOfAccount)
+        .findOneByOrFail({ code: '6990' });
+      const invGl = await ledger.getLedger({
+        accountId: inventory.id,
+        fromDate: '2026-07-01',
+        toDate: '2026-07-31',
+      });
+      const expGl = await ledger.getLedger({
+        accountId: expense.id,
+        fromDate: '2026-07-01',
+        toDate: '2026-07-31',
+      });
       // Dr 100 increase, Cr 60 decrease => net Dr 40; expense side opposite.
       expect(invGl.closingBalance).toBe('40.0000');
       expect(expGl.closingBalance).toBe('-40.0000');
@@ -234,18 +339,37 @@ describe('Accounting Source Integration (e2e)', () => {
   describe('Reversal via reverseEntriesForDocument', () => {
     it('reverses a PURCHASE_RECEIVE JE and nets to zero', async () => {
       await ds.transaction((m) =>
-        posting.postPurchaseReceive({
-          purchaseOrderId: PO_ID, sourceRef: 'PO-002', amount: '500.0000',
-          entryDate: '2026-07-15', createdBy: 'admin',
-        }, m),
+        posting.postPurchaseReceive(
+          {
+            purchaseOrderId: PO_ID,
+            sourceRef: 'PO-002',
+            amount: '500.0000',
+            entryDate: '2026-07-15',
+            createdBy: 'admin',
+          },
+          m,
+        ),
       );
 
       await ds.transaction((m) =>
-        posting.reverseEntriesForDocument(AccountingSourceType.PURCHASE_ORDER, PO_ID, [PostingType.PURCHASE_RECEIVE], '2026-07-16', m, 'admin'),
+        posting.reverseEntriesForDocument(
+          AccountingSourceType.PURCHASE_ORDER,
+          PO_ID,
+          [PostingType.PURCHASE_RECEIVE],
+          '2026-07-16',
+          m,
+          'admin',
+        ),
       );
 
-      const inventory = await ds.getRepository(ChartOfAccount).findOneByOrFail({ code: '1300' });
-      const gl = await ledger.getLedger({ accountId: inventory.id, fromDate: '2026-07-01', toDate: '2026-07-31' });
+      const inventory = await ds
+        .getRepository(ChartOfAccount)
+        .findOneByOrFail({ code: '1300' });
+      const gl = await ledger.getLedger({
+        accountId: inventory.id,
+        fromDate: '2026-07-01',
+        toDate: '2026-07-31',
+      });
       // Original 500 Dr + reversal 500 Cr = 0
       expect(gl.closingBalance).toBe('0.0000');
 
@@ -255,19 +379,38 @@ describe('Accounting Source Integration (e2e)', () => {
 
     it('reverses a STOCK_ADJUSTMENT JE and nets to zero', async () => {
       await ds.transaction((m) =>
-        posting.postStockAdjustment({
-          adjustmentId: ADJ_ID, sourceRef: 'SA-003',
-          increaseAmount: '200.0000', decreaseAmount: '0.0000',
-          entryDate: '2026-07-17', createdBy: 'admin',
-        }, m),
+        posting.postStockAdjustment(
+          {
+            adjustmentId: ADJ_ID,
+            sourceRef: 'SA-003',
+            increaseAmount: '200.0000',
+            decreaseAmount: '0.0000',
+            entryDate: '2026-07-17',
+            createdBy: 'admin',
+          },
+          m,
+        ),
       );
 
       await ds.transaction((m) =>
-        posting.reverseEntriesForDocument(AccountingSourceType.STOCK_ADJUSTMENT, ADJ_ID, [PostingType.STOCK_ADJUSTMENT], '2026-07-18', m, 'admin'),
+        posting.reverseEntriesForDocument(
+          AccountingSourceType.STOCK_ADJUSTMENT,
+          ADJ_ID,
+          [PostingType.STOCK_ADJUSTMENT],
+          '2026-07-18',
+          m,
+          'admin',
+        ),
       );
 
-      const inventory = await ds.getRepository(ChartOfAccount).findOneByOrFail({ code: '1300' });
-      const gl = await ledger.getLedger({ accountId: inventory.id, fromDate: '2026-07-01', toDate: '2026-07-31' });
+      const inventory = await ds
+        .getRepository(ChartOfAccount)
+        .findOneByOrFail({ code: '1300' });
+      const gl = await ledger.getLedger({
+        accountId: inventory.id,
+        fromDate: '2026-07-01',
+        toDate: '2026-07-31',
+      });
       expect(gl.closingBalance).toBe('0.0000');
 
       const tb = await trial.getTrialBalance({ asOfDate: '2026-07-31' });
@@ -317,7 +460,10 @@ describe('Accounting Source Integration (e2e)', () => {
       expect(failed.length).toBe(1);
 
       // Final status is completed.
-      const final = await ds.query(`SELECT status FROM stock_adjustments WHERE id = $1`, [ADJ_ID]);
+      const final = await ds.query(
+        `SELECT status FROM stock_adjustments WHERE id = $1`,
+        [ADJ_ID],
+      );
       expect(final[0]?.status).toBe('completed');
 
       // No double-post: exactly ONE STOCK_ADJUSTMENT journal entry and exactly ONE

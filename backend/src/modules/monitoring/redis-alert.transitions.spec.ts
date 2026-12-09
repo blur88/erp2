@@ -18,7 +18,11 @@ describe('applyOomCounter', () => {
   });
 
   it('never rewrites the baseline of an existing row', () => {
-    const persisted: AlertState = { ...emptyAlertState(), oomBaselineValue: 2, oomObservedValue: 2 };
+    const persisted: AlertState = {
+      ...emptyAlertState(),
+      oomBaselineValue: 2,
+      oomObservedValue: 2,
+    };
     const next = applyOomCounter(persisted, 9, at, false);
     expect(next.oomBaselineValue).toBe(2);
   });
@@ -26,7 +30,11 @@ describe('applyOomCounter', () => {
   it('reports an increase that happened while the backend was down', () => {
     // Persisted observed 5; counter is now 9. The process-local tracker would
     // have emitted kind:'baseline' delta:0 here — the raw comparison must win.
-    const persisted: AlertState = { ...emptyAlertState(), oomBaselineValue: 5, oomObservedValue: 5 };
+    const persisted: AlertState = {
+      ...emptyAlertState(),
+      oomBaselineValue: 5,
+      oomObservedValue: 5,
+    };
     const next = applyOomCounter(persisted, 9, at, false);
     expect(next.oomUnacknowledgedDelta).toBe(4);
     expect(next.oomIncidentStartedAt).toBe(at);
@@ -42,7 +50,12 @@ describe('applyOomCounter', () => {
       oomIncidentStartedAt: at,
       oomLastIncreaseAt: at,
     };
-    const next = applyOomCounter(persisted, 9, '2026-08-14T10:01:00.000Z', false);
+    const next = applyOomCounter(
+      persisted,
+      9,
+      '2026-08-14T10:01:00.000Z',
+      false,
+    );
     expect(next.oomUnacknowledgedDelta).toBe(4);
     expect(next.oomLastIncreaseAt).toBe(at);
     expect(next.oomIncidentStartedAt).toBe(at);
@@ -69,7 +82,10 @@ describe('applyOomCounter', () => {
 
   it('accumulates a second increase into the open incident', () => {
     let state = applyOomCounter(
-      { ...emptyAlertState(), oomBaselineValue: 0, oomObservedValue: 0 }, 2, at, false,
+      { ...emptyAlertState(), oomBaselineValue: 0, oomObservedValue: 0 },
+      2,
+      at,
+      false,
     );
     state = applyOomCounter(state, 5, '2026-08-14T10:01:00.000Z', false);
     expect(state.oomUnacknowledgedDelta).toBe(5);
@@ -88,22 +104,37 @@ describe('applyOomCounter', () => {
 });
 
 describe('applyPressureState', () => {
-  const evt = (state: 'sustained-pressure' | 'healthy' | 'unknown', at: string, u: number | null = 85) =>
-    ({ state, utilizationPercent: u, at }) as const;
+  const evt = (
+    state: 'sustained-pressure' | 'healthy' | 'unknown',
+    at: string,
+    u: number | null = 85,
+  ) => ({ state, utilizationPercent: u, at }) as const;
 
   it('opens an episode on entering sustained pressure', () => {
-    const next = applyPressureState(emptyAlertState(), evt('sustained-pressure', '2026-08-14T10:00:00.000Z'));
+    const next = applyPressureState(
+      emptyAlertState(),
+      evt('sustained-pressure', '2026-08-14T10:00:00.000Z'),
+    );
     expect(next.activeEpisode?.startedAt).toBe('2026-08-14T10:00:00.000Z');
   });
 
   it('does not open a second episode while one is active', () => {
-    let s = applyPressureState(emptyAlertState(), evt('sustained-pressure', '2026-08-14T10:00:00.000Z'));
-    s = applyPressureState(s, evt('sustained-pressure', '2026-08-14T10:01:00.000Z'));
+    let s = applyPressureState(
+      emptyAlertState(),
+      evt('sustained-pressure', '2026-08-14T10:00:00.000Z'),
+    );
+    s = applyPressureState(
+      s,
+      evt('sustained-pressure', '2026-08-14T10:01:00.000Z'),
+    );
     expect(s.activeEpisode?.startedAt).toBe('2026-08-14T10:00:00.000Z');
   });
 
   it('closes the episode into history on recovery', () => {
-    let s = applyPressureState(emptyAlertState(), evt('sustained-pressure', '2026-08-14T10:00:00.000Z'));
+    let s = applyPressureState(
+      emptyAlertState(),
+      evt('sustained-pressure', '2026-08-14T10:00:00.000Z'),
+    );
     s = applyPressureState(s, evt('healthy', '2026-08-14T10:05:00.000Z', 10));
     expect(s.activeEpisode).toBeNull();
     expect(s.recentEpisodes).toHaveLength(1);
@@ -111,9 +142,15 @@ describe('applyPressureState', () => {
   });
 
   it('tracks the peak across an unknown reading without recovering', () => {
-    let s = applyPressureState(emptyAlertState(), evt('sustained-pressure', '2026-08-14T10:00:00.000Z', 85));
+    let s = applyPressureState(
+      emptyAlertState(),
+      evt('sustained-pressure', '2026-08-14T10:00:00.000Z', 85),
+    );
     s = applyPressureState(s, evt('unknown', '2026-08-14T10:01:00.000Z', null));
-    s = applyPressureState(s, evt('sustained-pressure', '2026-08-14T10:02:00.000Z', 91));
+    s = applyPressureState(
+      s,
+      evt('sustained-pressure', '2026-08-14T10:02:00.000Z', 91),
+    );
     expect(s.activeEpisode?.peakUtilizationPercent).toBe(91);
     expect(s.recentEpisodes).toHaveLength(0);
   });
@@ -121,8 +158,21 @@ describe('applyPressureState', () => {
   it('bounds episode history to the capacity', () => {
     let s = emptyAlertState();
     for (let i = 0; i < 25; i++) {
-      s = applyPressureState(s, evt('sustained-pressure', `2026-08-14T${String(i).padStart(2, '0')}:00:00.000Z`));
-      s = applyPressureState(s, evt('healthy', `2026-08-14T${String(i).padStart(2, '0')}:30:00.000Z`, 10));
+      s = applyPressureState(
+        s,
+        evt(
+          'sustained-pressure',
+          `2026-08-14T${String(i).padStart(2, '0')}:00:00.000Z`,
+        ),
+      );
+      s = applyPressureState(
+        s,
+        evt(
+          'healthy',
+          `2026-08-14T${String(i).padStart(2, '0')}:30:00.000Z`,
+          10,
+        ),
+      );
     }
     expect(s.recentEpisodes).toHaveLength(20);
   });
@@ -130,13 +180,19 @@ describe('applyPressureState', () => {
 
 describe('severityFor', () => {
   it('reports critical when an OOM is active', () => {
-    const s: AlertState = { ...emptyAlertState(), oomBaselineValue: 0, oomObservedValue: 3 };
+    const s: AlertState = {
+      ...emptyAlertState(),
+      oomBaselineValue: 0,
+      oomObservedValue: 3,
+    };
     expect(severityFor(s)).toBe('critical');
   });
 
   it('reports warning during a pressure episode with no OOM', () => {
     const s = applyPressureState(emptyAlertState(), {
-      state: 'sustained-pressure', utilizationPercent: 85, at: '2026-08-14T10:00:00.000Z',
+      state: 'sustained-pressure',
+      utilizationPercent: 85,
+      at: '2026-08-14T10:00:00.000Z',
     });
     expect(severityFor(s)).toBe('warning');
   });

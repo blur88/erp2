@@ -28,7 +28,9 @@ export class InMemoryRedisMemoryHistoryStore implements RedisMemoryHistoryStore 
 
   constructor(private readonly capacity: number = REDIS_HISTORY_CAPACITY) {
     if (!Number.isInteger(capacity) || capacity <= 0) {
-      throw new Error(`History capacity must be a positive integer, got ${capacity}`);
+      throw new Error(
+        `History capacity must be a positive integer, got ${capacity}`,
+      );
     }
   }
 
@@ -123,7 +125,9 @@ export class InMemoryRedisMemoryHistoryStore implements RedisMemoryHistoryStore 
       from: normalized.from?.toISOString() ?? null,
       to: normalized.to?.toISOString() ?? null,
       perInstance:
-        rows.length === 0 ? [] : [foldInstanceWindowStats(IN_MEMORY_INSTANCE_ID, rows)],
+        rows.length === 0
+          ? []
+          : [foldInstanceWindowStats(IN_MEMORY_INSTANCE_ID, rows)],
     };
   }
 }

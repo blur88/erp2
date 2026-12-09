@@ -1,9 +1,4 @@
-import {
-  Entity,
-  Column,
-  Index,
-  OneToMany,
-} from 'typeorm';
+import { Entity, Column, Index, OneToMany } from 'typeorm';
 import {
   IsString,
   IsOptional,
@@ -32,7 +27,9 @@ export enum SupplierType {
 @Index(['isActive'])
 // Trigram index for fuzzy search (#960) — see product.entity.ts for why
 // synchronize:false and the `as any` cast are required.
-@Index('idx_suppliers_companyname_trgm', ['companyName'], { synchronize: false } as any)
+@Index('idx_suppliers_companyname_trgm', ['companyName'], {
+  synchronize: false,
+} as any)
 export class Supplier extends BaseEntity {
   @Column({
     type: 'enum',
@@ -279,11 +276,16 @@ export class Supplier extends BaseEntity {
   purchaseOrders: PurchaseOrder[];
 
   get averageOrderValue(): number {
-    return this.totalOrders > 0 ? Number(this.totalPurchases) / this.totalOrders : 0;
+    return this.totalOrders > 0
+      ? Number(this.totalPurchases) / this.totalOrders
+      : 0;
   }
 
   // Helper methods
-  updatePurchaseMetrics(orderAmount: number, isFirstOrder: boolean = false): void {
+  updatePurchaseMetrics(
+    orderAmount: number,
+    isFirstOrder: boolean = false,
+  ): void {
     this.totalPurchases = Number(this.totalPurchases) + Number(orderAmount);
     this.totalOrders += 1;
     this.lastPurchaseDate = new Date();

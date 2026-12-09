@@ -1,7 +1,16 @@
 import { Injectable } from '@nestjs/common';
-import { Between, FindOptionsWhere, LessThanOrEqual, MoreThanOrEqual, Repository } from 'typeorm';
+import {
+  Between,
+  FindOptionsWhere,
+  LessThanOrEqual,
+  MoreThanOrEqual,
+  Repository,
+} from 'typeorm';
 import { RedisMemorySampleEntity } from '@/database/entities/redis-memory-sample.entity';
-import type { RedisMemoryHistoryStore, SampleQuery } from './redis-memory-history.store';
+import type {
+  RedisMemoryHistoryStore,
+  SampleQuery,
+} from './redis-memory-history.store';
 import { normalizeSampleQuery } from './normalize-sample-query';
 import {
   KNOWN_INSTANCES_LIMIT,
@@ -55,20 +64,18 @@ export class TypeOrmRedisMemoryHistoryStore implements RedisMemoryHistoryStore {
       take,
     });
 
-    return rows
-      .reverse()
-      .map((row) => ({
-        at: row.sampledAt.toISOString(),
-        ok: row.ok,
-        failureReason: row.failureReason as SampleFailureReason | null,
-        usedBytes: row.usedBytes,
-        maxBytes: row.maxBytes,
-        utilizationPercent:
-          row.utilizationPercent === null ? null : Number(row.utilizationPercent),
-        evictedKeys: row.evictedKeys,
-        oomErrors: row.oomErrors,
-        instanceId: row.instanceId,
-      }));
+    return rows.reverse().map((row) => ({
+      at: row.sampledAt.toISOString(),
+      ok: row.ok,
+      failureReason: row.failureReason as SampleFailureReason | null,
+      usedBytes: row.usedBytes,
+      maxBytes: row.maxBytes,
+      utilizationPercent:
+        row.utilizationPercent === null ? null : Number(row.utilizationPercent),
+      evictedKeys: row.evictedKeys,
+      oomErrors: row.oomErrors,
+      instanceId: row.instanceId,
+    }));
   }
 
   /** Current-instance, 24-hour-window statistics — the in-memory semantics. */
@@ -113,7 +120,8 @@ export class TypeOrmRedisMemoryHistoryStore implements RedisMemoryHistoryStore {
       conditions.push(`"sampledAt" <= $${parameters.length + 1}`);
       parameters.push(normalized.to);
     }
-    const whereClause = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : '';
+    const whereClause =
+      conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : '';
 
     const sql = `
       WITH windowed AS (
@@ -167,7 +175,10 @@ export class TypeOrmRedisMemoryHistoryStore implements RedisMemoryHistoryStore {
       ORDER BY "instanceId" ASC
     `;
 
-    const rows: RawWindowStatsRow[] = await this.repository.query(sql, parameters);
+    const rows: RawWindowStatsRow[] = await this.repository.query(
+      sql,
+      parameters,
+    );
 
     return {
       from: normalized.from?.toISOString() ?? null,
@@ -178,21 +189,29 @@ export class TypeOrmRedisMemoryHistoryStore implements RedisMemoryHistoryStore {
         validSampleCount: toCount(row.valid_sample_count),
         peakUsedBytes: toBigIntOrNull(row.peak_used_bytes),
         peakUtilizationPercent:
-          row.peak_utilization_percent === null ? null : Number(row.peak_utilization_percent),
+          row.peak_utilization_percent === null
+            ? null
+            : Number(row.peak_utilization_percent),
         firstSampleAt: row.first_sample_at?.toISOString() ?? null,
         lastSampleAt: row.last_sample_at?.toISOString() ?? null,
         distinctMaxBytes: row.distinct_max_bytes
           .map((value) => toBigIntOrNull(value))
           .filter((value): value is number => value !== null)
           .sort((left, right) => left - right),
-        evictedKeys: toCounter(row.evicted_readings, row.evicted_delta, row.evicted_reset),
+        evictedKeys: toCounter(
+          row.evicted_readings,
+          row.evicted_delta,
+          row.evicted_reset,
+        ),
         oomErrors: toCounter(row.oom_readings, row.oom_delta, row.oom_reset),
       })),
     };
   }
 
   async knownInstances(): Promise<KnownInstance[]> {
-    const floor = new Date(Date.now() - REDIS_SAMPLE_RETENTION_DAYS * 86_400_000);
+    const floor = new Date(
+      Date.now() - REDIS_SAMPLE_RETENTION_DAYS * 86_400_000,
+    );
     const rows = await this.repository
       .createQueryBuilder('sample')
       .select('sample.instanceId', 'instanceId')
@@ -219,7 +238,9 @@ export class TypeOrmRedisMemoryHistoryStore implements RedisMemoryHistoryStore {
     }));
   }
 
-  private whereFor(query: SampleQuery): FindOptionsWhere<RedisMemorySampleEntity> {
+  private whereFor(
+    query: SampleQuery,
+  ): FindOptionsWhere<RedisMemorySampleEntity> {
     const where: FindOptionsWhere<RedisMemorySampleEntity> = {};
 
     // allInstances wins over instanceId: a client that sets the flag and
@@ -244,7 +265,9 @@ export class TypeOrmRedisMemoryHistoryStore implements RedisMemoryHistoryStore {
 /** Clamps rather than erroring; `from` after `to` yields an empty window. */
 function clampWindow(from?: Date, to?: Date): { from: Date; to: Date } {
   const now = new Date();
-  const floor = new Date(now.getTime() - REDIS_SAMPLE_RETENTION_DAYS * 86_400_000);
+  const floor = new Date(
+    now.getTime() - REDIS_SAMPLE_RETENTION_DAYS * 86_400_000,
+  );
   const defaultFrom = new Date(now.getTime() - 24 * 3_600_000);
 
   const resolvedTo = to && to < now ? to : now;
@@ -280,7 +303,9 @@ function toCount(value: string): number {
  * out-of-range value throws instead of silently truncating (see CLAUDE.md).
  */
 function toBigIntOrNull(value: string | null): number | null {
-  return value === null ? null : (safeIntegerTransformer.from(value) as number | null);
+  return value === null
+    ? null
+    : (safeIntegerTransformer.from(value) as number | null);
 }
 
 /**

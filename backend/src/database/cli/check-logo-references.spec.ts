@@ -21,7 +21,9 @@ describe('findDanglingLogoReferences', () => {
    * rather than silently changing data.
    */
   const buildDataSource = (company: any[], print: any[]) => {
-    const findCompany = (jest.fn as unknown as any)().mockResolvedValue(company);
+    const findCompany = (jest.fn as unknown as any)().mockResolvedValue(
+      company,
+    );
     const findPrint = (jest.fn as unknown as any)().mockResolvedValue(print);
     const dataSource = {
       getRepository: (entity: unknown) => {
@@ -71,7 +73,9 @@ describe('findDanglingLogoReferences', () => {
       [{ id: 'p1', logoUrl: '/uploads/logos/logo-present.png' }],
     );
 
-    await expect(findDanglingLogoReferences(dataSource, base)).resolves.toEqual([]);
+    await expect(findDanglingLogoReferences(dataSource, base)).resolves.toEqual(
+      [],
+    );
   });
 
   it('reports both sides of a shared reference when its file is missing', async () => {
@@ -99,7 +103,9 @@ describe('findDanglingLogoReferences', () => {
       [{ id: 'p1', logoUrl: undefined }],
     );
 
-    await expect(findDanglingLogoReferences(dataSource, base)).resolves.toEqual([]);
+    await expect(findDanglingLogoReferences(dataSource, base)).resolves.toEqual(
+      [],
+    );
   });
 
   it('reports a reference that resolves outside the uploads directory', async () => {
@@ -110,19 +116,31 @@ describe('findDanglingLogoReferences', () => {
 
     const dangling = await findDanglingLogoReferences(dataSource, base);
 
-    expect(dangling).toEqual([expect.objectContaining({ table: 'company_settings', id: 'c1' })]);
+    expect(dangling).toEqual([
+      expect.objectContaining({ table: 'company_settings', id: 'c1' }),
+    ]);
   });
 
   it('includes soft-deleted rows and only reads, never writing', async () => {
     const { dataSource, findCompany, findPrint } = buildDataSource(
-      [{ id: 'c1', logoUrl: '/uploads/logos/logo-gone.png', deletedAt: new Date() }],
+      [
+        {
+          id: 'c1',
+          logoUrl: '/uploads/logos/logo-gone.png',
+          deletedAt: new Date(),
+        },
+      ],
       [],
     );
 
     const dangling = await findDanglingLogoReferences(dataSource, base);
 
-    expect(findCompany).toHaveBeenCalledWith(expect.objectContaining({ withDeleted: true }));
-    expect(findPrint).toHaveBeenCalledWith(expect.objectContaining({ withDeleted: true }));
+    expect(findCompany).toHaveBeenCalledWith(
+      expect.objectContaining({ withDeleted: true }),
+    );
+    expect(findPrint).toHaveBeenCalledWith(
+      expect.objectContaining({ withDeleted: true }),
+    );
     expect(dangling).toHaveLength(1);
   });
 });

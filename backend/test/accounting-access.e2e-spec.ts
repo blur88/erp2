@@ -5,7 +5,11 @@ import { configureTestAppValidation } from './utils/configure-test-app-validatio
 import * as bcrypt from 'bcrypt';
 import { DataSource, Repository } from 'typeorm';
 import { AppModule } from '../src/app.module';
-import { User, UserRole, UserStatus } from '../src/database/entities/user.entity';
+import {
+  User,
+  UserRole,
+  UserStatus,
+} from '../src/database/entities/user.entity';
 import { removeSuiteAdmin } from './utils/shared-e2e-fixture';
 import { removeSuiteTraces } from './utils/shared-e2e-traces-fixture';
 
@@ -39,7 +43,8 @@ describe('Accounting access (e2e)', () => {
     ['journal entries', () => '/accounting/journal-entries'],
     [
       'general ledger',
-      () => `/accounting/general-ledger?accountId=${encodeURIComponent(cashAccountId)}`,
+      () =>
+        `/accounting/general-ledger?accountId=${encodeURIComponent(cashAccountId)}`,
     ],
     ['trial balance', () => '/accounting/trial-balance'],
     [
@@ -143,12 +148,15 @@ describe('Accounting access (e2e)', () => {
     await app.close();
   });
 
-  it.each(ENDPOINTS)('allows sales_staff to access %s', async (_label, getPath) => {
-    await request(app.getHttpServer())
-      .get(getPath())
-      .set('Authorization', `Bearer ${nonAdminToken}`)
-      .expect(200);
-  });
+  it.each(ENDPOINTS)(
+    'allows sales_staff to access %s',
+    async (_label, getPath) => {
+      await request(app.getHttpServer())
+        .get(getPath())
+        .set('Authorization', `Bearer ${nonAdminToken}`)
+        .expect(200);
+    },
+  );
 
   it.each(ENDPOINTS)('allows admin to access %s', async (_label, getPath) => {
     await request(app.getHttpServer())
@@ -157,9 +165,12 @@ describe('Accounting access (e2e)', () => {
       .expect(200);
   });
 
-  it.each(ENDPOINTS)('still rejects an unauthenticated request to %s', async (_label, getPath) => {
-    await request(app.getHttpServer()).get(getPath()).expect(401);
-  });
+  it.each(ENDPOINTS)(
+    'still rejects an unauthenticated request to %s',
+    async (_label, getPath) => {
+      await request(app.getHttpServer()).get(getPath()).expect(401);
+    },
+  );
 
   describe('journal entries sort validation', () => {
     it('rejects an unsupported sortBy with 400', async () => {

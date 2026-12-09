@@ -6,7 +6,11 @@ import { CompanySettings } from '../../database/entities/company-settings.entity
 import { PrintSettings } from '../../database/entities/print-settings.entity';
 import { readDatabaseTlsPolicy } from '../../config/database-tls';
 import { BackupConfig, loadRecoveryHold, RecoveryHold } from './backup.config';
-import { BackupService, BackupServiceOptions, type BackupStartAccepted } from './backup.service';
+import {
+  BackupService,
+  BackupServiceOptions,
+  type BackupStartAccepted,
+} from './backup.service';
 import { BACKUP_SETTINGS_DEFAULTS } from './backup-settings';
 import type { StoredBackupSettings } from './backup-settings.service';
 import { ScriptedProcessRunner } from './scripted-process-runner';
@@ -21,7 +25,8 @@ export const DB_PASSWORD = 'db-password-never-in-output';
  * 0.55 s with 100 ms per fsync (#2141). 4 s allows about 0.8 s per fsync within Jest's 5 s hook timeout.
  */
 export const ATTEMPT_FINISH_MS = 4000;
-const realTimers = jest.requireActual<typeof import('node:timers')>('node:timers');
+const realTimers =
+  jest.requireActual<typeof import('node:timers')>('node:timers');
 
 type TrackedAttempt = {
   id: string;
@@ -36,12 +41,16 @@ const harnesses: Array<{
 }> = [];
 
 /** Also callable by lifecycle regression tests; normal consumers use the automatically registered hook. */
-export async function settleAndCleanupHarnesses(maxMs = ATTEMPT_FINISH_MS): Promise<void> {
+export async function settleAndCleanupHarnesses(
+  maxMs = ATTEMPT_FINISH_MS,
+): Promise<void> {
   const owned = harnesses.splice(0);
   const errors: unknown[] = [];
   let timer: ReturnType<typeof realTimers.setTimeout> | undefined;
   try {
-    const finished = Promise.all(owned.flatMap((h) => h.attempts.map((attempt) => attempt.done)));
+    const finished = Promise.all(
+      owned.flatMap((h) => h.attempts.map((attempt) => attempt.done)),
+    );
     await Promise.race([
       finished,
       new Promise<void>((resolve) => {
@@ -52,7 +61,9 @@ export async function settleAndCleanupHarnesses(maxMs = ATTEMPT_FINISH_MS): Prom
       for (const attempt of h.attempts) {
         if (!attempt.settled) {
           errors.push(
-            new Error(`Backup attempt ${attempt.id} in ${h.root} did not settle within ${maxMs} ms of real time`),
+            new Error(
+              `Backup attempt ${attempt.id} in ${h.root} did not settle within ${maxMs} ms of real time`,
+            ),
           );
         } else if (attempt.failure !== undefined) {
           errors.push(
@@ -74,7 +85,8 @@ export async function settleAndCleanupHarnesses(maxMs = ATTEMPT_FINISH_MS): Prom
       }
     }
   }
-  if (errors.length) throw new AggregateError(errors, errors.map(String).join('\n'));
+  if (errors.length)
+    throw new AggregateError(errors, errors.map(String).join('\n'));
 }
 
 afterEach(() => settleAndCleanupHarnesses());
@@ -106,7 +118,9 @@ export function makeConfig(storageDir: string): BackupConfig {
 
 /** Just enough of DataSource for the snapshot transaction and the logo reads. */
 export function fakeDataSource(
-  companyRows: Array<{ logoUrl: string | null }> = [{ logoUrl: '/uploads/logos/logo.png' }],
+  companyRows: Array<{ logoUrl: string | null }> = [
+    { logoUrl: '/uploads/logos/logo.png' },
+  ],
   printRows: Array<{ logoUrl: string | null }> = [{ logoUrl: null }],
 ) {
   const queryRunner = {
@@ -115,7 +129,8 @@ export function fakeDataSource(
     startTransaction: async () => {
       queryRunner.isTransactionActive = true;
     },
-    query: async (sql: string) => (sql.includes('pg_export_snapshot') ? [{ id: '00000003-0000001B-1' }] : []),
+    query: async (sql: string) =>
+      sql.includes('pg_export_snapshot') ? [{ id: '00000003-0000001B-1' }] : [],
     commitTransaction: async () => {
       queryRunner.isTransactionActive = false;
     },
@@ -125,14 +140,20 @@ export function fakeDataSource(
     release: async () => undefined,
     manager: {
       find: async (entity: unknown) =>
-        entity === CompanySettings ? companyRows : entity === PrintSettings ? printRows : [],
+        entity === CompanySettings
+          ? companyRows
+          : entity === PrintSettings
+            ? printRows
+            : [],
     },
   };
   return { createQueryRunner: () => queryRunner } as any;
 }
 
 export function makeHarness(
-  overrides: Partial<Pick<BackupServiceOptions, 'timeoutMs' | 'now' | 'tls'>> & {
+  overrides: Partial<
+    Pick<BackupServiceOptions, 'timeoutMs' | 'now' | 'tls'>
+  > & {
     versionState?: 'compatible' | 'mismatch' | 'unavailable';
     dataSource?: unknown;
     stored?: StoredBackupSettings;
@@ -187,7 +208,9 @@ export function makeHarness(
     },
     timeoutMs: overrides.timeoutMs,
     // A test host is a normal production host unless a test says otherwise (#2113).
-    recovery: overrides.recovery ?? loadRecoveryHold({ BACKUP_RECOVERY_ENVIRONMENT: 'false' }),
+    recovery:
+      overrides.recovery ??
+      loadRecoveryHold({ BACKUP_RECOVERY_ENVIRONMENT: 'false' }),
     now: overrides.now,
   };
   const service = new BackupService(
@@ -243,7 +266,11 @@ export function makeHarness(
  * Writes a complete Backup straight into Backup storage: its archive and a manifest that matches it. Used to set up
  * listing and retention without running an attempt. Modes match what an attempt writes.
  */
-export function seedBackup(storageDir: string, recoveryPoint: string, release = '1.2.3'): void {
+export function seedBackup(
+  storageDir: string,
+  recoveryPoint: string,
+  release = '1.2.3',
+): void {
   const archive = Buffer.from(`ciphertext-${recoveryPoint}`);
   const manifest = buildManifest({
     recoveryPoint,
@@ -256,14 +283,21 @@ export function seedBackup(storageDir: string, recoveryPoint: string, release = 
   const dir = path.join(storageDir, recoveryPoint);
   fs.mkdirSync(dir, { mode: 0o700 });
   fs.writeFileSync(path.join(dir, ARCHIVE_NAME), archive, { mode: 0o600 });
-  fs.writeFileSync(path.join(dir, MANIFEST_NAME), `${JSON.stringify(manifest, null, 2)}\n`, { mode: 0o600 });
+  fs.writeFileSync(
+    path.join(dir, MANIFEST_NAME),
+    `${JSON.stringify(manifest, null, 2)}\n`,
+    { mode: 0o600 },
+  );
 }
 
 /**
  * Waits until the service is idle. It returns as soon as the attempt ends, so the bound only matters on a slow or
  * loaded machine, where parallel test files can delay a real attempt.
  */
-export async function waitForIdle(service: BackupService, maxMs = 20000): Promise<void> {
+export async function waitForIdle(
+  service: BackupService,
+  maxMs = 20000,
+): Promise<void> {
   const deadline = Date.now() + maxMs;
   while (service.getStatus().running && Date.now() < deadline) {
     await new Promise((resolve) => setTimeout(resolve, 5));
@@ -271,7 +305,10 @@ export async function waitForIdle(service: BackupService, maxMs = 20000): Promis
 }
 
 /** Polls until a condition holds. */
-export async function waitFor(condition: () => boolean, maxMs = 5000): Promise<void> {
+export async function waitFor(
+  condition: () => boolean,
+  maxMs = 5000,
+): Promise<void> {
   const deadline = Date.now() + maxMs;
   while (!condition() && Date.now() < deadline) {
     await new Promise((resolve) => setTimeout(resolve, 5));
@@ -279,7 +316,9 @@ export async function waitFor(condition: () => boolean, maxMs = 5000): Promise<v
 }
 
 /** A harness whose startup preparation has completed, as after onApplicationBootstrap. */
-export async function makeReadyHarness(overrides: Parameters<typeof makeHarness>[0] = {}): Promise<Harness> {
+export async function makeReadyHarness(
+  overrides: Parameters<typeof makeHarness>[0] = {},
+): Promise<Harness> {
   const harness = makeHarness(overrides);
   await harness.service.prepareStartup();
   return harness;

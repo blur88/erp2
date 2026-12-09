@@ -1,7 +1,10 @@
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
-import { ProcessFailedError, spawnProcessRunner } from './backup-process-runner';
+import {
+  ProcessFailedError,
+  spawnProcessRunner,
+} from './backup-process-runner';
 
 describe('spawnProcessRunner (#2111)', () => {
   let dir: string;
@@ -20,7 +23,12 @@ describe('spawnProcessRunner (#2111)', () => {
     const out = path.join(dir, 'out.bin');
     const controller = new AbortController();
     await spawnProcessRunner.run(
-      { command: process.execPath, args: ['-e', "process.stdout.write('hello')"], env, stdoutPath: out },
+      {
+        command: process.execPath,
+        args: ['-e', "process.stdout.write('hello')"],
+        env,
+        stdoutPath: out,
+      },
       controller.signal,
     );
     expect(fs.readFileSync(out, 'utf8')).toBe('hello');
@@ -35,7 +43,15 @@ describe('spawnProcessRunner (#2111)', () => {
       const controller = new AbortController();
       await expect(
         spawnProcessRunner.run(
-          { command: process.execPath, args: ['-e', `process.stdout.write(String(process.env[${JSON.stringify(name)}]))`], env, captureStdout: true },
+          {
+            command: process.execPath,
+            args: [
+              '-e',
+              `process.stdout.write(String(process.env[${JSON.stringify(name)}]))`,
+            ],
+            env,
+            captureStdout: true,
+          },
           controller.signal,
         ),
       ).resolves.toEqual({ stdout: 'undefined' });
@@ -49,7 +65,12 @@ describe('spawnProcessRunner (#2111)', () => {
     const controller = new AbortController();
     await expect(
       spawnProcessRunner.run(
-        { command: process.execPath, args: ['-e', "process.stdout.write('listing')"], env, captureStdout: true },
+        {
+          command: process.execPath,
+          args: ['-e', "process.stdout.write('listing')"],
+          env,
+          captureStdout: true,
+        },
         controller.signal,
       ),
     ).resolves.toEqual({ stdout: 'listing' });
@@ -66,7 +87,10 @@ describe('spawnProcessRunner (#2111)', () => {
     const controller = new AbortController();
     const script = `require('fs').writeFileSync(${JSON.stringify(pidFile)}, String(process.pid)); setInterval(() => {}, 1000);`;
 
-    const run = spawnProcessRunner.run({ command: process.execPath, args: ['-e', script], env }, controller.signal);
+    const run = spawnProcessRunner.run(
+      { command: process.execPath, args: ['-e', script], env },
+      controller.signal,
+    );
     // The file appears before the child finishes writing it, so wait for a written pid. Signalling pid 0 would
     // target this test's own process group and make the liveness checks meaningless.
     await waitFor(() => readPid(pidFile) > 0);
@@ -85,14 +109,20 @@ describe('spawnProcessRunner (#2111)', () => {
     const controller = new AbortController();
     controller.abort(new Error('cancelled before start'));
     await expect(
-      spawnProcessRunner.run({ command: process.execPath, args: ['-e', ''], env }, controller.signal),
+      spawnProcessRunner.run(
+        { command: process.execPath, args: ['-e', ''], env },
+        controller.signal,
+      ),
     ).rejects.toThrow('cancelled before start');
   });
 
   it('reports a missing executable as a failed process, not a hang', async () => {
     const controller = new AbortController();
     await expect(
-      spawnProcessRunner.run({ command: path.join(dir, 'no-such-binary'), args: [], env }, controller.signal),
+      spawnProcessRunner.run(
+        { command: path.join(dir, 'no-such-binary'), args: [], env },
+        controller.signal,
+      ),
     ).rejects.toBeInstanceOf(ProcessFailedError);
   });
 });
@@ -103,7 +133,8 @@ function readPid(pidFile: string): number {
 }
 
 function isAlive(pid: number): boolean {
-  if (!Number.isInteger(pid) || pid <= 0) throw new Error(`not a child pid: ${pid}`);
+  if (!Number.isInteger(pid) || pid <= 0)
+    throw new Error(`not a child pid: ${pid}`);
   try {
     process.kill(pid, 0);
     return true;

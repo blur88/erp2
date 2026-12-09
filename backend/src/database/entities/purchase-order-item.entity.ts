@@ -20,7 +20,11 @@ import {
 import { BaseEntity } from './base.entity';
 import type { PurchaseOrder } from './purchase-order.entity';
 import type { Product } from './product.entity';
-import { toMinorUnits, quantizeToCents, formatScale4 } from '../../common/utils/money';
+import {
+  toMinorUnits,
+  quantizeToCents,
+  formatScale4,
+} from '../../common/utils/money';
 
 export enum PurchaseOrderItemStatus {
   PENDING = 'pending',
@@ -120,7 +124,8 @@ export class PurchaseOrderItem extends BaseEntity {
     precision: 15,
     scale: 4,
     default: 0,
-    comment: 'Line item discount amount (total for all units or per-unit based on discountType)',
+    comment:
+      'Line item discount amount (total for all units or per-unit based on discountType)',
   })
   @IsDecimal({ decimal_digits: '0,2' })
   @Min(0)
@@ -142,7 +147,6 @@ export class PurchaseOrderItem extends BaseEntity {
 
   // Quality Information removed - quality acceptance now tracked via receivedQuantity only
 
-  
   // Foreign Keys
   @Column({
     type: 'uuid',
@@ -163,7 +167,8 @@ export class PurchaseOrderItem extends BaseEntity {
   @JoinColumn({ name: 'purchaseOrderId' })
   purchaseOrder: PurchaseOrder;
 
-  @ManyToOne('Product', { // Removed back-reference to avoid circular relation issues
+  @ManyToOne('Product', {
+    // Removed back-reference to avoid circular relation issues
     onDelete: 'RESTRICT',
     eager: false, // Disabled eager loading to prevent automatic relation resolution
   })
@@ -187,8 +192,6 @@ export class PurchaseOrderItem extends BaseEntity {
     return Number(this.quantity) * Number(this.unitCost);
   }
 
-  
-  
   // Delivery performance tracking moved to purchase order level
   // Individual item delivery performance is no longer tracked
   get deliveryPerformance(): 'on_time' | 'late' | 'early' | 'pending' {
@@ -217,11 +220,16 @@ export class PurchaseOrderItem extends BaseEntity {
       unitDiscountMinor = toMinorUnits(String(this.discountAmount ?? 0));
     }
 
-    const totalDiscountMinor = quantizeToCents((qtyMinor * unitDiscountMinor) / 10000n);
-    const discountedLineMinor = (qtyMinor * (costMinor - unitDiscountMinor)) / 10000n;
+    const totalDiscountMinor = quantizeToCents(
+      (qtyMinor * unitDiscountMinor) / 10000n,
+    );
+    const discountedLineMinor =
+      (qtyMinor * (costMinor - unitDiscountMinor)) / 10000n;
 
     this.discountAmount = Number(formatScale4(totalDiscountMinor)) as any;
-    this.totalAmount = Number(formatScale4(quantizeToCents(discountedLineMinor))) as any;
+    this.totalAmount = Number(
+      formatScale4(quantizeToCents(discountedLineMinor)),
+    ) as any;
   }
 
   @BeforeInsert()
@@ -260,13 +268,11 @@ export class PurchaseOrderItem extends BaseEntity {
     }
   }
 
-  
-  
   // Static method to create from product
   static fromProduct(
     product: Product,
     quantity: number,
-    unitCost?: number
+    unitCost?: number,
   ): Partial<PurchaseOrderItem> {
     return {
       productId: product.id,

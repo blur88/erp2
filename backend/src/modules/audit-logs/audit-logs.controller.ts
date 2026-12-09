@@ -10,7 +10,10 @@ export class AuditLogsController {
 
   @Get()
   @ApiOperation({ summary: 'Get all audit logs with filtering and pagination' })
-  @ApiResponse({ status: 200, description: 'Audit logs retrieved successfully' })
+  @ApiResponse({
+    status: 200,
+    description: 'Audit logs retrieved successfully',
+  })
   @ApiQuery({ name: 'page', required: false, type: Number })
   @ApiQuery({ name: 'limit', required: false, type: Number })
   @ApiQuery({ name: 'search', required: false, type: String })
@@ -27,7 +30,10 @@ export class AuditLogsController {
 
   @Get('entity/:entityType/:entityId')
   @ApiOperation({ summary: 'Get audit logs for a specific entity' })
-  @ApiResponse({ status: 200, description: 'Entity audit logs retrieved successfully' })
+  @ApiResponse({
+    status: 200,
+    description: 'Entity audit logs retrieved successfully',
+  })
   async findByEntity(
     @Param('entityType') entityType: string,
     @Param('entityId') entityId: string,
@@ -38,7 +44,10 @@ export class AuditLogsController {
 
   @Get('user/:userId')
   @ApiOperation({ summary: 'Get audit logs for a specific user' })
-  @ApiResponse({ status: 200, description: 'User audit logs retrieved successfully' })
+  @ApiResponse({
+    status: 200,
+    description: 'User audit logs retrieved successfully',
+  })
   async findByUser(@Param('userId') userId: string) {
     const data = await this.auditLogService.findByUser(userId);
     return { data };
@@ -46,7 +55,10 @@ export class AuditLogsController {
 
   @Get('statistics')
   @ApiOperation({ summary: 'Get audit log statistics' })
-  @ApiResponse({ status: 200, description: 'Statistics retrieved successfully' })
+  @ApiResponse({
+    status: 200,
+    description: 'Statistics retrieved successfully',
+  })
   @ApiQuery({ name: 'startDate', required: false, type: String })
   @ApiQuery({ name: 'endDate', required: false, type: String })
   async getStatistics(

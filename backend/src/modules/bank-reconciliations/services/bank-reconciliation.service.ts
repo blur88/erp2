@@ -40,7 +40,11 @@ import {
   type SavedLineState,
   validateSequenceInputs,
 } from './bank-reconciliation.rules';
-import { formatMoney, quantizeToCents, toMinorUnits } from '../../../common/utils/money';
+import {
+  formatMoney,
+  quantizeToCents,
+  toMinorUnits,
+} from '../../../common/utils/money';
 import {
   assertWritableAccount,
   lockBankAccount,
@@ -112,7 +116,8 @@ export class BankReconciliationService {
     const np = nextPeriodFrom(latest);
     let blockedReason: string | null = null;
     if (draft) {
-      blockedReason = 'A draft reconciliation already exists for this bank account.';
+      blockedReason =
+        'A draft reconciliation already exists for this bank account.';
     } else if (latest.status !== BankReconciliationStatus.COMPLETED) {
       blockedReason = 'The previous reconciliation has not been completed.';
     }
@@ -167,7 +172,9 @@ export class BankReconciliationService {
         [dto.bankAccountId],
       );
       if (draft) {
-        throw new ConflictException('A draft reconciliation already exists for this bank account.');
+        throw new ConflictException(
+          'A draft reconciliation already exists for this bank account.',
+        );
       }
 
       let sequenceNo = 1;
@@ -177,7 +184,9 @@ export class BankReconciliationService {
 
       if (latest) {
         if (latest.status !== BankReconciliationStatus.COMPLETED) {
-          throw new ConflictException('The previous reconciliation has not been completed.');
+          throw new ConflictException(
+            'The previous reconciliation has not been completed.',
+          );
         }
         const np = nextPeriodFrom(latest);
         sequenceNo = np.sequenceNo;
@@ -193,17 +202,25 @@ export class BankReconciliationService {
         openingBalance = np.openingBalance!;
       } else {
         if (!periodFrom) {
-          throw new BadRequestException('periodFrom is required for the first reconciliation.');
+          throw new BadRequestException(
+            'periodFrom is required for the first reconciliation.',
+          );
         }
         openingBalance = dto.openingBalance ?? '0.00';
       }
 
       if (periodFrom > dto.periodTo) {
-        throw new BadRequestException('periodFrom must be before or equal to periodTo.');
+        throw new BadRequestException(
+          'periodFrom must be before or equal to periodTo.',
+        );
       }
 
       // 3. Selection validation and final state
-      const finalStates = resolveFinalState([], dto.matchedLineIds, dto.setupChanges);
+      const finalStates = resolveFinalState(
+        [],
+        dto.matchedLineIds,
+        dto.setupChanges,
+      );
 
       const eff = await this.eligibilityService.effectiveState(
         {
@@ -217,7 +234,10 @@ export class BankReconciliationService {
         manager,
       );
 
-      if (eff.invalidMatchedIds.length > 0 || eff.invalidClassificationIds.length > 0) {
+      if (
+        eff.invalidMatchedIds.length > 0 ||
+        eff.invalidClassificationIds.length > 0
+      ) {
         throw new ConflictException({
           message: {
             text: 'One or more selected lines are no longer eligible.',
@@ -228,10 +248,11 @@ export class BankReconciliationService {
       }
 
       // 4. Generate document number
-      const reconciliationNo = await this.settingsService.generateDocumentNumber(
-        'Bank Reconciliations',
-        manager,
-      );
+      const reconciliationNo =
+        await this.settingsService.generateDocumentNumber(
+          'Bank Reconciliations',
+          manager,
+        );
 
       // 5. Insert header
       const recon = manager.create(BankReconciliation, {
@@ -250,7 +271,9 @@ export class BankReconciliationService {
       // 6. Insert lines (ascending journalEntryLineId)
       const linesToInsert = Array.from(finalStates.values())
         .filter((s) => s.targetKind !== null)
-        .sort((a, b) => a.journalEntryLineId.localeCompare(b.journalEntryLineId));
+        .sort((a, b) =>
+          a.journalEntryLineId.localeCompare(b.journalEntryLineId),
+        );
 
       for (const line of linesToInsert) {
         await manager.insert(BankReconciliationLine, {
@@ -265,7 +288,9 @@ export class BankReconciliationService {
       // 7. Insert marks (ascending journalEntryLineId)
       const marksToInsert = Array.from(finalStates.values())
         .filter((s) => s.targetMark)
-        .sort((a, b) => a.journalEntryLineId.localeCompare(b.journalEntryLineId));
+        .sort((a, b) =>
+          a.journalEntryLineId.localeCompare(b.journalEntryLineId),
+        );
 
       for (const mark of marksToInsert) {
         await manager.insert(BankReconciliationSetupMark, {
@@ -339,17 +364,24 @@ export class BankReconciliationService {
         throw new ConflictException(LOCK_VERSION_MISMATCH_TEXT);
       }
       if (recon.status !== BankReconciliationStatus.DRAFT) {
-        throw new ConflictException('Only a draft reconciliation can be edited.');
+        throw new ConflictException(
+          'Only a draft reconciliation can be edited.',
+        );
       }
 
       // Sequence checks
       validateSequenceInputs(recon.sequenceNo, dto);
 
       const newPeriodFrom =
-        recon.sequenceNo === 1 && dto.periodFrom !== undefined ? dto.periodFrom : recon.periodFrom;
-      const newPeriodTo = dto.periodTo !== undefined ? dto.periodTo : recon.periodTo;
+        recon.sequenceNo === 1 && dto.periodFrom !== undefined
+          ? dto.periodFrom
+          : recon.periodFrom;
+      const newPeriodTo =
+        dto.periodTo !== undefined ? dto.periodTo : recon.periodTo;
       if (newPeriodFrom > newPeriodTo) {
-        throw new BadRequestException('periodFrom must be before or equal to periodTo.');
+        throw new BadRequestException(
+          'periodFrom must be before or equal to periodTo.',
+        );
       }
 
       const newOpeningBalance =
@@ -357,7 +389,9 @@ export class BankReconciliationService {
           ? dto.openingBalance
           : recon.openingBalance;
       const newClosingBalance =
-        dto.closingBalance !== undefined ? dto.closingBalance : recon.closingBalance;
+        dto.closingBalance !== undefined
+          ? dto.closingBalance
+          : recon.closingBalance;
 
       // Existing lines & marks
       const existingLines = await manager.find(BankReconciliationLine, {
@@ -385,7 +419,11 @@ export class BankReconciliationService {
       }
 
       // Compute final states
-      const finalStates = resolveFinalState(saved, dto.matchedLineIds, dto.setupChanges);
+      const finalStates = resolveFinalState(
+        saved,
+        dto.matchedLineIds,
+        dto.setupChanges,
+      );
 
       // Validate selection eligibility
       // The FINAL classification of every affected line, UNCLASSIFIED included:
@@ -395,9 +433,13 @@ export class BankReconciliationService {
       // request reclassifies, or ones with a saved mark or cleared line. A line
       // that is merely ticked has none, and on a later reconciliation any
       // setup change is rejected outright.
-      const requestedSetupIds = new Set((dto.setupChanges ?? []).map((c) => c.journalEntryLineId));
+      const requestedSetupIds = new Set(
+        (dto.setupChanges ?? []).map((c) => c.journalEntryLineId),
+      );
       const savedClassifiedIds = new Set(
-        saved.filter((sv) => sv.marked || sv.kind === 'OPENING_CLEARED').map((sv) => sv.journalEntryLineId),
+        saved
+          .filter((sv) => sv.marked || sv.kind === 'OPENING_CLEARED')
+          .map((sv) => sv.journalEntryLineId),
       );
       const activeSetupChangeList = Array.from(finalStates.values())
         .filter(
@@ -406,8 +448,12 @@ export class BankReconciliationService {
             requestedSetupIds.has(s.journalEntryLineId) ||
             savedClassifiedIds.has(s.journalEntryLineId),
         )
-        .map((s) => ({ journalEntryLineId: s.journalEntryLineId, classification: s.classification }));
-      const activeSetupChanges = activeSetupChangeList.length > 0 ? activeSetupChangeList : undefined;
+        .map((s) => ({
+          journalEntryLineId: s.journalEntryLineId,
+          classification: s.classification,
+        }));
+      const activeSetupChanges =
+        activeSetupChangeList.length > 0 ? activeSetupChangeList : undefined;
 
       const activeMatchedIds = Array.from(finalStates.values())
         .filter((s) => s.matched)
@@ -426,7 +472,10 @@ export class BankReconciliationService {
         manager,
       );
 
-      if (eff.invalidMatchedIds.length > 0 || eff.invalidClassificationIds.length > 0) {
+      if (
+        eff.invalidMatchedIds.length > 0 ||
+        eff.invalidClassificationIds.length > 0
+      ) {
         throw new ConflictException({
           message: {
             text: 'One or more selected lines are no longer eligible.',
@@ -465,7 +514,8 @@ export class BankReconciliationService {
       const linesToDowngrade = Array.from(lineMap.keys())
         .filter(
           (lid) =>
-            lineMap.get(lid)?.kind === BankReconciliationLineKind.OPENING_CLEARED &&
+            lineMap.get(lid)?.kind ===
+              BankReconciliationLineKind.OPENING_CLEARED &&
             finalStates.get(lid)?.targetKind === 'MATCHED',
         )
         .sort((a, b) => a.localeCompare(b));
@@ -485,8 +535,12 @@ export class BankReconciliationService {
       // Phase 2: Additions and upgrades (ascending journalEntryLineId)
       // 1. Insert new lines
       const linesToInsert = Array.from(finalStates.values())
-        .filter((s) => !lineMap.has(s.journalEntryLineId) && s.targetKind !== null)
-        .sort((a, b) => a.journalEntryLineId.localeCompare(b.journalEntryLineId));
+        .filter(
+          (s) => !lineMap.has(s.journalEntryLineId) && s.targetKind !== null,
+        )
+        .sort((a, b) =>
+          a.journalEntryLineId.localeCompare(b.journalEntryLineId),
+        );
 
       for (const line of linesToInsert) {
         await manager.insert(BankReconciliationLine, {
@@ -522,7 +576,9 @@ export class BankReconciliationService {
       // 3. Insert new marks
       const marksToInsert = Array.from(finalStates.values())
         .filter((s) => !markMap.has(s.journalEntryLineId) && s.targetMark)
-        .sort((a, b) => a.journalEntryLineId.localeCompare(b.journalEntryLineId));
+        .sort((a, b) =>
+          a.journalEntryLineId.localeCompare(b.journalEntryLineId),
+        );
 
       for (const mark of marksToInsert) {
         await manager.insert(BankReconciliationSetupMark, {
@@ -626,9 +682,11 @@ export class BankReconciliationService {
   }
 
   async findOne(id: string): Promise<BankReconciliationDetailDto> {
-    const recon = await this.dataSource.getRepository(BankReconciliation).findOne({
-      where: { id },
-    });
+    const recon = await this.dataSource
+      .getRepository(BankReconciliation)
+      .findOne({
+        where: { id },
+      });
     if (!recon) {
       throw new NotFoundException(`Bank reconciliation ${id} not found`);
     }
@@ -655,19 +713,33 @@ export class BankReconciliationService {
     let classified: ReconciliationLineDto[] = [];
     let version: BankReconciliationVersion | null = null;
 
-    if (recon.status === BankReconciliationStatus.COMPLETED && recon.currentVersionNo !== null) {
-      version = await this.dataSource.getRepository(BankReconciliationVersion).findOne({
-        where: { reconciliationId: recon.id, versionNo: recon.currentVersionNo },
-      });
+    if (
+      recon.status === BankReconciliationStatus.COMPLETED &&
+      recon.currentVersionNo !== null
+    ) {
+      version = await this.dataSource
+        .getRepository(BankReconciliationVersion)
+        .findOne({
+          where: {
+            reconciliationId: recon.id,
+            versionNo: recon.currentVersionNo,
+          },
+        });
       summary = {
-        openingBalance: fmtMoney(version?.openingBalance ?? recon.openingBalance),
-        closingBalance: fmtMoney(version?.closingBalance ?? recon.closingBalance),
+        openingBalance: fmtMoney(
+          version?.openingBalance ?? recon.openingBalance,
+        ),
+        closingBalance: fmtMoney(
+          version?.closingBalance ?? recon.closingBalance,
+        ),
         moneyIn: fmtMoney(version?.moneyInTotal),
         moneyOut: fmtMoney(version?.moneyOutTotal),
         calculatedClosingBalance: fmtMoney(version?.calculatedClosingBalance),
         difference: fmtMoney(version?.difference),
         openingClearedNet: fmtNullableMoney(version?.openingClearedNet),
-        openingBalanceDifference: fmtNullableMoney(version?.openingBalanceDifference),
+        openingBalanceDifference: fmtNullableMoney(
+          version?.openingBalanceDifference,
+        ),
         unclassifiedCount: null,
       };
       // For completed reconciliation, matched and classified are []
@@ -726,7 +798,10 @@ export class BankReconciliationService {
       );
       const openingClearedRows =
         recon.sequenceNo === 1
-          ? lineRows.filter((r: any) => r.lineKind === BankReconciliationLineKind.OPENING_CLEARED)
+          ? lineRows.filter(
+              (r: any) =>
+                r.lineKind === BankReconciliationLineKind.OPENING_CLEARED,
+            )
           : null;
 
       let unclassifiedCount: number | null = null;
@@ -763,9 +838,15 @@ export class BankReconciliationService {
       summary = computeSummary({
         openingBalance: recon.openingBalance,
         closingBalance: recon.closingBalance,
-        matched: matchedRows.map((r: any) => ({ debit: r.moneyIn, credit: r.moneyOut })),
+        matched: matchedRows.map((r: any) => ({
+          debit: r.moneyIn,
+          credit: r.moneyOut,
+        })),
         openingCleared: openingClearedRows
-          ? openingClearedRows.map((r: any) => ({ debit: r.moneyIn, credit: r.moneyOut }))
+          ? openingClearedRows.map((r: any) => ({
+              debit: r.moneyIn,
+              credit: r.moneyOut,
+            }))
           : null,
         unclassifiedCount,
       });
@@ -794,11 +875,17 @@ export class BankReconciliationService {
       }
 
       if (recon.sequenceNo === 1) {
-        const allSetupRows = [...lineRows.filter((r: any) => r.lineKind === 'OPENING_CLEARED' || r.hasMark), ...markOnlyRows];
-        allSetupRows.sort((a, b) =>
-          a.entryDate.localeCompare(b.entryDate) ||
-          a.journalNo.localeCompare(b.journalNo) ||
-          a.journalEntryLineId.localeCompare(b.journalEntryLineId),
+        const allSetupRows = [
+          ...lineRows.filter(
+            (r: any) => r.lineKind === 'OPENING_CLEARED' || r.hasMark,
+          ),
+          ...markOnlyRows,
+        ];
+        allSetupRows.sort(
+          (a, b) =>
+            a.entryDate.localeCompare(b.entryDate) ||
+            a.journalNo.localeCompare(b.journalNo) ||
+            a.journalEntryLineId.localeCompare(b.journalEntryLineId),
         );
 
         for (const r of allSetupRows) {
@@ -806,8 +893,8 @@ export class BankReconciliationService {
             r.lineKind === BankReconciliationLineKind.OPENING_CLEARED
               ? BankReconciliationVersionLineRole.OPENING_CLEARED
               : r.lineKind === BankReconciliationLineKind.MATCHED
-              ? BankReconciliationVersionLineRole.MATCHED
-              : BankReconciliationVersionLineRole.OUTSTANDING;
+                ? BankReconciliationVersionLineRole.MATCHED
+                : BankReconciliationVersionLineRole.OUTSTANDING;
 
           const classification =
             r.lineKind === BankReconciliationLineKind.OPENING_CLEARED
@@ -839,8 +926,8 @@ export class BankReconciliationService {
       sequenceNo: recon.sequenceNo,
       bankAccountId: recon.bankAccountId,
       bankAccount: {
-        code: version?.bankAccountCode ?? (acct?.code ?? ''),
-        name: version?.bankAccountName ?? (acct?.name ?? ''),
+        code: version?.bankAccountCode ?? acct?.code ?? '',
+        name: version?.bankAccountName ?? acct?.name ?? '',
         isActive: Boolean(acct?.isActive),
         isBankAccount: Boolean(acct?.isBankAccount),
       },
@@ -862,9 +949,7 @@ export class BankReconciliationService {
     };
   }
 
-  async list(
-    q: ListBankReconciliationsQueryDto,
-  ): Promise<{
+  async list(q: ListBankReconciliationsQueryDto): Promise<{
     data: BankReconciliationDto[];
     meta: { total: number; page: number; limit: number };
   }> {
@@ -956,7 +1041,10 @@ export class BankReconciliationService {
       let accountCode = r.accountCode;
       let accountName = r.accountName;
 
-      if (r.status === BankReconciliationStatus.COMPLETED && r.currentVersionNo !== null) {
+      if (
+        r.status === BankReconciliationStatus.COMPLETED &&
+        r.currentVersionNo !== null
+      ) {
         const [vRow] = await this.dataSource.query(
           `SELECT "openingBalance"::text, "closingBalance"::text, "moneyInTotal"::text AS "moneyIn", "moneyOutTotal"::text AS "moneyOut",
                   "calculatedClosingBalance"::text, "difference"::text, "openingClearedNet"::text,
@@ -974,7 +1062,9 @@ export class BankReconciliationService {
           calculatedClosingBalance: fmtMoney(vRow?.calculatedClosingBalance),
           difference: fmtMoney(vRow?.difference),
           openingClearedNet: fmtNullableMoney(vRow?.openingClearedNet),
-          openingBalanceDifference: fmtNullableMoney(vRow?.openingBalanceDifference),
+          openingBalanceDifference: fmtNullableMoney(
+            vRow?.openingBalanceDifference,
+          ),
           unclassifiedCount: null,
         };
         if (vRow?.bankAccountCode) accountCode = vRow.bankAccountCode;
@@ -1053,7 +1143,8 @@ export class BankReconciliationService {
         periodTo: r.periodTo,
         status: r.status,
         reopened:
-          r.status === BankReconciliationStatus.DRAFT && r.currentVersionNo !== null,
+          r.status === BankReconciliationStatus.DRAFT &&
+          r.currentVersionNo !== null,
         currentVersionNo: r.currentVersionNo,
         lockVersion: r.lockVersion,
         completedAt: r.completedAt ? r.completedAt.toISOString() : null,
@@ -1081,9 +1172,11 @@ export class BankReconciliationService {
     data: ReconciliationLineDto[];
     meta: { total: number; page: number; limit: number };
   }> {
-    const recon = await this.dataSource.getRepository(BankReconciliation).findOne({
-      where: { id },
-    });
+    const recon = await this.dataSource
+      .getRepository(BankReconciliation)
+      .findOne({
+        where: { id },
+      });
     if (!recon) {
       throw new NotFoundException(`Bank reconciliation ${id} not found`);
     }
@@ -1096,7 +1189,10 @@ export class BankReconciliationService {
     const limit = q.limit ?? 25;
     const offset = (page - 1) * limit;
 
-    if (recon.status === BankReconciliationStatus.COMPLETED && recon.currentVersionNo !== null) {
+    if (
+      recon.status === BankReconciliationStatus.COMPLETED &&
+      recon.currentVersionNo !== null
+    ) {
       const [version] = await this.dataSource.query(
         `SELECT id FROM bank_statement_reconciliation_versions
           WHERE "reconciliationId" = $1 AND "versionNo" = $2`,
@@ -1277,7 +1373,9 @@ export class BankReconciliationService {
 
     if (roleFilter === BankReconciliationVersionLineRole.MATCHED) {
       subquerySql = `${workingLinesSql} AND rl.kind = 'MATCHED'`;
-    } else if (roleFilter === BankReconciliationVersionLineRole.OPENING_CLEARED) {
+    } else if (
+      roleFilter === BankReconciliationVersionLineRole.OPENING_CLEARED
+    ) {
       subquerySql = `${workingLinesSql} AND rl.kind = 'OPENING_CLEARED'`;
     } else if (roleFilter === BankReconciliationVersionLineRole.OUTSTANDING) {
       subquerySql = outstandingLinesSql;

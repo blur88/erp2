@@ -1,4 +1,11 @@
-import { IsString, IsInt, IsArray, ValidateNested, Min, Max } from 'class-validator';
+import {
+  IsString,
+  IsInt,
+  IsArray,
+  ValidateNested,
+  Min,
+  Max,
+} from 'class-validator';
 import { ApiProperty } from '@nestjs/swagger';
 import { Type, Expose } from 'class-transformer';
 
@@ -13,7 +20,10 @@ export class DocumentNumberConfigDto {
   @Expose()
   prefix: string;
 
-  @ApiProperty({ example: 3, description: 'Minimum digits for sequence padding' })
+  @ApiProperty({
+    example: 3,
+    description: 'Minimum digits for sequence padding',
+  })
   @IsInt()
   @Min(1)
   @Max(10)
@@ -26,7 +36,10 @@ export class DocumentNumberConfigDto {
   @Expose()
   nextNumber: number;
 
-  @ApiProperty({ example: 26, description: 'Last 2-digit year when sequence was reset' })
+  @ApiProperty({
+    example: 26,
+    description: 'Last 2-digit year when sequence was reset',
+  })
   @IsInt()
   @Expose()
   lastResetYear: number;

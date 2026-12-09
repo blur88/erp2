@@ -9,7 +9,11 @@ import { removeSuiteAdmin } from './utils/shared-e2e-fixture';
 import { resetSuiteBusinessRows } from './utils/shared-e2e-business-fixture';
 import { removeSuiteTraces } from './utils/shared-e2e-traces-fixture';
 import { AppModule } from '../src/app.module';
-import { User, UserRole, UserStatus } from '../src/database/entities/user.entity';
+import {
+  User,
+  UserRole,
+  UserStatus,
+} from '../src/database/entities/user.entity';
 
 describe('Required field validation (e2e) — #973', () => {
   let app: INestApplication;
@@ -155,15 +159,18 @@ describe('Required field validation (e2e) — #973', () => {
       ['-5'],
       ['1.00000'],
       [' 1000 '],
-    ])('POST /accounting/expenses rejects totalAmount %j', async (totalAmount) => {
-      const response = await request(app.getHttpServer())
-        .post('/accounting/expenses')
-        .set(auth())
-        .send({ ...validExpense(), totalAmount });
+    ])(
+      'POST /accounting/expenses rejects totalAmount %j',
+      async (totalAmount) => {
+        const response = await request(app.getHttpServer())
+          .post('/accounting/expenses')
+          .set(auth())
+          .send({ ...validExpense(), totalAmount });
 
-      expect(response.status).toBe(400);
-      expect(response.body.message).toContain('Validation failed');
-    });
+        expect(response.status).toBe(400);
+        expect(response.body.message).toContain('Validation failed');
+      },
+    );
   });
 
   describe('explicit null on a required property', () => {

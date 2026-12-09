@@ -30,6 +30,8 @@ export class AddExpenseCompletedStatus1786000000000 implements MigrationInterfac
     await queryRunner.query(
       `ALTER TABLE "expenses" ALTER COLUMN "documentStatus" SET DEFAULT 'DRAFT'`,
     );
-    await queryRunner.query(`DROP TYPE "public"."expenses_documentstatus_enum_old"`);
+    await queryRunner.query(
+      `DROP TYPE "public"."expenses_documentstatus_enum_old"`,
+    );
   }
 }

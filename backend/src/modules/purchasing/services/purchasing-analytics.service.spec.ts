@@ -13,7 +13,11 @@ import { PurchasingAnalyticsQueryDto } from '../dto/purchasing-analytics.dto';
 import { DateRange } from '@/common/dto/analytics.dto';
 import { SettingsService } from '../../settings/settings.service';
 
-function makeChainableQb(rawManyResult: any[] = [], manyResult: any[] = [], rawOneResult: any = {}) {
+function makeChainableQb(
+  rawManyResult: any[] = [],
+  manyResult: any[] = [],
+  rawOneResult: any = {},
+) {
   const qb: any = {
     where: (jest.fn as unknown as any)().mockReturnThis(),
     andWhere: (jest.fn as unknown as any)().mockReturnThis(),
@@ -39,39 +43,66 @@ describe('PurchasingAnalyticsService', () => {
   let settingsService: { getRegionalSettings: any };
 
   beforeEach(async () => {
-    purchaseOrderRepository = { createQueryBuilder: (jest.fn as unknown as any)() };
+    purchaseOrderRepository = {
+      createQueryBuilder: (jest.fn as unknown as any)(),
+    };
     settingsService = {
-      getRegionalSettings: (jest.fn as unknown as any)().mockResolvedValue({ timezone: 'UTC' }),
+      getRegionalSettings: (jest.fn as unknown as any)().mockResolvedValue({
+        timezone: 'UTC',
+      }),
     };
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         PurchasingAnalyticsService,
-        { provide: getRepositoryToken(PurchaseOrder), useValue: purchaseOrderRepository },
-        { provide: getRepositoryToken(PurchaseOrderItem), useValue: { createQueryBuilder: (jest.fn as unknown as any)() } },
-        { provide: getRepositoryToken(Supplier), useValue: { createQueryBuilder: (jest.fn as unknown as any)() } },
-        { provide: getRepositoryToken(Product), useValue: { createQueryBuilder: (jest.fn as unknown as any)() } },
-        { provide: getRepositoryToken(VendorPayment), useValue: { createQueryBuilder: (jest.fn as unknown as any)() } },
+        {
+          provide: getRepositoryToken(PurchaseOrder),
+          useValue: purchaseOrderRepository,
+        },
+        {
+          provide: getRepositoryToken(PurchaseOrderItem),
+          useValue: { createQueryBuilder: (jest.fn as unknown as any)() },
+        },
+        {
+          provide: getRepositoryToken(Supplier),
+          useValue: { createQueryBuilder: (jest.fn as unknown as any)() },
+        },
+        {
+          provide: getRepositoryToken(Product),
+          useValue: { createQueryBuilder: (jest.fn as unknown as any)() },
+        },
+        {
+          provide: getRepositoryToken(VendorPayment),
+          useValue: { createQueryBuilder: (jest.fn as unknown as any)() },
+        },
         { provide: SettingsService, useValue: settingsService },
       ],
     }).compile();
 
-    service = module.get<PurchasingAnalyticsService>(PurchasingAnalyticsService);
+    service = module.get<PurchasingAnalyticsService>(
+      PurchasingAnalyticsService,
+    );
   });
 
   afterEach(() => jest.clearAllMocks());
 
   // Helper: minimal valid analytics query
-  const baseQuery = (): PurchasingAnalyticsQueryDto => ({
-    dateRange: DateRange.THIS_MONTH,
-  } as PurchasingAnalyticsQueryDto);
+  const baseQuery = (): PurchasingAnalyticsQueryDto =>
+    ({
+      dateRange: DateRange.THIS_MONTH,
+    }) as PurchasingAnalyticsQueryDto;
 
   describe('getPurchasingAnalytics — filter propagation', () => {
     it('passes supplierId WHERE clause to calculatePurchasingMetrics query builders', async () => {
       const qb = makeChainableQb(
         [], // getRawMany (period data)
         [], // getMany (recent orders)
-        { totalSpent: '0', totalOrders: '0', averageOrderValue: '0', activeSuppliers: '0' },
+        {
+          totalSpent: '0',
+          totalOrders: '0',
+          averageOrderValue: '0',
+          activeSuppliers: '0',
+        },
       );
       purchaseOrderRepository.createQueryBuilder.mockReturnValue(qb);
 
@@ -79,35 +110,60 @@ describe('PurchasingAnalyticsService', () => {
       await service.getPurchasingAnalytics(query);
 
       // andWhere should have been called with supplierId filter at least once
-      const andWhereCalls: string[] = qb.andWhere.mock.calls.map((c: any[]) => c[0]);
-      expect(andWhereCalls.some((call) => call.includes('supplierId'))).toBe(true);
+      const andWhereCalls: string[] = qb.andWhere.mock.calls.map(
+        (c: any[]) => c[0],
+      );
+      expect(andWhereCalls.some((call) => call.includes('supplierId'))).toBe(
+        true,
+      );
     });
 
     it('passes status=received as NOT EXISTS subquery WHERE clause', async () => {
       const qb = makeChainableQb([], [], {
-        totalSpent: '0', totalOrders: '0', averageOrderValue: '0', activeSuppliers: '0',
+        totalSpent: '0',
+        totalOrders: '0',
+        averageOrderValue: '0',
+        activeSuppliers: '0',
       });
       purchaseOrderRepository.createQueryBuilder.mockReturnValue(qb);
 
       const query = { ...baseQuery(), status: 'received' as const };
       await service.getPurchasingAnalytics(query);
 
-      const andWhereCalls: string[] = qb.andWhere.mock.calls.map((c: any[]) => c[0]);
-      expect(andWhereCalls.some((call) => typeof call === 'string' && call.includes('NOT EXISTS'))).toBe(true);
+      const andWhereCalls: string[] = qb.andWhere.mock.calls.map(
+        (c: any[]) => c[0],
+      );
+      expect(
+        andWhereCalls.some(
+          (call) => typeof call === 'string' && call.includes('NOT EXISTS'),
+        ),
+      ).toBe(true);
     });
 
     it('passes status=pending as EXISTS subquery WHERE clause', async () => {
       const qb = makeChainableQb([], [], {
-        totalSpent: '0', totalOrders: '0', averageOrderValue: '0', activeSuppliers: '0',
+        totalSpent: '0',
+        totalOrders: '0',
+        averageOrderValue: '0',
+        activeSuppliers: '0',
       });
       purchaseOrderRepository.createQueryBuilder.mockReturnValue(qb);
 
       const query = { ...baseQuery(), status: 'pending' as const };
       await service.getPurchasingAnalytics(query);
 
-      const andWhereCalls: string[] = qb.andWhere.mock.calls.map((c: any[]) => c[0]);
+      const andWhereCalls: string[] = qb.andWhere.mock.calls.map(
+        (c: any[]) => c[0],
+      );
       // EXISTS but NOT "NOT EXISTS"
-      expect(andWhereCalls.some((call) => typeof call === 'string' && call.includes('EXISTS') && !call.includes('NOT EXISTS'))).toBe(true);
+      expect(
+        andWhereCalls.some(
+          (call) =>
+            typeof call === 'string' &&
+            call.includes('EXISTS') &&
+            !call.includes('NOT EXISTS'),
+        ),
+      ).toBe(true);
     });
   });
 
@@ -180,7 +236,10 @@ describe('PurchasingAnalyticsService', () => {
       ];
 
       const qb = makeChainableQb([], mockOrders, {
-        totalSpent: '0', totalOrders: '0', averageOrderValue: '0', activeSuppliers: '0',
+        totalSpent: '0',
+        totalOrders: '0',
+        averageOrderValue: '0',
+        activeSuppliers: '0',
       });
       purchaseOrderRepository.createQueryBuilder.mockReturnValue(qb);
 
@@ -214,7 +273,10 @@ describe('PurchasingAnalyticsService', () => {
       ];
 
       const qb = makeChainableQb([], mockOrders, {
-        totalSpent: '0', totalOrders: '0', averageOrderValue: '0', activeSuppliers: '0',
+        totalSpent: '0',
+        totalOrders: '0',
+        averageOrderValue: '0',
+        activeSuppliers: '0',
       });
       purchaseOrderRepository.createQueryBuilder.mockReturnValue(qb);
 
@@ -248,7 +310,10 @@ describe('PurchasingAnalyticsService', () => {
       ];
 
       const qb = makeChainableQb([], mockOrders, {
-        totalSpent: '0', totalOrders: '0', averageOrderValue: '0', activeSuppliers: '0',
+        totalSpent: '0',
+        totalOrders: '0',
+        averageOrderValue: '0',
+        activeSuppliers: '0',
       });
       purchaseOrderRepository.createQueryBuilder.mockReturnValue(qb);
 
@@ -261,7 +326,10 @@ describe('PurchasingAnalyticsService', () => {
 
     it('does not apply DB LIMIT when paymentStatus filter is active (fetches all for in-app filtering)', async () => {
       const qb = makeChainableQb([], [], {
-        totalSpent: '0', totalOrders: '0', averageOrderValue: '0', activeSuppliers: '0',
+        totalSpent: '0',
+        totalOrders: '0',
+        averageOrderValue: '0',
+        activeSuppliers: '0',
       });
       purchaseOrderRepository.createQueryBuilder.mockReturnValue(qb);
 
@@ -308,7 +376,10 @@ describe('PurchasingAnalyticsService', () => {
       ];
 
       const qb = makeChainableQb([], mockOrders, {
-        totalSpent: '0', totalOrders: '0', averageOrderValue: '0', activeSuppliers: '0',
+        totalSpent: '0',
+        totalOrders: '0',
+        averageOrderValue: '0',
+        activeSuppliers: '0',
       });
       purchaseOrderRepository.createQueryBuilder.mockReturnValue(qb);
 
@@ -316,8 +387,12 @@ describe('PurchasingAnalyticsService', () => {
       const result = await service.getPurchasingAnalytics(query);
 
       // Period data should only include paid orders, grouped by month
-      const marchEntry = result.current.periodData.find((p) => p.period.startsWith('2026-03'));
-      const febEntry = result.current.periodData.find((p) => p.period.startsWith('2026-02'));
+      const marchEntry = result.current.periodData.find((p) =>
+        p.period.startsWith('2026-03'),
+      );
+      const febEntry = result.current.periodData.find((p) =>
+        p.period.startsWith('2026-02'),
+      );
 
       // PO-001 (paid, March) should appear; PO-002 (unpaid, March) should be excluded
       expect(marchEntry?.orders).toBe(1);

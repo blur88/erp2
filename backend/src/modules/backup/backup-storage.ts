@@ -2,7 +2,11 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { createHash } from 'node:crypto';
-import { MANIFEST_NAME, MANIFEST_TEMP_NAME, PUBLISHING_MARKER } from './backup-manifest';
+import {
+  MANIFEST_NAME,
+  MANIFEST_TEMP_NAME,
+  PUBLISHING_MARKER,
+} from './backup-manifest';
 
 /** Read through the object: ESM named imports of built-ins are snapshots, so tests can intercept these calls. */
 const fsp = fs.promises;
@@ -14,7 +18,8 @@ const fsp = fs.promises;
  */
 
 /** Whether Backup storage can be written, with a fixed reason when it cannot. Names no paths. */
-export type StorageAvailability = { available: true } | { available: false; reason: string };
+export type StorageAvailability =
+  { available: true } | { available: false; reason: string };
 
 /**
  * A cheap, synchronous check. The root must be a real directory (a symlink is refused, so Backups can never be
@@ -22,14 +27,18 @@ export type StorageAvailability = { available: true } | { available: false; reas
  */
 export function storageAvailability(root: string): StorageAvailability {
   try {
-    if (!fs.lstatSync(root).isDirectory()) return { available: false, reason: 'Backup storage is not a directory' };
+    if (!fs.lstatSync(root).isDirectory())
+      return { available: false, reason: 'Backup storage is not a directory' };
     fs.accessSync(root, fs.constants.W_OK);
     return { available: true };
   } catch (error) {
     const code = (error as NodeJS.ErrnoException)?.code;
     return {
       available: false,
-      reason: code === 'ENOENT' ? 'Backup storage directory is missing' : 'Backup storage is not writable',
+      reason:
+        code === 'ENOENT'
+          ? 'Backup storage directory is missing'
+          : 'Backup storage is not writable',
     };
   }
 }
@@ -50,7 +59,9 @@ export async function fsyncPath(target: string): Promise<void> {
 }
 
 /** Streams a file through SHA-256. Returns its size and digest. */
-export async function hashFile(filePath: string): Promise<{ size: number; sha256: string }> {
+export async function hashFile(
+  filePath: string,
+): Promise<{ size: number; sha256: string }> {
   const hash = createHash('sha256');
   let size = 0;
   for await (const chunk of fs.createReadStream(filePath)) {
@@ -66,8 +77,14 @@ export async function hashFile(filePath: string): Promise<{ size: number; sha256
  * system temporary directory, and each attempt uses its own subdirectory. The attempt removes its subdirectory when it
  * ends, and startup removes the whole staging area, so a crash leaves residue for at most one restart.
  */
-export function stagingRootFor(root: string, parent: string = defaultStagingParent()): string {
-  const key = createHash('sha256').update(path.resolve(root)).digest('hex').slice(0, 16);
+export function stagingRootFor(
+  root: string,
+  parent: string = defaultStagingParent(),
+): string {
+  const key = createHash('sha256')
+    .update(path.resolve(root))
+    .digest('hex')
+    .slice(0, 16);
   return path.join(parent, key);
 }
 
@@ -86,21 +103,30 @@ export function defaultStagingParent(): string {
 async function assertPrivateDirectory(dir: string): Promise<void> {
   const entry = await fsp.lstat(dir);
   // Ownership is checked where the platform reports it. The mode check below applies everywhere.
-  const ownedHere = typeof process.getuid !== 'function' || entry.uid === process.getuid();
+  const ownedHere =
+    typeof process.getuid !== 'function' || entry.uid === process.getuid();
   if (!entry.isDirectory() || !ownedHere || (entry.mode & 0o077) !== 0) {
-    throw new Error('the staging directory is not a private directory owned by this process');
+    throw new Error(
+      'the staging directory is not a private directory owned by this process',
+    );
   }
 }
 
 /** Creates `<staging>/<attemptId>` (0700). A symlink, or any directory that is not private, is refused. */
-export async function createStagingDir(root: string, attemptId: string, parent?: string): Promise<string> {
+export async function createStagingDir(
+  root: string,
+  attemptId: string,
+  parent?: string,
+): Promise<string> {
   const base = stagingRootFor(root, parent);
   const ancestor = path.dirname(base);
   await fsp.mkdir(ancestor, { recursive: true, mode: 0o700 });
   await assertPrivateDirectory(ancestor);
-  await fsp.mkdir(base, { mode: 0o700 }).catch((error: NodeJS.ErrnoException) => {
-    if (error.code !== 'EEXIST') throw error;
-  });
+  await fsp
+    .mkdir(base, { mode: 0o700 })
+    .catch((error: NodeJS.ErrnoException) => {
+      if (error.code !== 'EEXIST') throw error;
+    });
   await assertPrivateDirectory(base);
   const dir = path.join(base, attemptId);
   await fsp.mkdir(dir, { mode: 0o700 });
@@ -109,7 +135,10 @@ export async function createStagingDir(root: string, attemptId: string, parent?:
 }
 
 /** Removes the whole staging area for a storage root. Missing is nothing to clear. */
-export async function clearStagingFiles(root: string, parent?: string): Promise<void> {
+export async function clearStagingFiles(
+  root: string,
+  parent?: string,
+): Promise<void> {
   await fsp.rm(stagingRootFor(root, parent), { recursive: true, force: true });
 }
 
@@ -142,7 +171,9 @@ export async function withdrawManifest(recoveryDir: string): Promise<boolean> {
  * incomplete attempt: never listed, and cleaned up by retention like any other. Returns false when any of that
  * cannot be confirmed, so the caller refuses Backups rather than list or overlook it.
  */
-export async function clearUnfinishedPublications(root: string): Promise<boolean> {
+export async function clearUnfinishedPublications(
+  root: string,
+): Promise<boolean> {
   try {
     const entries = await fsp.readdir(root, { withFileTypes: true });
     for (const entry of entries) {

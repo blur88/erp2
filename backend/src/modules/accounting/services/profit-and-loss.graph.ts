@@ -54,7 +54,9 @@ export function isDescendantOf(
 
 export function detectCycles(nodes: GraphNode[]): string[] {
   const byId = new Map(nodes.map((n) => [n.id, n]));
-  const cyclic = nodes.filter((n) => findRoot(n.id, byId).cyclic).map((n) => n.id);
+  const cyclic = nodes
+    .filter((n) => findRoot(n.id, byId).cyclic)
+    .map((n) => n.id);
   return cyclic.sort();
 }
 

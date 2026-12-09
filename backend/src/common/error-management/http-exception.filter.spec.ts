@@ -2,7 +2,12 @@ import { ConfigService } from '@nestjs/config';
 import { LogFormatterService } from './services/log-formatter.service';
 import { SecurityDetectorService } from './services/security-detector.service';
 import { jest } from '@jest/globals';
-import { HttpException, HttpStatus, Logger, NotFoundException } from '@nestjs/common';
+import {
+  HttpException,
+  HttpStatus,
+  Logger,
+  NotFoundException,
+} from '@nestjs/common';
 import { QueryFailedError } from 'typeorm';
 import { HttpExceptionFilter } from './http-exception.filter';
 import { ErrorClassifierService } from './services/error-classifier.service';
@@ -39,8 +44,12 @@ describe('HttpExceptionFilter', () => {
   let idGenerator: IdGeneratorService;
 
   beforeEach(() => {
-    const configService = { get: (jest.fn as unknown as any)().mockReturnValue('test') } as any;
-    const securityDetector = { isSecurityRelated: (jest.fn as unknown as any)().mockReturnValue(false) } as any;
+    const configService = {
+      get: (jest.fn as unknown as any)().mockReturnValue('test'),
+    } as any;
+    const securityDetector = {
+      isSecurityRelated: (jest.fn as unknown as any)().mockReturnValue(false),
+    } as any;
     errorLogger = {
       logUnexpectedError: (jest.fn as unknown as any)(),
       logSecurityError: (jest.fn as unknown as any)(),
@@ -69,7 +78,9 @@ describe('HttpExceptionFilter', () => {
     filter.catch(exception, mockHost(req, res) as any);
 
     expect(res.status).toHaveBeenCalledWith(404);
-    expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ statusCode: 404, error: 'HttpException' }));
+    expect(res.json).toHaveBeenCalledWith(
+      expect.objectContaining({ statusCode: 404, error: 'HttpException' }),
+    );
   });
 
   it('handles QueryFailedError and returns 400 with DB error code', () => {
@@ -102,7 +113,8 @@ describe('HttpExceptionFilter', () => {
 
   it('handles unrecognised QueryFailedError and returns generic message, not raw DB text', () => {
     const exception = Object.create(QueryFailedError.prototype);
-    exception.message = 'some obscure storage engine error with internal details';
+    exception.message =
+      'some obscure storage engine error with internal details';
     exception.query = 'INSERT INTO orders';
     exception.parameters = [];
 
@@ -120,8 +132,12 @@ describe('HttpExceptionFilter', () => {
   });
 
   it('returns production-specific message for unexpected errors when NODE_ENV is production', () => {
-    const configService = { get: (jest.fn as unknown as any)().mockReturnValue('production') } as any;
-    const securityDetector = { isSecurityRelated: (jest.fn as unknown as any)().mockReturnValue(false) } as any;
+    const configService = {
+      get: (jest.fn as unknown as any)().mockReturnValue('production'),
+    } as any;
+    const securityDetector = {
+      isSecurityRelated: (jest.fn as unknown as any)().mockReturnValue(false),
+    } as any;
     const productionFilter = new HttpExceptionFilter(
       configService,
       securityDetector,
@@ -157,8 +173,12 @@ describe('HttpExceptionFilter', () => {
   });
 
   it('calls logSecurityError when error is security-related', () => {
-    const configService = { get: (jest.fn as unknown as any)().mockReturnValue('test') } as any;
-    const securityDetector = { isSecurityRelated: (jest.fn as unknown as any)().mockReturnValue(true) } as any;
+    const configService = {
+      get: (jest.fn as unknown as any)().mockReturnValue('test'),
+    } as any;
+    const securityDetector = {
+      isSecurityRelated: (jest.fn as unknown as any)().mockReturnValue(true),
+    } as any;
     const localFilter = new HttpExceptionFilter(
       configService,
       securityDetector,
@@ -168,7 +188,10 @@ describe('HttpExceptionFilter', () => {
       idGenerator,
     );
 
-    const exception = new HttpException('Unauthorized', HttpStatus.UNAUTHORIZED);
+    const exception = new HttpException(
+      'Unauthorized',
+      HttpStatus.UNAUTHORIZED,
+    );
     const res = mockResponse();
     const req = mockRequest();
 
@@ -182,8 +205,12 @@ describe('service error codes in the dedicated `code` field (#985)', () => {
   let filter: HttpExceptionFilter;
 
   beforeEach(() => {
-    const configService = { get: (jest.fn as unknown as any)().mockReturnValue('test') } as any;
-    const securityDetector = { isSecurityRelated: (jest.fn as unknown as any)().mockReturnValue(false) } as any;
+    const configService = {
+      get: (jest.fn as unknown as any)().mockReturnValue('test'),
+    } as any;
+    const securityDetector = {
+      isSecurityRelated: (jest.fn as unknown as any)().mockReturnValue(false),
+    } as any;
     const errorLogger = {
       logUnexpectedError: (jest.fn as unknown as any)(),
       logSecurityError: (jest.fn as unknown as any)(),
@@ -207,7 +234,10 @@ describe('service error codes in the dedicated `code` field (#985)', () => {
 
     filter.catch(
       new HttpException(
-        { message: 'Setup failed. No changes were saved.', code: 'INITIAL_INVENTORY_SETUP_FAILED' },
+        {
+          message: 'Setup failed. No changes were saved.',
+          code: 'INITIAL_INVENTORY_SETUP_FAILED',
+        },
         HttpStatus.INTERNAL_SERVER_ERROR,
       ),
       mockHost(req, res) as any,
@@ -256,28 +286,55 @@ describe('path-only HTTP responses and emitted application logs (#2207)', () => 
   afterEach(() => jest.restoreAllMocks());
 
   it.each(['production', 'development', 'test', undefined])(
-    'removes only the generated unmatched-route query in %s', (environment) => {
-      const logger = jest.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+    'removes only the generated unmatched-route query in %s',
+    (environment) => {
+      const logger = jest
+        .spyOn(Logger.prototype, 'error')
+        .mockImplementation(() => undefined);
       const sanitizer = new ErrorSanitizerService();
       const filter = new HttpExceptionFilter(
-        new ConfigService({ NODE_ENV: environment }), new SecurityDetectorService(),
+        new ConfigService({ NODE_ENV: environment }),
+        new SecurityDetectorService(),
         new ErrorLoggerService(new LogFormatterService(sanitizer), sanitizer),
-        new ErrorClassifierService(), sanitizer, new IdGeneratorService(),
+        new ErrorClassifierService(),
+        sanitizer,
+        new IdGeneratorService(),
       );
-      const req = { ...mockRequest(), route: { path: '*path' }, url: '/nope%3Fpath?search=QUERY_MARKER', originalUrl: '/api/nope%3Fpath?search=QUERY_MARKER' };
+      const req = {
+        ...mockRequest(),
+        route: { path: '*path' },
+        url: '/nope%3Fpath?search=QUERY_MARKER',
+        originalUrl: '/api/nope%3Fpath?search=QUERY_MARKER',
+      };
       const res = mockResponse();
-      filter.catch(new NotFoundException('Cannot GET /api/nope%3Fpath?search=QUERY_MARKER'), mockHost(req, res) as any);
+      filter.catch(
+        new NotFoundException(
+          'Cannot GET /api/nope%3Fpath?search=QUERY_MARKER',
+        ),
+        mockHost(req, res) as any,
+      );
       expect(res.status).toHaveBeenCalledWith(404);
       expect(res.json).toHaveBeenCalledWith({
-        statusCode: 404, timestamp: expect.any(String), path: '/nope%3Fpath', method: 'GET',
-        error: 'Not Found', message: 'Cannot GET /api/nope%3Fpath',
+        statusCode: 404,
+        timestamp: expect.any(String),
+        path: '/nope%3Fpath',
+        method: 'GET',
+        error: 'Not Found',
+        message: 'Cannot GET /api/nope%3Fpath',
       });
       const line = String(logger.mock.calls[0][0]);
       expect(line).toContain('HTTP 404 Error:');
       expect(line).not.toContain('QUERY_MARKER');
       expect(JSON.parse(line.slice(line.indexOf('{')))).toMatchObject({
-        method: 'GET', status: 404, path: '/nope%3Fpath', ip: '127.0.0.xxx', userAgent: 'TestAgent/1.0',
-        message: environment === 'production' ? '[SANITIZED]' : 'Cannot GET /api/nope%3Fpath',
+        method: 'GET',
+        status: 404,
+        path: '/nope%3Fpath',
+        ip: '127.0.0.xxx',
+        userAgent: 'TestAgent/1.0',
+        message:
+          environment === 'production'
+            ? '[SANITIZED]'
+            : 'Cannot GET /api/nope%3Fpath',
       });
     },
   );
@@ -290,18 +347,27 @@ describe('path-only HTTP responses and emitted application logs (#2207)', () => 
     const sanitizer = new ErrorSanitizerService();
     jest.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
     const filter = new HttpExceptionFilter(
-      new ConfigService({ NODE_ENV: 'development' }), new SecurityDetectorService(),
+      new ConfigService({ NODE_ENV: 'development' }),
+      new SecurityDetectorService(),
       new ErrorLoggerService(new LogFormatterService(sanitizer), sanitizer),
-      new ErrorClassifierService(), sanitizer, new IdGeneratorService(),
+      new ErrorClassifierService(),
+      sanitizer,
+      new IdGeneratorService(),
     );
     const res = mockResponse();
-    const req = { ...mockRequest(), url: '/test?search=QUERY_MARKER', originalUrl: '/api/test?search=QUERY_MARKER' };
+    const req = {
+      ...mockRequest(),
+      url: '/test?search=QUERY_MARKER',
+      originalUrl: '/api/test?search=QUERY_MARKER',
+    };
     filter.catch(exception, mockHost(req, res) as any);
     expect(res.status).toHaveBeenCalledWith(exception.getStatus());
-    expect(res.json.mock.calls[0][0]).toMatchObject({ path: '/test', message: exception.message });
+    expect(res.json.mock.calls[0][0]).toMatchObject({
+      path: '/test',
+      message: exception.message,
+    });
   });
 });
-
 
 describe('matched-route messages with unrelated URL text', () => {
   afterEach(() => jest.restoreAllMocks());
@@ -310,13 +376,26 @@ describe('matched-route messages with unrelated URL text', () => {
     jest.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
     const sanitizer = new ErrorSanitizerService();
     const filter = new HttpExceptionFilter(
-      new ConfigService({ NODE_ENV: 'development' }), new SecurityDetectorService(),
+      new ConfigService({ NODE_ENV: 'development' }),
+      new SecurityDetectorService(),
       new ErrorLoggerService(new LogFormatterService(sanitizer), sanitizer),
-      new ErrorClassifierService(), sanitizer, new IdGeneratorService(),
+      new ErrorClassifierService(),
+      sanitizer,
+      new IdGeneratorService(),
     );
     const res = mockResponse();
-    const req = { ...mockRequest(), route: { path: '/test' }, originalUrl: '/api/test?example=data' };
-    filter.catch(new NotFoundException('Cannot GET /another/path?example=data'), mockHost(req, res) as any);
-    expect(res.json.mock.calls[0][0]).toMatchObject({ path: '/api/test', message: 'Cannot GET /another/path?example=data' });
+    const req = {
+      ...mockRequest(),
+      route: { path: '/test' },
+      originalUrl: '/api/test?example=data',
+    };
+    filter.catch(
+      new NotFoundException('Cannot GET /another/path?example=data'),
+      mockHost(req, res) as any,
+    );
+    expect(res.json.mock.calls[0][0]).toMatchObject({
+      path: '/api/test',
+      message: 'Cannot GET /another/path?example=data',
+    });
   });
 });

@@ -1,4 +1,9 @@
-import { ArgumentsHost, BadRequestException, Catch, ExceptionFilter } from '@nestjs/common';
+import {
+  ArgumentsHost,
+  BadRequestException,
+  Catch,
+  ExceptionFilter,
+} from '@nestjs/common';
 import type { Request, Response } from 'express';
 import { requestPath } from '../utils/request-path';
 
@@ -17,7 +22,8 @@ export class DetailedErrorFilter implements ExceptionFilter {
       if (
         detailedResponse.code &&
         (detailedResponse.code === 'DELETION_PREVENTED_BY_DEPENDENCIES' ||
-          detailedResponse.code === 'PERMANENT_DELETE_PREVENTED_BY_DEPENDENCIES')
+          detailedResponse.code ===
+            'PERMANENT_DELETE_PREVENTED_BY_DEPENDENCIES')
       ) {
         return response.status(status).json({
           statusCode: status,
@@ -34,7 +40,10 @@ export class DetailedErrorFilter implements ExceptionFilter {
       timestamp: new Date().toISOString(),
       path: requestPath(request.url),
       method: request.method,
-      message: typeof exceptionResponse === 'string' ? exceptionResponse : (exceptionResponse as any).message,
+      message:
+        typeof exceptionResponse === 'string'
+          ? exceptionResponse
+          : (exceptionResponse as any).message,
     });
   }
 }

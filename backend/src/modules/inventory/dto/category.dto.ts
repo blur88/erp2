@@ -15,7 +15,9 @@ export class CreateCategoryDto {
   @MaxLength(100)
   name: string;
 
-  @ApiPropertyOptional({ description: 'Parent category ID (for nested categories)' })
+  @ApiPropertyOptional({
+    description: 'Parent category ID (for nested categories)',
+  })
   @IsOptional()
   @IsUUID(4)
   parentId?: string;
@@ -35,12 +37,17 @@ export class UpdateCategoryDto extends PartialType(CreateCategoryDto) {
 }
 
 export class QueryCategoriesDto extends BaseQueryDto {
-  @ApiPropertyOptional({ description: 'Filter by parent category ID (null for root categories)' })
+  @ApiPropertyOptional({
+    description: 'Filter by parent category ID (null for root categories)',
+  })
   @IsOptional()
   @IsUUID(4)
   parentId?: string;
 
-  @ApiPropertyOptional({ description: 'Include full tree structure (nested children)', default: false })
+  @ApiPropertyOptional({
+    description: 'Include full tree structure (nested children)',
+    default: false,
+  })
   @IsOptional()
   @Transform(({ value }) => {
     if (value === 'true') return true;
@@ -50,7 +57,10 @@ export class QueryCategoriesDto extends BaseQueryDto {
   @IsBoolean()
   includeTree?: boolean;
 
-  @ApiPropertyOptional({ description: 'Include product count for each category', default: false })
+  @ApiPropertyOptional({
+    description: 'Include product count for each category',
+    default: false,
+  })
   @IsOptional()
   @Transform(({ value }) => {
     if (value === 'true') return true;
@@ -92,7 +102,10 @@ export class CategoryResponseDto {
   @ApiProperty({ description: 'Has child categories' })
   hasChildren: boolean;
 
-  @ApiPropertyOptional({ description: 'Child categories (when includeTree is true)', type: [CategoryResponseDto] })
+  @ApiPropertyOptional({
+    description: 'Child categories (when includeTree is true)',
+    type: [CategoryResponseDto],
+  })
   children?: CategoryResponseDto[];
 
   @ApiPropertyOptional({ description: 'Parent category (when requested)' })
@@ -109,7 +122,10 @@ export class CategoryResponseDto {
 }
 
 export class CategoryListResponseDto {
-  @ApiProperty({ description: 'List of categories', type: [CategoryResponseDto] })
+  @ApiProperty({
+    description: 'List of categories',
+    type: [CategoryResponseDto],
+  })
   data: CategoryResponseDto[];
 
   @ApiProperty({ description: 'Pagination metadata' })
@@ -124,7 +140,10 @@ export class CategoryListResponseDto {
 }
 
 export class CategoryTreeResponseDto {
-  @ApiProperty({ description: 'Tree structure of categories', type: [CategoryResponseDto] })
+  @ApiProperty({
+    description: 'Tree structure of categories',
+    type: [CategoryResponseDto],
+  })
   data: CategoryResponseDto[];
 
   @ApiProperty({ description: 'Tree metadata' })
@@ -136,7 +155,9 @@ export class CategoryTreeResponseDto {
 }
 
 export class MoveCategoryDto {
-  @ApiProperty({ description: 'New parent category ID (null to move to root level)' })
+  @ApiProperty({
+    description: 'New parent category ID (null to move to root level)',
+  })
   @IsOptional()
   @IsUUID(4)
   newParentId?: string;
@@ -199,7 +220,10 @@ export class CategoryAncestorsDto {
   @ApiProperty({ description: 'Category ID' })
   id: string;
 
-  @ApiProperty({ description: 'List of ancestor categories from root to parent', type: [CategoryResponseDto] })
+  @ApiProperty({
+    description: 'List of ancestor categories from root to parent',
+    type: [CategoryResponseDto],
+  })
   ancestors: CategoryResponseDto[];
 
   @ApiProperty({ description: 'Current category details' })
@@ -214,7 +238,11 @@ class CategoryPathUpdateDto {
   @IsUUID(4)
   categoryId: string;
 
-  @ApiProperty({ description: 'Force path recalculation for this category and all its descendants', default: false })
+  @ApiProperty({
+    description:
+      'Force path recalculation for this category and all its descendants',
+    default: false,
+  })
   @IsOptional()
   @IsBoolean()
   forceRecalculate?: boolean;

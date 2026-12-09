@@ -30,7 +30,10 @@ export class RegionalSettingsResponseDto {
   @Expose()
   numberFormat: string;
 
-  @ApiProperty({ description: 'IANA timezone identifier', example: 'Asia/Kuala_Lumpur' })
+  @ApiProperty({
+    description: 'IANA timezone identifier',
+    example: 'Asia/Kuala_Lumpur',
+  })
   @Expose()
   timezone: string;
 
@@ -38,7 +41,10 @@ export class RegionalSettingsResponseDto {
   @Expose()
   lowStockThreshold: number;
 
-  @ApiProperty({ description: 'Start of week: 0 = Sunday, 1 = Monday', example: 1 })
+  @ApiProperty({
+    description: 'Start of week: 0 = Sunday, 1 = Monday',
+    example: 1,
+  })
   @Expose()
   startOfWeek: number;
 

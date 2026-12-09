@@ -8,13 +8,22 @@ import {
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, EntityManager } from 'typeorm';
-import { Product, ProductType } from '../../../database/entities/product.entity';
-import { StockMovement, StockMovementType } from '../../../database/entities/stock-movement.entity';
+import {
+  Product,
+  ProductType,
+} from '../../../database/entities/product.entity';
+import {
+  StockMovement,
+  StockMovementType,
+} from '../../../database/entities/stock-movement.entity';
 import { SalesOrder } from '../../../database/entities/sales-order.entity';
 import { SalesOrderItem } from '../../../database/entities/sales-order-item.entity';
 import { BaseCostCalculatorService } from '../../inventory/services/base-cost-calculator.service';
 import { SettingsService } from '../../settings/settings.service';
-import { repoFor, lockProductForStockUpdate } from '../../../common/db/tx-helpers';
+import {
+  repoFor,
+  lockProductForStockUpdate,
+} from '../../../common/db/tx-helpers';
 
 export interface StockItem {
   productId: string;
@@ -132,7 +141,9 @@ export class InventoryIntegrationService {
     // Reserve stock for each item
     for (const item of items) {
       if (!item.salesOrderId) {
-        throw new BadRequestException('Sales order ID is required for stock reservation');
+        throw new BadRequestException(
+          'Sales order ID is required for stock reservation',
+        );
       }
 
       // Get or create order reservations
@@ -160,7 +171,9 @@ export class InventoryIntegrationService {
   // getOrderFulfillmentStatus() below are live (SalesOrderService:240 and :571).
   // Its single-instance design is tracked separately.
 
-  async getOrderFulfillmentStatus(salesOrderId: string): Promise<OrderFulfillmentStatus> {
+  async getOrderFulfillmentStatus(
+    salesOrderId: string,
+  ): Promise<OrderFulfillmentStatus> {
     const order = await this.salesOrderRepository.findOne({
       where: { id: salesOrderId },
       relations: { items: { product: true } },
@@ -181,12 +194,16 @@ export class InventoryIntegrationService {
       if (!product) continue;
 
       const reserved = orderReservations.get(item.productId) || 0;
-      
+
       // Determine fulfilled quantity based on stock movements
-      const fulfilledQuantity = await this.getFulfilledQuantity(salesOrderId, item.productId);
+      const fulfilledQuantity = await this.getFulfilledQuantity(
+        salesOrderId,
+        item.productId,
+      );
       const pending = Math.max(0, item.quantity - reserved - fulfilledQuantity);
 
-      let status: 'available' | 'reserved' | 'fulfilled' | 'backordered' = 'available';
+      let status: 'available' | 'reserved' | 'fulfilled' | 'backordered' =
+        'available';
       if (fulfilledQuantity >= item.quantity) {
         status = 'fulfilled';
         fulfilledItems++;
@@ -235,7 +252,10 @@ export class InventoryIntegrationService {
     const reservations = [];
 
     // Scan all reservations for this product
-    for (const [salesOrderId, orderReservations] of this.reservations.entries()) {
+    for (const [
+      salesOrderId,
+      orderReservations,
+    ] of this.reservations.entries()) {
       const reserved = orderReservations.get(productId);
       if (reserved && reserved > 0) {
         totalReserved += reserved;
@@ -257,7 +277,9 @@ export class InventoryIntegrationService {
 
     return {
       totalReserved,
-      reservations: reservations.sort((a, b) => b.createdDate.getTime() - a.createdDate.getTime()),
+      reservations: reservations.sort(
+        (a, b) => b.createdDate.getTime() - a.createdDate.getTime(),
+      ),
     };
   }
 
@@ -299,7 +321,8 @@ export class InventoryIntegrationService {
     totalReservations: number;
     reservationValue: number;
   }> {
-    const { lowStockThreshold } = await this.settingsService.getRegionalSettings();
+    const { lowStockThreshold } =
+      await this.settingsService.getRegionalSettings();
     const products = await this.productRepository.find({
       where: { isActive: true },
     });
@@ -310,7 +333,8 @@ export class InventoryIntegrationService {
     let reservationValue = 0;
 
     for (const product of products) {
-      const stockValue = Number(product.stockQuantity) * Number(product.baseCost || 0);
+      const stockValue =
+        Number(product.stockQuantity) * Number(product.baseCost || 0);
       totalStockValue += stockValue;
 
       if (Number(product.stockQuantity) <= lowStockThreshold) {
@@ -320,7 +344,8 @@ export class InventoryIntegrationService {
       // Calculate reservations for this product
       const reservations = await this.getProductReservations(product.id);
       totalReservations += reservations.totalReserved;
-      reservationValue += reservations.totalReserved * Number(product.baseCost || 0);
+      reservationValue +=
+        reservations.totalReserved * Number(product.baseCost || 0);
     }
 
     return {
@@ -364,7 +389,11 @@ export class InventoryIntegrationService {
           'meaningful inside a transaction (stock-mutation contract, #1076).',
       );
     }
-    const product = await lockProductForStockUpdate(manager, Product, productId);
+    const product = await lockProductForStockUpdate(
+      manager,
+      Product,
+      productId,
+    );
 
     // Calculate stock changes BEFORE updating. `product` above is lock-held and
     // is the authoritative source of the current quantity — do not re-read it.
@@ -390,9 +419,11 @@ export class InventoryIntegrationService {
     }
 
     // Create stock movement record BEFORE updating product
-    const movementType = movementTypeOverride || (quantityChange > 0
-      ? StockMovementType.ADJUSTMENT_INCREASE
-      : StockMovementType.SALE);
+    const movementType =
+      movementTypeOverride ||
+      (quantityChange > 0
+        ? StockMovementType.ADJUSTMENT_INCREASE
+        : StockMovementType.SALE);
 
     await this.createStockMovementWithBalances(
       productId,
@@ -411,7 +442,11 @@ export class InventoryIntegrationService {
     // Update FIFO cost history for sales (negative quantity changes).
     if (quantityChange < 0) {
       const quantitySold = Math.abs(quantityChange);
-      consumedScale8 = await this.baseCostCalculator.reduceStock(productId, quantitySold, manager);
+      consumedScale8 = await this.baseCostCalculator.reduceStock(
+        productId,
+        quantitySold,
+        manager,
+      );
     }
 
     // Update product stock quantity. Guaranteed >= 0 by the check above.
@@ -425,16 +460,19 @@ export class InventoryIntegrationService {
 
   private getReservedQuantity(productId: string): number {
     let totalReserved = 0;
-    
+
     for (const orderReservations of this.reservations.values()) {
       const reserved = orderReservations.get(productId) || 0;
       totalReserved += reserved;
     }
-    
+
     return totalReserved;
   }
 
-  private async getFulfilledQuantity(salesOrderId: string, productId: string): Promise<number> {
+  private async getFulfilledQuantity(
+    salesOrderId: string,
+    productId: string,
+  ): Promise<number> {
     const movements = await this.stockMovementRepository.find({
       where: {
         productId,
@@ -444,10 +482,14 @@ export class InventoryIntegrationService {
     });
 
     return movements.reduce((total, movement) => {
-      return total + (movement.movementType === StockMovementType.SALE ? movement.quantity : 0);
+      return (
+        total +
+        (movement.movementType === StockMovementType.SALE
+          ? movement.quantity
+          : 0)
+      );
     }, 0);
   }
-
 
   private async createStockMovementWithBalances(
     productId: string,
@@ -460,7 +502,11 @@ export class InventoryIntegrationService {
     userId?: string,
     manager?: EntityManager,
   ): Promise<StockMovement> {
-    const stockMovementRepo = repoFor(manager, StockMovement, this.stockMovementRepository);
+    const stockMovementRepo = repoFor(
+      manager,
+      StockMovement,
+      this.stockMovementRepository,
+    );
     const movement = stockMovementRepo.create({
       productId,
       quantity,

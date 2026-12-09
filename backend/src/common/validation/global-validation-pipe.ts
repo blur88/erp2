@@ -29,7 +29,9 @@ export function createGlobalValidationPipe(): ValidationPipe {
     },
     exceptionFactory: (errors) => {
       const messages = extractValidationMessages(errors);
-      return new BadRequestException(`Validation failed: ${messages.join(', ')}`);
+      return new BadRequestException(
+        `Validation failed: ${messages.join(', ')}`,
+      );
     },
   });
 }

@@ -33,7 +33,9 @@ describe('Owner Equity document numbering', () => {
     // MUST be stubbed or the test fails on the JE row before reaching EQ.
     const dataSource = { query: async () => [{ next: 1 }] } as any;
 
-    await (makeService(docRepo, dataSource) as any).createDefaultDocumentNumberSettings();
+    await (
+      makeService(docRepo, dataSource) as any
+    ).createDefaultDocumentNumberSettings();
 
     const eq = saved.find((r) => r.documentName === 'Owner Equity');
     expect(eq).toBeDefined();

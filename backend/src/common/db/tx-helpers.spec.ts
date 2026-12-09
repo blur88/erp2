@@ -15,7 +15,11 @@ describe('tx-helpers', () => {
 
     it("returns the manager's repository when a manager is supplied", () => {
       const managerRepo = { marker: 'manager' } as any;
-      const manager = { getRepository: (jest.fn as unknown as any)().mockReturnValue(managerRepo) } as any;
+      const manager = {
+        getRepository: (jest.fn as unknown as any)().mockReturnValue(
+          managerRepo,
+        ),
+      } as any;
       const fallback = { marker: 'fallback' } as any;
 
       expect(repoFor(manager, Dummy, fallback)).toBe(managerRepo);
@@ -27,9 +31,15 @@ describe('tx-helpers', () => {
     it('locks the BARE row FOR UPDATE (no relations join — Postgres rejects FOR UPDATE over an outer join)', async () => {
       const locked = { id: 'x1' };
       const findOne = (jest.fn as unknown as any)().mockResolvedValue(locked);
-      const manager = { getRepository: (jest.fn as unknown as any)().mockReturnValue({ findOne }) } as any;
+      const manager = {
+        getRepository: (jest.fn as unknown as any)().mockReturnValue({
+          findOne,
+        }),
+      } as any;
 
-      const result = await lockRowForUpdate(manager, Dummy, 'x1', { notFoundMessage: 'Dummy not found' });
+      const result = await lockRowForUpdate(manager, Dummy, 'x1', {
+        notFoundMessage: 'Dummy not found',
+      });
 
       expect(result).toBe(locked);
       expect(findOne).toHaveBeenCalledTimes(1);
@@ -48,7 +58,11 @@ describe('tx-helpers', () => {
       const findOne = (jest.fn as unknown as any)()
         .mockResolvedValueOnce(locked) // step 1: bare lock
         .mockResolvedValueOnce(withRelations); // step 2: relations
-      const manager = { getRepository: (jest.fn as unknown as any)().mockReturnValue({ findOne }) } as any;
+      const manager = {
+        getRepository: (jest.fn as unknown as any)().mockReturnValue({
+          findOne,
+        }),
+      } as any;
 
       const result = await lockRowForUpdate(manager, Dummy, 'x1', {
         relations: { foo: true } as any,
@@ -71,10 +85,16 @@ describe('tx-helpers', () => {
 
     it('throws NotFoundException with the supplied message when the bare row is absent', async () => {
       const findOne = (jest.fn as unknown as any)().mockResolvedValue(null);
-      const manager = { getRepository: (jest.fn as unknown as any)().mockReturnValue({ findOne }) } as any;
+      const manager = {
+        getRepository: (jest.fn as unknown as any)().mockReturnValue({
+          findOne,
+        }),
+      } as any;
 
       await expect(
-        lockRowForUpdate(manager, Dummy, 'missing', { notFoundMessage: 'Dummy not found' }),
+        lockRowForUpdate(manager, Dummy, 'missing', {
+          notFoundMessage: 'Dummy not found',
+        }),
       ).rejects.toThrow(new NotFoundException('Dummy not found'));
     });
   });

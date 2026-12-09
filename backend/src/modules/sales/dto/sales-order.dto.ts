@@ -43,7 +43,9 @@ export class SalesOrderItemDto {
   @IsOptional()
   @IsNumber({ maxDecimalPlaces: 4 })
   @Transform(({ value }) =>
-    value === undefined || value === null || value === '' ? undefined : parseFloat(value),
+    value === undefined || value === null || value === ''
+      ? undefined
+      : parseFloat(value),
   )
   unitPrice?: number;
 
@@ -242,7 +244,10 @@ export class SalesOrderResponseDto {
   @ApiProperty({ example: '2024-01-01' })
   orderDate: Date;
 
-  @ApiPropertyOptional({ example: '2024-01-02', description: 'Set when the order is fulfilled' })
+  @ApiPropertyOptional({
+    example: '2024-01-02',
+    description: 'Set when the order is fulfilled',
+  })
   fulfilledAt?: Date;
 
   @ApiProperty({ enum: SalesOrderStatus })
@@ -339,7 +344,8 @@ export class RecordPaymentDto {
 
   @ApiProperty({ example: '500.00', description: 'Payment amount' })
   @Matches(/^\d+(\.\d{1,2})?$/, {
-    message: 'amount must be a positive decimal string with at most 2 decimal places',
+    message:
+      'amount must be a positive decimal string with at most 2 decimal places',
   })
   @IsMoneyAtLeast('0.0100')
   amount: string;

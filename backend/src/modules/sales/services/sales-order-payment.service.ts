@@ -7,7 +7,11 @@ import {
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, EntityManager, Repository } from 'typeorm';
-import { SalesOrder, SalesOrderPaymentStatus, SalesOrderStatus } from '../../../database/entities/sales-order.entity';
+import {
+  SalesOrder,
+  SalesOrderPaymentStatus,
+  SalesOrderStatus,
+} from '../../../database/entities/sales-order.entity';
 import { SalesOrderPayment } from '../../../database/entities/sales-order-payment.entity';
 import { PaymentMethodEntity } from '../../../database/entities/payment-method.entity';
 import { AuditLogService } from '../../audit-logs/services';
@@ -58,7 +62,10 @@ export class SalesOrderPaymentService {
    * order with the reconciled fields applied, so callers can snapshot it without an
    * extra read inside the same transaction.
    */
-  async reconcileOrderState(orderId: string, manager?: EntityManager): Promise<SalesOrder> {
+  async reconcileOrderState(
+    orderId: string,
+    manager?: EntityManager,
+  ): Promise<SalesOrder> {
     const run = async (m: EntityManager): Promise<SalesOrder> => {
       const order = await lockRowForUpdate(m, SalesOrder, orderId, {
         notFoundMessage: 'Sales order not found',
@@ -70,7 +77,12 @@ export class SalesOrderPaymentService {
     return manager ? run(manager) : this.dataSource.transaction(run);
   }
 
-  async recordPayment(orderId: string, dto: RecordPaymentDto, userId?: string, username?: string): Promise<SalesOrderPayment> {
+  async recordPayment(
+    orderId: string,
+    dto: RecordPaymentDto,
+    userId?: string,
+    username?: string,
+  ): Promise<SalesOrderPayment> {
     const amountMinor = toMinorUnits(dto.amount);
     if (amountMinor <= 0n) {
       throw new BadRequestException('Payment amount must be positive');
@@ -79,143 +91,29 @@ export class SalesOrderPaymentService {
     const method = await this.paymentMethodRepository.findOne({
       where: { id: dto.paymentMethodId, isActive: true },
     });
-    if (!method) throw new BadRequestException(`Payment method ${dto.paymentMethodId} not found or inactive`);
+    if (!method)
+      throw new BadRequestException(
+        `Payment method ${dto.paymentMethodId} not found or inactive`,
+      );
 
-    const { saved, orderNumber } = await this.dataSource.transaction(async (manager: EntityManager) => {
-      const order = await lockRowForUpdate(manager, SalesOrder, orderId, {
-        notFoundMessage: 'Sales order not found',
-      });
-      if (order.status !== SalesOrderStatus.DRAFT) {
-        throw new ConflictException('Payments can only be recorded on DRAFT orders');
-      }
+    const { saved, orderNumber } = await this.dataSource.transaction(
+      async (manager: EntityManager) => {
+        const order = await lockRowForUpdate(manager, SalesOrder, orderId, {
+          notFoundMessage: 'Sales order not found',
+        });
+        if (order.status !== SalesOrderStatus.DRAFT) {
+          throw new ConflictException(
+            'Payments can only be recorded on DRAFT orders',
+          );
+        }
 
-      const existingPayments = await manager.getRepository(SalesOrderPayment).find({
-        where: { salesOrderId: orderId },
-      });
-      this.assertWithinTotal(order, existingPayments, amountMinor);
+        const existingPayments = await manager
+          .getRepository(SalesOrderPayment)
+          .find({
+            where: { salesOrderId: orderId },
+          });
+        this.assertWithinTotal(order, existingPayments, amountMinor);
 
-      const record = manager.getRepository(SalesOrderPayment).create({
-        salesOrderId: orderId,
-        paymentMethodId: dto.paymentMethodId,
-        amount: dto.amount,
-        paymentDate: dto.paymentDate,
-        referenceNumber: dto.referenceNumber,
-        notes: dto.notes,
-      });
-      const savedRecord = await manager.getRepository(SalesOrderPayment).save(record);
-      await this.accounting.postSalesPayment({
-        salesOrderId: orderId,
-        sourceRef: order.orderNumber,
-        paymentRowId: savedRecord.id,
-        channel: method.accountingChannel,
-        paymentMethodId: method.id,
-        amount: formatMoney(quantizeToCents(amountMinor)),
-        entryDate: dto.paymentDate,
-        createdBy: username,
-      }, manager);
-      await this.updatePaymentStatusInTx(order, manager);
-      return { saved: savedRecord, orderNumber: order.orderNumber };
-    });
-
-    await this.auditLogService.log('CREATE', 'SalesOrderPayment', `Recorded payment for ${orderNumber}`, {
-      entityId: saved.id,
-      userId: userId || 'system',
-      username,
-      newValues: { amount: dto.amount, paymentMethodId: dto.paymentMethodId },
-    });
-
-    return saved;
-  }
-
-  async recordRefund(orderId: string, dto: RecordPaymentDto, userId?: string, username?: string): Promise<SalesOrderPayment> {
-    const amountMinor = toMinorUnits(dto.amount);
-    if (amountMinor <= 0n) {
-      throw new BadRequestException('Refund amount must be positive');
-    }
-
-    const method = await this.paymentMethodRepository.findOne({
-      where: { id: dto.paymentMethodId, isActive: true },
-    });
-    if (!method) throw new BadRequestException(`Payment method ${dto.paymentMethodId} not found or inactive`);
-
-    const { saved, resultingStatus, orderNumber } = await this.dataSource.transaction(async (manager: EntityManager) => {
-      const order = await lockRowForUpdate(manager, SalesOrder, orderId, {
-        notFoundMessage: 'Sales order not found',
-      });
-      if (order.status === SalesOrderStatus.CANCELLED) {
-        throw new ConflictException('Cannot record a refund on a cancelled order');
-      }
-
-      const existing = await manager.getRepository(SalesOrderPayment).find({ where: { salesOrderId: orderId } });
-      const netPaidMinor = sumMinor(existing.map((r) => r.amount));
-      if (amountMinor > netPaidMinor) {
-        throw new BadRequestException(`Refund amount (${dto.amount}) exceeds net paid (${formatScale4(netPaidMinor)})`);
-      }
-
-      const record = manager.getRepository(SalesOrderPayment).create({
-        salesOrderId: orderId,
-        paymentMethodId: dto.paymentMethodId,
-        amount: formatScale4(-amountMinor),
-        paymentDate: dto.paymentDate,
-        referenceNumber: dto.referenceNumber,
-        notes: dto.notes,
-      });
-      const savedRecord = await manager.getRepository(SalesOrderPayment).save(record);
-      await this.accounting.postSalesRefund({
-        salesOrderId: orderId,
-        sourceRef: order.orderNumber,
-        refundRowId: savedRecord.id,
-        channel: method.accountingChannel,
-        paymentMethodId: method.id,
-        amount: formatMoney(quantizeToCents(amountMinor)),
-        entryDate: dto.paymentDate,
-        createdBy: username,
-      }, manager);
-      const resultingStatus = await this.updatePaymentStatusInTx(order, manager);
-      return { saved: savedRecord, resultingStatus, orderNumber: order.orderNumber };
-    });
-
-    await this.auditLogService.log('CREATE', 'SalesOrderPayment', `Recorded refund for ${orderNumber} (status: ${resultingStatus})`, {
-      entityId: saved.id,
-      userId: userId || 'system',
-      username,
-      newValues: { amount: -dto.amount, paymentMethodId: dto.paymentMethodId, resultingPaymentStatus: resultingStatus },
-    });
-
-    return saved;
-  }
-
-  async recordPayments(orderId: string, dtos: RecordPaymentDto[], userId?: string, username?: string): Promise<SalesOrderPayment[]> {
-    if (dtos.length === 0) return [];
-
-    for (const dto of dtos) {
-      if (toMinorUnits(dto.amount) <= 0n) throw new BadRequestException('Payment amount must be positive');
-    }
-    const methodMap = new Map<string, PaymentMethodEntity>();
-    for (const dto of dtos) {
-      if (methodMap.has(dto.paymentMethodId)) continue;
-      const method = await this.paymentMethodRepository.findOne({
-        where: { id: dto.paymentMethodId, isActive: true },
-      });
-      if (!method) throw new BadRequestException(`Payment method ${dto.paymentMethodId} not found or inactive`);
-      methodMap.set(dto.paymentMethodId, method);
-    }
-
-    const { results, orderNumber } = await this.dataSource.transaction(async (manager: EntityManager) => {
-      const order = await lockRowForUpdate(manager, SalesOrder, orderId, {
-        notFoundMessage: 'Sales order not found',
-      });
-      if (order.status !== SalesOrderStatus.DRAFT) {
-        throw new ConflictException('Payments can only be recorded on DRAFT orders');
-      }
-
-      const existingPayments = await manager.getRepository(SalesOrderPayment).find({
-        where: { salesOrderId: orderId },
-      });
-      this.assertWithinTotal(order, existingPayments, sumMinor(dtos.map((d) => d.amount)));
-
-      const saved: SalesOrderPayment[] = [];
-      for (const dto of dtos) {
         const record = manager.getRepository(SalesOrderPayment).create({
           salesOrderId: orderId,
           paymentMethodId: dto.paymentMethodId,
@@ -224,41 +122,147 @@ export class SalesOrderPaymentService {
           referenceNumber: dto.referenceNumber,
           notes: dto.notes,
         });
-        const savedRecord = await manager.getRepository(SalesOrderPayment).save(record);
-        const method = methodMap.get(dto.paymentMethodId)!;
-        await this.accounting.postSalesPayment({
-          salesOrderId: orderId,
-          sourceRef: order.orderNumber,
-          paymentRowId: savedRecord.id,
-          channel: method.accountingChannel,
-          paymentMethodId: method.id,
-          amount: formatMoney(quantizeToCents(toMinorUnits(dto.amount))),
-          entryDate: dto.paymentDate,
-          createdBy: username,
-        }, manager);
-        saved.push(savedRecord);
-      }
-      await this.updatePaymentStatusInTx(order, manager);
-      return { results: saved, orderNumber: order.orderNumber };
-    });
+        const savedRecord = await manager
+          .getRepository(SalesOrderPayment)
+          .save(record);
+        await this.accounting.postSalesPayment(
+          {
+            salesOrderId: orderId,
+            sourceRef: order.orderNumber,
+            paymentRowId: savedRecord.id,
+            channel: method.accountingChannel,
+            paymentMethodId: method.id,
+            amount: formatMoney(quantizeToCents(amountMinor)),
+            entryDate: dto.paymentDate,
+            createdBy: username,
+          },
+          manager,
+        );
+        await this.updatePaymentStatusInTx(order, manager);
+        return { saved: savedRecord, orderNumber: order.orderNumber };
+      },
+    );
 
-    for (const saved of results) {
-      await this.auditLogService.log('CREATE', 'SalesOrderPayment', `Recorded payment for ${orderNumber}`, {
+    await this.auditLogService.log(
+      'CREATE',
+      'SalesOrderPayment',
+      `Recorded payment for ${orderNumber}`,
+      {
         entityId: saved.id,
         userId: userId || 'system',
         username,
-        newValues: { amount: saved.amount, paymentMethodId: saved.paymentMethodId },
-      });
-    }
+        newValues: { amount: dto.amount, paymentMethodId: dto.paymentMethodId },
+      },
+    );
 
-    return results;
+    return saved;
   }
 
-  async recordRefunds(orderId: string, dtos: RecordPaymentDto[], userId?: string, username?: string): Promise<SalesOrderPayment[]> {
+  async recordRefund(
+    orderId: string,
+    dto: RecordPaymentDto,
+    userId?: string,
+    username?: string,
+  ): Promise<SalesOrderPayment> {
+    const amountMinor = toMinorUnits(dto.amount);
+    if (amountMinor <= 0n) {
+      throw new BadRequestException('Refund amount must be positive');
+    }
+
+    const method = await this.paymentMethodRepository.findOne({
+      where: { id: dto.paymentMethodId, isActive: true },
+    });
+    if (!method)
+      throw new BadRequestException(
+        `Payment method ${dto.paymentMethodId} not found or inactive`,
+      );
+
+    const { saved, resultingStatus, orderNumber } =
+      await this.dataSource.transaction(async (manager: EntityManager) => {
+        const order = await lockRowForUpdate(manager, SalesOrder, orderId, {
+          notFoundMessage: 'Sales order not found',
+        });
+        if (order.status === SalesOrderStatus.CANCELLED) {
+          throw new ConflictException(
+            'Cannot record a refund on a cancelled order',
+          );
+        }
+
+        const existing = await manager
+          .getRepository(SalesOrderPayment)
+          .find({ where: { salesOrderId: orderId } });
+        const netPaidMinor = sumMinor(existing.map((r) => r.amount));
+        if (amountMinor > netPaidMinor) {
+          throw new BadRequestException(
+            `Refund amount (${dto.amount}) exceeds net paid (${formatScale4(netPaidMinor)})`,
+          );
+        }
+
+        const record = manager.getRepository(SalesOrderPayment).create({
+          salesOrderId: orderId,
+          paymentMethodId: dto.paymentMethodId,
+          amount: formatScale4(-amountMinor),
+          paymentDate: dto.paymentDate,
+          referenceNumber: dto.referenceNumber,
+          notes: dto.notes,
+        });
+        const savedRecord = await manager
+          .getRepository(SalesOrderPayment)
+          .save(record);
+        await this.accounting.postSalesRefund(
+          {
+            salesOrderId: orderId,
+            sourceRef: order.orderNumber,
+            refundRowId: savedRecord.id,
+            channel: method.accountingChannel,
+            paymentMethodId: method.id,
+            amount: formatMoney(quantizeToCents(amountMinor)),
+            entryDate: dto.paymentDate,
+            createdBy: username,
+          },
+          manager,
+        );
+        const resultingStatus = await this.updatePaymentStatusInTx(
+          order,
+          manager,
+        );
+        return {
+          saved: savedRecord,
+          resultingStatus,
+          orderNumber: order.orderNumber,
+        };
+      });
+
+    await this.auditLogService.log(
+      'CREATE',
+      'SalesOrderPayment',
+      `Recorded refund for ${orderNumber} (status: ${resultingStatus})`,
+      {
+        entityId: saved.id,
+        userId: userId || 'system',
+        username,
+        newValues: {
+          amount: -dto.amount,
+          paymentMethodId: dto.paymentMethodId,
+          resultingPaymentStatus: resultingStatus,
+        },
+      },
+    );
+
+    return saved;
+  }
+
+  async recordPayments(
+    orderId: string,
+    dtos: RecordPaymentDto[],
+    userId?: string,
+    username?: string,
+  ): Promise<SalesOrderPayment[]> {
     if (dtos.length === 0) return [];
 
     for (const dto of dtos) {
-      if (toMinorUnits(dto.amount) <= 0n) throw new BadRequestException('Refund amount must be positive');
+      if (toMinorUnits(dto.amount) <= 0n)
+        throw new BadRequestException('Payment amount must be positive');
     }
     const methodMap = new Map<string, PaymentMethodEntity>();
     for (const dto of dtos) {
@@ -266,67 +270,201 @@ export class SalesOrderPaymentService {
       const method = await this.paymentMethodRepository.findOne({
         where: { id: dto.paymentMethodId, isActive: true },
       });
-      if (!method) throw new BadRequestException(`Payment method ${dto.paymentMethodId} not found or inactive`);
+      if (!method)
+        throw new BadRequestException(
+          `Payment method ${dto.paymentMethodId} not found or inactive`,
+        );
       methodMap.set(dto.paymentMethodId, method);
     }
 
-    const { results, resultingStatus, orderNumber } = await this.dataSource.transaction(async (manager: EntityManager) => {
-      const order = await lockRowForUpdate(manager, SalesOrder, orderId, {
-        notFoundMessage: 'Sales order not found',
-      });
-      if (order.status === SalesOrderStatus.CANCELLED) {
-        throw new ConflictException('Cannot record a refund on a cancelled order');
-      }
-
-      const existing = await manager.getRepository(SalesOrderPayment).find({ where: { salesOrderId: orderId } });
-      const netPaidMinor = sumMinor(existing.map((r) => r.amount));
-      const totalRefundMinor = sumMinor(dtos.map((d) => d.amount));
-      if (totalRefundMinor > netPaidMinor) {
-        throw new BadRequestException(`Total refund amount (${formatScale4(totalRefundMinor)}) exceeds net paid (${formatScale4(netPaidMinor)})`);
-      }
-
-      const saved: SalesOrderPayment[] = [];
-      for (const dto of dtos) {
-        const record = manager.getRepository(SalesOrderPayment).create({
-          salesOrderId: orderId,
-          paymentMethodId: dto.paymentMethodId,
-          amount: formatScale4(-toMinorUnits(dto.amount)),
-          paymentDate: dto.paymentDate,
-          referenceNumber: dto.referenceNumber,
-          notes: dto.notes,
+    const { results, orderNumber } = await this.dataSource.transaction(
+      async (manager: EntityManager) => {
+        const order = await lockRowForUpdate(manager, SalesOrder, orderId, {
+          notFoundMessage: 'Sales order not found',
         });
-        const savedRecord = await manager.getRepository(SalesOrderPayment).save(record);
-        const method = methodMap.get(dto.paymentMethodId)!;
-        await this.accounting.postSalesRefund({
-          salesOrderId: orderId,
-          sourceRef: order.orderNumber,
-          refundRowId: savedRecord.id,
-          channel: method.accountingChannel,
-          paymentMethodId: method.id,
-          amount: formatMoney(quantizeToCents(toMinorUnits(dto.amount))),
-          entryDate: dto.paymentDate,
-          createdBy: username,
-        }, manager);
-        saved.push(savedRecord);
-      }
-      const resultingStatus = await this.updatePaymentStatusInTx(order, manager);
-      return { results: saved, resultingStatus, orderNumber: order.orderNumber };
-    });
+        if (order.status !== SalesOrderStatus.DRAFT) {
+          throw new ConflictException(
+            'Payments can only be recorded on DRAFT orders',
+          );
+        }
+
+        const existingPayments = await manager
+          .getRepository(SalesOrderPayment)
+          .find({
+            where: { salesOrderId: orderId },
+          });
+        this.assertWithinTotal(
+          order,
+          existingPayments,
+          sumMinor(dtos.map((d) => d.amount)),
+        );
+
+        const saved: SalesOrderPayment[] = [];
+        for (const dto of dtos) {
+          const record = manager.getRepository(SalesOrderPayment).create({
+            salesOrderId: orderId,
+            paymentMethodId: dto.paymentMethodId,
+            amount: dto.amount,
+            paymentDate: dto.paymentDate,
+            referenceNumber: dto.referenceNumber,
+            notes: dto.notes,
+          });
+          const savedRecord = await manager
+            .getRepository(SalesOrderPayment)
+            .save(record);
+          const method = methodMap.get(dto.paymentMethodId)!;
+          await this.accounting.postSalesPayment(
+            {
+              salesOrderId: orderId,
+              sourceRef: order.orderNumber,
+              paymentRowId: savedRecord.id,
+              channel: method.accountingChannel,
+              paymentMethodId: method.id,
+              amount: formatMoney(quantizeToCents(toMinorUnits(dto.amount))),
+              entryDate: dto.paymentDate,
+              createdBy: username,
+            },
+            manager,
+          );
+          saved.push(savedRecord);
+        }
+        await this.updatePaymentStatusInTx(order, manager);
+        return { results: saved, orderNumber: order.orderNumber };
+      },
+    );
 
     for (const saved of results) {
-      await this.auditLogService.log('CREATE', 'SalesOrderPayment', `Recorded refund for ${orderNumber} (status: ${resultingStatus})`, {
-        entityId: saved.id,
-        userId: userId || 'system',
-        username,
-        newValues: { amount: saved.amount, paymentMethodId: saved.paymentMethodId, resultingPaymentStatus: resultingStatus },
+      await this.auditLogService.log(
+        'CREATE',
+        'SalesOrderPayment',
+        `Recorded payment for ${orderNumber}`,
+        {
+          entityId: saved.id,
+          userId: userId || 'system',
+          username,
+          newValues: {
+            amount: saved.amount,
+            paymentMethodId: saved.paymentMethodId,
+          },
+        },
+      );
+    }
+
+    return results;
+  }
+
+  async recordRefunds(
+    orderId: string,
+    dtos: RecordPaymentDto[],
+    userId?: string,
+    username?: string,
+  ): Promise<SalesOrderPayment[]> {
+    if (dtos.length === 0) return [];
+
+    for (const dto of dtos) {
+      if (toMinorUnits(dto.amount) <= 0n)
+        throw new BadRequestException('Refund amount must be positive');
+    }
+    const methodMap = new Map<string, PaymentMethodEntity>();
+    for (const dto of dtos) {
+      if (methodMap.has(dto.paymentMethodId)) continue;
+      const method = await this.paymentMethodRepository.findOne({
+        where: { id: dto.paymentMethodId, isActive: true },
       });
+      if (!method)
+        throw new BadRequestException(
+          `Payment method ${dto.paymentMethodId} not found or inactive`,
+        );
+      methodMap.set(dto.paymentMethodId, method);
+    }
+
+    const { results, resultingStatus, orderNumber } =
+      await this.dataSource.transaction(async (manager: EntityManager) => {
+        const order = await lockRowForUpdate(manager, SalesOrder, orderId, {
+          notFoundMessage: 'Sales order not found',
+        });
+        if (order.status === SalesOrderStatus.CANCELLED) {
+          throw new ConflictException(
+            'Cannot record a refund on a cancelled order',
+          );
+        }
+
+        const existing = await manager
+          .getRepository(SalesOrderPayment)
+          .find({ where: { salesOrderId: orderId } });
+        const netPaidMinor = sumMinor(existing.map((r) => r.amount));
+        const totalRefundMinor = sumMinor(dtos.map((d) => d.amount));
+        if (totalRefundMinor > netPaidMinor) {
+          throw new BadRequestException(
+            `Total refund amount (${formatScale4(totalRefundMinor)}) exceeds net paid (${formatScale4(netPaidMinor)})`,
+          );
+        }
+
+        const saved: SalesOrderPayment[] = [];
+        for (const dto of dtos) {
+          const record = manager.getRepository(SalesOrderPayment).create({
+            salesOrderId: orderId,
+            paymentMethodId: dto.paymentMethodId,
+            amount: formatScale4(-toMinorUnits(dto.amount)),
+            paymentDate: dto.paymentDate,
+            referenceNumber: dto.referenceNumber,
+            notes: dto.notes,
+          });
+          const savedRecord = await manager
+            .getRepository(SalesOrderPayment)
+            .save(record);
+          const method = methodMap.get(dto.paymentMethodId)!;
+          await this.accounting.postSalesRefund(
+            {
+              salesOrderId: orderId,
+              sourceRef: order.orderNumber,
+              refundRowId: savedRecord.id,
+              channel: method.accountingChannel,
+              paymentMethodId: method.id,
+              amount: formatMoney(quantizeToCents(toMinorUnits(dto.amount))),
+              entryDate: dto.paymentDate,
+              createdBy: username,
+            },
+            manager,
+          );
+          saved.push(savedRecord);
+        }
+        const resultingStatus = await this.updatePaymentStatusInTx(
+          order,
+          manager,
+        );
+        return {
+          results: saved,
+          resultingStatus,
+          orderNumber: order.orderNumber,
+        };
+      });
+
+    for (const saved of results) {
+      await this.auditLogService.log(
+        'CREATE',
+        'SalesOrderPayment',
+        `Recorded refund for ${orderNumber} (status: ${resultingStatus})`,
+        {
+          entityId: saved.id,
+          userId: userId || 'system',
+          username,
+          newValues: {
+            amount: saved.amount,
+            paymentMethodId: saved.paymentMethodId,
+            resultingPaymentStatus: resultingStatus,
+          },
+        },
+      );
     }
 
     return results;
   }
 
   async listPayments(orderId: string): Promise<SalesOrderPayment[]> {
-    const order = await this.salesOrderRepository.findOne({ where: { id: orderId } });
+    const order = await this.salesOrderRepository.findOne({
+      where: { id: orderId },
+    });
     if (!order) throw new NotFoundException('Sales order not found');
 
     return this.salesOrderPaymentRepository.find({
@@ -375,8 +513,13 @@ export class SalesOrderPaymentService {
     }
   }
 
-  private async updatePaymentStatusInTx(order: SalesOrder, manager: EntityManager): Promise<SalesOrderPaymentStatus> {
-    const all = await manager.getRepository(SalesOrderPayment).find({ where: { salesOrderId: order.id } });
+  private async updatePaymentStatusInTx(
+    order: SalesOrder,
+    manager: EntityManager,
+  ): Promise<SalesOrderPaymentStatus> {
+    const all = await manager
+      .getRepository(SalesOrderPayment)
+      .find({ where: { salesOrderId: order.id } });
     const netPaidMinor = sumMinor(all.map((r) => r.amount));
     const newStatus = this.computePaymentStatus(all, order.totalAmount);
     // OVERPAID is not fulfillable. Only exact payment (PAID) promotes to READY.

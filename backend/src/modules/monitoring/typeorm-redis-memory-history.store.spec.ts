@@ -25,16 +25,26 @@ describe('TypeOrmRedisMemoryHistoryStore', () => {
 
   it('writes the resolved instance id with each sample', async () => {
     const repo = makeRepo();
-    const store = new TypeOrmRedisMemoryHistoryStore(repo as any, 'erp_backend');
+    const store = new TypeOrmRedisMemoryHistoryStore(
+      repo as any,
+      'erp_backend',
+    );
     await store.append(sample);
     expect(repo.insert).toHaveBeenCalledWith(
-      expect.objectContaining({ instanceId: 'erp_backend', ok: true, usedBytes: 2297720 }),
+      expect.objectContaining({
+        instanceId: 'erp_backend',
+        ok: true,
+        usedBytes: 2297720,
+      }),
     );
   });
 
   it('clamps a limit above the hard cap', async () => {
     const repo = makeRepo();
-    const store = new TypeOrmRedisMemoryHistoryStore(repo as any, 'erp_backend');
+    const store = new TypeOrmRedisMemoryHistoryStore(
+      repo as any,
+      'erp_backend',
+    );
     await store.recent({ limit: 99_999 });
     expect(repo.find).toHaveBeenCalledWith(
       expect.objectContaining({ take: REDIS_DETAIL_MAX_ROWS }),
@@ -43,7 +53,10 @@ describe('TypeOrmRedisMemoryHistoryStore', () => {
 
   it('scopes to the current instance by default', async () => {
     const repo = makeRepo();
-    const store = new TypeOrmRedisMemoryHistoryStore(repo as any, 'erp_backend');
+    const store = new TypeOrmRedisMemoryHistoryStore(
+      repo as any,
+      'erp_backend',
+    );
     await store.recent();
     const call = repo.find.mock.calls[0][0];
     expect(call.where.instanceId).toBe('erp_backend');
@@ -51,7 +64,10 @@ describe('TypeOrmRedisMemoryHistoryStore', () => {
 
   it('drops the instance filter when allInstances wins over instanceId', async () => {
     const repo = makeRepo();
-    const store = new TypeOrmRedisMemoryHistoryStore(repo as any, 'erp_backend');
+    const store = new TypeOrmRedisMemoryHistoryStore(
+      repo as any,
+      'erp_backend',
+    );
     await store.recent({ allInstances: true, instanceId: 'other' });
     const call = repo.find.mock.calls[0][0];
     expect(call.where.instanceId).toBeUndefined();
@@ -59,7 +75,10 @@ describe('TypeOrmRedisMemoryHistoryStore', () => {
 
   it('reads a specific prior instance when asked', async () => {
     const repo = makeRepo();
-    const store = new TypeOrmRedisMemoryHistoryStore(repo as any, 'erp_backend');
+    const store = new TypeOrmRedisMemoryHistoryStore(
+      repo as any,
+      'erp_backend',
+    );
     await store.recent({ instanceId: 'old-container' });
     const call = repo.find.mock.calls[0][0];
     expect(call.where.instanceId).toBe('old-container');
@@ -154,8 +173,14 @@ describe('TypeOrmRedisMemoryHistoryStore', () => {
       });
 
       const stats = await store.windowStats({});
-      expect(stats.perInstance[0].evictedKeys).toEqual({ delta: null, resetObserved: false });
-      expect(stats.perInstance[0].oomErrors).toEqual({ delta: null, resetObserved: false });
+      expect(stats.perInstance[0].evictedKeys).toEqual({
+        delta: null,
+        resetObserved: false,
+      });
+      expect(stats.perInstance[0].oomErrors).toEqual({
+        delta: null,
+        resetObserved: false,
+      });
     });
 
     it('returns the resolved bounds it queried under', async () => {
@@ -175,23 +200,35 @@ describe('TypeOrmRedisMemoryHistoryStore', () => {
         rawWindowStats: [
           {
             instance_id: 'erp_backend',
-            sample_count: '10', valid_sample_count: '10',
-            peak_used_bytes: '2000', peak_utilization_percent: '2.00',
+            sample_count: '10',
+            valid_sample_count: '10',
+            peak_used_bytes: '2000',
+            peak_utilization_percent: '2.00',
             first_sample_at: new Date('2026-08-01T00:00:00.000Z'),
             last_sample_at: new Date('2026-08-02T00:00:00.000Z'),
             distinct_max_bytes: ['268435456'],
-            evicted_delta: '0', evicted_reset: false, evicted_readings: '10',
-            oom_delta: '0', oom_reset: false, oom_readings: '10',
+            evicted_delta: '0',
+            evicted_reset: false,
+            evicted_readings: '10',
+            oom_delta: '0',
+            oom_reset: false,
+            oom_readings: '10',
           },
           {
             instance_id: 'erp_backend_staging',
-            sample_count: '5', valid_sample_count: '5',
-            peak_used_bytes: '3000', peak_utilization_percent: '3.00',
+            sample_count: '5',
+            valid_sample_count: '5',
+            peak_used_bytes: '3000',
+            peak_utilization_percent: '3.00',
             first_sample_at: new Date('2026-08-01T00:00:00.000Z'),
             last_sample_at: new Date('2026-08-02T00:00:00.000Z'),
             distinct_max_bytes: ['268435456'],
-            evicted_delta: '0', evicted_reset: false, evicted_readings: '5',
-            oom_delta: '0', oom_reset: false, oom_readings: '5',
+            evicted_delta: '0',
+            evicted_reset: false,
+            evicted_readings: '5',
+            oom_delta: '0',
+            oom_reset: false,
+            oom_readings: '5',
           },
         ],
       });
@@ -210,8 +247,14 @@ function buildStore(options: { rawWindowStats: unknown[] }) {
     find: (jest.fn as unknown as any)().mockResolvedValue([]),
     count: (jest.fn as unknown as any)().mockResolvedValue(0),
     insert: (jest.fn as unknown as any)().mockResolvedValue(undefined),
-    query: (jest.fn as unknown as any)().mockResolvedValue(options.rawWindowStats),
-    manager: { query: (jest.fn as unknown as any)().mockResolvedValue(options.rawWindowStats) },
+    query: (jest.fn as unknown as any)().mockResolvedValue(
+      options.rawWindowStats,
+    ),
+    manager: {
+      query: (jest.fn as unknown as any)().mockResolvedValue(
+        options.rawWindowStats,
+      ),
+    },
   } as unknown as Repository<RedisMemorySampleEntity>;
   return new TypeOrmRedisMemoryHistoryStore(repository, 'erp_backend');
 }

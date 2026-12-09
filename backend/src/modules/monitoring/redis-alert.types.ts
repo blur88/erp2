@@ -3,12 +3,11 @@ import { RedisPressureState } from './redis-memory.types';
 /** Bounded episode history. Oldest evicted first. */
 export const REDIS_ALERT_EPISODE_CAPACITY = 20;
 
-export type RedisAlertSeverity = 'none' | 'warning' | 'critical' | 'unavailable';
+export type RedisAlertSeverity =
+  'none' | 'warning' | 'critical' | 'unavailable';
 
 export type RedisAlertUnavailableReason =
-  | 'redis-identity-unknown'
-  | 'redis-identity-stale'
-  | 'storage-unavailable';
+  'redis-identity-unknown' | 'redis-identity-stale' | 'storage-unavailable';
 
 export interface PressureEpisode {
   startedAt: string;

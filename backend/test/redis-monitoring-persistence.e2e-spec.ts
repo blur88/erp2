@@ -6,7 +6,11 @@ import { DataSource } from 'typeorm';
 import request from 'supertest';
 import * as bcrypt from 'bcrypt';
 import { AppModule } from '../src/app.module';
-import { User, UserRole, UserStatus } from '../src/database/entities/user.entity';
+import {
+  User,
+  UserRole,
+  UserStatus,
+} from '../src/database/entities/user.entity';
 import { RedisAlertStateEntity } from '../src/database/entities/redis-alert-state.entity';
 import { RedisMemorySampleEntity } from '../src/database/entities/redis-memory-sample.entity';
 import { RedisAlertStateRepository } from '../src/modules/monitoring/redis-alert-state.repository';
@@ -74,7 +78,10 @@ describe('Redis monitoring persistence (e2e)', () => {
   async function loginAdmin(): Promise<string> {
     const res = await request(app.getHttpServer())
       .post('/auth/login')
-      .send({ usernameOrEmail: WINDOW_STATS_USER, password: WINDOW_STATS_PASSWORD })
+      .send({
+        usernameOrEmail: WINDOW_STATS_USER,
+        password: WINDOW_STATS_PASSWORD,
+      })
       .expect(200);
     return res.body.accessToken as string;
   }
@@ -88,7 +95,10 @@ describe('Redis monitoring persistence (e2e)', () => {
   const minutesAgo = (minutes: number): string =>
     new Date(Date.now() - minutes * 60_000).toISOString();
 
-  const sampleAt = (at: string, oomErrors: number | null = 0): RedisMemorySample => ({
+  const sampleAt = (
+    at: string,
+    oomErrors: number | null = 0,
+  ): RedisMemorySample => ({
     at,
     ok: true,
     failureReason: null,
@@ -110,7 +120,9 @@ describe('Redis monitoring persistence (e2e)', () => {
 
   /** Applies one counter reading through the repository, as a tick would. */
   const applyCounter = (runId: string, raw: number, at: string) =>
-    repository.mutate(runId, (state, isNew) => applyOomCounter(state, raw, at, isNew));
+    repository.mutate(runId, (state, isNew) =>
+      applyOomCounter(state, raw, at, isNew),
+    );
 
   beforeAll(async () => {
     const moduleRef: TestingModule = await Test.createTestingModule({
@@ -227,7 +239,7 @@ describe('Redis monitoring persistence (e2e)', () => {
   it('excludes samples older than the requested window', async () => {
     const instanceId = uniqueInstance();
     const writer = storeFor(instanceId);
-    await writer.append(sampleAt(minutesAgo(60 * 30)));  // 30h ago
+    await writer.append(sampleAt(minutesAgo(60 * 30))); // 30h ago
     await writer.append(sampleAt(minutesAgo(5)));
 
     // Default window is 24h.
@@ -237,8 +249,8 @@ describe('Redis monitoring persistence (e2e)', () => {
 
   it('keeps the OOM watermark across a restart', async () => {
     const runId = uniqueRun();
-    await applyCounter(runId, 5, '2026-08-14T10:00:00.000Z');   // baseline
-    await applyCounter(runId, 9, '2026-08-14T10:01:00.000Z');   // +4
+    await applyCounter(runId, 5, '2026-08-14T10:00:00.000Z'); // baseline
+    await applyCounter(runId, 9, '2026-08-14T10:01:00.000Z'); // +4
 
     const view = await serviceOverFreshRepo().getView(runId, null);
     expect(view.severity).toBe('critical');
@@ -266,7 +278,11 @@ describe('Redis monitoring persistence (e2e)', () => {
     const runId = uniqueRun();
     await applyCounter(runId, 5, '2026-08-14T10:00:00.000Z');
 
-    const afterDowntime = await applyCounter(runId, 9, '2026-08-14T12:00:00.000Z');
+    const afterDowntime = await applyCounter(
+      runId,
+      9,
+      '2026-08-14T12:00:00.000Z',
+    );
 
     expect(afterDowntime.oomUnacknowledgedDelta).toBe(4);
     expect(afterDowntime.oomBaselineValue).toBe(5);
@@ -353,7 +369,9 @@ describe('Redis monitoring persistence (e2e)', () => {
     ]);
 
     expect(results.filter((r) => r.status === 'fulfilled')).toHaveLength(1);
-    const rejected = results.find((r) => r.status === 'rejected') as PromiseRejectedResult;
+    const rejected = results.find(
+      (r) => r.status === 'rejected',
+    ) as PromiseRejectedResult;
     expect(rejected.reason).toBeInstanceOf(ConflictException);
   });
 
@@ -389,7 +407,9 @@ describe('Redis monitoring persistence (e2e)', () => {
     });
 
     afterAll(async () => {
-      await ds.getRepository(RedisMemorySampleEntity).delete({ instanceId: INSTANCE });
+      await ds
+        .getRepository(RedisMemorySampleEntity)
+        .delete({ instanceId: INSTANCE });
     });
 
     it('reports a peak that the capped sample list cannot see', async () => {

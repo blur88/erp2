@@ -9,9 +9,7 @@ import { MigrationInterface, QueryRunner } from 'typeorm';
  * Soft-deleted rows are deliberately outside the index. A soft-deleted row may
  * still carry isDefault = true; it sits outside the governed set until restored.
  */
-export class AddSingleDefaultPriceListConstraint1785600000000
-  implements MigrationInterface
-{
+export class AddSingleDefaultPriceListConstraint1785600000000 implements MigrationInterface {
   name = 'AddSingleDefaultPriceListConstraint1785600000000';
 
   public async up(queryRunner: QueryRunner): Promise<void> {

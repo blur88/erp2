@@ -1,6 +1,9 @@
 import { Module } from '@nestjs/common';
 import { PostgresClientStatusService } from './postgres-client-status.service';
-import { PG_DUMP_VERSION_READER, readPgDumpVersion } from './postgres-client-version';
+import {
+  PG_DUMP_VERSION_READER,
+  readPgDumpVersion,
+} from './postgres-client-version';
 
 @Module({
   providers: [

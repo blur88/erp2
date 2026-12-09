@@ -1,14 +1,14 @@
-import { Test, TestingModule } from "@nestjs/testing";
-import { INestApplication } from "@nestjs/common";
-import { DataSource } from "typeorm";
-import { AppModule } from "../src/app.module";
-import { UserRole } from "../src/database/entities/user.entity";
-import { ProductService } from "../src/modules/inventory/services/product.service";
-import { CustomerService } from "../src/modules/sales/services/customer.service";
-import { SupplierService } from "../src/modules/purchasing/services/supplier.service";
-import { SalesOrderService } from "../src/modules/sales/services/sales-order.service";
-import { PurchaseOrderService } from "../src/modules/purchasing/services/purchase-order.service";
-import { configureTestAppValidation } from "./utils/configure-test-app-validation";
+import { Test, TestingModule } from '@nestjs/testing';
+import { INestApplication } from '@nestjs/common';
+import { DataSource } from 'typeorm';
+import { AppModule } from '../src/app.module';
+import { UserRole } from '../src/database/entities/user.entity';
+import { ProductService } from '../src/modules/inventory/services/product.service';
+import { CustomerService } from '../src/modules/sales/services/customer.service';
+import { SupplierService } from '../src/modules/purchasing/services/supplier.service';
+import { SalesOrderService } from '../src/modules/sales/services/sales-order.service';
+import { PurchaseOrderService } from '../src/modules/purchasing/services/purchase-order.service';
+import { configureTestAppValidation } from './utils/configure-test-app-validation';
 import {
   FUZZY_PRODUCT_NAME,
   FUZZY_CUSTOMER_NAME,
@@ -17,9 +17,9 @@ import {
   FUZZY_SALES_ORDER_NUMBER,
   FUZZY_PURCHASE_ORDER_NUMBER,
   resetFuzzySearchFixtures,
-} from "./utils/fuzzy-search-fixture";
+} from './utils/fuzzy-search-fixture';
 
-describe("fuzzy search fallback (e2e)", () => {
+describe('fuzzy search fallback (e2e)', () => {
   let app: INestApplication;
   let dataSource: DataSource;
   let productService: ProductService;
@@ -128,51 +128,51 @@ describe("fuzzy search fallback (e2e)", () => {
   // the exact thing these tests exist to exercise. The old global TRUNCATE hid
   // this by guaranteeing an empty table (issue #1199).
 
-  it("1. matches products.name on a misspelling", async () => {
+  it('1. matches products.name on a misspelling', async () => {
     const results = await productService.searchGlobal(
-      "Qwentrux Hydraulik Compresor",
+      'Qwentrux Hydraulik Compresor',
       admin,
     );
     expect(results.some((r) => r.id === productId)).toBe(true);
   });
 
-  it("2. matches products.barcode on a transposed digit", async () => {
-    const results = await productService.searchGlobal("9911223434", admin);
+  it('2. matches products.barcode on a transposed digit', async () => {
+    const results = await productService.searchGlobal('9911223434', admin);
     expect(results.some((r) => r.id === productId)).toBe(true);
   });
 
-  it("3. matches customers.name on a misspelling", async () => {
+  it('3. matches customers.name on a misspelling', async () => {
     const results = await customerService.searchGlobal(
-      "Qwentrux Ferdinnand Wholesle",
+      'Qwentrux Ferdinnand Wholesle',
       admin,
     );
     expect(results.some((r) => r.id === customerId)).toBe(true);
   });
 
-  it("4. matches customers.phone on a transposed digit", async () => {
-    const results = await customerService.searchGlobal("0175585888", admin);
+  it('4. matches customers.phone on a transposed digit', async () => {
+    const results = await customerService.searchGlobal('0175585888', admin);
     expect(results.some((r) => r.id === customerId)).toBe(true);
   });
 
-  it("5. matches suppliers.companyName on a misspelling", async () => {
+  it('5. matches suppliers.companyName on a misspelling', async () => {
     const results = await supplierService.searchGlobal(
-      "Qwentrux Bergstrum Industrys",
+      'Qwentrux Bergstrum Industrys',
       admin,
     );
     expect(results.some((r) => r.id === supplierId)).toBe(true);
   });
 
-  it("6. matches sales_orders.orderNumber on a misspelling", async () => {
+  it('6. matches sales_orders.orderNumber on a misspelling', async () => {
     const results = await salesOrderService.searchGlobal(
-      "SO-2091-004471",
+      'SO-2091-004471',
       admin,
     );
     expect(results.some((r) => r.id === salesOrderId)).toBe(true);
   });
 
-  it("7. matches purchase_orders.orderNumber on a misspelling", async () => {
+  it('7. matches purchase_orders.orderNumber on a misspelling', async () => {
     const results = await purchaseOrderService.searchGlobal(
-      "PO-2091-008582",
+      'PO-2091-008582',
       admin,
     );
     expect(results.some((r) => r.id === purchaseOrderId)).toBe(true);

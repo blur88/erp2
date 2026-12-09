@@ -5,7 +5,8 @@ import { makeReadyHarness, waitForIdle } from './backup-test-fixtures';
 import { ARCHIVE_NAME, MANIFEST_NAME } from './backup-manifest';
 
 /** Names of the Backup directories in storage, excluding `.tmp`. */
-const backupDirs = (storageDir: string): string[] => fs.readdirSync(storageDir).filter((name) => !name.startsWith('.'));
+const backupDirs = (storageDir: string): string[] =>
+  fs.readdirSync(storageDir).filter((name) => !name.startsWith('.'));
 
 const actor = { kind: 'manual' as const, userId: 'admin-1', username: 'admin' };
 
@@ -40,10 +41,20 @@ describe('Recovery point is the snapshot moment, not the attempt start (#2106)',
       expect(status.lastAttempt?.endedAt).toBeTruthy();
 
       const rp = '20261128T100300500Z';
-      expect(fs.existsSync(path.join(h.storageDir, rp, ARCHIVE_NAME))).toBe(true);
-      expect(fs.existsSync(path.join(h.storageDir, rp, MANIFEST_NAME))).toBe(true);
-      expect(fs.existsSync(path.join(h.storageDir, '20261128T100000000Z'))).toBe(false);
-      expect(JSON.parse(fs.readFileSync(path.join(h.storageDir, rp, MANIFEST_NAME), 'utf8')).recovery_point).toBe(rp);
+      expect(fs.existsSync(path.join(h.storageDir, rp, ARCHIVE_NAME))).toBe(
+        true,
+      );
+      expect(fs.existsSync(path.join(h.storageDir, rp, MANIFEST_NAME))).toBe(
+        true,
+      );
+      expect(
+        fs.existsSync(path.join(h.storageDir, '20261128T100000000Z')),
+      ).toBe(false);
+      expect(
+        JSON.parse(
+          fs.readFileSync(path.join(h.storageDir, rp, MANIFEST_NAME), 'utf8'),
+        ).recovery_point,
+      ).toBe(rp);
     } finally {
       h.cleanup();
     }
@@ -78,8 +89,14 @@ describe('Recovery point is the snapshot moment, not the attempt start (#2106)',
       await h.service.start(actor);
       await waitForIdle(h.service);
 
-      expect(statements).toEqual(['BEGIN REPEATABLE READ', 'SELECT pg_export_snapshot() AS id']);
-      expect(h.service.getStatus().lastAttempt).toMatchObject({ result: 'succeeded', recoveryPoint: '20261128T100000000Z' });
+      expect(statements).toEqual([
+        'BEGIN REPEATABLE READ',
+        'SELECT pg_export_snapshot() AS id',
+      ]);
+      expect(h.service.getStatus().lastAttempt).toMatchObject({
+        result: 'succeeded',
+        recoveryPoint: '20261128T100000000Z',
+      });
     } finally {
       h.cleanup();
     }

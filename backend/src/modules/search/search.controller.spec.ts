@@ -44,9 +44,12 @@ describe('SearchController', () => {
       position: 1,
     };
 
-    const result = await controller.trackClick(dto as any, {
-      user: { userId: 'u1' },
-    } as any);
+    const result = await controller.trackClick(
+      dto as any,
+      {
+        user: { userId: 'u1' },
+      } as any,
+    );
 
     expect(analyticsService.logClick).toHaveBeenCalledWith(
       expect.objectContaining({

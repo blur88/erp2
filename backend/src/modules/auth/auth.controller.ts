@@ -59,7 +59,8 @@ export class AuthController {
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
     summary: 'User login',
-    description: 'Authenticate user with username/email and password. Returns JWT tokens.',
+    description:
+      'Authenticate user with username/email and password. Returns JWT tokens.',
   })
   @ApiBody({ type: LoginDto })
   @ApiResponse({
@@ -83,7 +84,10 @@ export class AuthController {
       'only to traffic traversing that ingress. The body is an nginx HTML error ' +
       'page, not the standard JSON response envelope.',
   })
-  async login(@Body() loginDto: LoginDto, @Req() req: Request): Promise<AuthResponseDto> {
+  async login(
+    @Body() loginDto: LoginDto,
+    @Req() req: Request,
+  ): Promise<AuthResponseDto> {
     const ipAddress = req.ip || req.socket.remoteAddress;
     const userAgent = req.headers['user-agent'];
 
@@ -114,7 +118,8 @@ export class AuthController {
   @Public()
   @ApiOperation({
     summary: 'User registration',
-    description: 'Register new user account. Auto-login after successful registration.',
+    description:
+      'Register new user account. Auto-login after successful registration.',
   })
   @ApiBody({ type: RegisterDto })
   @ApiResponse({
@@ -163,7 +168,11 @@ export class AuthController {
     const ipAddress = req.ip || req.socket.remoteAddress;
     const userAgent = req.headers['user-agent'];
 
-    return this.authService.refreshAccessToken(refreshTokenDto, ipAddress, userAgent);
+    return this.authService.refreshAccessToken(
+      refreshTokenDto,
+      ipAddress,
+      userAgent,
+    );
   }
 
   @Post('logout')
@@ -172,7 +181,8 @@ export class AuthController {
   @ApiBearerAuth()
   @ApiOperation({
     summary: 'User logout',
-    description: 'Invalidate all refresh tokens for the current user (logout from all devices).',
+    description:
+      'Invalidate all refresh tokens for the current user (logout from all devices).',
   })
   @ApiResponse({
     status: 204,
@@ -251,8 +261,11 @@ export class AuthController {
       },
     },
   })
-  async shouldShowDefaultCredentials(): Promise<{ showDefaultCredentials: boolean }> {
-    const showDefaultCredentials = await this.authService.shouldShowDefaultCredentials();
+  async shouldShowDefaultCredentials(): Promise<{
+    showDefaultCredentials: boolean;
+  }> {
+    const showDefaultCredentials =
+      await this.authService.shouldShowDefaultCredentials();
     return { showDefaultCredentials };
   }
 }

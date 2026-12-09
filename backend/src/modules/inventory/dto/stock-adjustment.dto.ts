@@ -20,7 +20,10 @@ export class StockAdjustmentItemDto {
   @IsUUID(4)
   productId: string;
 
-  @ApiProperty({ description: 'Stock snapshot at adjustment time; can be negative (e.g. oversell)' })
+  @ApiProperty({
+    description:
+      'Stock snapshot at adjustment time; can be negative (e.g. oversell)',
+  })
   @IsNumber({ maxDecimalPlaces: 4 })
   oldQuantity: number;
 
@@ -57,7 +60,10 @@ export class CreateStockAdjustmentDto {
   @IsString()
   notes?: string;
 
-  @ApiProperty({ description: 'Adjustment items', type: [StockAdjustmentItemDto] })
+  @ApiProperty({
+    description: 'Adjustment items',
+    type: [StockAdjustmentItemDto],
+  })
   @IsArray()
   @ValidateNested({ each: true })
   @Type(() => StockAdjustmentItemDto)
@@ -66,7 +72,10 @@ export class CreateStockAdjustmentDto {
 
 // DTO for updating a stock adjustment (draft only)
 export class UpdateStockAdjustmentDto {
-  @ApiPropertyOptional({ description: 'Adjustment date', example: '2026-07-20' })
+  @ApiPropertyOptional({
+    description: 'Adjustment date',
+    example: '2026-07-20',
+  })
   @IsOptional()
   @IsCalendarDate()
   adjustmentDate?: string;
@@ -76,7 +85,10 @@ export class UpdateStockAdjustmentDto {
   @IsString()
   notes?: string;
 
-  @ApiPropertyOptional({ description: 'Adjustment items', type: [StockAdjustmentItemDto] })
+  @ApiPropertyOptional({
+    description: 'Adjustment items',
+    type: [StockAdjustmentItemDto],
+  })
   @IsOptional()
   @IsArray()
   @ValidateNested({ each: true })
@@ -93,39 +105,59 @@ export class QueryStockAdjustmentsDto {
   @Min(1)
   page?: number;
 
-  @ApiPropertyOptional({ description: 'Items per page', minimum: 1, maximum: 100 })
+  @ApiPropertyOptional({
+    description: 'Items per page',
+    minimum: 1,
+    maximum: 100,
+  })
   @IsOptional()
   @Type(() => Number)
   @IsNumber()
   @Min(1)
   limit?: number;
 
-  @ApiPropertyOptional({ description: 'Filter by status', enum: StockAdjustmentStatus })
+  @ApiPropertyOptional({
+    description: 'Filter by status',
+    enum: StockAdjustmentStatus,
+  })
   @IsOptional()
   @IsEnum(StockAdjustmentStatus)
   status?: StockAdjustmentStatus;
 
-  @ApiPropertyOptional({ description: 'Filter adjustments from this date', example: '2026-07-01' })
+  @ApiPropertyOptional({
+    description: 'Filter adjustments from this date',
+    example: '2026-07-01',
+  })
   @IsOptional()
   @IsCalendarDate()
   fromDate?: string;
 
-  @ApiPropertyOptional({ description: 'Filter adjustments to this date', example: '2026-07-20' })
+  @ApiPropertyOptional({
+    description: 'Filter adjustments to this date',
+    example: '2026-07-20',
+  })
   @IsOptional()
   @IsCalendarDate()
   toDate?: string;
 
-  @ApiPropertyOptional({ description: 'Search term (adjustment number, notes)' })
+  @ApiPropertyOptional({
+    description: 'Search term (adjustment number, notes)',
+  })
   @IsOptional()
   @IsString()
   search?: string;
 
-  @ApiPropertyOptional({ description: 'Filter by product category ID (within adjustment items)' })
+  @ApiPropertyOptional({
+    description: 'Filter by product category ID (within adjustment items)',
+  })
   @IsOptional()
   @IsUUID(4)
   categoryId?: string;
 
-  @ApiPropertyOptional({ description: 'Sort field', enum: ['adjustmentDate', 'adjustmentNumber', 'totalValue', 'itemCount'] })
+  @ApiPropertyOptional({
+    description: 'Sort field',
+    enum: ['adjustmentDate', 'adjustmentNumber', 'totalValue', 'itemCount'],
+  })
   @IsOptional()
   @IsString()
   sortBy?: string;
@@ -185,13 +217,21 @@ export class StockAdjustmentItemResponseDto {
   @ApiProperty({ description: 'Absolute difference' })
   absoluteDifference: number;
 
-  @ApiPropertyOptional({ description: 'Live product stock at load time (for create/edit form)' })
+  @ApiPropertyOptional({
+    description: 'Live product stock at load time (for create/edit form)',
+  })
   liveStock?: number;
 
-  @ApiPropertyOptional({ description: 'Historical stock before this adjustment (completed only, from StockMovement.previousBalance)' })
+  @ApiPropertyOptional({
+    description:
+      'Historical stock before this adjustment (completed only, from StockMovement.previousBalance)',
+  })
   stockBefore?: number | null;
 
-  @ApiPropertyOptional({ description: 'Historical stock after this adjustment (completed only, from StockMovement.newBalance)' })
+  @ApiPropertyOptional({
+    description:
+      'Historical stock after this adjustment (completed only, from StockMovement.newBalance)',
+  })
   stockAfter?: number | null;
 }
 
@@ -205,7 +245,10 @@ export class StockAdjustmentResponseDto {
   @ApiProperty({ description: 'Adjustment date', example: '2026-07-20' })
   adjustmentDate: string;
 
-  @ApiProperty({ description: 'Adjustment status', enum: StockAdjustmentStatus })
+  @ApiProperty({
+    description: 'Adjustment status',
+    enum: StockAdjustmentStatus,
+  })
   status: StockAdjustmentStatus;
 
   @ApiPropertyOptional({ description: 'Adjustment notes' })
@@ -217,7 +260,10 @@ export class StockAdjustmentResponseDto {
   @ApiProperty({ description: 'Total value' })
   totalValue: number;
 
-  @ApiProperty({ description: 'Adjustment items', type: [StockAdjustmentItemResponseDto] })
+  @ApiProperty({
+    description: 'Adjustment items',
+    type: [StockAdjustmentItemResponseDto],
+  })
   items: StockAdjustmentItemResponseDto[];
 
   @ApiProperty({ description: 'Is editable' })
@@ -243,7 +289,10 @@ export class StockAdjustmentListResponseDto {
   @ApiProperty({ description: 'Adjustment date', example: '2026-07-20' })
   adjustmentDate: string;
 
-  @ApiProperty({ description: 'Adjustment status', enum: StockAdjustmentStatus })
+  @ApiProperty({
+    description: 'Adjustment status',
+    enum: StockAdjustmentStatus,
+  })
   status: StockAdjustmentStatus;
 
   @ApiPropertyOptional({ description: 'Adjustment notes (truncated)' })

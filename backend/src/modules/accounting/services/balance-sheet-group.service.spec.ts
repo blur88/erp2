@@ -5,20 +5,36 @@ import { BalanceSheetGroup } from './balance-sheet-groups.resolve';
 import { AccountType } from '../entities/account-type.enum';
 
 const account = (over: any = {}) => ({
-  id: 'a1', code: '1200', name: 'CIMB', type: AccountType.ASSET,
-  isActive: true, isPostable: true, deletedAt: null, ...over,
+  id: 'a1',
+  code: '1200',
+  name: 'CIMB',
+  type: AccountType.ASSET,
+  isActive: true,
+  isPostable: true,
+  deletedAt: null,
+  ...over,
 });
 
 const CIMB = account({ id: 'cimb', code: '1200', name: 'CIMB' });
 const MAYBANK = account({ id: 'maybank', code: '1210', name: 'Maybank' });
 const ATOME = account({ id: 'atome', code: '1240', name: 'Atome' });
 const CASH_ACCT = account({ id: 'cash', code: '1100', name: 'Cash' });
-const SUPPLIER_DEP = account({ id: 'supdep', code: '1300', name: 'Supplier Deposits' });
+const SUPPLIER_DEP = account({
+  id: 'supdep',
+  code: '1300',
+  name: 'Supplier Deposits',
+});
 
 const bank = (...ids: string[]) =>
-  ids.map((accountId) => ({ accountId, group: BalanceSheetGroup.BANK_BALANCE }));
+  ids.map((accountId) => ({
+    accountId,
+    group: BalanceSheetGroup.BANK_BALANCE,
+  }));
 const other = (...ids: string[]) =>
-  ids.map((accountId) => ({ accountId, group: BalanceSheetGroup.OTHER_CURRENT_ASSETS }));
+  ids.map((accountId) => ({
+    accountId,
+    group: BalanceSheetGroup.OTHER_CURRENT_ASSETS,
+  }));
 
 /**
  * A transaction-shaped fake. `stored` is the group table; the service's writes
@@ -28,15 +44,26 @@ const other = (...ids: string[]) =>
  * demonstrate that two writers serialize. That claim is asserted in the e2e
  * suite against real Postgres; nothing here should be read as evidence for it.
  */
-const makeService = (opts: {
-  accounts?: any[];
-  settings?: any;
-  stored?: { accountId: string; groupLine: BalanceSheetGroup }[];
-} = {}) => {
-  const accounts = opts.accounts ?? [CIMB, MAYBANK, ATOME, CASH_ACCT, SUPPLIER_DEP];
+const makeService = (
+  opts: {
+    accounts?: any[];
+    settings?: any;
+    stored?: { accountId: string; groupLine: BalanceSheetGroup }[];
+  } = {},
+) => {
+  const accounts = opts.accounts ?? [
+    CIMB,
+    MAYBANK,
+    ATOME,
+    CASH_ACCT,
+    SUPPLIER_DEP,
+  ];
   const settings = opts.settings ?? {
-    id: true, cashAccountId: 'cash', bankAccountId: 'cimb',
-    inventoryAccountId: 'inv', supplierDepositAccountId: 'supdep',
+    id: true,
+    cashAccountId: 'cash',
+    bankAccountId: 'cimb',
+    inventoryAccountId: 'inv',
+    supplierDepositAccountId: 'supdep',
   };
   const stored = [...(opts.stored ?? [])];
 
@@ -47,22 +74,29 @@ const makeService = (opts: {
    * not allowed for the delete method" — a 500 the e2e suite caught and this
    * suite could not. Clearing the table goes through the query builder.
    */
-  const clearAll = (jest.fn as any)(async () => { stored.length = 0; });
+  const clearAll = (jest.fn as any)(async () => {
+    stored.length = 0;
+  });
   const groupRepo = {
     find: (jest.fn as any)(async () => stored.map((s) => ({ ...s }))),
     delete: (jest.fn as any)(async (criteria: any) => {
       if (!criteria || Object.keys(criteria).length === 0) {
-        throw new Error('Empty criteria(s) are not allowed for the delete method.');
+        throw new Error(
+          'Empty criteria(s) are not allowed for the delete method.',
+        );
       }
       throw new Error('unexpected filtered delete');
     }),
     createQueryBuilder: () => ({ delete: () => ({ execute: clearAll }) }),
-    insert: (jest.fn as any)(async (rows: any[]) => { stored.push(...rows); }),
+    insert: (jest.fn as any)(async (rows: any[]) => {
+      stored.push(...rows);
+    }),
   };
   const coaRepo = {
     find: (jest.fn as any)(async () => accounts),
-    findOne: (jest.fn as any)(async ({ where }: any) =>
-      accounts.find((a) => a.id === where.id) ?? null),
+    findOne: (jest.fn as any)(
+      async ({ where }: any) => accounts.find((a) => a.id === where.id) ?? null,
+    ),
   };
   const settingsRepo = {
     findOne: (jest.fn as any)(async () => settings),
@@ -83,9 +117,16 @@ const makeService = (opts: {
   const dataSource = { transaction: async (work: any) => work(manager) };
 
   const service = new BalanceSheetGroupService(
-    groupRepo as any, coaRepo as any, dataSource as any,
+    groupRepo as any,
+    coaRepo as any,
+    dataSource as any,
   );
-  return { service, groupRepo: { ...groupRepo, clearAll }, stored, settingsRepo };
+  return {
+    service,
+    groupRepo: { ...groupRepo, clearAll },
+    stored,
+    settingsRepo,
+  };
 };
 
 describe('BalanceSheetGroupService.setGroups — account eligibility', () => {
@@ -98,20 +139,34 @@ describe('BalanceSheetGroupService.setGroups — account eligibility', () => {
   };
 
   it('rejects an inactive account', async () => {
-    await rejects([account({ id: 'x', isActive: false })], bank('x'), /inactive/);
+    await rejects(
+      [account({ id: 'x', isActive: false })],
+      bank('x'),
+      /inactive/,
+    );
   });
 
   it('rejects a non-postable account', async () => {
-    await rejects([account({ id: 'x', isPostable: false })], bank('x'), /not postable/);
+    await rejects(
+      [account({ id: 'x', isPostable: false })],
+      bank('x'),
+      /not postable/,
+    );
   });
 
   it('rejects a soft-deleted account', async () => {
-    await rejects([account({ id: 'x', deletedAt: new Date() })], bank('x'), /deleted/);
+    await rejects(
+      [account({ id: 'x', deletedAt: new Date() })],
+      bank('x'),
+      /deleted/,
+    );
   });
 
   it('rejects a non-Asset account', async () => {
     await rejects(
-      [account({ id: 'x', type: AccountType.LIABILITY })], bank('x'), /wrong type/,
+      [account({ id: 'x', type: AccountType.LIABILITY })],
+      bank('x'),
+      /wrong type/,
     );
   });
 
@@ -137,12 +192,16 @@ describe('BalanceSheetGroupService.setGroups — conflict rule is applied', () =
    */
   it('rejects the cash default in a group', async () => {
     const { service } = makeService();
-    await expect(service.setGroups(bank('cash') as any)).rejects.toThrow(/N37 and N38/);
+    await expect(service.setGroups(bank('cash') as any)).rejects.toThrow(
+      /N37 and N38/,
+    );
   });
 
   it('rejects the bank default in N39 while the N38 group is EMPTY', async () => {
     const { service } = makeService();
-    await expect(service.setGroups(other('cimb') as any)).rejects.toThrow(/N38 and N39/);
+    await expect(service.setGroups(other('cimb') as any)).rejects.toThrow(
+      /N38 and N39/,
+    );
   });
 
   it('ACCEPTS the bank default in N39 when a non-empty N38 group excludes it', async () => {
@@ -175,13 +234,17 @@ describe('BalanceSheetGroupService.setGroups — conflict rule is applied', () =
 
       // ...then empty N38. The bank fallback re-arms onto N38 and CIMB, which
       // is in N39, now contributes to both.
-      await expect(service.setGroups(other('cimb') as any)).rejects.toThrow(/N38 and N39/);
+      await expect(service.setGroups(other('cimb') as any)).rejects.toThrow(
+        /N38 and N39/,
+      );
     });
 
     it('rejects emptying the N39 group while the supplier deposit sits in N38', async () => {
       const { service } = makeService();
       await service.setGroups([...other('atome'), ...bank('supdep')] as any);
-      await expect(service.setGroups(bank('supdep') as any)).rejects.toThrow(/N38 and N39/);
+      await expect(service.setGroups(bank('supdep') as any)).rejects.toThrow(
+        /N38 and N39/,
+      );
     });
   });
 });
@@ -189,7 +252,9 @@ describe('BalanceSheetGroupService.setGroups — conflict rule is applied', () =
 describe('BalanceSheetGroupService.setGroups — replacement semantics', () => {
   it('replaces BOTH groups atomically in one request', async () => {
     const { service, stored } = makeService({
-      stored: [{ accountId: 'cimb', groupLine: BalanceSheetGroup.BANK_BALANCE }],
+      stored: [
+        { accountId: 'cimb', groupLine: BalanceSheetGroup.BANK_BALANCE },
+      ],
     });
     await service.setGroups([
       ...bank('cimb', 'maybank'),
@@ -206,7 +271,9 @@ describe('BalanceSheetGroupService.setGroups — replacement semantics', () => {
     // The delete-then-insert case: accountId is the PK, so an insert alone
     // would collide and an update-only path would depend on statement order.
     const { service, stored } = makeService({
-      stored: [{ accountId: 'atome', groupLine: BalanceSheetGroup.BANK_BALANCE }],
+      stored: [
+        { accountId: 'atome', groupLine: BalanceSheetGroup.BANK_BALANCE },
+      ],
     });
     await service.setGroups([...bank('maybank'), ...other('atome')] as any);
     expect(stored).toEqual([
@@ -219,7 +286,10 @@ describe('BalanceSheetGroupService.setGroups — replacement semantics', () => {
     const { service, stored, groupRepo } = makeService({
       stored: [
         { accountId: 'cimb', groupLine: BalanceSheetGroup.BANK_BALANCE },
-        { accountId: 'atome', groupLine: BalanceSheetGroup.OTHER_CURRENT_ASSETS },
+        {
+          accountId: 'atome',
+          groupLine: BalanceSheetGroup.OTHER_CURRENT_ASSETS,
+        },
       ],
     });
     await service.setGroups([]);
@@ -243,7 +313,8 @@ describe('BalanceSheetGroupService.getGroupedAccountIds', () => {
   it('returns both groups, empty when nothing is configured', async () => {
     const { service } = makeService();
     await expect(service.getGroupedAccountIds()).resolves.toEqual({
-      BANK_BALANCE: [], OTHER_CURRENT_ASSETS: [],
+      BANK_BALANCE: [],
+      OTHER_CURRENT_ASSETS: [],
     });
   });
 
@@ -252,7 +323,10 @@ describe('BalanceSheetGroupService.getGroupedAccountIds', () => {
       stored: [
         { accountId: 'cimb', groupLine: BalanceSheetGroup.BANK_BALANCE },
         { accountId: 'maybank', groupLine: BalanceSheetGroup.BANK_BALANCE },
-        { accountId: 'atome', groupLine: BalanceSheetGroup.OTHER_CURRENT_ASSETS },
+        {
+          accountId: 'atome',
+          groupLine: BalanceSheetGroup.OTHER_CURRENT_ASSETS,
+        },
       ],
     });
     await expect(service.getGroupedAccountIds()).resolves.toEqual({
@@ -266,21 +340,30 @@ describe('BalanceSheetGroupService.list', () => {
   it('flags a grouped account that has since become ineligible', async () => {
     const { service } = makeService({
       accounts: [account({ id: 'cimb', isActive: false })],
-      stored: [{ accountId: 'cimb', groupLine: BalanceSheetGroup.BANK_BALANCE }],
+      stored: [
+        { accountId: 'cimb', groupLine: BalanceSheetGroup.BANK_BALANCE },
+      ],
     });
     const rows = await service.list();
     expect(rows).toHaveLength(1);
-    expect(rows[0]).toMatchObject({ status: 'invalid', invalidReason: 'inactive' });
+    expect(rows[0]).toMatchObject({
+      status: 'invalid',
+      invalidReason: 'inactive',
+    });
   });
 
   it('reports a grouped account whose account row is gone', async () => {
     const { service } = makeService({
       accounts: [],
-      stored: [{ accountId: 'ghost', groupLine: BalanceSheetGroup.BANK_BALANCE }],
+      stored: [
+        { accountId: 'ghost', groupLine: BalanceSheetGroup.BANK_BALANCE },
+      ],
     });
     const rows = await service.list();
     expect(rows[0]).toMatchObject({
-      status: 'invalid', invalidReason: 'missing', accountCode: null,
+      status: 'invalid',
+      invalidReason: 'missing',
+      accountCode: null,
     });
   });
 });

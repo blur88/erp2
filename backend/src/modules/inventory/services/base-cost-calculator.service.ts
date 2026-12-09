@@ -23,9 +23,16 @@ export class BaseCostCalculatorService {
    * Calculate base cost using configured costing strategy
    * Strategy is determined by settings (AVERAGE, FIFO, LIFO, STANDARD)
    */
-  async calculateBaseCostFromCurrentStock(productId: string, manager?: EntityManager): Promise<number> {
+  async calculateBaseCostFromCurrentStock(
+    productId: string,
+    manager?: EntityManager,
+  ): Promise<number> {
     const productRepo = repoFor(manager, Product, this.productRepository);
-    const costHistoryRepo = repoFor(manager, PurchaseCostHistory, this.costHistoryRepository);
+    const costHistoryRepo = repoFor(
+      manager,
+      PurchaseCostHistory,
+      this.costHistoryRepository,
+    );
 
     const product = await productRepo.findOne({
       where: { id: productId },
@@ -46,9 +53,12 @@ export class BaseCostCalculatorService {
 
     // Get active costing strategy from settings
     const strategy = await this.costingStrategyFactory.getActiveStrategy();
-    const costingMethod = await this.costingStrategyFactory.getCurrentCostingMethod();
+    const costingMethod =
+      await this.costingStrategyFactory.getCurrentCostingMethod();
 
-    this.logger.debug(`Calculating base cost for product ${productId} using ${costingMethod} method`);
+    this.logger.debug(
+      `Calculating base cost for product ${productId} using ${costingMethod} method`,
+    );
 
     // Use strategy to calculate base cost
     const baseCost = await strategy.calculateBaseCost(
@@ -63,16 +73,24 @@ export class BaseCostCalculatorService {
   /**
    * Update product base cost
    */
-  async updateProductBaseCost(productId: string, manager?: EntityManager): Promise<number> {
+  async updateProductBaseCost(
+    productId: string,
+    manager?: EntityManager,
+  ): Promise<number> {
     const productRepo = repoFor(manager, Product, this.productRepository);
-    const newBaseCost = await this.calculateBaseCostFromCurrentStock(productId, manager);
+    const newBaseCost = await this.calculateBaseCostFromCurrentStock(
+      productId,
+      manager,
+    );
 
     await productRepo.update(productId, {
       baseCost: newBaseCost,
       updatedAt: new Date(),
     });
 
-    this.logger.log(`Updated product ${productId} base cost to RM ${newBaseCost.toFixed(4)}`);
+    this.logger.log(
+      `Updated product ${productId} base cost to RM ${newBaseCost.toFixed(4)}`,
+    );
 
     return newBaseCost;
   }
@@ -86,13 +104,25 @@ export class BaseCostCalculatorService {
    * Consumption = Σ over depleted batches ((oldRemaining - newRemaining) × landedCost).
    * Requires a transaction manager (FOR UPDATE requires an active txn).
    */
-  async reduceStock(productId: string, quantitySold: number, manager?: EntityManager): Promise<bigint> {
+  async reduceStock(
+    productId: string,
+    quantitySold: number,
+    manager?: EntityManager,
+  ): Promise<bigint> {
     if (!manager) {
-      throw new Error('reduceStock requires a transaction manager for FOR UPDATE locking');
+      throw new Error(
+        'reduceStock requires a transaction manager for FOR UPDATE locking',
+      );
     }
-    const costHistoryRepo = repoFor(manager, PurchaseCostHistory, this.costHistoryRepository);
+    const costHistoryRepo = repoFor(
+      manager,
+      PurchaseCostHistory,
+      this.costHistoryRepository,
+    );
 
-    this.logger.log(`Reducing stock for product ${productId}: ${quantitySold} units`);
+    this.logger.log(
+      `Reducing stock for product ${productId}: ${quantitySold} units`,
+    );
 
     // Lock the selected batches FOR UPDATE so concurrent fulfillments block.
     const batches = await costHistoryRepo.find({
@@ -105,7 +135,9 @@ export class BaseCostCalculatorService {
     });
 
     if (batches.length === 0) {
-      this.logger.warn(`No cost history batches found for product ${productId}, cannot reduce stock`);
+      this.logger.warn(
+        `No cost history batches found for product ${productId}, cannot reduce stock`,
+      );
       return 0n;
     }
 
@@ -120,15 +152,17 @@ export class BaseCostCalculatorService {
 
     // Apply reductions
     for (const reduction of reductions) {
-      const batch = batches.find(b => b.id === reduction.batchId);
+      const batch = batches.find((b) => b.id === reduction.batchId);
       if (!batch) continue;
 
       // Compute the new remaining in scale-4 minor-units (bigint) — never JS float.
       const oldRemainingMinor = toMinorUnits(String(batch.remainingQuantity));
       // Requested for this batch + any carried shortfall from earlier batches.
-      const requestedMinor = toMinorUnits(reduction.quantity.toFixed(4)) + carryMinor;
+      const requestedMinor =
+        toMinorUnits(reduction.quantity.toFixed(4)) + carryMinor;
       // A batch cannot go negative; consume at most what it holds, carry the rest.
-      const consumedQtyMinor = requestedMinor > oldRemainingMinor ? oldRemainingMinor : requestedMinor;
+      const consumedQtyMinor =
+        requestedMinor > oldRemainingMinor ? oldRemainingMinor : requestedMinor;
       carryMinor = requestedMinor - consumedQtyMinor; // remainder for the next batch (0 if fully consumed)
       const newRemainingMinor = oldRemainingMinor - consumedQtyMinor;
       const newRemainingStr = formatScale4(newRemainingMinor);
@@ -143,14 +177,14 @@ export class BaseCostCalculatorService {
       totalConsumedScale8 += consumedQtyMinor * landedCostMinor;
 
       this.logger.debug(
-        `Reduced batch ${batch.id}: consumed ${consumedQtyMinor} minor qty, landed ${landedCostMinor}, scale-8 contrib ${consumedQtyMinor * landedCostMinor}, carry ${carryMinor}`
+        `Reduced batch ${batch.id}: consumed ${consumedQtyMinor} minor qty, landed ${landedCostMinor}, scale-8 contrib ${consumedQtyMinor * landedCostMinor}, carry ${carryMinor}`,
       );
     }
 
     const totalReduced = reductions.reduce((sum, r) => sum + r.quantity, 0);
     if (totalReduced < quantitySold) {
       this.logger.warn(
-        `Not enough stock to reduce for product ${productId}. Attempted to reduce ${quantitySold}, but only ${totalReduced} available`
+        `Not enough stock to reduce for product ${productId}. Attempted to reduce ${quantitySold}, but only ${totalReduced} available`,
       );
     }
 
@@ -173,11 +207,15 @@ export class BaseCostCalculatorService {
     receivedDate: Date,
     manager?: EntityManager,
   ): Promise<{ landedCost: number; receivedQuantity: number }> {
-    const costHistoryRepo = repoFor(manager, PurchaseCostHistory, this.costHistoryRepository);
+    const costHistoryRepo = repoFor(
+      manager,
+      PurchaseCostHistory,
+      this.costHistoryRepository,
+    );
     const landedCost = Number(unitCost) + Number(shippingPerUnit);
 
     this.logger.log(
-      `Adding stock for product ${productId}: ${quantity} units @ RM ${unitCost.toFixed(4)} + RM ${shippingPerUnit.toFixed(4)} shipping = RM ${landedCost.toFixed(4)} landed cost`
+      `Adding stock for product ${productId}: ${quantity} units @ RM ${unitCost.toFixed(4)} + RM ${shippingPerUnit.toFixed(4)} shipping = RM ${landedCost.toFixed(4)} landed cost`,
     );
 
     // Create new batch in history
@@ -214,9 +252,19 @@ export class BaseCostCalculatorService {
    * Remove stock when returning goods to supplier
    * Validates that no stock has been sold from this batch, then deletes it
    */
-  async removeStock(productId: string, purchaseOrderId: string, manager?: EntityManager): Promise<void> {
-    const costHistoryRepo = repoFor(manager, PurchaseCostHistory, this.costHistoryRepository);
-    this.logger.log(`Removing stock for product ${productId} from purchase order ${purchaseOrderId}`);
+  async removeStock(
+    productId: string,
+    purchaseOrderId: string,
+    manager?: EntityManager,
+  ): Promise<void> {
+    const costHistoryRepo = repoFor(
+      manager,
+      PurchaseCostHistory,
+      this.costHistoryRepository,
+    );
+    this.logger.log(
+      `Removing stock for product ${productId} from purchase order ${purchaseOrderId}`,
+    );
 
     // Find the batch(es) created for this purchase order
     const batches = await costHistoryRepo.find({
@@ -227,7 +275,9 @@ export class BaseCostCalculatorService {
     });
 
     if (batches.length === 0) {
-      this.logger.warn(`No cost history batches found for product ${productId} and purchase order ${purchaseOrderId}`);
+      this.logger.warn(
+        `No cost history batches found for product ${productId} and purchase order ${purchaseOrderId}`,
+      );
       return;
     }
 
@@ -240,7 +290,7 @@ export class BaseCostCalculatorService {
         const soldQty = receivedQty - remainingQty;
         throw new Error(
           `Cannot return goods: ${soldQty} units from this batch have already been sold. ` +
-          `Please ensure all goods are in stock before returning to supplier.`
+            `Please ensure all goods are in stock before returning to supplier.`,
         );
       }
     }
@@ -248,12 +298,14 @@ export class BaseCostCalculatorService {
     // Delete all batches for this GRN (only if validation passed)
     for (const batch of batches) {
       this.logger.debug(
-        `Deleting batch ${batch.id}: ${batch.receivedQuantity} units (${batch.remainingQuantity} remaining) @ RM ${Number(batch.landedCost).toFixed(4)}`
+        `Deleting batch ${batch.id}: ${batch.receivedQuantity} units (${batch.remainingQuantity} remaining) @ RM ${Number(batch.landedCost).toFixed(4)}`,
       );
       await costHistoryRepo.delete(batch.id);
     }
 
-    this.logger.log(`Deleted ${batches.length} cost history batch(es) for purchase order ${purchaseOrderId}`);
+    this.logger.log(
+      `Deleted ${batches.length} cost history batch(es) for purchase order ${purchaseOrderId}`,
+    );
 
     // Recalculate base cost after removal
     await this.updateProductBaseCost(productId, manager);
@@ -294,7 +346,9 @@ export class BaseCostCalculatorService {
   /**
    * Get current stock batches (with remaining quantity > 0)
    */
-  async getCurrentStockBatches(productId: string): Promise<PurchaseCostHistory[]> {
+  async getCurrentStockBatches(
+    productId: string,
+  ): Promise<PurchaseCostHistory[]> {
     return await this.costHistoryRepository.find({
       where: {
         productId,
@@ -309,10 +363,20 @@ export class BaseCostCalculatorService {
    * Adds quantities back to the cost history batches in FIFO order
    * This reverses the reduceStock operation during fulfillment
    */
-  async restoreStock(productId: string, quantityToRestore: number, manager?: EntityManager): Promise<void> {
-    const costHistoryRepo = repoFor(manager, PurchaseCostHistory, this.costHistoryRepository);
+  async restoreStock(
+    productId: string,
+    quantityToRestore: number,
+    manager?: EntityManager,
+  ): Promise<void> {
+    const costHistoryRepo = repoFor(
+      manager,
+      PurchaseCostHistory,
+      this.costHistoryRepository,
+    );
 
-    this.logger.log(`Restoring stock for product ${productId}: ${quantityToRestore} units`);
+    this.logger.log(
+      `Restoring stock for product ${productId}: ${quantityToRestore} units`,
+    );
 
     // Get all batches for this product, including sold-out ones
     const batches = await costHistoryRepo.find({
@@ -323,7 +387,9 @@ export class BaseCostCalculatorService {
     });
 
     if (batches.length === 0) {
-      this.logger.warn(`No cost history batches found for product ${productId}, cannot restore stock`);
+      this.logger.warn(
+        `No cost history batches found for product ${productId}, cannot restore stock`,
+      );
       return;
     }
 
@@ -347,7 +413,7 @@ export class BaseCostCalculatorService {
       });
 
       this.logger.debug(
-        `Restored batch ${batch.id}: ${currentRemaining} + ${toRestore} = ${currentRemaining + toRestore} remaining (max: ${receivedQty})`
+        `Restored batch ${batch.id}: ${currentRemaining} + ${toRestore} = ${currentRemaining + toRestore} remaining (max: ${receivedQty})`,
       );
 
       remainingToRestore -= toRestore;
@@ -355,7 +421,7 @@ export class BaseCostCalculatorService {
 
     if (remainingToRestore > 0) {
       this.logger.warn(
-        `Could not fully restore stock for product ${productId}. Attempted to restore ${quantityToRestore}, but only ${quantityToRestore - remainingToRestore} could be restored to existing batches.`
+        `Could not fully restore stock for product ${productId}. Attempted to restore ${quantityToRestore}, but only ${quantityToRestore - remainingToRestore} could be restored to existing batches.`,
       );
     }
 

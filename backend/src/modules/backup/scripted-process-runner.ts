@@ -1,11 +1,19 @@
 import * as fs from 'node:fs';
-import { ProcessFailedError, ProcessResult, ProcessRunner, ProcessSpec } from './backup-process-runner';
+import {
+  ProcessFailedError,
+  ProcessResult,
+  ProcessRunner,
+  ProcessSpec,
+} from './backup-process-runner';
 
 /**
  * Test double for child processes. Commands succeed by default and write
  * plausible output. Tests override one command at a time with `on`.
  */
-export type ScriptedHandler = (spec: ProcessSpec, signal: AbortSignal) => Promise<ProcessResult> | ProcessResult;
+export type ScriptedHandler = (
+  spec: ProcessSpec,
+  signal: AbortSignal,
+) => Promise<ProcessResult> | ProcessResult;
 
 export class ScriptedProcessRunner implements ProcessRunner {
   readonly calls: ProcessSpec[] = [];
@@ -43,7 +51,8 @@ export class ScriptedProcessRunner implements ProcessRunner {
 
   private defaultResult(spec: ProcessSpec): ProcessResult {
     const write = (content: string) => {
-      if (spec.stdoutPath) fs.writeFileSync(spec.stdoutPath, content, { mode: 0o600 });
+      if (spec.stdoutPath)
+        fs.writeFileSync(spec.stdoutPath, content, { mode: 0o600 });
     };
     switch (this.keyFor(spec)) {
       case 'pg_dump':

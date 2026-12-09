@@ -14,7 +14,9 @@ export class PurchasingAnalyticsController {
   ) {}
 
   @Get('dashboard')
-  @ApiOperation({ summary: 'Get purchasing analytics for the overview dashboard' })
+  @ApiOperation({
+    summary: 'Get purchasing analytics for the overview dashboard',
+  })
   @ApiResponse({ status: 200, type: PurchasingAnalyticsResponseDto })
   async getDashboardAnalytics(
     @Query() query: PurchasingAnalyticsQueryDto,

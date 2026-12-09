@@ -31,5 +31,8 @@ export async function resolveAppTimezone(
 export async function getAppToday(
   settingsService: SettingsService,
 ): Promise<string> {
-  return formatDateInTimezone(new Date(), await resolveAppTimezone(settingsService));
+  return formatDateInTimezone(
+    new Date(),
+    await resolveAppTimezone(settingsService),
+  );
 }

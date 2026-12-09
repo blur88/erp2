@@ -3,14 +3,18 @@ import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
 export class CreateAuditLogDto {
   @ApiPropertyOptional({
-    description: "User ID performing the action (defaults to 'system' if omitted)",
+    description:
+      "User ID performing the action (defaults to 'system' if omitted)",
     example: 'system',
   })
   @IsOptional()
   @IsString()
   userId?: string;
 
-  @ApiPropertyOptional({ description: 'Username for display', example: 'admin' })
+  @ApiPropertyOptional({
+    description: 'Username for display',
+    example: 'admin',
+  })
   @IsOptional()
   @IsString()
   username?: string;
@@ -23,12 +27,18 @@ export class CreateAuditLogDto {
   @IsString()
   entityType: string;
 
-  @ApiPropertyOptional({ description: 'ID of the affected entity', format: 'uuid' })
+  @ApiPropertyOptional({
+    description: 'ID of the affected entity',
+    format: 'uuid',
+  })
   @IsOptional()
   @IsUUID()
   entityId?: string;
 
-  @ApiProperty({ description: 'Human-readable description', example: 'Created new product: Laptop' })
+  @ApiProperty({
+    description: 'Human-readable description',
+    example: 'Created new product: Laptop',
+  })
   @IsString()
   description: string;
 
@@ -42,7 +52,10 @@ export class CreateAuditLogDto {
   @IsObject()
   newValues?: any;
 
-  @ApiPropertyOptional({ description: 'IP address of the user', example: '192.168.1.1' })
+  @ApiPropertyOptional({
+    description: 'IP address of the user',
+    example: '192.168.1.1',
+  })
   @IsOptional()
   @IsString()
   ipAddress?: string;

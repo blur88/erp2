@@ -17,6 +17,6 @@ import { InventoryModule } from '../inventory/inventory.module';
   ],
   controllers: [DashboardController],
   providers: [DashboardService, DashboardWebSocketGateway],
-  exports: [DashboardService]
+  exports: [DashboardService],
 })
 export class DashboardModule {}

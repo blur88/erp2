@@ -1,14 +1,11 @@
 import { Injectable } from '@nestjs/common';
-import {
-  AlertType,
-  AlertSeverity
-} from '../interfaces/dashboard-interfaces';
+import { AlertType, AlertSeverity } from '../interfaces/dashboard-interfaces';
 import type {
   DashboardDataRequest,
   DashboardDataResponse,
   DashboardWidget,
   KPIDefinition,
-  DashboardAlert
+  DashboardAlert,
 } from '../interfaces/dashboard-interfaces';
 
 // Simplified imports - only use available services for now
@@ -21,26 +18,28 @@ export class DashboardService {
   ) {}
 
   // Simplified dashboard data with mock data for testing WebSocket
-  async getDashboardData(request: DashboardDataRequest): Promise<DashboardDataResponse> {
+  async getDashboardData(
+    request: DashboardDataRequest,
+  ): Promise<DashboardDataResponse> {
     return {
       widgets: {
-        'sales_total': {
+        sales_total: {
           title: 'Total Sales',
           value: 125000,
           format: 'currency',
-          change: 12.5
+          change: 12.5,
         },
-        'inventory_items': {
+        inventory_items: {
           title: 'Inventory Items',
           value: 150,
           format: 'number',
-          change: -2.3
-        }
+          change: -2.3,
+        },
       },
       metadata: {
         lastUpdated: new Date(),
-        refreshInterval: 300 // 5 minutes
-      }
+        refreshInterval: 300, // 5 minutes
+      },
     };
   }
 
@@ -53,7 +52,7 @@ export class DashboardService {
         severity: AlertSeverity.Medium,
         message: 'Inventory levels running low for some products',
         relatedWidgetId: 'inventory_items',
-        timestamp: new Date()
+        timestamp: new Date(),
       },
       {
         id: 'alert_2',
@@ -61,8 +60,8 @@ export class DashboardService {
         severity: AlertSeverity.Low,
         message: 'Sales target on track for this month',
         relatedWidgetId: 'sales_total',
-        timestamp: new Date()
-      }
+        timestamp: new Date(),
+      },
     ];
   }
 }

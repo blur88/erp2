@@ -21,7 +21,10 @@ import { DataSource } from 'typeorm';
 export type MappingSnapshot = Record<string, unknown> | null;
 
 /** The method's full mapping row, or null when it has none. */
-export async function snapshotMapping(ds: DataSource, methodId: string): Promise<MappingSnapshot> {
+export async function snapshotMapping(
+  ds: DataSource,
+  methodId: string,
+): Promise<MappingSnapshot> {
   const [row] = await ds.query(
     `SELECT to_jsonb(m) AS row FROM payment_method_account_mappings m WHERE m."paymentMethodId" = $1`,
     [methodId],
@@ -44,7 +47,10 @@ export async function restoreMapping(
   snapshot: MappingSnapshot,
 ): Promise<void> {
   await ds.transaction(async (m) => {
-    await m.query(`DELETE FROM payment_method_account_mappings WHERE "paymentMethodId" = $1`, [methodId]);
+    await m.query(
+      `DELETE FROM payment_method_account_mappings WHERE "paymentMethodId" = $1`,
+      [methodId],
+    );
     if (snapshot) {
       await m.query(
         `INSERT INTO payment_method_account_mappings

@@ -41,7 +41,11 @@ describe('OwnerEquity lifecycle', () => {
 
   const oneLine = {
     settlements: [
-      { paymentMethodId: 'pm-1', settlementDate: '2026-08-16', amount: '100.0000' },
+      {
+        paymentMethodId: 'pm-1',
+        settlementDate: '2026-08-16',
+        amount: '100.0000',
+      },
     ],
   };
   const oneRefund = {
@@ -51,28 +55,52 @@ describe('OwnerEquity lifecycle', () => {
   };
 
   const cashMethod = () => ({
-    id: 'pm-1', code: 'CASH', name: 'Cash', isActive: true,
-    useForPurchases: true, accountingChannel: 'CASH',
+    id: 'pm-1',
+    code: 'CASH',
+    name: 'Cash',
+    isActive: true,
+    useForPurchases: true,
+    accountingChannel: 'CASH',
   });
   const bankMethod = () => ({
-    id: 'pm-2', code: 'BANK', name: 'Bank Transfer', isActive: true,
-    useForPurchases: true, accountingChannel: 'BANK',
+    id: 'pm-2',
+    code: 'BANK',
+    name: 'Bank Transfer',
+    isActive: true,
+    useForPurchases: true,
+    accountingChannel: 'BANK',
   });
   const salesOnlyMethod = () => ({
-    id: 'pm-3', code: 'TNG', name: 'TNG', isActive: true,
-    useForPurchases: false, accountingChannel: 'CASH',
+    id: 'pm-3',
+    code: 'TNG',
+    name: 'TNG',
+    isActive: true,
+    useForPurchases: false,
+    accountingChannel: 'CASH',
   });
   const retiredMethod = () => ({
-    id: 'pm-9', code: 'OLD', name: 'Retired', isActive: false,
-    useForPurchases: true, accountingChannel: 'CASH',
+    id: 'pm-9',
+    code: 'OLD',
+    name: 'Retired',
+    isActive: false,
+    useForPurchases: true,
+    accountingChannel: 'CASH',
   });
 
   beforeEach(async () => {
     postingMock = {
-      postOwnerCapitalInjection: (jest.fn as unknown as any)().mockResolvedValue({ journalEntryId: 'je-1' }),
-      postOwnerCapitalInjectionRefund: (jest.fn as unknown as any)().mockResolvedValue({ journalEntryId: 'je-2' }),
-      postOwnerCashDrawing: (jest.fn as unknown as any)().mockResolvedValue({ journalEntryId: 'je-3' }),
-      postOwnerCashDrawingRefund: (jest.fn as unknown as any)().mockResolvedValue({ journalEntryId: 'je-4' }),
+      postOwnerCapitalInjection: (
+        jest.fn as unknown as any
+      )().mockResolvedValue({ journalEntryId: 'je-1' }),
+      postOwnerCapitalInjectionRefund: (
+        jest.fn as unknown as any
+      )().mockResolvedValue({ journalEntryId: 'je-2' }),
+      postOwnerCashDrawing: (jest.fn as unknown as any)().mockResolvedValue({
+        journalEntryId: 'je-3',
+      }),
+      postOwnerCashDrawingRefund: (
+        jest.fn as unknown as any
+      )().mockResolvedValue({ journalEntryId: 'je-4' }),
     };
     dataSource = { transaction: (jest.fn as unknown as any)() } as any;
     auditLogService = { log: (jest.fn as unknown as any)() } as any;
@@ -81,8 +109,14 @@ describe('OwnerEquity lifecycle', () => {
       providers: [
         OwnerEquityService,
         OwnerEquitySettlementService,
-        { provide: getRepositoryToken(OwnerEquityDocument), useValue: { findOne: (jest.fn as unknown as any)() } },
-        { provide: SettingsService, useValue: { generateDocumentNumber: (jest.fn as unknown as any)() } },
+        {
+          provide: getRepositoryToken(OwnerEquityDocument),
+          useValue: { findOne: (jest.fn as unknown as any)() },
+        },
+        {
+          provide: SettingsService,
+          useValue: { generateDocumentNumber: (jest.fn as unknown as any)() },
+        },
         { provide: AuditLogService, useValue: auditLogService },
         { provide: DataSource, useValue: dataSource },
         { provide: ACCOUNTING_POSTING_PORT, useValue: postingMock },
@@ -110,7 +144,9 @@ describe('OwnerEquity lifecycle', () => {
       }),
       find: (jest.fn as unknown as any)(async (opts: any) => {
         if (opts?.where?.sourceSettlementId !== undefined) {
-          return savedRows.filter((r) => r.sourceSettlementId === opts.where.sourceSettlementId);
+          return savedRows.filter(
+            (r) => r.sourceSettlementId === opts.where.sourceSettlementId,
+          );
         }
         return savedRows;
       }),
@@ -119,27 +155,43 @@ describe('OwnerEquity lifecycle', () => {
       }),
     };
     const pmMap: Record<string, any> = {
-      'pm-1': cashMethod(), 'pm-2': bankMethod(),
-      'pm-3': salesOnlyMethod(), 'pm-9': retiredMethod(),
+      'pm-1': cashMethod(),
+      'pm-2': bankMethod(),
+      'pm-3': salesOnlyMethod(),
+      'pm-9': retiredMethod(),
     };
     txPmRepo = {
-      findOne: (jest.fn as unknown as any)().mockImplementation(async (opts: any) => {
-        const method = pmMap[opts.where.id];
-        if (!method) return null;
-        if (opts.where.isActive !== undefined && method.isActive !== opts.where.isActive) return null;
-        if (opts.where.useForPurchases !== undefined && method.useForPurchases !== opts.where.useForPurchases) return null;
-        return method;
-      }),
+      findOne: (jest.fn as unknown as any)().mockImplementation(
+        async (opts: any) => {
+          const method = pmMap[opts.where.id];
+          if (!method) return null;
+          if (
+            opts.where.isActive !== undefined &&
+            method.isActive !== opts.where.isActive
+          )
+            return null;
+          if (
+            opts.where.useForPurchases !== undefined &&
+            method.useForPurchases !== opts.where.useForPurchases
+          )
+            return null;
+          return method;
+        },
+      ),
     };
     txManager = {
-      getRepository: (jest.fn as unknown as any)().mockImplementation((entity: any) => {
-        if (entity === OwnerEquityDocument) return txDocRepo;
-        if (entity === OwnerEquitySettlement) return txSettleRepo;
-        if (entity === PaymentMethodEntity) return txPmRepo;
-        return {};
-      }),
+      getRepository: (jest.fn as unknown as any)().mockImplementation(
+        (entity: any) => {
+          if (entity === OwnerEquityDocument) return txDocRepo;
+          if (entity === OwnerEquitySettlement) return txSettleRepo;
+          if (entity === PaymentMethodEntity) return txPmRepo;
+          return {};
+        },
+      ),
     };
-    (dataSource.transaction as any).mockImplementation(async (cb: any) => cb(txManager));
+    (dataSource.transaction as any).mockImplementation(async (cb: any) =>
+      cb(txManager),
+    );
 
     setDoc();
   });
@@ -252,11 +304,20 @@ describe('OwnerEquity lifecycle', () => {
         completedBy: 'alice',
       });
 
-      await settle.refund(ref, {
-        refunds: [
-          { paymentMethodId: 'pm-1', refundDate: '2026-08-16', amount: '40.0000' },
-        ],
-      }, 'u1', 'alice');
+      await settle.refund(
+        ref,
+        {
+          refunds: [
+            {
+              paymentMethodId: 'pm-1',
+              refundDate: '2026-08-16',
+              amount: '40.0000',
+            },
+          ],
+        },
+        'u1',
+        'alice',
+      );
 
       const patch = txDocRepo.update.mock.calls.at(-1)[1];
       expect(patch.settlementStatus).toBe('PARTIAL');
@@ -286,7 +347,9 @@ describe('OwnerEquity lifecycle', () => {
         settledAmount: '400.0000',
         balance: '600.0000',
       });
-      await expect(svc.cancel(partialRef)).rejects.toThrow('Refund all settlements');
+      await expect(svc.cancel(partialRef)).rejects.toThrow(
+        'Refund all settlements',
+      );
     });
     it('uncancels to DRAFT', async () => {
       setDoc({
@@ -312,14 +375,20 @@ describe('OwnerEquity lifecycle', () => {
         balance: null,
         settlementStatus: null,
       });
-      await expect(settle.settle(stockRef, oneLine)).rejects.toThrow('Stock drawings have no settlement');
+      await expect(settle.settle(stockRef, oneLine)).rejects.toThrow(
+        'Stock drawings have no settlement',
+      );
     });
     it('rejects settlement exceeding the remaining balance', async () => {
       setDoc({ referenceNumber: ref });
       await expect(
         settle.settle(ref, {
           settlements: [
-            { paymentMethodId: 'pm-1', settlementDate: '2026-08-16', amount: '99999.0000' },
+            {
+              paymentMethodId: 'pm-1',
+              settlementDate: '2026-08-16',
+              amount: '99999.0000',
+            },
           ],
         }),
       ).rejects.toThrow('exceeds');
@@ -332,10 +401,16 @@ describe('OwnerEquity lifecycle', () => {
         settledAmount: '1000.0000',
         balance: '0.0000',
       });
-      await expect(settle.settle(completedRef, oneLine)).rejects.toThrow('Completed');
+      await expect(settle.settle(completedRef, oneLine)).rejects.toThrow(
+        'Completed',
+      );
     });
     it('ALLOWS refund while COMPLETED — it is the only reversal (#1094)', async () => {
-      setDoc({ referenceNumber: ref, totalAmount: '100.0000', balance: '100.0000' });
+      setDoc({
+        referenceNumber: ref,
+        totalAmount: '100.0000',
+        balance: '100.0000',
+      });
       await settle.settle(ref, oneLine, 'u1', 'alice');
       setDoc({
         referenceNumber: completedRef,
@@ -347,7 +422,9 @@ describe('OwnerEquity lifecycle', () => {
         completedAt: new Date('2026-08-10'),
         completedBy: 'alice',
       });
-      await expect(settle.refund(completedRef, oneRefund, 'u1', 'alice')).resolves.toBeDefined();
+      await expect(
+        settle.refund(completedRef, oneRefund, 'u1', 'alice'),
+      ).resolves.toBeDefined();
       expect(postingMock.postOwnerCapitalInjectionRefund).toHaveBeenCalled();
     });
     it('requires useForPurchases on a cash drawing method', async () => {
@@ -362,7 +439,11 @@ describe('OwnerEquity lifecycle', () => {
       await expect(
         settle.settle(drawingRef, {
           settlements: [
-            { paymentMethodId: 'pm-3', settlementDate: '2026-08-16', amount: '100.0000' },
+            {
+              paymentMethodId: 'pm-3',
+              settlementDate: '2026-08-16',
+              amount: '100.0000',
+            },
           ],
         }),
       ).rejects.toThrow('not enabled for purchases');
@@ -378,7 +459,12 @@ describe('OwnerEquity lifecycle', () => {
       });
       await settle.settle(injectionRef, {
         settlements: [
-          { paymentMethodId: 'pm-1', settlementDate: '2026-08-16', amount: '100.0000', direction: 'PAY' } as any,
+          {
+            paymentMethodId: 'pm-1',
+            settlementDate: '2026-08-16',
+            amount: '100.0000',
+            direction: 'PAY',
+          } as any,
         ],
       });
       expect(postingMock.postOwnerCapitalInjection).toHaveBeenCalled();
@@ -392,9 +478,20 @@ describe('OwnerEquity lifecycle', () => {
       await settle.settle(ref, oneLine, 'u1', 'alice');
       savedRows.length && expect(savedRows[0].paymentMethodId).toBe('pm-1');
 
-      await settle.refund(ref, {
-        refunds: [{ paymentMethodId: 'pm-3', refundDate: '2026-08-16', amount: '100.0000' }],
-      }, 'u1', 'alice');
+      await settle.refund(
+        ref,
+        {
+          refunds: [
+            {
+              paymentMethodId: 'pm-3',
+              refundDate: '2026-08-16',
+              amount: '100.0000',
+            },
+          ],
+        },
+        'u1',
+        'alice',
+      );
 
       const refundRow = savedRows.find((r) => r.amount === '-100.0000');
       expect(refundRow).toMatchObject({
@@ -404,38 +501,93 @@ describe('OwnerEquity lifecycle', () => {
     });
 
     it('rejects a refund above net settled', async () => {
-      await settle.settle(ref, oneLine, 'u1', 'alice');   // settles 100
+      await settle.settle(ref, oneLine, 'u1', 'alice'); // settles 100
 
-      await expect(settle.refund(ref, {
-        refunds: [{ paymentMethodId: 'pm-1', refundDate: '2026-08-16', amount: '150.0000' }],
-      }, 'u1', 'alice')).rejects.toThrow(/exceeds net settled/);
+      await expect(
+        settle.refund(
+          ref,
+          {
+            refunds: [
+              {
+                paymentMethodId: 'pm-1',
+                refundDate: '2026-08-16',
+                amount: '150.0000',
+              },
+            ],
+          },
+          'u1',
+          'alice',
+        ),
+      ).rejects.toThrow(/exceeds net settled/);
     });
 
     it('counts legacy linked refunds and new unlinked refunds alike in the cap', async () => {
-      await settle.settle(ref, oneLine, 'u1', 'alice');   // savedRows[0] = +100, id stl-1
+      await settle.settle(ref, oneLine, 'u1', 'alice'); // savedRows[0] = +100, id stl-1
       // A legacy refund carrying lineage, as pre-#1096 rows do.
       savedRows.push({
-        id: 'stl-legacy', equityDocumentId: currentDoc.id, amount: '-60.0000',
-        sourceSettlementId: 'stl-1', paymentMethodId: 'pm-1',
+        id: 'stl-legacy',
+        equityDocumentId: currentDoc.id,
+        amount: '-60.0000',
+        sourceSettlementId: 'stl-1',
+        paymentMethodId: 'pm-1',
       });
 
       // Net settled is now 40: 50 must fail, 40 must pass.
-      await expect(settle.refund(ref, {
-        refunds: [{ paymentMethodId: 'pm-3', refundDate: '2026-08-16', amount: '50.0000' }],
-      }, 'u1', 'alice')).rejects.toThrow(/exceeds net settled/);
+      await expect(
+        settle.refund(
+          ref,
+          {
+            refunds: [
+              {
+                paymentMethodId: 'pm-3',
+                refundDate: '2026-08-16',
+                amount: '50.0000',
+              },
+            ],
+          },
+          'u1',
+          'alice',
+        ),
+      ).rejects.toThrow(/exceeds net settled/);
 
-      await expect(settle.refund(ref, {
-        refunds: [{ paymentMethodId: 'pm-3', refundDate: '2026-08-16', amount: '40.0000' }],
-      }, 'u1', 'alice')).resolves.toBeDefined();
+      await expect(
+        settle.refund(
+          ref,
+          {
+            refunds: [
+              {
+                paymentMethodId: 'pm-3',
+                refundDate: '2026-08-16',
+                amount: '40.0000',
+              },
+            ],
+          },
+          'u1',
+          'alice',
+        ),
+      ).resolves.toBeDefined();
     });
 
     it('rejects a nonexistent method', async () => {
       await settle.settle(ref, oneLine, 'u1', 'alice');
 
       // pm-missing is absent from pmMap; txPmRepo.findOne returns null.
-      await expect(settle.refund(ref, {
-        refunds: [{ paymentMethodId: 'pm-missing', refundDate: '2026-08-16', amount: '50.0000' }],
-      }, 'u1', 'alice')).rejects.toThrow(/not found or inactive/);
+      await expect(
+        settle.refund(
+          ref,
+          {
+            refunds: [
+              {
+                paymentMethodId: 'pm-missing',
+                refundDate: '2026-08-16',
+                amount: '50.0000',
+              },
+            ],
+          },
+          'u1',
+          'alice',
+        ),
+      ).rejects.toThrow(/not found or inactive/);
     });
 
     it('rejects an inactive method', async () => {
@@ -444,9 +596,22 @@ describe('OwnerEquity lifecycle', () => {
       // pm-9 exists in pmMap but has isActive:false, so the { id, isActive: true }
       // lookup returns null. Distinct from the missing-method case above: this
       // proves the isActive filter is actually applied, not just id resolution.
-      await expect(settle.refund(ref, {
-        refunds: [{ paymentMethodId: 'pm-9', refundDate: '2026-08-16', amount: '50.0000' }],
-      }, 'u1', 'alice')).rejects.toThrow(/not found or inactive/);
+      await expect(
+        settle.refund(
+          ref,
+          {
+            refunds: [
+              {
+                paymentMethodId: 'pm-9',
+                refundDate: '2026-08-16',
+                amount: '50.0000',
+              },
+            ],
+          },
+          'u1',
+          'alice',
+        ),
+      ).rejects.toThrow(/not found or inactive/);
     });
 
     it('accepts an active method that is not enabled for purchases', async () => {
@@ -454,9 +619,22 @@ describe('OwnerEquity lifecycle', () => {
       // NOT filter on it, so this resolves where the settle path would reject.
       await settle.settle(ref, oneLine, 'u1', 'alice');
 
-      await expect(settle.refund(ref, {
-        refunds: [{ paymentMethodId: 'pm-3', refundDate: '2026-08-16', amount: '100.0000' }],
-      }, 'u1', 'alice')).resolves.toBeDefined();
+      await expect(
+        settle.refund(
+          ref,
+          {
+            refunds: [
+              {
+                paymentMethodId: 'pm-3',
+                refundDate: '2026-08-16',
+                amount: '100.0000',
+              },
+            ],
+          },
+          'u1',
+          'alice',
+        ),
+      ).resolves.toBeDefined();
     });
 
     it('posts the refund JE on the submitted method channel, not the settled one', async () => {
@@ -465,9 +643,20 @@ describe('OwnerEquity lifecycle', () => {
       // yield CASH. Asserting BANK is what fails if the old behavior survives.
       await settle.settle(ref, oneLine, 'u1', 'alice');
 
-      await settle.refund(ref, {
-        refunds: [{ paymentMethodId: 'pm-2', refundDate: '2026-08-16', amount: '100.0000' }],
-      }, 'u1', 'alice');
+      await settle.refund(
+        ref,
+        {
+          refunds: [
+            {
+              paymentMethodId: 'pm-2',
+              refundDate: '2026-08-16',
+              amount: '100.0000',
+            },
+          ],
+        },
+        'u1',
+        'alice',
+      );
 
       expect(postingMock.postOwnerCapitalInjectionRefund).toHaveBeenCalledWith(
         expect.objectContaining({ channel: 'BANK', amount: '100.00' }),

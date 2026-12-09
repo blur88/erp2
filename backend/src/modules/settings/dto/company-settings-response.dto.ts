@@ -12,7 +12,10 @@ export class CompanySettingsResponseDto {
   name: string;
 
   @Expose()
-  @ApiProperty({ description: 'Business registration number (SSM)', required: false })
+  @ApiProperty({
+    description: 'Business registration number (SSM)',
+    required: false,
+  })
   registrationNumber?: string;
 
   @Expose()

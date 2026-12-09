@@ -1,8 +1,24 @@
-import { Injectable, Logger, NotFoundException, BadRequestException, ConflictException } from '@nestjs/common';
+import {
+  Injectable,
+  Logger,
+  NotFoundException,
+  BadRequestException,
+  ConflictException,
+} from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository, FindOptionsWhere, FindManyOptions, Like, In, Between } from 'typeorm';
+import {
+  Repository,
+  FindOptionsWhere,
+  FindManyOptions,
+  Like,
+  In,
+  Between,
+} from 'typeorm';
 import { BaseCrudService } from '../../../common/services/base-crud.service';
-import { applyPagination, paginationOptions } from '@/common/pagination/apply-pagination';
+import {
+  applyPagination,
+  paginationOptions,
+} from '@/common/pagination/apply-pagination';
 import {
   Supplier,
   SupplierType,
@@ -95,7 +111,9 @@ export class SupplierService extends BaseCrudService<
       .getCount();
 
     if (activePurchaseOrdersCount > 0) {
-      throw new BadRequestException('Cannot deactivate supplier with active purchase orders');
+      throw new BadRequestException(
+        'Cannot deactivate supplier with active purchase orders',
+      );
     }
   }
 
@@ -113,13 +131,17 @@ export class SupplierService extends BaseCrudService<
     const existingSupplier = await this.supplierRepository
       .createQueryBuilder('supplier')
       .where('LOWER(supplier.companyName) = LOWER(:companyName)', {
-        companyName: createSupplierDto.companyName
+        companyName: createSupplierDto.companyName,
       })
       .getOne();
 
     if (existingSupplier) {
-      this.logger.warn(`Duplicate company name detected: ${createSupplierDto.companyName}`);
-      throw new ConflictException(`Supplier with company name "${createSupplierDto.companyName}" already exists`);
+      this.logger.warn(
+        `Duplicate company name detected: ${createSupplierDto.companyName}`,
+      );
+      throw new ConflictException(
+        `Supplier with company name "${createSupplierDto.companyName}" already exists`,
+      );
     }
 
     try {
@@ -128,7 +150,9 @@ export class SupplierService extends BaseCrudService<
         totalPurchases: 0,
         totalOrders: 0,
       });
-      supplier.slug = await this.generateUniqueSlug(createSupplierDto.companyName);
+      supplier.slug = await this.generateUniqueSlug(
+        createSupplierDto.companyName,
+      );
 
       const savedSupplier = await this.supplierRepository.save(supplier);
       this.logger.log(`Supplier created successfully: ${savedSupplier.id}`);
@@ -148,12 +172,13 @@ export class SupplierService extends BaseCrudService<
             phone: savedSupplier.phone,
             type: savedSupplier.type,
           },
-        }
+        },
       );
 
       return this.mapToResponseDto(savedSupplier);
     } catch (error) {
-      const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+      const errorMessage =
+        error instanceof Error ? error.message : 'Unknown error';
       const errorStack = error instanceof Error ? error.stack : undefined;
       this.logger.error(`Error creating supplier: ${errorMessage}`, errorStack);
       throw new BadRequestException('Failed to create supplier');
@@ -182,7 +207,7 @@ export class SupplierService extends BaseCrudService<
     if (search) {
       queryBuilder.andWhere(
         '(supplier.companyName ILIKE :search OR supplier.contactPerson ILIKE :search)',
-        { search: `%${search}%` }
+        { search: `%${search}%` },
       );
     }
 
@@ -196,7 +221,9 @@ export class SupplierService extends BaseCrudService<
     }
 
     // Apply sorting
-    const sortField = SUPPLIER_SORTABLE_FIELDS.find((field) => field === sortBy) ?? 'companyName';
+    const sortField =
+      SUPPLIER_SORTABLE_FIELDS.find((field) => field === sortBy) ??
+      'companyName';
 
     // Compare against `sortBy`, NOT against 'companyName'. This distinguishes
     // "the caller asked for a valid field" (honour sortOrder) from "input was
@@ -219,7 +246,9 @@ export class SupplierService extends BaseCrudService<
     applyPagination(queryBuilder, page, limit);
 
     const [suppliers, total] = await queryBuilder.getManyAndCount();
-    const supplierDtos = suppliers.map(supplier => this.mapToResponseDto(supplier));
+    const supplierDtos = suppliers.map((supplier) =>
+      this.mapToResponseDto(supplier),
+    );
 
     return {
       data: supplierDtos,
@@ -230,7 +259,10 @@ export class SupplierService extends BaseCrudService<
     };
   }
 
-  async searchGlobal(query: string, user: JwtPayload): Promise<GlobalSearchResultDto[]> {
+  async searchGlobal(
+    query: string,
+    user: JwtPayload,
+  ): Promise<GlobalSearchResultDto[]> {
     if (!canSearchSuppliers(user.role as UserRole)) return [];
 
     const trimmed = query.trim();
@@ -283,7 +315,8 @@ export class SupplierService extends BaseCrudService<
 
   async findBySlug(slug: string): Promise<SupplierResponseDto> {
     const supplier = await this.supplierRepository.findOne({ where: { slug } });
-    if (!supplier) throw new NotFoundException(`Supplier with slug '${slug}' not found`);
+    if (!supplier)
+      throw new NotFoundException(`Supplier with slug '${slug}' not found`);
     return this.mapToResponseDto(supplier);
   }
 
@@ -308,26 +341,34 @@ export class SupplierService extends BaseCrudService<
     if (updateSupplierDto.companyName) {
       const existingSupplier = await this.supplierRepository
         .createQueryBuilder('supplier')
-        .where('LOWER(supplier.companyName) = LOWER(:companyName)', { companyName: updateSupplierDto.companyName })
+        .where('LOWER(supplier.companyName) = LOWER(:companyName)', {
+          companyName: updateSupplierDto.companyName,
+        })
         .andWhere('supplier.id != :id', { id })
         .getOne();
 
       if (existingSupplier) {
-        this.logger.warn(`Duplicate company name detected: ${updateSupplierDto.companyName}`);
-        throw new ConflictException(`Supplier with company name "${updateSupplierDto.companyName}" already exists`);
+        this.logger.warn(
+          `Duplicate company name detected: ${updateSupplierDto.companyName}`,
+        );
+        throw new ConflictException(
+          `Supplier with company name "${updateSupplierDto.companyName}" already exists`,
+        );
       }
     }
 
     try {
       // Track changes for audit
       const changes: Record<string, { from: any; to: any }> = {};
-      Object.keys(updateSupplierDto).forEach(key => {
+      Object.keys(updateSupplierDto).forEach((key) => {
         if (updateSupplierDto[key] !== supplier[key]) {
           changes[key] = { from: supplier[key], to: updateSupplierDto[key] };
         }
       });
 
-      const nameChanged = updateSupplierDto.companyName !== undefined && updateSupplierDto.companyName !== supplier.companyName;
+      const nameChanged =
+        updateSupplierDto.companyName !== undefined &&
+        updateSupplierDto.companyName !== supplier.companyName;
       Object.assign(supplier, updateSupplierDto);
       if (nameChanged) {
         supplier.slug = await this.generateUniqueSlug(supplier.companyName, id);
@@ -345,19 +386,20 @@ export class SupplierService extends BaseCrudService<
             userId: userId || 'system',
             username,
             oldValues: Object.fromEntries(
-              Object.entries(changes).map(([key, val]) => [key, val.from])
+              Object.entries(changes).map(([key, val]) => [key, val.from]),
             ),
             newValues: Object.fromEntries(
-              Object.entries(changes).map(([key, val]) => [key, val.to])
+              Object.entries(changes).map(([key, val]) => [key, val.to]),
             ),
-          }
+          },
         );
       }
 
       this.logger.log(`Supplier updated successfully: ${updatedSupplier.id}`);
       return this.mapToResponseDto(updatedSupplier);
     } catch (error) {
-      const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+      const errorMessage =
+        error instanceof Error ? error.message : 'Unknown error';
       const errorStack = error instanceof Error ? error.stack : undefined;
       this.logger.error(`Error updating supplier: ${errorMessage}`, errorStack);
       throw new BadRequestException('Failed to update supplier');
@@ -370,13 +412,20 @@ export class SupplierService extends BaseCrudService<
   async checkDuplicateCompanyName(
     companyName: string,
     excludeId?: string,
-  ): Promise<{ exists: boolean; isInactive?: boolean; supplier?: SupplierResponseDto; message?: string }> {
+  ): Promise<{
+    exists: boolean;
+    isInactive?: boolean;
+    supplier?: SupplierResponseDto;
+    message?: string;
+  }> {
     this.logger.log(`Checking duplicate company name: ${companyName}`);
 
     // First check active suppliers
     const activeQueryBuilder = this.supplierRepository
       .createQueryBuilder('supplier')
-      .where('LOWER(supplier.companyName) = LOWER(:companyName)', { companyName });
+      .where('LOWER(supplier.companyName) = LOWER(:companyName)', {
+        companyName,
+      });
 
     if (excludeId) {
       activeQueryBuilder.andWhere('supplier.id != :excludeId', { excludeId });
@@ -398,8 +447,12 @@ export class SupplierService extends BaseCrudService<
     const inactiveQueryBuilder = this.supplierRepository
       .createQueryBuilder('supplier')
       .withDeleted()
-      .where('LOWER(supplier.companyName) = LOWER(:companyName)', { companyName })
-      .andWhere('(supplier.deletedAt IS NOT NULL OR supplier.isActive = false)');
+      .where('LOWER(supplier.companyName) = LOWER(:companyName)', {
+        companyName,
+      })
+      .andWhere(
+        '(supplier.deletedAt IS NOT NULL OR supplier.isActive = false)',
+      );
 
     if (excludeId) {
       inactiveQueryBuilder.andWhere('supplier.id != :excludeId', { excludeId });
@@ -423,19 +476,18 @@ export class SupplierService extends BaseCrudService<
    * Soft delete supplier (deactivate)
    */
 
-
   /**
    * Update supplier purchase metrics
    */
   async updatePurchaseMetrics(
-    supplierId: string, 
-    orderAmount: number, 
-    isFirstOrder: boolean = false
+    supplierId: string,
+    orderAmount: number,
+    isFirstOrder: boolean = false,
   ): Promise<void> {
     this.logger.log(`Updating purchase metrics for supplier: ${supplierId}`);
 
-    const supplier = await this.supplierRepository.findOne({ 
-      where: { id: supplierId } 
+    const supplier = await this.supplierRepository.findOne({
+      where: { id: supplierId },
     });
 
     if (!supplier) {
@@ -448,9 +500,13 @@ export class SupplierService extends BaseCrudService<
 
       this.logger.log(`Purchase metrics updated for supplier: ${supplierId}`);
     } catch (error) {
-      const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+      const errorMessage =
+        error instanceof Error ? error.message : 'Unknown error';
       const errorStack = error instanceof Error ? error.stack : undefined;
-      this.logger.error(`Error updating purchase metrics: ${errorMessage}`, errorStack);
+      this.logger.error(
+        `Error updating purchase metrics: ${errorMessage}`,
+        errorStack,
+      );
       throw new BadRequestException('Failed to update purchase metrics');
     }
   }
@@ -489,7 +545,6 @@ export class SupplierService extends BaseCrudService<
   //   }
   // }
 
-
   /**
    * Check if supplier can make purchase
    *
@@ -497,10 +552,12 @@ export class SupplierService extends BaseCrudService<
    * This method only checks if the supplier is generally eligible to make purchases.
    */
   async canPurchase(supplierId: string, _amount?: number): Promise<boolean> {
-    this.logger.log(`Checking purchase eligibility for supplier: ${supplierId}`);
+    this.logger.log(
+      `Checking purchase eligibility for supplier: ${supplierId}`,
+    );
 
     const supplier = await this.supplierRepository.findOne({
-      where: { id: supplierId }
+      where: { id: supplierId },
     });
 
     if (!supplier) {
@@ -522,9 +579,8 @@ export class SupplierService extends BaseCrudService<
       order: { companyName: 'ASC' },
     });
 
-    return suppliers.map(supplier => this.mapToResponseDto(supplier));
+    return suppliers.map((supplier) => this.mapToResponseDto(supplier));
   }
-
 
   // Credit limit functionality removed - method disabled
   // async findOverCreditLimit(): Promise<SupplierResponseDto[]> {
@@ -537,11 +593,14 @@ export class SupplierService extends BaseCrudService<
   //   return suppliers.map(supplier => this.mapToResponseDto(supplier));
   // }
 
-
   /**
    * Restore a soft-deleted supplier
    */
-  async restore(id: string, userId?: string, username?: string): Promise<SupplierResponseDto> {
+  async restore(
+    id: string,
+    userId?: string,
+    username?: string,
+  ): Promise<SupplierResponseDto> {
     this.logger.log(`Restoring supplier: ${id}`);
 
     const supplier = await this.supplierRepository.findOne({
@@ -566,7 +625,9 @@ export class SupplierService extends BaseCrudService<
       });
 
       if (!restoredSupplier) {
-        throw new NotFoundException(`Supplier with ID ${id} not found after restore`);
+        throw new NotFoundException(
+          `Supplier with ID ${id} not found after restore`,
+        );
       }
 
       // No need to update status as it was removed
@@ -586,15 +647,19 @@ export class SupplierService extends BaseCrudService<
             phone: restoredSupplier.phone,
             type: restoredSupplier.type,
           },
-        }
+        },
       );
 
       this.logger.log(`Supplier restored successfully: ${id}`);
       return this.mapToResponseDto(restoredSupplier);
     } catch (error) {
-      const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+      const errorMessage =
+        error instanceof Error ? error.message : 'Unknown error';
       const errorStack = error instanceof Error ? error.stack : undefined;
-      this.logger.error(`Error restoring supplier: ${errorMessage}`, errorStack);
+      this.logger.error(
+        `Error restoring supplier: ${errorMessage}`,
+        errorStack,
+      );
       throw new BadRequestException('Failed to restore supplier');
     }
   }
@@ -602,7 +667,11 @@ export class SupplierService extends BaseCrudService<
   /**
    * Permanently delete a supplier
    */
-  async permanentDelete(id: string, userId?: string, username?: string): Promise<void> {
+  async permanentDelete(
+    id: string,
+    userId?: string,
+    username?: string,
+  ): Promise<void> {
     this.logger.log(`Permanently deleting supplier: ${id}`);
 
     const supplier = await this.supplierRepository.findOne({
@@ -615,7 +684,9 @@ export class SupplierService extends BaseCrudService<
     }
 
     if (!supplier.deletedAt) {
-      throw new BadRequestException('Supplier must be soft-deleted before permanent deletion');
+      throw new BadRequestException(
+        'Supplier must be soft-deleted before permanent deletion',
+      );
     }
 
     // Log audit trail for permanent delete
@@ -633,16 +704,20 @@ export class SupplierService extends BaseCrudService<
           phone: supplier.phone,
           type: supplier.type,
         },
-      }
+      },
     );
 
     try {
       await this.supplierRepository.remove(supplier);
       this.logger.log(`Supplier permanently deleted: ${id}`);
     } catch (error) {
-      const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+      const errorMessage =
+        error instanceof Error ? error.message : 'Unknown error';
       const errorStack = error instanceof Error ? error.stack : undefined;
-      this.logger.error(`Error permanently deleting supplier: ${errorMessage}`, errorStack);
+      this.logger.error(
+        `Error permanently deleting supplier: ${errorMessage}`,
+        errorStack,
+      );
       throw new BadRequestException('Failed to permanently delete supplier');
     }
   }
@@ -657,7 +732,8 @@ export class SupplierService extends BaseCrudService<
       order: { orderNumber: 'ASC' },
       ...paginationOptions(page, limit),
     };
-    const [data, total] = await this.purchaseOrderRepository.findAndCount(options);
+    const [data, total] =
+      await this.purchaseOrderRepository.findAndCount(options);
 
     return { data, meta: { total } };
   }
@@ -673,7 +749,8 @@ export class SupplierService extends BaseCrudService<
       order: { paymentDate: 'DESC', createdAt: 'DESC', id: 'DESC' },
       ...paginationOptions(page, limit),
     };
-    const [data, total] = await this.vendorPaymentRepository.findAndCount(options);
+    const [data, total] =
+      await this.vendorPaymentRepository.findAndCount(options);
 
     return { data, meta: { total } };
   }
@@ -715,7 +792,10 @@ export class SupplierService extends BaseCrudService<
     };
   }
 
-  private async generateUniqueSlug(companyName: string, excludeId?: string): Promise<string> {
+  private async generateUniqueSlug(
+    companyName: string,
+    excludeId?: string,
+  ): Promise<string> {
     const base = generateBaseSlug(companyName);
     let slug = base;
     let counter = 1;

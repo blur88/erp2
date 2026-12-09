@@ -1,20 +1,34 @@
 import { jest } from '@jest/globals';
 import { BadRequestException } from '@nestjs/common';
 import { BackupSettingsService } from './backup-settings.service';
-import { BACKUP_SETTINGS_DEFAULTS, BackupSettingsValues } from './backup-settings';
+import {
+  BACKUP_SETTINGS_DEFAULTS,
+  BackupSettingsValues,
+} from './backup-settings';
 
 const actor = { userId: 'admin-1', username: 'admin' };
-const CHANGED = { ...BACKUP_SETTINGS_DEFAULTS, backupTime: '19:00', retentionMonthlyCount: 6 };
+const CHANGED = {
+  ...BACKUP_SETTINGS_DEFAULTS,
+  backupTime: '19:00',
+  retentionMonthlyCount: 6,
+};
 
 /**
  * In-memory stand-in for the singleton row. A transaction works on a copy and
  * commits only when its callback resolves, like PostgreSQL does.
  */
-function makeHarness(initial: Record<string, unknown> | null = { id: true, ...BACKUP_SETTINGS_DEFAULTS }) {
+function makeHarness(
+  initial: Record<string, unknown> | null = {
+    id: true,
+    ...BACKUP_SETTINGS_DEFAULTS,
+  },
+) {
   const state = { row: initial ? { ...initial } : null };
   let failNextSave = false;
   const dataSource = {
-    transaction: async <T>(work: (manager: unknown) => Promise<T>): Promise<T> => {
+    transaction: async <T>(
+      work: (manager: unknown) => Promise<T>,
+    ): Promise<T> => {
       const staged = { row: state.row ? { ...state.row } : null };
       const repo = {
         findOne: async () => (staged.row ? { ...staged.row } : null),
@@ -35,7 +49,9 @@ function makeHarness(initial: Record<string, unknown> | null = { id: true, ...BA
       findOne: async () => (state.row ? { ...state.row } : null),
     }),
   };
-  const auditLog = { log: jest.fn<(...args: unknown[]) => Promise<void>>(async () => undefined) };
+  const auditLog = {
+    log: jest.fn<(...args: unknown[]) => Promise<void>>(async () => undefined),
+  };
   const service = new BackupSettingsService(dataSource as any, auditLog as any);
   return {
     service,
@@ -47,7 +63,9 @@ function makeHarness(initial: Record<string, unknown> | null = { id: true, ...BA
   };
 }
 
-function stripped(row: Record<string, unknown> | null): BackupSettingsValues | null {
+function stripped(
+  row: Record<string, unknown> | null,
+): BackupSettingsValues | null {
   if (!row) return null;
   const { id: _id, ...values } = row;
   return values as unknown as BackupSettingsValues;
@@ -57,26 +75,44 @@ describe('BackupSettingsService (#2112)', () => {
   describe('reading stored settings', () => {
     it('reads a valid row as valid', async () => {
       const h = makeHarness();
-      await expect(h.service.readStored()).resolves.toEqual({ state: 'valid', settings: BACKUP_SETTINGS_DEFAULTS });
+      await expect(h.service.readStored()).resolves.toEqual({
+        state: 'valid',
+        settings: BACKUP_SETTINGS_DEFAULTS,
+      });
     });
 
     it('reports a missing row as missing, and never invents defaults', async () => {
       const h = makeHarness(null);
-      await expect(h.service.readStored()).resolves.toEqual({ state: 'missing' });
+      await expect(h.service.readStored()).resolves.toEqual({
+        state: 'missing',
+      });
       expect(h.state.row).toBeNull();
     });
 
     it('reports stored values that fail validation as invalid, with the failing fields', async () => {
-      const h = makeHarness({ id: true, ...BACKUP_SETTINGS_DEFAULTS, backupTime: '24:00' });
+      const h = makeHarness({
+        id: true,
+        ...BACKUP_SETTINGS_DEFAULTS,
+        backupTime: '24:00',
+      });
       const result = await h.service.readStored();
       expect(result.state).toBe('invalid');
-      expect(result.state === 'invalid' && result.errors.map((error) => error.field)).toEqual(['backupTime']);
+      expect(
+        result.state === 'invalid' && result.errors.map((error) => error.field),
+      ).toEqual(['backupTime']);
     });
 
     it('keeps the stored values of an invalid row, so the page can show what is wrong', async () => {
-      const h = makeHarness({ id: true, ...BACKUP_SETTINGS_DEFAULTS, backupTime: '24:00' });
+      const h = makeHarness({
+        id: true,
+        ...BACKUP_SETTINGS_DEFAULTS,
+        backupTime: '24:00',
+      });
       const result = await h.service.readStored();
-      expect(result).toMatchObject({ state: 'invalid', values: { ...BACKUP_SETTINGS_DEFAULTS, backupTime: '24:00' } });
+      expect(result).toMatchObject({
+        state: 'invalid',
+        values: { ...BACKUP_SETTINGS_DEFAULTS, backupTime: '24:00' },
+      });
     });
   });
 
@@ -100,7 +136,10 @@ describe('BackupSettingsService (#2112)', () => {
         }),
       );
       // The singleton has no uuid, so the audit row carries no entityId.
-      const options = h.auditLog.log.mock.calls[0][3] as Record<string, unknown>;
+      const options = h.auditLog.log.mock.calls[0][3] as Record<
+        string,
+        unknown
+      >;
       expect(options).not.toHaveProperty('entityId');
     });
 
@@ -108,10 +147,12 @@ describe('BackupSettingsService (#2112)', () => {
       const h = makeHarness();
       const before = { ...h.state.row };
 
-      await expect(h.service.update({ ...CHANGED, backupTime: '24:00' }, actor)).rejects.toBeInstanceOf(
-        BadRequestException,
-      );
-      await expect(h.service.update({ ...CHANGED, backupTime: '24:00' }, actor)).rejects.toMatchObject({
+      await expect(
+        h.service.update({ ...CHANGED, backupTime: '24:00' }, actor),
+      ).rejects.toBeInstanceOf(BadRequestException);
+      await expect(
+        h.service.update({ ...CHANGED, backupTime: '24:00' }, actor),
+      ).rejects.toMatchObject({
         response: {
           code: 'BACKUP_SETTINGS_INVALID',
           message: [expect.objectContaining({ field: 'backupTime' })],
@@ -126,7 +167,9 @@ describe('BackupSettingsService (#2112)', () => {
       const before = { ...h.state.row };
       h.failNextSave();
 
-      await expect(h.service.update(CHANGED, actor)).rejects.toThrow('connection reset');
+      await expect(h.service.update(CHANGED, actor)).rejects.toThrow(
+        'connection reset',
+      );
       expect(h.state.row).toEqual(before);
       expect(h.auditLog.log).not.toHaveBeenCalled();
     });

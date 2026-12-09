@@ -10,9 +10,15 @@ import {
 } from 'typeorm';
 import { applyPagination } from '../../../common/pagination/apply-pagination';
 import { Product } from '../../../database/entities/product.entity';
-import { SalesOrder, SalesOrderStatus } from '../../../database/entities/sales-order.entity';
+import {
+  SalesOrder,
+  SalesOrderStatus,
+} from '../../../database/entities/sales-order.entity';
 import { SalesOrderPayment } from '../../../database/entities/sales-order-payment.entity';
-import { QuerySalesOrdersDto, SalesOrderResponseDto } from '../dto/sales-order.dto';
+import {
+  QuerySalesOrdersDto,
+  SalesOrderResponseDto,
+} from '../dto/sales-order.dto';
 import { mapSalesOrderToResponseDto } from './sales-order.mapper';
 
 /**
@@ -104,7 +110,9 @@ export class SalesOrderQueryService {
       .where('order.deletedAt IS NULL');
 
     if (customerId) {
-      queryBuilder = queryBuilder.andWhere('order.customerId = :customerId', { customerId });
+      queryBuilder = queryBuilder.andWhere('order.customerId = :customerId', {
+        customerId,
+      });
     }
 
     if (fromDate) {
@@ -116,7 +124,9 @@ export class SalesOrderQueryService {
     if (toDate) {
       const endDate = new Date(toDate);
       endDate.setHours(23, 59, 59, 999);
-      queryBuilder = queryBuilder.andWhere('order.orderDate <= :toDate', { toDate: endDate });
+      queryBuilder = queryBuilder.andWhere('order.orderDate <= :toDate', {
+        toDate: endDate,
+      });
     }
 
     if (search) {
@@ -127,9 +137,12 @@ export class SalesOrderQueryService {
     }
 
     if (paymentStatus && paymentStatus !== 'all') {
-      queryBuilder = queryBuilder.andWhere('order.paymentStatus = :paymentStatus', {
-        paymentStatus: paymentStatus.toUpperCase(),
-      });
+      queryBuilder = queryBuilder.andWhere(
+        'order.paymentStatus = :paymentStatus',
+        {
+          paymentStatus: paymentStatus.toUpperCase(),
+        },
+      );
     }
 
     if (status && status !== 'all') {
@@ -139,9 +152,13 @@ export class SalesOrderQueryService {
     }
 
     const shouldPaginate = page !== undefined && limit !== undefined;
-    const sortField = SALES_ORDER_SORTABLE_FIELDS.find((field) => field === sortBy) ?? 'orderNumber';
-    queryBuilder = queryBuilder
-      .orderBy(`order.${sortField}`, sortOrder as 'ASC' | 'DESC');
+    const sortField =
+      SALES_ORDER_SORTABLE_FIELDS.find((field) => field === sortBy) ??
+      'orderNumber';
+    queryBuilder = queryBuilder.orderBy(
+      `order.${sortField}`,
+      sortOrder as 'ASC' | 'DESC',
+    );
     applyPagination(queryBuilder, page, limit);
 
     // Deterministic tiebreaker: orders sharing the same primary sort value
@@ -171,7 +188,9 @@ export class SalesOrderQueryService {
       sortOrder = 'ASC',
     } = query;
 
-    const sortField = SALES_ORDER_SORTABLE_FIELDS.find((field) => field === sortBy) ?? 'orderNumber';
+    const sortField =
+      SALES_ORDER_SORTABLE_FIELDS.find((field) => field === sortBy) ??
+      'orderNumber';
 
     const findOptions: any = {
       relations: { customer: true, items: { product: true } },
@@ -195,7 +214,9 @@ export class SalesOrderQueryService {
       findOptions.where.orderDate = LessThanOrEqual(endDate);
     }
 
-    const total = await this.salesOrderRepository.count({ where: findOptions.where });
+    const total = await this.salesOrderRepository.count({
+      where: findOptions.where,
+    });
     const orders = await this.salesOrderRepository.find(findOptions);
 
     return {
@@ -214,18 +235,29 @@ export class SalesOrderQueryService {
     const thisMonth = new Date(today.getFullYear(), today.getMonth(), 1);
     const thisWeek = new Date(today.setDate(today.getDate() - today.getDay()));
 
-    const [totalOrders, fulfilledOrders, unfulfilledOrders, thisMonthOrders, thisWeekOrders] =
-      await Promise.all([
-        this.salesOrderRepository.count(),
-        this.salesOrderRepository.count({ where: { status: SalesOrderStatus.FULFILLED } }),
-        // Unfulfilled = everything not yet shipped and not cancelled. A paid order
-        // awaiting fulfillment is READY (not DRAFT), so both must be counted here.
-        this.salesOrderRepository.count({
-          where: { status: In([SalesOrderStatus.DRAFT, SalesOrderStatus.READY]) },
-        }),
-        this.salesOrderRepository.count({ where: { orderDate: MoreThanOrEqual(thisMonth) } }),
-        this.salesOrderRepository.count({ where: { orderDate: MoreThanOrEqual(thisWeek) } }),
-      ]);
+    const [
+      totalOrders,
+      fulfilledOrders,
+      unfulfilledOrders,
+      thisMonthOrders,
+      thisWeekOrders,
+    ] = await Promise.all([
+      this.salesOrderRepository.count(),
+      this.salesOrderRepository.count({
+        where: { status: SalesOrderStatus.FULFILLED },
+      }),
+      // Unfulfilled = everything not yet shipped and not cancelled. A paid order
+      // awaiting fulfillment is READY (not DRAFT), so both must be counted here.
+      this.salesOrderRepository.count({
+        where: { status: In([SalesOrderStatus.DRAFT, SalesOrderStatus.READY]) },
+      }),
+      this.salesOrderRepository.count({
+        where: { orderDate: MoreThanOrEqual(thisMonth) },
+      }),
+      this.salesOrderRepository.count({
+        where: { orderDate: MoreThanOrEqual(thisWeek) },
+      }),
+    ]);
 
     const totalSalesResult = await this.salesOrderRepository
       .createQueryBuilder('order')
@@ -264,7 +296,9 @@ export class SalesOrderQueryService {
     if (order.items && order.items.length > 0) {
       for (const item of order.items) {
         if (!item.product && item.productId) {
-          item.product = await this.productRepository.findOne({ where: { id: item.productId } });
+          item.product = await this.productRepository.findOne({
+            where: { id: item.productId },
+          });
         }
       }
     }
@@ -296,5 +330,4 @@ export class SalesOrderQueryService {
 
     return mapSalesOrderToResponseDto(order, payments);
   }
-
 }

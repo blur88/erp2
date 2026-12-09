@@ -1,10 +1,20 @@
 import {
-  detectCycles, detectDanglingParents, isDescendantOf, findRoot, type GraphNode,
+  detectCycles,
+  detectDanglingParents,
+  isDescendantOf,
+  findRoot,
+  type GraphNode,
 } from './profit-and-loss.graph';
 import { formatScale4 } from '@/common/utils/money';
 import type {
-  AccountMovement, MovementComponent, PlAccount, PlAccountRow, PlAssignmentAnomaly,
-  PlSection, PlStructuralFault, SectionKey,
+  AccountMovement,
+  MovementComponent,
+  PlAccount,
+  PlAccountRow,
+  PlAssignmentAnomaly,
+  PlSection,
+  PlStructuralFault,
+  SectionKey,
 } from './profit-and-loss.types';
 
 export interface ClassifyInput {
@@ -23,7 +33,12 @@ export interface ClassifyResult {
   structuralFaults: PlStructuralFault[];
 }
 
-const SECTION_KEYS: SectionKey[] = ['revenue', 'cogs', 'otherIncome', 'expenses'];
+const SECTION_KEYS: SectionKey[] = [
+  'revenue',
+  'cogs',
+  'otherIncome',
+  'expenses',
+];
 
 /**
  * One classification decision: which account's which component went where.
@@ -56,12 +71,15 @@ export function sectionOf(
 ): SectionKey | null {
   if (!account) return null;
   if (account.type === 'Income') {
-    return salesRevenueAccountId && isDescendantOf(account.id, salesRevenueAccountId, graph)
-      ? 'revenue' : 'otherIncome';
+    return salesRevenueAccountId &&
+      isDescendantOf(account.id, salesRevenueAccountId, graph)
+      ? 'revenue'
+      : 'otherIncome';
   }
   if (account.type === 'Expense') {
     return cogsAccountId && isDescendantOf(account.id, cogsAccountId, graph)
-      ? 'cogs' : 'expenses';
+      ? 'cogs'
+      : 'expenses';
   }
   return null;
 }
@@ -108,11 +126,15 @@ export function auditAssignments(input: {
    */
   const attributionComponentOf = (accountId: string): MovementComponent => {
     const m = movements.find((x) => x.accountId === accountId);
-    if (m && m.ordinary === 0n && m.stockAdjustment !== 0n) return 'stockAdjustment';
+    if (m && m.ordinary === 0n && m.stockAdjustment !== 0n)
+      return 'stockAdjustment';
     return 'ordinary';
   };
 
-  const destinationsOf = (accountId: string, component: MovementComponent): number => {
+  const destinationsOf = (
+    accountId: string,
+    component: MovementComponent,
+  ): number => {
     const logged = claims.filter(
       (c) => c.accountId === accountId && c.component === component,
     );
@@ -156,16 +178,20 @@ export function auditAssignments(input: {
         // A P&L-relevant amount on a non-P&L account: nothing will show it.
         if (account === undefined) {
           anomalies.push({
-            accountId: m.accountId, ...describe(m.accountId),
-            component: 'ordinary', count: 0,
+            accountId: m.accountId,
+            ...describe(m.accountId),
+            component: 'ordinary',
+            count: 0,
           });
         }
       } else {
         const count = destinationsOf(m.accountId, 'ordinary');
         if (count !== 1) {
           anomalies.push({
-            accountId: m.accountId, ...describe(m.accountId),
-            component: 'ordinary', count,
+            accountId: m.accountId,
+            ...describe(m.accountId),
+            component: 'ordinary',
+            count,
           });
         }
       }
@@ -178,8 +204,10 @@ export function auditAssignments(input: {
       const count = destinationsOf(m.accountId, 'stockAdjustment');
       if (count !== 1) {
         anomalies.push({
-          accountId: m.accountId, ...describe(m.accountId),
-          component: 'stockAdjustment', count,
+          accountId: m.accountId,
+          ...describe(m.accountId),
+          component: 'stockAdjustment',
+          count,
         });
       }
     }
@@ -244,19 +272,35 @@ export function classify(input: ClassifyInput): ClassifyResult {
     if (m.ordinary === 0n) continue;
 
     // 2. Ordinary movement: exactly one section, by type then subtree.
-    const section = sectionOf(account, graph, salesRevenueAccountId, cogsAccountId)!;
+    const section = sectionOf(
+      account,
+      graph,
+      salesRevenueAccountId,
+      cogsAccountId,
+    )!;
 
     const bucket = assignments.get(section)!;
     bucket.set(account.id, (bucket.get(account.id) ?? 0n) + m.ordinary);
-    claims.push({ accountId: account.id, component: 'ordinary', destination: section });
+    claims.push({
+      accountId: account.id,
+      component: 'ordinary',
+      destination: section,
+    });
   }
 
   const describe = (id: string) => {
     const a = byId.get(id);
-    return { code: a?.code ?? '(unknown)', name: a?.name ?? '(unknown account)' };
+    return {
+      code: a?.code ?? '(unknown)',
+      name: a?.name ?? '(unknown account)',
+    };
   };
   const anomalies = auditAssignments({
-    accounts, movements, assignments, claims, describe,
+    accounts,
+    movements,
+    assignments,
+    claims,
+    describe,
   });
 
   // Structural faults: configuration problems that tie out cleanly and would
@@ -272,7 +316,11 @@ export function classify(input: ClassifyInput): ClassifyResult {
   for (const [settingKey, value, expectedType] of settingChecks) {
     const target = value ? byId.get(value) : undefined;
     if (!target || target.type !== expectedType) {
-      structuralFaults.push({ kind: 'missingConfiguredAccount', settingKey, accounts: [] });
+      structuralFaults.push({
+        kind: 'missingConfiguredAccount',
+        settingKey,
+        accounts: [],
+      });
     }
   }
 
@@ -280,19 +328,27 @@ export function classify(input: ClassifyInput): ClassifyResult {
   const dangling = detectDanglingParents(graphNodes);
   if (dangling.length > 0) {
     structuralFaults.push({
-      kind: 'danglingParent', settingKey: null,
+      kind: 'danglingParent',
+      settingKey: null,
       accounts: dangling.map((id) => ({ accountId: id, ...describe(id) })),
     });
   }
   const cycles = detectCycles(graphNodes);
   if (cycles.length > 0) {
     structuralFaults.push({
-      kind: 'parentCycle', settingKey: null,
+      kind: 'parentCycle',
+      settingKey: null,
       accounts: cycles.map((id) => ({ accountId: id, ...describe(id) })),
     });
   }
 
-  return { assignments, claims, inventoryAdjustments, anomalies, structuralFaults };
+  return {
+    assignments,
+    claims,
+    inventoryAdjustments,
+    anomalies,
+    structuralFaults,
+  };
 }
 
 const SECTION_LABELS: Record<SectionKey, string> = {
@@ -343,12 +399,17 @@ export function assembleSections(
       if (seen.has(current)) return current; // cycle-safe
       seen.add(current);
       const parentId = byId.get(current)?.parentId ?? null;
-      if (parentId === null || parentId === rootId || !byId.has(parentId)) return current;
+      if (parentId === null || parentId === rootId || !byId.has(parentId))
+        return current;
       current = parentId;
     }
   };
 
-  const toRow = (accountId: string, amount: bigint, children: PlAccountRow[]): PlAccountRow => {
+  const toRow = (
+    accountId: string,
+    amount: bigint,
+    children: PlAccountRow[],
+  ): PlAccountRow => {
     const a = byId.get(accountId);
     return {
       rowId: `account:${accountId}`,
@@ -361,7 +422,8 @@ export function assembleSections(
     };
   };
 
-  const byCode = (x: { code: string }, y: { code: string }) => x.code.localeCompare(y.code);
+  const byCode = (x: { code: string }, y: { code: string }) =>
+    x.code.localeCompare(y.code);
 
   return SECTION_KEYS.map((key) => {
     const classified = assignments.get(key) ?? new Map<string, bigint>();
@@ -376,11 +438,15 @@ export function assembleSections(
     const contributions = new Map<string, bigint>();
     for (const a of accounts) {
       if (!a.isPostable) continue;
-      if (sectionOf(a, graph, salesRevenueAccountId, cogsAccountId) !== key) continue;
+      if (sectionOf(a, graph, salesRevenueAccountId, cogsAccountId) !== key)
+        continue;
       contributions.set(a.id, 0n);
     }
     for (const [accountId, amount] of classified) {
-      contributions.set(accountId, (contributions.get(accountId) ?? 0n) + amount);
+      contributions.set(
+        accountId,
+        (contributions.get(accountId) ?? 0n) + amount,
+      );
     }
 
     // Group each contribution under its category ancestor.
@@ -396,7 +462,10 @@ export function assembleSections(
     const rows: PlAccountRow[] = [];
 
     for (const [categoryId, contributions] of grouped) {
-      const categoryTotal = [...contributions.values()].reduce((s, v) => s + v, 0n);
+      const categoryTotal = [...contributions.values()].reduce(
+        (s, v) => s + v,
+        0n,
+      );
       total += categoryTotal;
 
       const category = byId.get(categoryId);

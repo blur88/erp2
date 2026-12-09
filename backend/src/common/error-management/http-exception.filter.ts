@@ -1,4 +1,12 @@
-import { ArgumentsHost, Catch, ExceptionFilter, HttpException, HttpStatus, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  ArgumentsHost,
+  Catch,
+  ExceptionFilter,
+  HttpException,
+  HttpStatus,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import type { Request, Response } from 'express';
 import { QueryFailedError } from 'typeorm';
@@ -40,9 +48,14 @@ export class HttpExceptionFilter implements ExceptionFilter {
     if (exception instanceof HttpException) {
       ({ status, message, error, errorCode } = this.handleHttp(exception));
     } else if (exception instanceof QueryFailedError) {
-      ({ status, message, error, errorCode, requestId } = this.handleDatabase(exception, isProduction, request));
+      ({ status, message, error, errorCode, requestId } = this.handleDatabase(
+        exception,
+        isProduction,
+        request,
+      ));
     } else {
-      ({ status, message, error, requestId } = this.handleUnexpected(isProduction));
+      ({ status, message, error, requestId } =
+        this.handleUnexpected(isProduction));
       this.errorLogger.logUnexpectedError(exception, requestId, request);
     }
 
@@ -69,8 +82,17 @@ export class HttpExceptionFilter implements ExceptionFilter {
       this.errorLogger.logSecurityError(status, error, request, requestId);
     }
 
-    if (!(exception instanceof QueryFailedError) && (status !== HttpStatus.BAD_REQUEST || shouldLogBadRequest(exception))) {
-      this.errorLogger.logApplicationError(status, message, request, requestId, isProduction);
+    if (
+      !(exception instanceof QueryFailedError) &&
+      (status !== HttpStatus.BAD_REQUEST || shouldLogBadRequest(exception))
+    ) {
+      this.errorLogger.logApplicationError(
+        status,
+        message,
+        request,
+        requestId,
+        isProduction,
+      );
     }
 
     response.status(status).json(errorResponse);
@@ -94,7 +116,8 @@ export class HttpExceptionFilter implements ExceptionFilter {
       error = responseObj.error || exception.name;
       // #985: services throw { message, code } so the machine-readable value
       // lands in `code` instead of overloading `error`.
-      errorCode = typeof responseObj.code === 'string' ? responseObj.code : undefined;
+      errorCode =
+        typeof responseObj.code === 'string' ? responseObj.code : undefined;
     } else {
       message = exceptionResponse;
       error = exception.name;
@@ -107,10 +130,20 @@ export class HttpExceptionFilter implements ExceptionFilter {
     exception: QueryFailedError,
     isProduction: boolean,
     request: Request,
-  ): { status: number; message: string; error: string; errorCode: string; requestId: string } {
+  ): {
+    status: number;
+    message: string;
+    error: string;
+    errorCode: string;
+    requestId: string;
+  } {
     const rawMessage = exception.message;
 
-    if (!rawMessage || typeof rawMessage !== 'string' || rawMessage.length > 10000) {
+    if (
+      !rawMessage ||
+      typeof rawMessage !== 'string' ||
+      rawMessage.length > 10000
+    ) {
       const fallback = this.errorClassifier.getGenericError(isProduction);
       return {
         status: HttpStatus.BAD_REQUEST,
@@ -124,8 +157,13 @@ export class HttpExceptionFilter implements ExceptionFilter {
     const requestId = this.idGenerator.generateRequestId();
     this.errorLogger.logDatabaseError(rawMessage, request, requestId);
 
-    const constraintType = this.errorClassifier.getConstraintType(rawMessage.toLowerCase());
-    const dbError = this.errorClassifier.getErrorResponse(constraintType, isProduction);
+    const constraintType = this.errorClassifier.getConstraintType(
+      rawMessage.toLowerCase(),
+    );
+    const dbError = this.errorClassifier.getErrorResponse(
+      constraintType,
+      isProduction,
+    );
 
     return {
       status: HttpStatus.BAD_REQUEST,
@@ -136,7 +174,12 @@ export class HttpExceptionFilter implements ExceptionFilter {
     };
   }
 
-  private handleUnexpected(isProduction: boolean): { status: number; message: string; error: string; requestId: string } {
+  private handleUnexpected(isProduction: boolean): {
+    status: number;
+    message: string;
+    error: string;
+    requestId: string;
+  } {
     const requestId = this.idGenerator.generateRequestId();
     const message = isProduction
       ? 'An unexpected error occurred. Please try again or contact support.'

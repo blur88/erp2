@@ -26,7 +26,9 @@ const logger = new Logger('SSLConfig');
  * @returns `false`, or an SSL options object when enabled
  */
 export function createSSLConfig(configService: ConfigService): any {
-  const policy = readDatabaseTlsPolicy((name) => configService.get<string>(name));
+  const policy = readDatabaseTlsPolicy((name) =>
+    configService.get<string>(name),
+  );
   for (const warning of policy.warnings) logger.warn(warning);
 
   if (!policy.enabled) {

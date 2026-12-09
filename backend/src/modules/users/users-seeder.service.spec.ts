@@ -30,7 +30,9 @@ class FakeManager implements UsersSeederManager {
 
 class FakeDb implements UsersSeederDb {
   constructor(public manager: FakeManager) {}
-  async transaction(body: (m: UsersSeederManager) => Promise<void>): Promise<void> {
+  async transaction(
+    body: (m: UsersSeederManager) => Promise<void>,
+  ): Promise<void> {
     await body(this.manager);
   }
 }
@@ -42,7 +44,10 @@ describe('UsersSeederService', () => {
   describe('when the users table is empty', () => {
     it('seeds a single admin user', async () => {
       const manager = new FakeManager(0);
-      await new UsersSeederService(new FakeDb(manager) as any, configOf({})).seed();
+      await new UsersSeederService(
+        new FakeDb(manager) as any,
+        configOf({}),
+      ).seed();
 
       expect(manager.inserted).toHaveLength(1);
       const row = manager.inserted[0];
@@ -54,17 +59,25 @@ describe('UsersSeederService', () => {
 
     it('stores the password as a bcrypt hash, never in plain text', async () => {
       const manager = new FakeManager(0);
-      await new UsersSeederService(new FakeDb(manager) as any, configOf({})).seed();
+      await new UsersSeederService(
+        new FakeDb(manager) as any,
+        configOf({}),
+      ).seed();
 
       const { password } = manager.inserted[0];
       expect(password).not.toBe(DEFAULT_ADMIN_PASSWORD);
       expect(password).toMatch(/^\$2[aby]\$/);
-      await expect(bcrypt.compare(DEFAULT_ADMIN_PASSWORD, password)).resolves.toBe(true);
+      await expect(
+        bcrypt.compare(DEFAULT_ADMIN_PASSWORD, password),
+      ).resolves.toBe(true);
     });
 
     it('forces a password change on first login', async () => {
       const manager = new FakeManager(0);
-      await new UsersSeederService(new FakeDb(manager) as any, configOf({})).seed();
+      await new UsersSeederService(
+        new FakeDb(manager) as any,
+        configOf({}),
+      ).seed();
 
       expect(manager.inserted[0].requiresPasswordChange).toBe(true);
     });
@@ -77,8 +90,12 @@ describe('UsersSeederService', () => {
       ).seed();
 
       const { password } = manager.inserted[0];
-      await expect(bcrypt.compare('S3cret!Override', password)).resolves.toBe(true);
-      await expect(bcrypt.compare(DEFAULT_ADMIN_PASSWORD, password)).resolves.toBe(false);
+      await expect(bcrypt.compare('S3cret!Override', password)).resolves.toBe(
+        true,
+      );
+      await expect(
+        bcrypt.compare(DEFAULT_ADMIN_PASSWORD, password),
+      ).resolves.toBe(false);
     });
 
     it('honours ADMIN_USERNAME and ADMIN_EMAIL overrides', async () => {
@@ -94,7 +111,10 @@ describe('UsersSeederService', () => {
 
     it('takes an advisory lock before writing, to serialise concurrent boots', async () => {
       const manager = new FakeManager(0);
-      await new UsersSeederService(new FakeDb(manager) as any, configOf({})).seed();
+      await new UsersSeederService(
+        new FakeDb(manager) as any,
+        configOf({}),
+      ).seed();
 
       expect(manager.locks).toHaveLength(1);
       expect(manager.inserted).toHaveLength(1);
@@ -104,7 +124,10 @@ describe('UsersSeederService', () => {
   describe('when users already exist', () => {
     it('does not insert anything', async () => {
       const manager = new FakeManager(3);
-      await new UsersSeederService(new FakeDb(manager) as any, configOf({})).seed();
+      await new UsersSeederService(
+        new FakeDb(manager) as any,
+        configOf({}),
+      ).seed();
 
       expect(manager.inserted).toHaveLength(0);
     });
@@ -113,7 +136,10 @@ describe('UsersSeederService', () => {
       // Only a fully empty table triggers the bootstrap; one remaining user
       // (e.g. a renamed admin) must not cause a second admin to appear.
       const manager = new FakeManager(1);
-      await new UsersSeederService(new FakeDb(manager) as any, configOf({})).seed();
+      await new UsersSeederService(
+        new FakeDb(manager) as any,
+        configOf({}),
+      ).seed();
 
       expect(manager.inserted).toHaveLength(0);
     });

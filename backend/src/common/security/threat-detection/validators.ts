@@ -13,7 +13,7 @@ export class RequestValidators {
    */
   validateHeaders(req: Request): void {
     const suspiciousHeaders = ['x-forwarded-for', 'x-real-ip', 'user-agent'];
-    
+
     for (const header of suspiciousHeaders) {
       const value = req.headers[header];
       if (typeof value === 'string') {
@@ -28,7 +28,7 @@ export class RequestValidators {
    */
   validateContentType(req: Request): void {
     const contentType = req.headers['content-type'];
-    
+
     if (contentType && typeof contentType === 'string') {
       const suspiciousTypes = [
         'text/html',
@@ -37,8 +37,8 @@ export class RequestValidators {
         'text/vbscript',
       ];
 
-      const isSuspicious = suspiciousTypes.some(type => 
-        contentType.toLowerCase().includes(type.toLowerCase())
+      const isSuspicious = suspiciousTypes.some((type) =>
+        contentType.toLowerCase().includes(type.toLowerCase()),
       );
 
       if (isSuspicious && req.method !== 'GET') {
@@ -52,7 +52,11 @@ export class RequestValidators {
     }
   }
 
-  private validateHeaderInjection(header: string, value: string, req: Request): void {
+  private validateHeaderInjection(
+    header: string,
+    value: string,
+    req: Request,
+  ): void {
     // Check for header injection attempts (detection only)
     if (value.includes('\n') || value.includes('\r')) {
       this.logger.logHeaderInjection({
@@ -64,7 +68,11 @@ export class RequestValidators {
     }
   }
 
-  private validateHeaderLength(header: string, value: string, req: Request): void {
+  private validateHeaderLength(
+    header: string,
+    value: string,
+    req: Request,
+  ): void {
     // Check for excessively long headers (detection only)
     if (value.length > 2000) {
       this.logger.logExcessiveHeaderLength({

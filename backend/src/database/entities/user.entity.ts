@@ -1,8 +1,4 @@
-import {
-  Entity,
-  Column,
-  Index,
-} from 'typeorm';
+import { Entity, Column, Index } from 'typeorm';
 import {
   IsEmail,
   IsString,
@@ -182,7 +178,6 @@ export class User extends BaseEntity {
   // Relationships
   // salesOrders relationship removed - createdByUser field removed from SalesOrder entity
 
-  
   // Virtual fields
   get fullName(): string {
     const firstName = this.firstName || '';

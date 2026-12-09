@@ -25,7 +25,10 @@ describe('BankReconciliation rules', () => {
     });
 
     it('a sub-cent line that rounds down contributes nothing', () => {
-      const { moneyIn, moneyOut } = lineCents({ debit: '0.0049', credit: '0.0000' });
+      const { moneyIn, moneyOut } = lineCents({
+        debit: '0.0049',
+        credit: '0.0000',
+      });
       expect(moneyIn).toBe(0n);
       expect(moneyOut).toBe(0n);
 
@@ -56,7 +59,10 @@ describe('BankReconciliation rules', () => {
     });
 
     it('850.0032 displays and sums as 850.00', () => {
-      const { moneyIn, moneyOut } = lineCents({ debit: '850.0032', credit: '0.0000' });
+      const { moneyIn, moneyOut } = lineCents({
+        debit: '850.0032',
+        credit: '0.0000',
+      });
       expect(moneyIn).toBe(8500000n);
       expect(moneyOut).toBe(0n);
 

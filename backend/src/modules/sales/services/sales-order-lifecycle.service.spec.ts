@@ -35,10 +35,19 @@ describe('SalesOrderLifecycleService', () => {
         SalesOrderLifecycleService,
         {
           provide: getRepositoryToken(SalesOrder),
-          useValue: { findOne: (jest.fn as unknown as any)(), save: (jest.fn as unknown as any)() },
+          useValue: {
+            findOne: (jest.fn as unknown as any)(),
+            save: (jest.fn as unknown as any)(),
+          },
         },
-        { provide: AuditLogService, useValue: { log: (jest.fn as unknown as any)() } },
-        { provide: DataSource, useValue: { transaction: (jest.fn as unknown as any)() } },
+        {
+          provide: AuditLogService,
+          useValue: { log: (jest.fn as unknown as any)() },
+        },
+        {
+          provide: DataSource,
+          useValue: { transaction: (jest.fn as unknown as any)() },
+        },
       ],
     }).compile();
 
@@ -79,37 +88,58 @@ describe('SalesOrderLifecycleService', () => {
     });
 
     it('throws when status is FULFILLED', async () => {
-      orderRepo.findOne.mockResolvedValue(mockOrder({ status: SalesOrderStatus.FULFILLED }));
-      await expect(service.assertEditAllowed('order-1')).rejects.toThrow(BadRequestException);
+      orderRepo.findOne.mockResolvedValue(
+        mockOrder({ status: SalesOrderStatus.FULFILLED }),
+      );
+      await expect(service.assertEditAllowed('order-1')).rejects.toThrow(
+        BadRequestException,
+      );
     });
 
     it('throws when status is CANCELLED', async () => {
-      orderRepo.findOne.mockResolvedValue(mockOrder({ status: SalesOrderStatus.CANCELLED }));
-      await expect(service.assertEditAllowed('order-1')).rejects.toThrow(BadRequestException);
+      orderRepo.findOne.mockResolvedValue(
+        mockOrder({ status: SalesOrderStatus.CANCELLED }),
+      );
+      await expect(service.assertEditAllowed('order-1')).rejects.toThrow(
+        BadRequestException,
+      );
     });
   });
 
   // Drives the service's dataSource.transaction with a mock EntityManager whose
   // getRepository returns { findOne, update }.
-  const setupTx = (findOneResult: SalesOrder | null): { findOne: any; update: any } => {
-    const findOne = (jest.fn as unknown as any)().mockResolvedValue(findOneResult);
+  const setupTx = (
+    findOneResult: SalesOrder | null,
+  ): { findOne: any; update: any } => {
+    const findOne = (jest.fn as unknown as any)().mockResolvedValue(
+      findOneResult,
+    );
     const update = (jest.fn as unknown as any)().mockResolvedValue(undefined);
     const manager = {
-      getRepository: (jest.fn as unknown as any)().mockReturnValue({ findOne, update }),
+      getRepository: (jest.fn as unknown as any)().mockReturnValue({
+        findOne,
+        update,
+      }),
     } as unknown as EntityManager;
-    (dataSource.transaction as any).mockImplementation(async (cb: any) => cb(manager));
+    (dataSource.transaction as any).mockImplementation(async (cb: any) =>
+      cb(manager),
+    );
     return { findOne, update };
   };
 
   describe('cancel', () => {
     it('throws when status is FULFILLED', async () => {
       setupTx(mockOrder({ status: SalesOrderStatus.FULFILLED }));
-      await expect(service.cancel('order-1')).rejects.toThrow(ConflictException);
+      await expect(service.cancel('order-1')).rejects.toThrow(
+        ConflictException,
+      );
     });
 
     it('throws when DRAFT but paymentStatus is not UNPAID', async () => {
       setupTx(mockOrder({ paymentStatus: SalesOrderPaymentStatus.PARTIAL }));
-      await expect(service.cancel('order-1')).rejects.toThrow(ConflictException);
+      await expect(service.cancel('order-1')).rejects.toThrow(
+        ConflictException,
+      );
     });
 
     it('sets status to CANCELLED when DRAFT and UNPAID', async () => {
@@ -133,9 +163,14 @@ describe('SalesOrderLifecycleService', () => {
       const findOne = (jest.fn as unknown as any)().mockResolvedValue(order);
       const update = (jest.fn as unknown as any)().mockResolvedValue(undefined);
       const manager = {
-        getRepository: (jest.fn as unknown as any)().mockReturnValue({ findOne, update }),
+        getRepository: (jest.fn as unknown as any)().mockReturnValue({
+          findOne,
+          update,
+        }),
       } as unknown as EntityManager;
-      (dataSource.transaction as any).mockImplementation(async (cb: any) => cb(manager));
+      (dataSource.transaction as any).mockImplementation(async (cb: any) =>
+        cb(manager),
+      );
 
       await service.cancel('order-1');
 
@@ -152,25 +187,37 @@ describe('SalesOrderLifecycleService', () => {
     });
 
     it('throws ConflictException in-lock when the order is already FULFILLED', async () => {
-      const findOne = (jest.fn as unknown as any)()
-        .mockResolvedValue(mockOrder({ status: SalesOrderStatus.FULFILLED }));
+      const findOne = (jest.fn as unknown as any)().mockResolvedValue(
+        mockOrder({ status: SalesOrderStatus.FULFILLED }),
+      );
       const manager = {
-        getRepository: (jest.fn as unknown as any)().mockReturnValue({ findOne, update: (jest.fn as unknown as any)() }),
+        getRepository: (jest.fn as unknown as any)().mockReturnValue({
+          findOne,
+          update: (jest.fn as unknown as any)(),
+        }),
       } as unknown as EntityManager;
-      (dataSource.transaction as any).mockImplementation(async (cb: any) => cb(manager));
+      (dataSource.transaction as any).mockImplementation(async (cb: any) =>
+        cb(manager),
+      );
 
-      await expect(service.cancel('order-1')).rejects.toThrow(ConflictException);
+      await expect(service.cancel('order-1')).rejects.toThrow(
+        ConflictException,
+      );
     });
   });
 
   describe('uncancel', () => {
     it('throws when order is not CANCELLED', async () => {
       setupTx(mockOrder({ status: SalesOrderStatus.DRAFT }));
-      await expect(service.uncancel('order-1')).rejects.toThrow(ConflictException);
+      await expect(service.uncancel('order-1')).rejects.toThrow(
+        ConflictException,
+      );
     });
 
     it('sets status to DRAFT when CANCELLED', async () => {
-      const { update } = setupTx(mockOrder({ status: SalesOrderStatus.CANCELLED }));
+      const { update } = setupTx(
+        mockOrder({ status: SalesOrderStatus.CANCELLED }),
+      );
 
       await service.uncancel('order-1');
 

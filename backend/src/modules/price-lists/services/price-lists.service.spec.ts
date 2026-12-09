@@ -39,13 +39,21 @@ describe('PriceListsService', () => {
         },
         {
           provide: SettingsService,
-          useValue: { getRegionalSettings: (jest.fn as unknown as any)().mockResolvedValue({ timezone: 'Asia/Kuala_Lumpur' }) },
+          useValue: {
+            getRegionalSettings: (
+              jest.fn as unknown as any
+            )().mockResolvedValue({ timezone: 'Asia/Kuala_Lumpur' }),
+          },
         },
         {
           provide: PriceListDefaultService,
           useValue: {
-            acquireLock: (jest.fn as unknown as any)().mockResolvedValue(undefined),
-            assignDefault: (jest.fn as unknown as any)().mockImplementation(async (_m, id) => ({ id, isDefault: true })),
+            acquireLock: (jest.fn as unknown as any)().mockResolvedValue(
+              undefined,
+            ),
+            assignDefault: (jest.fn as unknown as any)().mockImplementation(
+              async (_m, id) => ({ id, isDefault: true }),
+            ),
           },
         },
         {
@@ -55,7 +63,9 @@ describe('PriceListsService', () => {
               cb({
                 query: (jest.fn as unknown as any)(),
                 findOne: (jest.fn as unknown as any)(),
-                save: (jest.fn as unknown as any)(async (_e: any, row: any) => row),
+                save: (jest.fn as unknown as any)(
+                  async (_e: any, row: any) => row,
+                ),
                 update: (jest.fn as unknown as any)(),
                 softDelete: (jest.fn as unknown as any)(),
               }),
@@ -179,7 +189,10 @@ describe('PriceListsService', () => {
         query: (jest.fn as unknown as any)(),
         findOne: (jest.fn as unknown as any)().mockResolvedValue(null),
         create: (jest.fn as unknown as any)((_e: any, row: any) => row),
-        save: (jest.fn as unknown as any)(async (_e: any, row: any) => ({ ...row, id: 'new-id' })),
+        save: (jest.fn as unknown as any)(async (_e: any, row: any) => ({
+          ...row,
+          id: 'new-id',
+        })),
         update: (jest.fn as unknown as any)(),
       };
       const dataSource = module.get(DataSource) as any;
@@ -196,7 +209,10 @@ describe('PriceListsService', () => {
         query: (jest.fn as unknown as any)(),
         findOne: (jest.fn as unknown as any)().mockResolvedValue(null),
         create: (jest.fn as unknown as any)((_e: any, row: any) => row),
-        save: (jest.fn as unknown as any)(async (_e: any, row: any) => ({ ...row, id: 'new-id' })),
+        save: (jest.fn as unknown as any)(async (_e: any, row: any) => ({
+          ...row,
+          id: 'new-id',
+        })),
         update: (jest.fn as unknown as any)(),
       };
       const dataSource = module.get(DataSource) as any;
@@ -213,7 +229,10 @@ describe('PriceListsService', () => {
     it('rejects deleting the default after reloading under the lock', async () => {
       const manager = {
         query: (jest.fn as unknown as any)(),
-        findOne: (jest.fn as unknown as any)().mockResolvedValue({ id: 'a', isDefault: true }),
+        findOne: (jest.fn as unknown as any)().mockResolvedValue({
+          id: 'a',
+          isDefault: true,
+        }),
         softDelete: (jest.fn as unknown as any)(),
       };
       const dataSource = module.get(DataSource) as any;

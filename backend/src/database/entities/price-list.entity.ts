@@ -1,15 +1,5 @@
-import {
-  Entity,
-  Column,
-  Index,
-  OneToMany,
-} from 'typeorm';
-import {
-  IsString,
-  IsBoolean,
-  IsOptional,
-  IsNumber,
-} from 'class-validator';
+import { Entity, Column, Index, OneToMany } from 'typeorm';
+import { IsString, IsBoolean, IsOptional, IsNumber } from 'class-validator';
 import { BaseEntity } from './base.entity';
 import type { PriceListItem } from './price-list-item.entity';
 import type { Customer } from './customer.entity';

@@ -31,13 +31,19 @@ import type {
 export type RootStatus =
   | { ok: true; id: string }
   | { ok: false; kind: 'missing' }
-  | { ok: false; kind: 'invalid'; detail: 'notFound' | 'wrongType' | 'dangling' | 'cyclic' };
+  | {
+      ok: false;
+      kind: 'invalid';
+      detail: 'notFound' | 'wrongType' | 'dangling' | 'cyclic';
+    };
 
 @Injectable()
 export class FormBService {
   constructor(
-    @InjectRepository(ChartOfAccount) private readonly coaRepo: Repository<ChartOfAccount>,
-    @InjectRepository(JournalEntryLine) private readonly lineRepo: Repository<JournalEntryLine>,
+    @InjectRepository(ChartOfAccount)
+    private readonly coaRepo: Repository<ChartOfAccount>,
+    @InjectRepository(JournalEntryLine)
+    private readonly lineRepo: Repository<JournalEntryLine>,
     private readonly balance: AccountBalanceService,
     private readonly settings: AccountingSettingsService,
     private readonly accountingReport: ProfitAndLossService,
@@ -65,7 +71,8 @@ export class FormBService {
 
     const root = accounts.find((a) => a.id === id);
     if (!root) return { ok: false, kind: 'invalid', detail: 'notFound' };
-    if (root.type !== expectedType) return { ok: false, kind: 'invalid', detail: 'wrongType' };
+    if (root.type !== expectedType)
+      return { ok: false, kind: 'invalid', detail: 'wrongType' };
 
     // Walk the subtree with an explicit visited set — the traversal that checks
     // for a cycle must itself terminate on one.
@@ -125,10 +132,13 @@ export class FormBService {
    * directions cannot drift apart.
    */
   async getInventoryPurchases(
-    from: string, to: string, inventoryIds: Set<string>,
+    from: string,
+    to: string,
+    inventoryIds: Set<string>,
   ): Promise<bigint> {
     if (inventoryIds.size === 0) return 0n;
-    const row = await this.lineRepo.createQueryBuilder('l')
+    const row = await this.lineRepo
+      .createQueryBuilder('l')
       .innerJoin('journal_entry', 'e', 'e.id = l."entryId"')
       .select('COALESCE(SUM(l.debit),0)', 'debit')
       .addSelect('COALESCE(SUM(l.credit),0)', 'credit')
@@ -151,10 +161,13 @@ export class FormBService {
    * which share sourceType OWNER_EQUITY but never touch Inventory.
    */
   async getOwnerStockDrawings(
-    from: string, to: string, inventoryIds: Set<string>,
+    from: string,
+    to: string,
+    inventoryIds: Set<string>,
   ): Promise<bigint> {
     if (inventoryIds.size === 0) return 0n;
-    const row = await this.lineRepo.createQueryBuilder('l')
+    const row = await this.lineRepo
+      .createQueryBuilder('l')
       .innerJoin('journal_entry', 'e', 'e.id = l."entryId"')
       .select('COALESCE(SUM(l.debit),0)', 'debit')
       .addSelect('COALESCE(SUM(l.credit),0)', 'credit')
@@ -174,12 +187,22 @@ export class FormBService {
    * ProfitAndLossService.getMovements()'s split so the two reports agree on
    * what "ordinary" means.
    */
-  private async getMovements(from: string, to: string): Promise<Map<string, bigint>> {
-    const rows = await this.lineRepo.createQueryBuilder('l')
+  private async getMovements(
+    from: string,
+    to: string,
+  ): Promise<Map<string, bigint>> {
+    const rows = await this.lineRepo
+      .createQueryBuilder('l')
       .innerJoin('journal_entry', 'e', 'e.id = l."entryId"')
       .select('l."accountId"', 'accountId')
-      .addSelect(`COALESCE(SUM(l.debit) FILTER (WHERE e."sourceType" <> 'STOCK_ADJUSTMENT'),0)`, 'debit')
-      .addSelect(`COALESCE(SUM(l.credit) FILTER (WHERE e."sourceType" <> 'STOCK_ADJUSTMENT'),0)`, 'credit')
+      .addSelect(
+        `COALESCE(SUM(l.debit) FILTER (WHERE e."sourceType" <> 'STOCK_ADJUSTMENT'),0)`,
+        'debit',
+      )
+      .addSelect(
+        `COALESCE(SUM(l.credit) FILTER (WHERE e."sourceType" <> 'STOCK_ADJUSTMENT'),0)`,
+        'credit',
+      )
       .where('l."deletedAt" IS NULL')
       .andWhere('e."deletedAt" IS NULL')
       .andWhere('e."entryDate" >= :from', { from })
@@ -242,33 +265,52 @@ export class FormBService {
       ]);
 
     const accounts: PlAccount[] = accountEntities.map((a: any) => ({
-      id: a.id, code: a.code, name: a.name, type: a.type as string,
-      parentId: a.parentId, isPostable: a.isPostable,
+      id: a.id,
+      code: a.code,
+      name: a.name,
+      type: a.type as string,
+      parentId: a.parentId,
+      isPostable: a.isPostable,
     }));
     const byId = new Map(accounts.map((a) => [a.id, a]));
-    const graph = new Map(accounts.map((a) => [a.id, { id: a.id, parentId: a.parentId }]));
+    const graph = new Map(
+      accounts.map((a) => [a.id, { id: a.id, parentId: a.parentId }]),
+    );
     const cyclicIds = new Set(detectCycles([...graph.values()]));
     const danglingIds = new Set(detectDanglingParents([...graph.values()]));
 
     const findings: FormBFinding[] = [];
     const describe = (id: string): FormBFindingAccount => {
       const a = byId.get(id);
-      return { accountId: id, code: a?.code ?? '(unknown)', name: a?.name ?? '(unknown)' };
+      return {
+        accountId: id,
+        code: a?.code ?? '(unknown)',
+        name: a?.name ?? '(unknown)',
+      };
     };
 
     // --- configured roots, validated BEFORE any rollup ---
     const roots = {
       inventory: this.validateRoot({
-        id: (settings as any).inventoryAccountId ?? null, expectedType: 'Asset',
-        accounts, cyclicIds, danglingIds,
+        id: (settings as any).inventoryAccountId ?? null,
+        expectedType: 'Asset',
+        accounts,
+        cyclicIds,
+        danglingIds,
       }),
       revenue: this.validateRoot({
-        id: (settings as any).salesRevenueAccountId ?? null, expectedType: 'Income',
-        accounts, cyclicIds, danglingIds,
+        id: (settings as any).salesRevenueAccountId ?? null,
+        expectedType: 'Income',
+        accounts,
+        cyclicIds,
+        danglingIds,
       }),
       cogs: this.validateRoot({
-        id: (settings as any).cogsAccountId ?? null, expectedType: 'Expense',
-        accounts, cyclicIds, danglingIds,
+        id: (settings as any).cogsAccountId ?? null,
+        expectedType: 'Expense',
+        accounts,
+        cyclicIds,
+        danglingIds,
       }),
     };
 
@@ -280,17 +322,23 @@ export class FormBService {
       const status = roots[key];
       if (status.ok) continue;
       const id = (settings as any)[settingKey] as string | null;
-      findings.push((status as any).kind === 'missing'
-        ? {
-            code: 'MISSING_CONFIGURED_ROOT', severity: 'incomplete',
-            message: `${settingKey} is not configured. Rows derived from it are unavailable.`,
-            accounts: [], settingKey,
-          }
-        : {
-            code: 'INVALID_CONFIGURED_ROOT', severity: 'integrity',
-            message: `${settingKey} is ${(status as any).detail}. Rows derived from it are unavailable until the chart is repaired.`,
-            accounts: id === null ? [] : [describe(id)], settingKey,
-          });
+      findings.push(
+        (status as any).kind === 'missing'
+          ? {
+              code: 'MISSING_CONFIGURED_ROOT',
+              severity: 'incomplete',
+              message: `${settingKey} is not configured. Rows derived from it are unavailable.`,
+              accounts: [],
+              settingKey,
+            }
+          : {
+              code: 'INVALID_CONFIGURED_ROOT',
+              severity: 'integrity',
+              message: `${settingKey} is ${(status as any).detail}. Rows derived from it are unavailable until the chart is repaired.`,
+              accounts: id === null ? [] : [describe(id)],
+              settingKey,
+            },
+      );
     }
 
     // --- N4, N5, N6, N7 (Inventory root only) ---
@@ -335,31 +383,44 @@ export class FormBService {
 
     const classified = classifyFormB({
       accounts: accountEntities.map((a: any) => ({
-        id: a.id, code: a.code, name: a.name, type: a.type as string,
-        isPostable: a.isPostable, isActive: a.isActive, parentId: a.parentId,
+        id: a.id,
+        code: a.code,
+        name: a.name,
+        type: a.type as string,
+        isPostable: a.isPostable,
+        isActive: a.isActive,
+        parentId: a.parentId,
         formBExpenseCategory: a.formBExpenseCategory ?? null,
         formBIncomeCategory: a.formBIncomeCategory ?? null,
       })),
       movements: [...rawMovements.keys()].map((accountId) => ({
-        accountId, ordinary: naturalOf(accountId), stockAdjustment: 0n,
+        accountId,
+        ordinary: naturalOf(accountId),
+        stockAdjustment: 0n,
       })),
       graph,
       cogsAccountId: roots.cogs.ok ? roots.cogs.id : null,
       salesRevenueAccountId: roots.revenue.ok ? roots.revenue.id : null,
-      cyclicIds, danglingIds,
+      cyclicIds,
+      danglingIds,
     });
 
     for (const bad of classified.ineligible) {
       findings.push({
-        code: 'MAPPED_ACCOUNT_INELIGIBLE', severity: 'integrity',
+        code: 'MAPPED_ACCOUNT_INELIGIBLE',
+        severity: 'integrity',
         message: `${bad.code} ${bad.name} carries a Form B mapping but is not eligible (${bad.reason}); its movement was excluded.`,
-        accounts: [bad], settingKey: null,
+        accounts: [bad],
+        settingKey: null,
       });
     }
 
     // --- rows ---
     const sumOf = (line: string): bigint =>
-      (classified.byLine.get(line) ?? []).reduce((t, r) => t + toMinorUnits(r.amount), 0n);
+      (classified.byLine.get(line) ?? []).reduce(
+        (t, r) => t + toMinorUnits(r.amount),
+        0n,
+      );
 
     const incomeLines = Object.values(INCOME_CATEGORY_LINE);
     const expenseLines = Object.values(EXPENSE_CATEGORY_LINE);
@@ -391,7 +452,8 @@ export class FormBService {
     const n5f = trunc(n5);
     const n6f = trunc(n6);
     // N7 is derived from the TRUNCATED components, not truncated after the fact.
-    const n7f = n4f !== null && n5f !== null && n6f !== null ? n4f + n5f - n6f : null;
+    const n7f =
+      n4f !== null && n5f !== null && n6f !== null ? n4f + n5f - n6f : null;
     const n8f = n3f !== null && n7f !== null ? n3f - n7f : null;
 
     // Category lines truncate individually, and their totals sum the truncated
@@ -401,28 +463,44 @@ export class FormBService {
 
     const n14 = canClassifyIncome ? truncSum(incomeLines) : null;
     const n25 = canClassifyExpense ? truncSum(expenseLines) : null;
-    const n26 = n8f !== null && n14 !== null && n25 !== null ? n8f + n14 - n25 : null;
+    const n26 =
+      n8f !== null && n14 !== null && n25 !== null ? n8f + n14 - n25 : null;
 
-    const fmt = (v: bigint | null): Amount => (v === null ? null : formatScale4(v));
+    const fmt = (v: bigint | null): Amount =>
+      v === null ? null : formatScale4(v);
 
     const amountFor = (line: string): Amount => {
       switch (line) {
-        case 'N3': return fmt(n3f);
-        case 'N4': return fmt(n4f);
-        case 'N5': return fmt(n5f);
-        case 'N6': return fmt(n6f);
-        case 'N7': return fmt(n7f);
-        case 'N8': return fmt(n8f);
-        case 'N14': return fmt(n14);
-        case 'N25': return fmt(n25);
-        case 'N26': return fmt(n26);
-        case 'N27': return null;
+        case 'N3':
+          return fmt(n3f);
+        case 'N4':
+          return fmt(n4f);
+        case 'N5':
+          return fmt(n5f);
+        case 'N6':
+          return fmt(n6f);
+        case 'N7':
+          return fmt(n7f);
+        case 'N8':
+          return fmt(n8f);
+        case 'N14':
+          return fmt(n14);
+        case 'N25':
+          return fmt(n25);
+        case 'N26':
+          return fmt(n26);
+        case 'N27':
+          return null;
         default:
           if (incomeLines.includes(line)) {
-            return canClassifyIncome ? fmt(truncateToRinggit(sumOf(line))) : null;
+            return canClassifyIncome
+              ? fmt(truncateToRinggit(sumOf(line)))
+              : null;
           }
           if (expenseLines.includes(line)) {
-            return canClassifyExpense ? fmt(truncateToRinggit(sumOf(line))) : null;
+            return canClassifyExpense
+              ? fmt(truncateToRinggit(sumOf(line)))
+              : null;
           }
           return null;
       }
@@ -430,9 +508,14 @@ export class FormBService {
 
     const rows: FormBRow[] = FORM_B_LINES.map((def) => {
       const contributors = classified.byLine.get(def.line) ?? [];
-      const isMapped = def.kind === 'mappedExpense' || def.kind === 'mappedIncome';
-      const usable = def.kind === 'mappedIncome' ? canClassifyIncome
-        : def.kind === 'mappedExpense' ? canClassifyExpense : true;
+      const isMapped =
+        def.kind === 'mappedExpense' || def.kind === 'mappedIncome';
+      const usable =
+        def.kind === 'mappedIncome'
+          ? canClassifyIncome
+          : def.kind === 'mappedExpense'
+            ? canClassifyExpense
+            : true;
 
       const row: FormBRow = {
         line: def.line,
@@ -445,12 +528,17 @@ export class FormBService {
 
       // N24 / N13 carry their cohorts split so the UI can label them.
       if (def.line === 'N24' || def.line === 'N13') {
-        row.cohorts = isMapped && usable
-          ? {
-              explicit: contributors.filter((c) => c.assignment === 'explicit'),
-              fallback: contributors.filter((c) => c.assignment === 'fallback'),
-            }
-          : { explicit: [], fallback: [] };
+        row.cohorts =
+          isMapped && usable
+            ? {
+                explicit: contributors.filter(
+                  (c) => c.assignment === 'explicit',
+                ),
+                fallback: contributors.filter(
+                  (c) => c.assignment === 'fallback',
+                ),
+              }
+            : { explicit: [], fallback: [] };
       }
 
       // N5 alone carries the retail marker: production cost is never computed,
@@ -469,7 +557,8 @@ export class FormBService {
     // (b) depends on NEITHER configured root, so it is never nulled by a root
     // fault. (a) depends on the COGS root; n7 and (c) on the Inventory root.
     const a: bigint | null = roots.cogs.ok
-      ? toMinorUnits(accountingView.totalCostOfSales) : null;
+      ? toMinorUnits(accountingView.totalCostOfSales)
+      : null;
     const b: bigint = toMinorUnits(accountingView.inventoryAdjustments);
     const residual: bigint | null =
       n7 !== null && a !== null && ownerStockDrawings !== null
@@ -486,9 +575,11 @@ export class FormBService {
 
     if (residual !== null && residual !== 0n) {
       findings.push({
-        code: 'UNEXPLAINED_INVENTORY_RESIDUAL', severity: 'integrity',
+        code: 'UNEXPLAINED_INVENTORY_RESIDUAL',
+        severity: 'integrity',
         message: `Inventory movement of ${formatScale4(residual)} is not explained by cost of sales, adjustments or stock drawings.`,
-        accounts: [], settingKey: null,
+        accounts: [],
+        settingKey: null,
       });
     }
 
@@ -504,9 +595,11 @@ export class FormBService {
      */
     if (year < FORM_VERSION) {
       findings.push({
-        code: 'FORM_VERSION_MISMATCH', severity: 'incomplete',
+        code: 'FORM_VERSION_MISMATCH',
+        severity: 'incomplete',
         message: `Presented using the Form B YA ${FORM_VERSION} taxonomy, which is the earliest version this report supports. The ${year} form may differ.`,
-        accounts: [], settingKey: null,
+        accounts: [],
+        settingKey: null,
       });
     }
 
@@ -523,14 +616,18 @@ export class FormBService {
      * for that work.
      */
 
-    const missingIdentity = (Object.entries(identity) as [string, FormBIdentityField][])
+    const missingIdentity = (
+      Object.entries(identity) as [string, FormBIdentityField][]
+    )
       .filter(([, f]) => f.value === null)
       .map(([k]) => k);
     if (missingIdentity.length > 0) {
       findings.push({
-        code: 'MISSING_BUSINESS_IDENTITY', severity: 'incomplete',
+        code: 'MISSING_BUSINESS_IDENTITY',
+        severity: 'incomplete',
         message: `Business information is incomplete: ${missingIdentity.join(', ')}. Set it in Company Settings.`,
-        accounts: [], settingKey: 'companySettings',
+        accounts: [],
+        settingKey: 'companySettings',
       });
     }
 
@@ -545,7 +642,8 @@ export class FormBService {
      */
     if (canClassifyExpense && classified.fallbackExpense.length > 0) {
       findings.push({
-        code: 'UNMAPPED_EXPENSE_ACCOUNTS', severity: 'warning',
+        code: 'UNMAPPED_EXPENSE_ACCOUNTS',
+        severity: 'warning',
         message: `${classified.fallbackExpense.length} expense account(s) have no Form B category and are filed under N24 Other Expenses.`,
         accounts: classified.fallbackExpense.map((r) => describe(r.accountId)),
         settingKey: null,
@@ -553,14 +651,17 @@ export class FormBService {
     }
     if (canClassifyIncome && classified.fallbackIncome.length > 0) {
       findings.push({
-        code: 'UNMAPPED_INCOME_ACCOUNTS', severity: 'warning',
+        code: 'UNMAPPED_INCOME_ACCOUNTS',
+        severity: 'warning',
         message: `${classified.fallbackIncome.length} income account(s) have no Form B category and are filed under N13 Other Income.`,
         accounts: classified.fallbackIncome.map((r) => describe(r.accountId)),
         settingKey: null,
       });
     }
 
-    findings.push(...this.relayAccountingIntegrity(accountingView, findings, describe));
+    findings.push(
+      ...this.relayAccountingIntegrity(accountingView, findings, describe),
+    );
 
     const counts = {
       warning: findings.filter((f) => f.severity === 'warning').length,
@@ -611,15 +712,18 @@ export class FormBService {
 
     if (!integrity.tieOutOk) {
       out.push({
-        code: 'ACCOUNTING_VIEW_TIE_OUT_FAILED', severity: 'integrity',
+        code: 'ACCOUNTING_VIEW_TIE_OUT_FAILED',
+        severity: 'integrity',
         message: `The Accounting View does not tie out (independent net profit ${integrity.independentNetProfit}). Form B figures derive from it and may be wrong.`,
-        accounts: [], settingKey: null,
+        accounts: [],
+        settingKey: null,
       });
     }
 
     if (integrity.anomalies.length > 0) {
       out.push({
-        code: 'ACCOUNTING_VIEW_ANOMALIES', severity: 'integrity',
+        code: 'ACCOUNTING_VIEW_ANOMALIES',
+        severity: 'integrity',
         message: `The Accounting View reports ${integrity.anomalies.length} assignment anomal${integrity.anomalies.length === 1 ? 'y' : 'ies'}.`,
         accounts: integrity.anomalies.map((a) => describe(a.accountId)),
         settingKey: null,
@@ -629,36 +733,56 @@ export class FormBService {
     // Defects Form B already reported, by the two keys a fault can carry.
     const reportedSettings = new Set(
       existing
-        .filter((f) => f.code === 'MISSING_CONFIGURED_ROOT' || f.code === 'INVALID_CONFIGURED_ROOT')
+        .filter(
+          (f) =>
+            f.code === 'MISSING_CONFIGURED_ROOT' ||
+            f.code === 'INVALID_CONFIGURED_ROOT',
+        )
         .map((f) => f.settingKey)
         .filter((k): k is string => k !== null),
     );
     const reportedAccounts = new Set(
       existing
-        .filter((f) => f.code === 'MISSING_CONFIGURED_ROOT' || f.code === 'INVALID_CONFIGURED_ROOT')
+        .filter(
+          (f) =>
+            f.code === 'MISSING_CONFIGURED_ROOT' ||
+            f.code === 'INVALID_CONFIGURED_ROOT',
+        )
         .flatMap((f) => f.accounts.map((a) => a.accountId)),
     );
     // A root fault is reported with settingKey but no accounts, so also treat
     // the configured root ids themselves as already-reported.
     for (const f of existing) {
-      if (f.code !== 'INVALID_CONFIGURED_ROOT' && f.code !== 'MISSING_CONFIGURED_ROOT') continue;
+      if (
+        f.code !== 'INVALID_CONFIGURED_ROOT' &&
+        f.code !== 'MISSING_CONFIGURED_ROOT'
+      )
+        continue;
       if (f.settingKey !== null) reportedSettings.add(f.settingKey);
     }
 
     const novel = integrity.structuralFaults.filter((fault) => {
-      if (fault.settingKey !== null && reportedSettings.has(fault.settingKey)) return false;
-      if (fault.accounts.some((a) => reportedAccounts.has(a.accountId))) return false;
+      if (fault.settingKey !== null && reportedSettings.has(fault.settingKey))
+        return false;
+      if (fault.accounts.some((a) => reportedAccounts.has(a.accountId)))
+        return false;
       return true;
     });
 
     if (novel.length > 0) {
       out.push({
-        code: 'ACCOUNTING_VIEW_STRUCTURAL_FAULTS', severity: 'integrity',
+        code: 'ACCOUNTING_VIEW_STRUCTURAL_FAULTS',
+        severity: 'integrity',
         message: `The Accounting View reports ${novel.length} structural fault(s) in the chart of accounts: ${novel.map((f) => f.kind).join(', ')}.`,
-        accounts: novel.flatMap((f) => f.accounts.map((a) => ({
-          accountId: a.accountId, code: a.code, name: a.name,
-        }))),
-        settingKey: novel.find((f) => f.settingKey !== null)?.settingKey ?? null,
+        accounts: novel.flatMap((f) =>
+          f.accounts.map((a) => ({
+            accountId: a.accountId,
+            code: a.code,
+            name: a.name,
+          })),
+        ),
+        settingKey:
+          novel.find((f) => f.settingKey !== null)?.settingKey ?? null,
       });
     }
 

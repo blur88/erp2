@@ -240,23 +240,27 @@ export class SearchService {
     const searchQueryId = uuidv4();
     const startTime = Date.now();
 
-    const [
-      pages,
-      customers,
-      products,
-      salesOrders,
-      purchaseOrders,
-      suppliers,
-    ] = await Promise.all([
-      this.safeSearch('pages', () => Promise.resolve(this.searchPages(trimmed, user))),
-      this.safeSearch('customers', () => this.customerService.searchGlobal(trimmed, user)),
-      this.safeSearch('products', () => this.productService.searchGlobal(trimmed, user)),
-      this.safeSearch('salesOrders', () => this.salesOrderService.searchGlobal(trimmed, user)),
-      this.safeSearch('purchaseOrders', () =>
-        this.purchaseOrderService.searchGlobal(trimmed, user),
-      ),
-      this.safeSearch('suppliers', () => this.supplierService.searchGlobal(trimmed, user)),
-    ]);
+    const [pages, customers, products, salesOrders, purchaseOrders, suppliers] =
+      await Promise.all([
+        this.safeSearch('pages', () =>
+          Promise.resolve(this.searchPages(trimmed, user)),
+        ),
+        this.safeSearch('customers', () =>
+          this.customerService.searchGlobal(trimmed, user),
+        ),
+        this.safeSearch('products', () =>
+          this.productService.searchGlobal(trimmed, user),
+        ),
+        this.safeSearch('salesOrders', () =>
+          this.salesOrderService.searchGlobal(trimmed, user),
+        ),
+        this.safeSearch('purchaseOrders', () =>
+          this.purchaseOrderService.searchGlobal(trimmed, user),
+        ),
+        this.safeSearch('suppliers', () =>
+          this.supplierService.searchGlobal(trimmed, user),
+        ),
+      ]);
     const executionTimeMs = Date.now() - startTime;
 
     const results = [
@@ -271,7 +275,9 @@ export class SearchService {
         const scoreDiff = (b.score ?? 0) - (a.score ?? 0);
         if (scoreDiff !== 0) return scoreDiff;
 
-        return (a.label ?? '').toLowerCase().localeCompare((b.label ?? '').toLowerCase());
+        return (a.label ?? '')
+          .toLowerCase()
+          .localeCompare((b.label ?? '').toLowerCase());
       })
       .slice(0, SEARCH_RESPONSE_LIMIT);
 
@@ -284,7 +290,9 @@ export class SearchService {
         executionTimeMs,
       });
     } catch (error) {
-      this.logger.error(`Search analytics logging failed: ${(error as Error).message}`);
+      this.logger.error(
+        `Search analytics logging failed: ${(error as Error).message}`,
+      );
     }
 
     return { query, searchQueryId, results };
@@ -297,14 +305,21 @@ export class SearchService {
     try {
       return await fn();
     } catch (error) {
-      this.logger.error(`Search source "${source}" failed: ${(error as Error).message}`);
+      this.logger.error(
+        `Search source "${source}" failed: ${(error as Error).message}`,
+      );
       return [];
     }
   }
 
-  private searchPages(query: string, user: { role: UserRole }): GlobalSearchResultDto[] {
+  private searchPages(
+    query: string,
+    user: { role: UserRole },
+  ): GlobalSearchResultDto[] {
     const q = query.toLowerCase();
-    const accessible = STATIC_PAGES.filter((page) => page.roles.includes(user.role));
+    const accessible = STATIC_PAGES.filter((page) =>
+      page.roles.includes(user.role),
+    );
 
     return accessible
       .filter(

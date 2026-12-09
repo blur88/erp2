@@ -11,12 +11,22 @@ export function resolveDateRange(
   if (customStartDate && customEndDate) {
     // DTO Dates encode yyyy-MM-dd selections at UTC midnight, not instants.
     return {
-      startDate: DateTime.fromISO(new Date(customStartDate).toISOString().slice(0, 10), {
-        zone: timezone,
-      }).startOf('day').toJSDate(),
-      endDate: DateTime.fromISO(new Date(customEndDate).toISOString().slice(0, 10), {
-        zone: timezone,
-      }).endOf('day').toJSDate(),
+      startDate: DateTime.fromISO(
+        new Date(customStartDate).toISOString().slice(0, 10),
+        {
+          zone: timezone,
+        },
+      )
+        .startOf('day')
+        .toJSDate(),
+      endDate: DateTime.fromISO(
+        new Date(customEndDate).toISOString().slice(0, 10),
+        {
+          zone: timezone,
+        },
+      )
+        .endOf('day')
+        .toJSDate(),
     };
   }
 
@@ -30,21 +40,29 @@ export function resolveDateRange(
       startDate = current.startOf('day').toJSDate();
       break;
     case DateRange.THIS_WEEK:
-      startDate = current.startOf('day').minus({ days: current.weekday % 7 }).toJSDate();
+      startDate = current
+        .startOf('day')
+        .minus({ days: current.weekday % 7 })
+        .toJSDate();
       break;
     case DateRange.THIS_MONTH:
       startDate = current.startOf('month').toJSDate();
       break;
     case DateRange.THIS_QUARTER: {
       const quarterStartMonth = Math.floor((current.month - 1) / 3) * 3 + 1;
-      startDate = current.set({ month: quarterStartMonth }).startOf('month').toJSDate();
+      startDate = current
+        .set({ month: quarterStartMonth })
+        .startOf('month')
+        .toJSDate();
       break;
     }
     case DateRange.THIS_YEAR:
       startDate = current.startOf('year').toJSDate();
       break;
     case DateRange.LAST_WEEK: {
-      const startOfThisWeek = current.startOf('day').minus({ days: current.weekday % 7 });
+      const startOfThisWeek = current
+        .startOf('day')
+        .minus({ days: current.weekday % 7 });
       startDate = startOfThisWeek.minus({ weeks: 1 }).toJSDate();
       endDate = startOfThisWeek.minus({ milliseconds: 1 }).toJSDate();
       break;
@@ -56,11 +74,15 @@ export function resolveDateRange(
       break;
     }
     case DateRange.LAST_QUARTER: {
-      const currentQuarterStartMonth = Math.floor((current.month - 1) / 3) * 3 + 1;
+      const currentQuarterStartMonth =
+        Math.floor((current.month - 1) / 3) * 3 + 1;
       const lastQuarterStartMonth = currentQuarterStartMonth - 3;
       const lastQuarter =
         lastQuarterStartMonth < 1
-          ? current.set({ year: current.year - 1, month: lastQuarterStartMonth + 12 })
+          ? current.set({
+              year: current.year - 1,
+              month: lastQuarterStartMonth + 12,
+            })
           : current.set({ month: lastQuarterStartMonth });
       startDate = lastQuarter.startOf('month').toJSDate();
       endDate = lastQuarter.plus({ months: 2 }).endOf('month').toJSDate();

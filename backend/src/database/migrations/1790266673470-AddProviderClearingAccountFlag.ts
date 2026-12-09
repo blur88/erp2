@@ -1,8 +1,6 @@
 import { MigrationInterface, QueryRunner } from 'typeorm';
 
-export class AddProviderClearingAccountFlag1790266673470
-  implements MigrationInterface
-{
+export class AddProviderClearingAccountFlag1790266673470 implements MigrationInterface {
   name = 'AddProviderClearingAccountFlag1790266673470';
 
   public async up(queryRunner: QueryRunner): Promise<void> {

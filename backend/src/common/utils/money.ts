@@ -19,7 +19,9 @@ export function toMinorUnits(value: string): bigint {
 
 export function formatScale4(value: string | bigint): string {
   if (typeof value !== 'string' && typeof value !== 'bigint') {
-    throw new Error(`Money must be a decimal string or bigint, got ${typeof value}`);
+    throw new Error(
+      `Money must be a decimal string or bigint, got ${typeof value}`,
+    );
   }
   const minor = typeof value === 'bigint' ? value : toMinorUnits(value);
   const neg = minor < 0n;
@@ -38,7 +40,7 @@ export function sumMinor(values: string[]): bigint {
 // aMinor×bMinor is scale-8; divide by 10^4 with half-up rounding.
 export function mulMinor(aMinor: bigint, bMinor: bigint): bigint {
   const scale = 10n ** BigInt(SCALE);
-  const product = aMinor * bMinor;           // scale-8 magnitude
+  const product = aMinor * bMinor; // scale-8 magnitude
   const neg = product < 0n;
   const abs = neg ? -product : product;
   const rounded = (abs + scale / 2n) / scale; // half-up
@@ -81,7 +83,9 @@ const CENT_UNITS = 100n; // 0.01 expressed in scale-4 minor units
  */
 export function quantizeToCents(minor: bigint): bigint {
   if (typeof minor !== 'bigint') {
-    throw new Error(`quantizeToCents expects bigint minor units, got ${typeof minor}`);
+    throw new Error(
+      `quantizeToCents expects bigint minor units, got ${typeof minor}`,
+    );
   }
   const neg = minor < 0n;
   const abs = neg ? -minor : minor;
@@ -122,7 +126,10 @@ export function formatMoney(minor: bigint): string {
  * Signed targets allocate the magnitude and then apply the sign to every share,
  * so negative adjustments reconcile the same way positive ones do.
  */
-export function allocate(targetMinor: bigint, weightsMinor: readonly bigint[]): bigint[] {
+export function allocate(
+  targetMinor: bigint,
+  weightsMinor: readonly bigint[],
+): bigint[] {
   for (const w of weightsMinor) {
     if (w < 0n) {
       throw new Error(`allocate: negative weight is not allowed: ${w}`);
@@ -135,7 +142,9 @@ export function allocate(targetMinor: bigint, weightsMinor: readonly bigint[]): 
 
   const weightTotal = weightsMinor.reduce((sum, w) => sum + w, 0n);
   if (weightTotal === 0n) {
-    throw new Error('allocate: no positive weights to receive a non-zero target');
+    throw new Error(
+      'allocate: no positive weights to receive a non-zero target',
+    );
   }
 
   const neg = targetMinor < 0n;
@@ -175,7 +184,9 @@ export function reconcileToCents(
   // Walk from the last share backwards, absorbing drift where the sign allows.
   for (let i = rounded.length - 1; i >= 0 && drift !== 0n; i -= 1) {
     const adjusted = rounded[i] - drift;
-    const sameSign = (adjusted >= 0n && rounded[i] >= 0n) || (adjusted <= 0n && rounded[i] <= 0n);
+    const sameSign =
+      (adjusted >= 0n && rounded[i] >= 0n) ||
+      (adjusted <= 0n && rounded[i] <= 0n);
     if (sameSign) {
       rounded[i] = adjusted;
       drift = 0n;
@@ -183,7 +194,9 @@ export function reconcileToCents(
   }
 
   if (drift !== 0n) {
-    throw new Error(`reconcileToCents: could not absorb drift of ${drift} without flipping a sign`);
+    throw new Error(
+      `reconcileToCents: could not absorb drift of ${drift} without flipping a sign`,
+    );
   }
 
   return rounded;

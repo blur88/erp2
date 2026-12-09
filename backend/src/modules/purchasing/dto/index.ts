@@ -1,6 +1,6 @@
 /**
  * DTO exports for Purchasing Module
- * 
+ *
  * This file exports all DTOs used in the purchasing module
  * for easy importing throughout the application.
  */
@@ -118,7 +118,12 @@ interface ApprovalWorkflowDto {
 
 // Notification DTOs
 interface PurchaseNotificationDto {
-  type: 'approval_required' | 'overdue' | 'quality_issue' | 'invoice_mismatch' | 'budget_exceeded';
+  type:
+    | 'approval_required'
+    | 'overdue'
+    | 'quality_issue'
+    | 'invoice_mismatch'
+    | 'budget_exceeded';
   title: string;
   message: string;
   entityType: string;
@@ -160,7 +165,11 @@ interface BudgetCheckResponseDto {
 
 // Report DTOs
 interface PurchaseReportDto {
-  reportType: 'spend_analysis' | 'vendor_performance' | 'purchase_trends' | 'budget_utilization';
+  reportType:
+    | 'spend_analysis'
+    | 'vendor_performance'
+    | 'purchase_trends'
+    | 'budget_utilization';
   parameters: {
     startDate: Date;
     endDate: Date;

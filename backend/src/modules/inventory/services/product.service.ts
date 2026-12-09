@@ -11,13 +11,28 @@ import {
   StreamableFile,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { DataSource, EntityManager, Repository, UpdateResult, In, IsNull, FindOptionsWhere, Not } from 'typeorm';
+import {
+  DataSource,
+  EntityManager,
+  Repository,
+  UpdateResult,
+  In,
+  IsNull,
+  FindOptionsWhere,
+  Not,
+} from 'typeorm';
 import { BaseCrudService } from '../../../common/services/base-crud.service';
-import { Product, ProductType } from '../../../database/entities/product.entity';
+import {
+  Product,
+  ProductType,
+} from '../../../database/entities/product.entity';
 import { Category } from '../../../database/entities/category.entity';
 import { SalesOrderItem } from '../../../database/entities/sales-order-item.entity';
 import { PurchaseOrderItem } from '../../../database/entities/purchase-order-item.entity';
-import { StockMovement, StockMovementType } from '../../../database/entities/stock-movement.entity';
+import {
+  StockMovement,
+  StockMovementType,
+} from '../../../database/entities/stock-movement.entity';
 import { StockAdjustmentItem } from '../../../database/entities/stock-adjustment.entity';
 
 import { PurchaseCostHistory } from '../../../database/entities/purchase-cost-history.entity';
@@ -57,7 +72,10 @@ import {
 import { SettingsService } from '../../settings/settings.service';
 import { AuditLogService } from '../../audit-logs/services';
 import { generateBaseSlug } from '../../../common/utils/slug.util';
-import { repoFor, lockProductForStockUpdate } from '../../../common/db/tx-helpers';
+import {
+  repoFor,
+  lockProductForStockUpdate,
+} from '../../../common/db/tx-helpers';
 
 @Injectable()
 export class ProductService extends BaseCrudService<
@@ -159,20 +177,28 @@ export class ProductService extends BaseCrudService<
   }
 
   protected applySearch(qb: any, search: string, _alias: string): any {
-    return qb.andWhere('(product.name ILIKE :search OR product.barcode ILIKE :search)', {
-      search: `%${search}%`,
-    });
+    return qb.andWhere(
+      '(product.name ILIKE :search OR product.barcode ILIKE :search)',
+      {
+        search: `%${search}%`,
+      },
+    );
   }
 
   protected get allowedSortFields(): string[] {
     return ['name', 'barcode', 'createdAt', 'stockQuantity', 'deletedAt'];
   }
 
-  private buildProductListQuery(query: QueryProductsDto, options: { includeDeleted: boolean }) {
+  private buildProductListQuery(
+    query: QueryProductsDto,
+    options: { includeDeleted: boolean },
+  ) {
     let queryBuilder = this.productRepository.createQueryBuilder('product');
 
     if (options.includeDeleted) {
-      queryBuilder = queryBuilder.withDeleted().where('product.deletedAt IS NOT NULL');
+      queryBuilder = queryBuilder
+        .withDeleted()
+        .where('product.deletedAt IS NOT NULL');
     } else {
       queryBuilder = queryBuilder.where('product.deletedAt IS NULL');
     }
@@ -227,7 +253,9 @@ export class ProductService extends BaseCrudService<
     userId?: string,
     username?: string,
   ): Promise<ProductResponseDto> {
-    this.logger.log(`Creating product with barcode: ${createProductDto.barcode}`);
+    this.logger.log(
+      `Creating product with barcode: ${createProductDto.barcode}`,
+    );
 
     // Check if product name already exists (case-insensitive, including soft-deleted products)
     const existingProductByName = await this.productRepository
@@ -245,7 +273,9 @@ export class ProductService extends BaseCrudService<
             `Please choose a different name or restore the deleted product.`,
         );
       } else {
-        throw new ConflictException(`Product with name '${createProductDto.name}' already exists`);
+        throw new ConflictException(
+          `Product with name '${createProductDto.name}' already exists`,
+        );
       }
     }
 
@@ -299,53 +329,58 @@ export class ProductService extends BaseCrudService<
 
     let savedProduct: Product;
     try {
-      savedProduct = await this.dataSource.transaction(async (manager: EntityManager) => {
-        const productRepo = manager.getRepository(Product);
-        const saved = await productRepo.save(product);
+      savedProduct = await this.dataSource.transaction(
+        async (manager: EntityManager) => {
+          const productRepo = manager.getRepository(Product);
+          const saved = await productRepo.save(product);
 
-        // Create initial stock movement if current stock provided.
-        // The movement updates stockQuantity via updateStockQuantity, so the product is saved with 0 above.
-        // For system users (no userId), skip the movement but set stockQuantity directly so the value isn't lost.
-        if (createProductDto.stockQuantity && createProductDto.stockQuantity > 0) {
-          if (userId) {
-            await this.stockMovementService.recordInitialStock(
-              saved.id,
-              createProductDto.stockQuantity,
-              createProductDto.baseCost,
-              userId,
-              manager,
-            );
-          } else {
-            await productRepo.update(saved.id, {
-              stockQuantity: createProductDto.stockQuantity,
-            });
+          // Create initial stock movement if current stock provided.
+          // The movement updates stockQuantity via updateStockQuantity, so the product is saved with 0 above.
+          // For system users (no userId), skip the movement but set stockQuantity directly so the value isn't lost.
+          if (
+            createProductDto.stockQuantity &&
+            createProductDto.stockQuantity > 0
+          ) {
+            if (userId) {
+              await this.stockMovementService.recordInitialStock(
+                saved.id,
+                createProductDto.stockQuantity,
+                createProductDto.baseCost,
+                userId,
+                manager,
+              );
+            } else {
+              await productRepo.update(saved.id, {
+                stockQuantity: createProductDto.stockQuantity,
+              });
+            }
+
+            // Both branches write stockQuantity to the DB without touching `saved`: the
+            // movement path goes through productService.updateStockQuantity(). Sync the
+            // in-memory object so the response doesn't report 0.
+            saved.stockQuantity = createProductDto.stockQuantity;
+
+            // Create initial cost history for products with stock
+            if (createProductDto.baseCost) {
+              await this.baseCostCalculator.addStock(
+                saved.id,
+                null, // No GRN for initial stock
+                createProductDto.stockQuantity,
+                createProductDto.baseCost,
+                0, // No shipping for initial stock
+                new Date(), // Current date as received date
+                manager,
+              );
+            }
           }
 
-          // Both branches write stockQuantity to the DB without touching `saved`: the
-          // movement path goes through productService.updateStockQuantity(). Sync the
-          // in-memory object so the response doesn't report 0.
-          saved.stockQuantity = createProductDto.stockQuantity;
+          // Set the category relationship for the response DTO — toResponseDto emits
+          // `category: null` unless the relation is present on the entity.
+          saved.category = category;
 
-          // Create initial cost history for products with stock
-          if (createProductDto.baseCost) {
-            await this.baseCostCalculator.addStock(
-              saved.id,
-              null, // No GRN for initial stock
-              createProductDto.stockQuantity,
-              createProductDto.baseCost,
-              0, // No shipping for initial stock
-              new Date(), // Current date as received date
-              manager,
-            );
-          }
-        }
-
-        // Set the category relationship for the response DTO — toResponseDto emits
-        // `category: null` unless the relation is present on the entity.
-        saved.category = category;
-
-        return saved;
-      });
+          return saved;
+        },
+      );
     } catch (error) {
       // Domain errors from the collaborators (e.g. "Insufficient stock" from
       // StockMovementService) are already precise and actionable — masking them as a
@@ -412,10 +447,12 @@ export class ProductService extends BaseCrudService<
     this.applyProductOrdering(queryBuilder, query, 'name');
     const [products, total] = await queryBuilder.getManyAndCount();
 
-    const fullPathMap = await this.categoryService.resolveFullPaths(
-      [...new Set(products.map((p) => p.categoryId).filter(Boolean))] as string[],
+    const fullPathMap = await this.categoryService.resolveFullPaths([
+      ...new Set(products.map((p) => p.categoryId).filter(Boolean)),
+    ] as string[]);
+    const data = products.map((product) =>
+      this.toResponseDto(product, fullPathMap),
     );
-    const data = products.map((product) => this.toResponseDto(product, fullPathMap));
 
     return {
       data,
@@ -423,7 +460,10 @@ export class ProductService extends BaseCrudService<
     };
   }
 
-  async searchGlobal(query: string, user: any): Promise<GlobalSearchResultDto[]> {
+  async searchGlobal(
+    query: string,
+    user: any,
+  ): Promise<GlobalSearchResultDto[]> {
     if (!canSearchProducts(user.role)) return [];
 
     const trimmed = query.trim();
@@ -443,7 +483,10 @@ export class ProductService extends BaseCrudService<
 
     const fuzzyProducts = await this.productRepository
       .createQueryBuilder('product')
-      .addSelect('GREATEST(similarity(product.name, :q), similarity(product.barcode, :q))', 'sim')
+      .addSelect(
+        'GREATEST(similarity(product.name, :q), similarity(product.barcode, :q))',
+        'sim',
+      )
       .where('product.deletedAt IS NULL')
       // Threshold is pg_trgm's similarity limit, default 0.3 — read it with
       // show_limit(). PostgreSQL 18 removed the pg_trgm.similarity_threshold
@@ -457,7 +500,11 @@ export class ProductService extends BaseCrudService<
     return fuzzyProducts.map((product) => this.mapProduct(product, q, true));
   }
 
-  private mapProduct(product: Product, q: string, fuzzy: boolean): GlobalSearchResultDto {
+  private mapProduct(
+    product: Product,
+    q: string,
+    fuzzy: boolean,
+  ): GlobalSearchResultDto {
     const name = product.name?.toLowerCase() ?? '';
     const barcode = product.barcode?.toLowerCase() ?? '';
     const baseScore = fuzzy
@@ -481,7 +528,9 @@ export class ProductService extends BaseCrudService<
       score:
         baseScore +
         BOOST_PRODUCT +
-        (baseScore === SCORE_EXACT_CODE || baseScore === SCORE_EXACT_NAME ? BOOST_EXACT_MATCH : 0),
+        (baseScore === SCORE_EXACT_CODE || baseScore === SCORE_EXACT_NAME
+          ? BOOST_EXACT_MATCH
+          : 0),
     };
   }
 
@@ -514,7 +563,9 @@ export class ProductService extends BaseCrudService<
     });
 
     if (!product) {
-      throw new NotFoundException(`Product with barcode '${barcode}' not found`);
+      throw new NotFoundException(
+        `Product with barcode '${barcode}' not found`,
+      );
     }
 
     const fullPathMap = product.categoryId
@@ -542,7 +593,11 @@ export class ProductService extends BaseCrudService<
   /**
    * Check for duplicate product names and barcodes (including soft-deleted)
    */
-  async checkDuplicate(params: { name?: string; barcode?: string; excludeId?: string }): Promise<{
+  async checkDuplicate(params: {
+    name?: string;
+    barcode?: string;
+    excludeId?: string;
+  }): Promise<{
     nameExists: boolean;
     barcodeExists: boolean;
     nameConflict?: {
@@ -558,7 +613,9 @@ export class ProductService extends BaseCrudService<
       barcode?: string;
     };
   }> {
-    this.logger.log(`Checking duplicate for name: "${params.name}", barcode: "${params.barcode}"`);
+    this.logger.log(
+      `Checking duplicate for name: "${params.name}", barcode: "${params.barcode}"`,
+    );
 
     const result = {
       nameExists: false,
@@ -652,7 +709,9 @@ export class ProductService extends BaseCrudService<
     ): Promise<Product | null> =>
       this.productRepository
         .createQueryBuilder('product')
-        .where(`LOWER(product.${field}) = LOWER(:value)`, { value: value.trim() })
+        .where(`LOWER(product.${field}) = LOWER(:value)`, {
+          value: value.trim(),
+        })
         .withDeleted()
         .getOne();
 
@@ -664,7 +723,9 @@ export class ProductService extends BaseCrudService<
             `Please choose a different name or restore the deleted product.`,
         );
       }
-      throw new ConflictException(`Product with name '${dto.name}' already exists`);
+      throw new ConflictException(
+        `Product with name '${dto.name}' already exists`,
+      );
     }
 
     if (constraint === 'UQ_products_lower_barcode' && dto.barcode) {
@@ -675,7 +736,9 @@ export class ProductService extends BaseCrudService<
             `Please choose a different barcode.`,
         );
       }
-      throw new ConflictException(`Product with barcode '${dto.barcode}' already exists`);
+      throw new ConflictException(
+        `Product with barcode '${dto.barcode}' already exists`,
+      );
     }
 
     // Slug is derived from name, so "Widget" and "widget" also collide on the
@@ -693,7 +756,9 @@ export class ProductService extends BaseCrudService<
               `Please choose a different name or restore the deleted product.`,
           );
         }
-        throw new ConflictException(`Product with name '${dto.name}' already exists`);
+        throw new ConflictException(
+          `Product with name '${dto.name}' already exists`,
+        );
       }
     }
 
@@ -712,10 +777,12 @@ export class ProductService extends BaseCrudService<
     this.applyProductOrdering(queryBuilder, query, 'deletedAt');
     const [deletedProducts, total] = await queryBuilder.getManyAndCount();
 
-    const fullPathMap = await this.categoryService.resolveFullPaths(
-      [...new Set(deletedProducts.map((p) => p.categoryId).filter(Boolean))] as string[],
+    const fullPathMap = await this.categoryService.resolveFullPaths([
+      ...new Set(deletedProducts.map((p) => p.categoryId).filter(Boolean)),
+    ] as string[]);
+    const productDtos = deletedProducts.map((product) =>
+      this.toResponseDto(product, fullPathMap),
     );
-    const productDtos = deletedProducts.map((product) => this.toResponseDto(product, fullPathMap));
 
     return {
       data: productDtos,
@@ -726,7 +793,11 @@ export class ProductService extends BaseCrudService<
   /**
    * Restore a soft-deleted product
    */
-  async restore(id: string, userId?: string, username?: string): Promise<ProductResponseDto> {
+  async restore(
+    id: string,
+    userId?: string,
+    username?: string,
+  ): Promise<ProductResponseDto> {
     this.logger.log(`Restoring product with ID: ${id}`);
 
     const product = await this.productRepository.findOne({
@@ -784,7 +855,9 @@ export class ProductService extends BaseCrudService<
     );
 
     const fullPathMap = restoredProduct!.categoryId
-      ? await this.categoryService.resolveFullPaths([restoredProduct!.categoryId])
+      ? await this.categoryService.resolveFullPaths([
+          restoredProduct!.categoryId,
+        ])
       : undefined;
     return this.toResponseDto(restoredProduct!, fullPathMap);
   }
@@ -820,7 +893,12 @@ export class ProductService extends BaseCrudService<
         try {
           ValidationUtil.validateForRestore(product, 'Product', id);
         } catch (error) {
-          BulkOperationUtil.addFailure(failedItems, id, error.message, 'VALIDATION_ERROR');
+          BulkOperationUtil.addFailure(
+            failedItems,
+            id,
+            error.message,
+            'VALIDATION_ERROR',
+          );
           continue;
         }
 
@@ -859,17 +937,31 @@ export class ProductService extends BaseCrudService<
         this.logger.log(`Product restored: ${id}`);
       } catch (error) {
         this.logger.error(`Failed to restore product ${id}: ${error.message}`);
-        BulkOperationUtil.addFailure(failedItems, id, error.message, 'UNEXPECTED_ERROR');
+        BulkOperationUtil.addFailure(
+          failedItems,
+          id,
+          error.message,
+          'UNEXPECTED_ERROR',
+        );
       }
     }
 
-    return BulkOperationUtil.createResponse('restored', 'product', successCount, failedItems);
+    return BulkOperationUtil.createResponse(
+      'restored',
+      'product',
+      successCount,
+      failedItems,
+    );
   }
 
   /**
    * Permanently delete a product from database
    */
-  async permanentDelete(id: string, userId?: string, username?: string): Promise<void> {
+  async permanentDelete(
+    id: string,
+    userId?: string,
+    username?: string,
+  ): Promise<void> {
     this.logger.log(`Permanently deleting product with ID: ${id}`);
 
     // Find the product (including soft-deleted ones)
@@ -938,7 +1030,12 @@ export class ProductService extends BaseCrudService<
     this.logger.log(`Bulk permanently deleting ${productIds.length} products`);
 
     if (!productIds || productIds.length === 0) {
-      return BulkOperationUtil.createResponse('permanently deleted', 'product', 0, []);
+      return BulkOperationUtil.createResponse(
+        'permanently deleted',
+        'product',
+        0,
+        [],
+      );
     }
 
     const failedItems = [];
@@ -957,7 +1054,12 @@ export class ProductService extends BaseCrudService<
         try {
           ValidationUtil.validateForPermanentDelete(product, 'Product', id);
         } catch (error) {
-          BulkOperationUtil.addFailure(failedItems, id, error.message, 'VALIDATION_ERROR');
+          BulkOperationUtil.addFailure(
+            failedItems,
+            id,
+            error.message,
+            'VALIDATION_ERROR',
+          );
           continue;
         }
 
@@ -1001,8 +1103,15 @@ export class ProductService extends BaseCrudService<
         successCount++;
         this.logger.log(`Product permanently deleted: ${id}`);
       } catch (error) {
-        this.logger.error(`Failed to permanently delete product ${id}: ${error.message}`);
-        BulkOperationUtil.addFailure(failedItems, id, error.message, 'UNEXPECTED_ERROR');
+        this.logger.error(
+          `Failed to permanently delete product ${id}: ${error.message}`,
+        );
+        BulkOperationUtil.addFailure(
+          failedItems,
+          id,
+          error.message,
+          'UNEXPECTED_ERROR',
+        );
       }
     }
 
@@ -1103,7 +1212,10 @@ export class ProductService extends BaseCrudService<
     }
 
     // Validate category if being changed
-    if (updateProductDto.categoryId && updateProductDto.categoryId !== product.categoryId) {
+    if (
+      updateProductDto.categoryId &&
+      updateProductDto.categoryId !== product.categoryId
+    ) {
       const category = await this.categoryRepository.findOne({
         where: { id: updateProductDto.categoryId, isEnabled: true },
       });
@@ -1118,15 +1230,22 @@ export class ProductService extends BaseCrudService<
     // Transform DTO fields to match entity fields FIRST
     const updateData: any = { ...updateProductDto };
     const nameChanged =
-      updateProductDto.name !== undefined && updateProductDto.name !== product.name;
+      updateProductDto.name !== undefined &&
+      updateProductDto.name !== product.name;
     if (nameChanged) {
-      updateData.slug = await this.generateUniqueSlug(updateProductDto.name!, id);
+      updateData.slug = await this.generateUniqueSlug(
+        updateProductDto.name!,
+        id,
+      );
     }
 
     // stockQuantity is handled directly in the DTO
 
     // Update pricingTiers - prioritize direct pricingTiers if provided
-    if (updateData.pricingTiers && Object.keys(updateData.pricingTiers).length > 0) {
+    if (
+      updateData.pricingTiers &&
+      Object.keys(updateData.pricingTiers).length > 0
+    ) {
       // Direct pricingTiers provided (from new UI) - use as-is
       this.logger.log('Using directly provided pricingTiers from DTO');
     }
@@ -1182,14 +1301,18 @@ export class ProductService extends BaseCrudService<
           oldValues: Object.fromEntries(
             Object.entries(changes).map(([key, val]) => [key, val.from]),
           ),
-          newValues: Object.fromEntries(Object.entries(changes).map(([key, val]) => [key, val.to])),
+          newValues: Object.fromEntries(
+            Object.entries(changes).map(([key, val]) => [key, val.to]),
+          ),
         },
       );
     }
 
     this.logger.log(`Product updated successfully: ${id}`);
     const fullPathMap = productWithCategory!.categoryId
-      ? await this.categoryService.resolveFullPaths([productWithCategory!.categoryId])
+      ? await this.categoryService.resolveFullPaths([
+          productWithCategory!.categoryId,
+        ])
       : undefined;
     return this.toResponseDto(productWithCategory!, fullPathMap);
   }
@@ -1215,9 +1338,11 @@ export class ProductService extends BaseCrudService<
     }
 
     // Check purchase order items
-    const purchaseOrderItemCount = await this.purchaseOrderItemRepository.count({
-      where: { productId },
-    });
+    const purchaseOrderItemCount = await this.purchaseOrderItemRepository.count(
+      {
+        where: { productId },
+      },
+    );
     if (purchaseOrderItemCount > 0) {
       dependencies.push({
         type: 'purchase order items',
@@ -1234,9 +1359,10 @@ export class ProductService extends BaseCrudService<
     }
 
     // Check stock adjustment items
-    const stockAdjustmentItemCount = await this.stockAdjustmentItemRepository.count({
-      where: { productId },
-    });
+    const stockAdjustmentItemCount =
+      await this.stockAdjustmentItemRepository.count({
+        where: { productId },
+      });
     if (stockAdjustmentItemCount > 0) {
       dependencies.push({
         type: 'stock adjustment items',
@@ -1267,8 +1393,12 @@ export class ProductService extends BaseCrudService<
   /**
    * Bulk update product prices
    */
-  async bulkUpdatePrices(bulkUpdateDto: BulkUpdateProductPricesDto): Promise<void> {
-    this.logger.log(`Bulk updating prices for ${bulkUpdateDto.products.length} products`);
+  async bulkUpdatePrices(
+    bulkUpdateDto: BulkUpdateProductPricesDto,
+  ): Promise<void> {
+    this.logger.log(
+      `Bulk updating prices for ${bulkUpdateDto.products.length} products`,
+    );
 
     const productIds = bulkUpdateDto.products.map((p) => p.productId);
     const products = await this.productRepository.findBy({
@@ -1278,7 +1408,9 @@ export class ProductService extends BaseCrudService<
     if (products.length !== productIds.length) {
       const foundIds = products.map((p) => p.id);
       const missingIds = productIds.filter((id) => !foundIds.includes(id));
-      throw new NotFoundException(`Products not found: ${missingIds.join(', ')}`);
+      throw new NotFoundException(
+        `Products not found: ${missingIds.join(', ')}`,
+      );
     }
 
     const updates: Promise<UpdateResult>[] = [];
@@ -1294,7 +1426,10 @@ export class ProductService extends BaseCrudService<
       // NOTE: pricingTiers removed in Phase 8 - pricing now managed via Price Lists
       // Only baseCost is directly on Product entity now
 
-      if (priceUpdate.baseCost !== undefined && priceUpdate.baseCost !== product.baseCost) {
+      if (
+        priceUpdate.baseCost !== undefined &&
+        priceUpdate.baseCost !== product.baseCost
+      ) {
         updateData.baseCost = priceUpdate.baseCost;
         priceChanges.baseCost = {
           from: Number(product.baseCost),
@@ -1306,7 +1441,9 @@ export class ProductService extends BaseCrudService<
         // Validate new pricing
         this.validatePricing({ ...product, ...updateData } as any);
 
-        updates.push(this.productRepository.update(priceUpdate.productId, updateData));
+        updates.push(
+          this.productRepository.update(priceUpdate.productId, updateData),
+        );
 
         // Audit logging removed with authentication system
       }
@@ -1314,14 +1451,19 @@ export class ProductService extends BaseCrudService<
 
     await Promise.all(updates);
 
-    this.logger.log(`Bulk price update completed for ${updates.length} products`);
+    this.logger.log(
+      `Bulk price update completed for ${updates.length} products`,
+    );
   }
 
   /**
    * Get stock summary for products
    */
-  async getStockSummary(filters?: Partial<QueryProductsDto>): Promise<ProductStockSummaryDto[]> {
-    const { lowStockThreshold } = await this.settingsService.getRegionalSettings();
+  async getStockSummary(
+    filters?: Partial<QueryProductsDto>,
+  ): Promise<ProductStockSummaryDto[]> {
+    const { lowStockThreshold } =
+      await this.settingsService.getRegionalSettings();
     const queryBuilder = this.productRepository
       .createQueryBuilder('product')
       .leftJoinAndSelect('product.category', 'category')
@@ -1380,7 +1522,9 @@ export class ProductService extends BaseCrudService<
       isLowStock: Number(result.product_stockQuantity) <= lowStockThreshold,
       isOutOfStock: Number(result.product_stockQuantity) <= 0,
       categoryName: result.category_name,
-      lastMovementDate: result.lastMovementDate ? new Date(result.lastMovementDate) : undefined,
+      lastMovementDate: result.lastMovementDate
+        ? new Date(result.lastMovementDate)
+        : undefined,
     }));
   }
 
@@ -1415,7 +1559,11 @@ export class ProductService extends BaseCrudService<
       );
     }
 
-    const product = await lockProductForStockUpdate(manager, Product, productId);
+    const product = await lockProductForStockUpdate(
+      manager,
+      Product,
+      productId,
+    );
 
     if (product.stockQuantity >= quantity) {
       product.stockQuantity = Number(product.stockQuantity) - quantity;
@@ -1486,7 +1634,8 @@ export class ProductService extends BaseCrudService<
     };
   }> {
     this.logger.log('Fetching dashboard statistics');
-    const { lowStockThreshold } = await this.settingsService.getRegionalSettings();
+    const { lowStockThreshold } =
+      await this.settingsService.getRegionalSettings();
 
     // Get total products count
     const totalProducts = await this.productRepository.count({
@@ -1516,7 +1665,8 @@ export class ProductService extends BaseCrudService<
       const cost = Number(product.baseCost) || 0;
 
       // Calculate inventory value at cost in minor units — no float money (#1241).
-      const valueMinor = (toMinorUnits(String(stock)) * toMinorUnits(String(cost))) / 10000n;
+      const valueMinor =
+        (toMinorUnits(String(stock)) * toMinorUnits(String(cost))) / 10000n;
       inventoryValueMinor += valueMinor;
 
       // Count low stock and out of stock using the configured threshold
@@ -1547,9 +1697,14 @@ export class ProductService extends BaseCrudService<
     // Calculate stock health metrics (only in-stock vs out-of-stock)
     const inStockCount = totalProducts - outOfStockCount;
     const stockHealthMetrics = {
-      inStockPercentage: totalProducts > 0 ? Math.round((inStockCount / totalProducts) * 100) : 0,
+      inStockPercentage:
+        totalProducts > 0
+          ? Math.round((inStockCount / totalProducts) * 100)
+          : 0,
       outOfStockPercentage:
-        totalProducts > 0 ? Math.round((outOfStockCount / totalProducts) * 100) : 0,
+        totalProducts > 0
+          ? Math.round((outOfStockCount / totalProducts) * 100)
+          : 0,
       averageValue:
         totalProducts > 0
           ? Number(formatMoney(inventoryValueMinor / BigInt(totalProducts)))
@@ -1570,7 +1725,10 @@ export class ProductService extends BaseCrudService<
       });
       recentMovements = movementsQuery.meta?.total || 0;
     } catch (error) {
-      this.logger.warn('Could not fetch recent movements count:', error.message);
+      this.logger.warn(
+        'Could not fetch recent movements count:',
+        error.message,
+      );
       recentMovements = 0;
     }
 
@@ -1628,7 +1786,10 @@ export class ProductService extends BaseCrudService<
   /**
    * Convert product entity to response DTO
    */
-  private toResponseDto(product: Product, fullPathMap?: Map<string, string>): ProductResponseDto {
+  private toResponseDto(
+    product: Product,
+    fullPathMap?: Map<string, string>,
+  ): ProductResponseDto {
     return {
       id: product.id,
       slug: product.slug,
@@ -1646,7 +1807,8 @@ export class ProductService extends BaseCrudService<
         ? {
             id: product.category.id,
             name: product.category.name,
-            fullPath: fullPathMap?.get(product.categoryId) ?? product.category.name,
+            fullPath:
+              fullPathMap?.get(product.categoryId) ?? product.category.name,
           }
         : null,
       priceListItems:
@@ -1675,7 +1837,10 @@ export class ProductService extends BaseCrudService<
     } as any;
   }
 
-  private async generateUniqueSlug(name: string, excludeId?: string): Promise<string> {
+  private async generateUniqueSlug(
+    name: string,
+    excludeId?: string,
+  ): Promise<string> {
     const base = generateBaseSlug(name);
     let slug = base;
     let counter = 1;
@@ -1702,7 +1867,9 @@ export class ProductService extends BaseCrudService<
    * Check if the update contains pricing changes
    */
   private hasPricingChanges(_updateDto: UpdateProductDto): boolean {
-    return ['baseCost', 'pricingTiers'].some((field) => _updateDto.hasOwnProperty(field));
+    return ['baseCost', 'pricingTiers'].some((field) =>
+      _updateDto.hasOwnProperty(field),
+    );
   }
 
   /**
@@ -1716,7 +1883,9 @@ export class ProductService extends BaseCrudService<
       throw new BadRequestException('No file provided');
     }
 
-    this.logger.log(`Starting product import from ${importDto.format} file: ${file.originalname}`);
+    this.logger.log(
+      `Starting product import from ${importDto.format} file: ${file.originalname}`,
+    );
 
     const result: ProductImportResultDto = {
       totalRows: 0,
@@ -1742,7 +1911,9 @@ export class ProductService extends BaseCrudService<
       const categories = await this.categoryRepository.find({
         where: { isActive: true },
       });
-      const categoryMap = new Map(categories.map((cat) => [cat.name.toLowerCase(), cat.id]));
+      const categoryMap = new Map(
+        categories.map((cat) => [cat.name.toLowerCase(), cat.id]),
+      );
 
       // Process each row
       for (let i = 0; i < rows.length; i++) {
@@ -1751,7 +1922,12 @@ export class ProductService extends BaseCrudService<
 
         try {
           // Validate and process the row
-          const productData = await this.validateAndProcessRow(row, rowNumber, categoryMap, result);
+          const productData = await this.validateAndProcessRow(
+            row,
+            rowNumber,
+            categoryMap,
+            result,
+          );
 
           if (!productData) {
             result.skippedCount++;
@@ -1767,7 +1943,11 @@ export class ProductService extends BaseCrudService<
           if (existingProduct) {
             if (importDto.updateExisting) {
               // Update existing product
-              await this.update(existingProduct.id, productData as UpdateProductDto, 'system');
+              await this.update(
+                existingProduct.id,
+                productData as UpdateProductDto,
+                'system',
+              );
               result.updatedCount++;
               result.importedProductIds.push(existingProduct.id);
               result.warnings.push({
@@ -1793,7 +1973,10 @@ export class ProductService extends BaseCrudService<
             }
           } else {
             // Create new product
-            const createdProduct = await this.create(productData as CreateProductDto, 'system');
+            const createdProduct = await this.create(
+              productData as CreateProductDto,
+              'system',
+            );
             result.successCount++;
             result.importedProductIds.push(createdProduct.id);
           }
@@ -1897,7 +2080,10 @@ export class ProductService extends BaseCrudService<
   /**
    * Parse import file based on format
    */
-  private async parseImportFile(file: Express.Multer.File, format: string): Promise<any[]> {
+  private async parseImportFile(
+    file: Express.Multer.File,
+    format: string,
+  ): Promise<any[]> {
     const fileContent = file.buffer.toString('utf-8');
 
     if (format === 'csv') {
@@ -1921,7 +2107,9 @@ export class ProductService extends BaseCrudService<
     const lines = content.split('\n').filter((line) => line.trim());
 
     if (lines.length < 2) {
-      throw new BadRequestException('File must contain at least a header row and one data row');
+      throw new BadRequestException(
+        'File must contain at least a header row and one data row',
+      );
     }
 
     const dataRowCount = lines.length - 1;
@@ -1933,14 +2121,20 @@ export class ProductService extends BaseCrudService<
 
     // Parse header
     const headerLine = lines[0];
-    const headers = this.parseCsvLine(headerLine).map((h) => h.toLowerCase().replace(/\*/g, ''));
+    const headers = this.parseCsvLine(headerLine).map((h) =>
+      h.toLowerCase().replace(/\*/g, ''),
+    );
 
     // Validate required headers
     const requiredHeaders = ['name', 'type', 'categoryname', 'basecost'];
-    const missingHeaders = requiredHeaders.filter((req) => !headers.includes(req));
+    const missingHeaders = requiredHeaders.filter(
+      (req) => !headers.includes(req),
+    );
 
     if (missingHeaders.length > 0) {
-      throw new BadRequestException(`Missing required headers: ${missingHeaders.join(', ')}`);
+      throw new BadRequestException(
+        `Missing required headers: ${missingHeaders.join(', ')}`,
+      );
     }
 
     // Parse data rows
@@ -1985,7 +2179,11 @@ export class ProductService extends BaseCrudService<
 
       if (char === '"' && (i === 0 || line[i - 1] === ',')) {
         inQuotes = true;
-      } else if (char === '"' && inQuotes && (i === line.length - 1 || line[i + 1] === ',')) {
+      } else if (
+        char === '"' &&
+        inQuotes &&
+        (i === line.length - 1 || line[i + 1] === ',')
+      ) {
         inQuotes = false;
       } else if (char === ',' && !inQuotes) {
         values.push(currentValue.trim());
@@ -2094,7 +2292,11 @@ export class ProductService extends BaseCrudService<
       baseCost,
       stockQuantity: parseNumber(row.stockquantity, 'stockQuantity') || 0,
       notes: row.notes?.trim() || undefined,
-      isActive: row.isactive === 'true' || row.isactive === true || row.isactive === '1' || true,
+      isActive:
+        row.isactive === 'true' ||
+        row.isactive === true ||
+        row.isactive === '1' ||
+        true,
     };
 
     return productData;
@@ -2103,7 +2305,10 @@ export class ProductService extends BaseCrudService<
   /**
    * Find duplicate product by name or barcode
    */
-  private async findDuplicateProduct(name: string, barcode?: string): Promise<Product | null> {
+  private async findDuplicateProduct(
+    name: string,
+    barcode?: string,
+  ): Promise<Product | null> {
     const whereConditions: any[] = [{ name }];
 
     if (barcode && barcode.trim()) {
@@ -2119,7 +2324,11 @@ export class ProductService extends BaseCrudService<
   /**
    * Get order history for a product (both sales and purchase orders)
    */
-  async getOrderHistory(productId: string, page: number = 1, limit: number = 20): Promise<any> {
+  async getOrderHistory(
+    productId: string,
+    page: number = 1,
+    limit: number = 20,
+  ): Promise<any> {
     this.logger.log(`Getting order history for product ${productId}`);
 
     // Verify product exists
@@ -2157,8 +2366,10 @@ export class ProductService extends BaseCrudService<
           customerOrVendor: item.salesOrder.customer?.name || 'Unknown',
           date: item.salesOrder.orderDate,
           updatedAt: item.salesOrder.updatedAt, // Add updatedAt for sorting
-          paymentStatus: item.salesOrder.paymentStatus?.toLowerCase() || 'pending',
-          fulfillmentStatus: item.salesOrder.status === 'FULFILLED' ? 'fulfilled' : 'pending',
+          paymentStatus:
+            item.salesOrder.paymentStatus?.toLowerCase() || 'pending',
+          fulfillmentStatus:
+            item.salesOrder.status === 'FULFILLED' ? 'fulfilled' : 'pending',
           quantity: Number(item.quantity),
           subTotal: Number(item.totalAmount),
         };
@@ -2191,7 +2402,8 @@ export class ProductService extends BaseCrudService<
           id: item.id,
           type: 'purchase_order',
           orderNumber: item.purchaseOrder.orderNumber,
-          customerOrVendor: item.purchaseOrder.supplier?.companyName || 'Unknown',
+          customerOrVendor:
+            item.purchaseOrder.supplier?.companyName || 'Unknown',
           date: item.purchaseOrder.orderDate,
           updatedAt: item.purchaseOrder.updatedAt, // Add updatedAt for sorting
           paymentStatus,
@@ -2203,7 +2415,8 @@ export class ProductService extends BaseCrudService<
 
     // Combine and sort by updatedAt (most recently updated first)
     const combinedOrders = [...salesOrders, ...purchaseOrders].sort(
-      (a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime(),
+      (a, b) =>
+        new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime(),
     );
 
     // Get total count

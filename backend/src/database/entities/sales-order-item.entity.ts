@@ -19,7 +19,11 @@ import {
 import { BaseEntity } from './base.entity';
 import type { SalesOrder } from './sales-order.entity';
 import type { Product } from './product.entity';
-import { toMinorUnits, quantizeToCents, formatScale4 } from '../../common/utils/money';
+import {
+  toMinorUnits,
+  quantizeToCents,
+  formatScale4,
+} from '../../common/utils/money';
 
 export enum DiscountType {
   PERCENTAGE = 'percentage',
@@ -86,7 +90,8 @@ export class SalesOrderItem extends BaseEntity {
     precision: 15,
     scale: 4,
     default: 0,
-    comment: 'Line item discount amount (fixed amount or calculated from percentage)',
+    comment:
+      'Line item discount amount (fixed amount or calculated from percentage)',
   })
   @IsDecimal({ decimal_digits: '0,2' })
   @Min(0)
@@ -144,7 +149,8 @@ export class SalesOrderItem extends BaseEntity {
   @JoinColumn({ name: 'salesOrderId' })
   salesOrder: SalesOrder;
 
-  @ManyToOne('Product', { // Removed back-reference to avoid circular relation issues
+  @ManyToOne('Product', {
+    // Removed back-reference to avoid circular relation issues
     onDelete: 'RESTRICT',
     eager: true, // Eager load product relationship to get product name
   })
@@ -177,10 +183,16 @@ export class SalesOrderItem extends BaseEntity {
     const lineTotalMinor = (qtyMinor * priceMinor) / 10000n;
 
     let discountMinor = 0n;
-    if (this.discountType === DiscountType.PERCENTAGE && this.discountPercent > 0) {
+    if (
+      this.discountType === DiscountType.PERCENTAGE &&
+      this.discountPercent > 0
+    ) {
       const pctMinor = toMinorUnits(String(this.discountPercent));
       discountMinor = (lineTotalMinor * pctMinor) / 1000000n; // /100 at scale 4
-    } else if (this.discountType === DiscountType.AMOUNT && this.discountAmount > 0) {
+    } else if (
+      this.discountType === DiscountType.AMOUNT &&
+      this.discountAmount > 0
+    ) {
       // SO fixed discount is per LINE (PO's is per unit) and is capped at the
       // line total — preserve both properties.
       const raw = toMinorUnits(String(this.discountAmount));
@@ -199,7 +211,7 @@ export class SalesOrderItem extends BaseEntity {
   static fromProduct(
     product: Product,
     quantity: number,
-    unitPrice?: number
+    unitPrice?: number,
   ): Partial<SalesOrderItem> {
     return {
       productId: product.id,

@@ -13,12 +13,28 @@ import { toMinorUnits } from '@/common/utils/money';
  * so a positional queue silently hands the wrong stub to the wrong read.
  * `tag()` marks each builder and `createQueryBuilder` dispenses by tag.
  */
-function makeQb(tag: string, result: { raw?: unknown; entities?: unknown[] } = {}) {
+function makeQb(
+  tag: string,
+  result: { raw?: unknown; entities?: unknown[] } = {},
+) {
   const qb: Record<string, unknown> = { __tag: tag };
   for (const m of [
-    'innerJoin', 'innerJoinAndSelect', 'innerJoinAndMapOne', 'select', 'addSelect', 'where', 'andWhere',
-    'orderBy', 'addOrderBy', 'limit', 'offset', 'take', 'skip', 'groupBy',
-    'from', 'setParameters',
+    'innerJoin',
+    'innerJoinAndSelect',
+    'innerJoinAndMapOne',
+    'select',
+    'addSelect',
+    'where',
+    'andWhere',
+    'orderBy',
+    'addOrderBy',
+    'limit',
+    'offset',
+    'take',
+    'skip',
+    'groupBy',
+    'from',
+    'setParameters',
   ]) {
     qb[m] = (jest.fn as unknown as any)(() => qb);
   }
@@ -27,12 +43,20 @@ function makeQb(tag: string, result: { raw?: unknown; entities?: unknown[] } = {
   qb.getRawOne = (jest.fn as unknown as any)(async () => result.raw);
   qb.getMany = (jest.fn as unknown as any)(async () => result.entities ?? []);
   // Task 3 only: the pre-rewrite service reads rows via getRawAndEntities.
-  qb.getRawAndEntities = (jest.fn as unknown as any)(async () => ({ raw: [], entities: result.entities ?? [] }));
+  qb.getRawAndEntities = (jest.fn as unknown as any)(async () => ({
+    raw: [],
+    entities: result.entities ?? [],
+  }));
   return qb;
 }
 
 describe('GeneralLedgerService', () => {
-  const account = { id: 'acct-1', code: '1100', name: 'Cash', type: AccountType.ASSET };
+  const account = {
+    id: 'acct-1',
+    code: '1100',
+    name: 'Cash',
+    type: AccountType.ASSET,
+  };
 
   function makeService(opts: {
     account?: unknown;
@@ -41,11 +65,19 @@ describe('GeneralLedgerService', () => {
     window?: { debit: string; credit: string; count: string };
     lines?: unknown[];
   }) {
-    const openingQb = makeQb('opening', { raw: opts.opening ?? { debit: '0', credit: '0' } });
+    const openingQb = makeQb('opening', {
+      raw: opts.opening ?? { debit: '0', credit: '0' },
+    });
     const prefixInnerQb = makeQb('prefix-inner');
-    const prefixQb = makeQb('prefix', { raw: opts.prefix ?? { debit: '0', credit: '0' } });
+    const prefixQb = makeQb('prefix', {
+      raw: opts.prefix ?? { debit: '0', credit: '0' },
+    });
     const windowQb = makeQb('window', {
-      raw: opts.window ?? { debit: '0', credit: '0', count: String((opts.lines ?? []).length) },
+      raw: opts.window ?? {
+        debit: '0',
+        credit: '0',
+        count: String((opts.lines ?? []).length),
+      },
     });
     const rowsQb = makeQb('rows', { entities: opts.lines ?? [] });
 
@@ -55,13 +87,18 @@ describe('GeneralLedgerService', () => {
     // The four are told apart by the calls the service makes on them, so a
     // skipped opening or prefix query cannot shift the others.
     const lineBuilders: Record<string, unknown> = {
-      opening: openingQb, window: windowQb, prefix: prefixInnerQb, rows: rowsQb,
+      opening: openingQb,
+      window: windowQb,
+      prefix: prefixInnerQb,
+      rows: rowsQb,
     };
     let nextLineKind: string[] = [];
     const manager = {
-      findOne: (jest.fn as unknown as any)(async () => ('account' in opts ? opts.account : account)),
+      findOne: (jest.fn as unknown as any)(async () =>
+        'account' in opts ? opts.account : account,
+      ),
       createQueryBuilder: (jest.fn as unknown as any)((...args: unknown[]) => {
-        if (args.length === 0) return prefixQb;         // prefix outer wrapper
+        if (args.length === 0) return prefixQb; // prefix outer wrapper
         const kind = nextLineKind.shift() ?? 'rows';
         return lineBuilders[kind];
       }),
@@ -76,12 +113,33 @@ describe('GeneralLedgerService', () => {
     ];
 
     const dataSource = {
-      transaction: (jest.fn as unknown as any)(async (_level: string, cb: (m: unknown) => Promise<unknown>) => cb(manager)),
+      transaction: (jest.fn as unknown as any)(
+        async (_level: string, cb: (m: unknown) => Promise<unknown>) =>
+          cb(manager),
+      ),
     };
-    const balance = { naturalBalance: (type: AccountType, raw: bigint) =>
-      type === AccountType.LIABILITY || type === AccountType.EQUITY || type === AccountType.INCOME ? -raw : raw };
-    const service = new GeneralLedgerService(dataSource as never, balance as never);
-    return { service, dataSource, manager, openingQb, prefixQb, prefixInnerQb, windowQb, rowsQb };
+    const balance = {
+      naturalBalance: (type: AccountType, raw: bigint) =>
+        type === AccountType.LIABILITY ||
+        type === AccountType.EQUITY ||
+        type === AccountType.INCOME
+          ? -raw
+          : raw,
+    };
+    const service = new GeneralLedgerService(
+      dataSource as never,
+      balance as never,
+    );
+    return {
+      service,
+      dataSource,
+      manager,
+      openingQb,
+      prefixQb,
+      prefixInnerQb,
+      windowQb,
+      rowsQb,
+    };
   }
 
   function line(over: Partial<Record<string, unknown>> = {}) {
@@ -90,9 +148,13 @@ describe('GeneralLedgerService', () => {
       debit: '100.0000',
       credit: '0.0000',
       entry: {
-        id: 'je-1', journalNo: 'JE-26-001', entryDate: '2026-07-10',
-        description: 'Test', sourceType: 'OPENING_BALANCE',
-        sourceDocumentId: null, sourceRef: 'OB-1',
+        id: 'je-1',
+        journalNo: 'JE-26-001',
+        entryDate: '2026-07-10',
+        description: 'Test',
+        sourceType: 'OPENING_BALANCE',
+        sourceDocumentId: null,
+        sourceRef: 'OB-1',
       },
       ...over,
     };
@@ -100,9 +162,9 @@ describe('GeneralLedgerService', () => {
 
   it('throws when the account does not exist', async () => {
     const { service } = makeService({ account: null });
-    await expect(service.getLedger({ accountId: 'missing' })).rejects.toBeInstanceOf(
-      BadRequestException,
-    );
+    await expect(
+      service.getLedger({ accountId: 'missing' }),
+    ).rejects.toBeInstanceOf(BadRequestException);
   });
 
   it('returns the account identity block', async () => {
@@ -122,7 +184,9 @@ describe('GeneralLedgerService', () => {
     });
     const gl = await service.getLedger({ accountId: 'acct-1' });
     expect(gl.movements.map((m) => m.balance)).toEqual([
-      '100.0000', '150.0000', '120.0000',
+      '100.0000',
+      '150.0000',
+      '120.0000',
     ]);
     expect(gl.closingBalance).toBe('120.0000');
   });
@@ -163,9 +227,13 @@ describe('GeneralLedgerService', () => {
       lines: [line({ debit: '200.0000', credit: '0.0000' })],
     });
     await service.getLedger({
-      accountId: 'acct-1', fromDate: '2026-07-01', sourceType: 'SALES_ORDER' as never,
+      accountId: 'acct-1',
+      fromDate: '2026-07-01',
+      sourceType: 'SALES_ORDER' as never,
     });
-    const predicates = (openingQb.andWhere as any).mock.calls.map((c) => String(c[0]));
+    const predicates = (openingQb.andWhere as any).mock.calls.map((c) =>
+      String(c[0]),
+    );
     expect(predicates.some((p) => p.includes('sourceType'))).toBe(true);
   });
 
@@ -178,7 +246,10 @@ describe('GeneralLedgerService', () => {
       lines: [line({ id: 'l4', debit: '50.0000', credit: '0.0000' })],
     });
     const gl = await service.getLedger({
-      accountId: 'acct-1', fromDate: '2026-07-01', page: 2, limit: 3,
+      accountId: 'acct-1',
+      fromDate: '2026-07-01',
+      page: 2,
+      limit: 3,
     });
     expect(gl.openingBalance).toBe('1000.0000');
     expect(gl.pageOpeningBalance).toBe('1300.0000');
@@ -193,7 +264,10 @@ describe('GeneralLedgerService', () => {
       lines: [line({ id: 'l4', debit: '50.0000', credit: '0.0000' })],
     });
     const gl = await service.getLedger({
-      accountId: 'acct-1', fromDate: '2026-07-01', page: 2, limit: 3,
+      accountId: 'acct-1',
+      fromDate: '2026-07-01',
+      page: 2,
+      limit: 3,
     });
     // window closing = 1000 + 900 = 1900, well past this page's last row (1350)
     expect(gl.closingBalance).toBe('1900.0000');
@@ -207,7 +281,11 @@ describe('GeneralLedgerService', () => {
         line({ id: 'l2', debit: '0.0000', credit: '20.0000' }),
       ],
     });
-    const gl = await service.getLedger({ accountId: 'acct-1', page: 1, limit: 2 });
+    const gl = await service.getLedger({
+      accountId: 'acct-1',
+      page: 1,
+      limit: 2,
+    });
     expect(gl.totalDebit).toBe('900.0000');
     expect(gl.totalCredit).toBe('100.0000');
     expect(gl.pageTotals).toEqual({ debit: '50.0000', credit: '20.0000' });
@@ -224,7 +302,10 @@ describe('GeneralLedgerService', () => {
     });
     const gl = await service.getLedger({ accountId: 'acct-1' });
     expect(gl.pageOpeningBalance).toBe(gl.openingBalance);
-    expect(gl.pageTotals).toEqual({ debit: gl.totalDebit, credit: gl.totalCredit });
+    expect(gl.pageTotals).toEqual({
+      debit: gl.totalDebit,
+      credit: gl.totalCredit,
+    });
     expect(gl.meta).toEqual({ total: 3 });
   });
 
@@ -233,7 +314,11 @@ describe('GeneralLedgerService', () => {
       window: { debit: '150.0000', credit: '0.0000', count: '7' },
       lines: [line()],
     });
-    const gl = await service.getLedger({ accountId: 'acct-1', page: 2, limit: 3 });
+    const gl = await service.getLedger({
+      accountId: 'acct-1',
+      page: 2,
+      limit: 3,
+    });
     expect(gl.meta).toEqual({ total: 7, page: 2, limit: 3 });
   });
 
@@ -246,7 +331,10 @@ describe('GeneralLedgerService', () => {
       lines: [],
     });
     const gl = await service.getLedger({
-      accountId: 'acct-1', fromDate: '2026-07-01', page: 99, limit: 10,
+      accountId: 'acct-1',
+      fromDate: '2026-07-01',
+      page: 99,
+      limit: 10,
     });
     expect(gl.movements).toEqual([]);
     expect(gl.pageTotals).toEqual({ debit: '0.0000', credit: '0.0000' });
@@ -291,27 +379,38 @@ describe('GeneralLedgerService', () => {
       ['no filter', {}],
       ['date range', { fromDate: '2026-07-01', toDate: '2026-07-31' }],
       ['sourceType', { sourceType: 'SALES_ORDER' as never }],
-      ['date range + sourceType', {
-        fromDate: '2026-07-01', toDate: '2026-07-31', sourceType: 'SALES_ORDER' as never,
-      }],
+      [
+        'date range + sourceType',
+        {
+          fromDate: '2026-07-01',
+          toDate: '2026-07-31',
+          sourceType: 'SALES_ORDER' as never,
+        },
+      ],
     ])('holds with %s', async (_name, filters: Record<string, unknown>) => {
       const { service } = makeService({
         account: { ...account, type },
-        ...(filters.fromDate ? { opening: { debit: '1000.0000', credit: '0.0000' } } : {}),
+        ...(filters.fromDate
+          ? { opening: { debit: '1000.0000', credit: '0.0000' } }
+          : {}),
         window: { debit: '500.0000', credit: '120.0000', count: '2' },
         lines: [
           line({ id: 'l1', debit: '500.0000', credit: '0.0000' }),
           line({ id: 'l2', debit: '0.0000', credit: '120.0000' }),
         ],
       });
-      const gl = await service.getLedger({ accountId: 'acct-1', ...filters } as never);
+      const gl = await service.getLedger({
+        accountId: 'acct-1',
+        ...filters,
+      } as never);
 
       const opening = toMinorUnits(gl.openingBalance);
       const debit = toMinorUnits(gl.totalDebit);
       const credit = toMinorUnits(gl.totalCredit);
       const closing = toMinorUnits(gl.closingBalance);
       // naturalBalance flips the sign of the movement for credit-normal accounts.
-      const signed = type === AccountType.EQUITY ? credit - debit : debit - credit;
+      const signed =
+        type === AccountType.EQUITY ? credit - debit : debit - credit;
       expect(opening + signed).toBe(closing);
     });
   });

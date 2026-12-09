@@ -11,7 +11,9 @@ let app: INestApplication;
 let ds: DataSource;
 
 beforeAll(async () => {
-  const moduleFixture = await Test.createTestingModule({ imports: [AppModule] }).compile();
+  const moduleFixture = await Test.createTestingModule({
+    imports: [AppModule],
+  }).compile();
   app = moduleFixture.createNestApplication();
   configureTestAppValidation(app);
   await app.init();
@@ -81,7 +83,9 @@ async function dropMigrationArtifacts(qr: QueryRunner): Promise<void> {
 }
 
 /** Pre-migration state inside a transaction that is ALWAYS rolled back. */
-async function inRolledBackTxn(fn: (qr: QueryRunner) => Promise<void>): Promise<void> {
+async function inRolledBackTxn(
+  fn: (qr: QueryRunner) => Promise<void>,
+): Promise<void> {
   const qr = ds.createQueryRunner();
   await qr.connect();
   await qr.startTransaction();
@@ -107,13 +111,17 @@ async function runUpWith(setupSql?: string): Promise<void> {
 
 describe('AddBankStatementReconciliations migration e2e', () => {
   it('aborts and names the table when bank_reconciliations exists', async () => {
-    await expect(runUpWith('CREATE TABLE bank_reconciliations (id int)')).rejects.toThrow(
+    await expect(
+      runUpWith('CREATE TABLE bank_reconciliations (id int)'),
+    ).rejects.toThrow(
       /legacy reconciliation tables present: bank_reconciliations/,
     );
   });
 
   it('aborts and names the table when reconciled_transactions exists', async () => {
-    await expect(runUpWith('CREATE TABLE reconciled_transactions (id int)')).rejects.toThrow(
+    await expect(
+      runUpWith('CREATE TABLE reconciled_transactions (id int)'),
+    ).rejects.toThrow(
       /legacy reconciliation tables present: reconciled_transactions/,
     );
   });
@@ -121,11 +129,15 @@ describe('AddBankStatementReconciliations migration e2e', () => {
   it('aborts as unexpected when a new table already exists', async () => {
     await expect(
       runUpWith('CREATE TABLE bank_statement_reconciliation_lines (id int)'),
-    ).rejects.toThrow(/unexpected existing tables: bank_statement_reconciliation_lines/);
+    ).rejects.toThrow(
+      /unexpected existing tables: bank_statement_reconciliation_lines/,
+    );
   });
 
   it('does not abort for an unrelated %reconcil% table', async () => {
-    await expect(runUpWith('CREATE TABLE stock_reconcile_notes (id int)')).resolves.toBeUndefined();
+    await expect(
+      runUpWith('CREATE TABLE stock_reconcile_notes (id int)'),
+    ).resolves.toBeUndefined();
   });
 
   it('down refuses when a version row exists', async () => {
@@ -170,7 +182,8 @@ describe('AddBankStatementReconciliations migration e2e', () => {
         .replace(/ROLLBACK;/i, '')
         .trim();
 
-      const rows: Array<{ category: string; table_name: string }> = await qr.query(selectSql);
+      const rows: Array<{ category: string; table_name: string }> =
+        await qr.query(selectSql);
 
       expect(rows).toEqual(
         expect.arrayContaining([

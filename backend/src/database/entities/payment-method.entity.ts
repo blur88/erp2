@@ -1,16 +1,5 @@
-import {
-  Entity,
-  Column,
-  Index,
-  BeforeInsert,
-} from 'typeorm';
-import {
-  IsString,
-  IsBoolean,
-  IsInt,
-  MaxLength,
-  IsIn,
-} from 'class-validator';
+import { Entity, Column, Index, BeforeInsert } from 'typeorm';
+import { IsString, IsBoolean, IsInt, MaxLength, IsIn } from 'class-validator';
 import { BaseEntity } from './base.entity';
 
 @Entity('payment_methods')

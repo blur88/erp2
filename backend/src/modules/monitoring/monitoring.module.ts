@@ -14,7 +14,9 @@ import { TypeOrmRedisMemoryHistoryStore } from './typeorm-redis-memory-history.s
 import { MONITORING_INSTANCE_ID } from './monitoring.constants';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([RedisMemorySampleEntity, RedisAlertStateEntity])],
+  imports: [
+    TypeOrmModule.forFeature([RedisMemorySampleEntity, RedisAlertStateEntity]),
+  ],
   controllers: [MonitoringController],
   providers: [
     {

@@ -82,7 +82,13 @@ async function seedAccounting(ds: DataSource): Promise<void> {
   for (const [code, name, type] of groups) {
     if (!(await coa.findOneBy({ code }))) {
       await coa.save(
-        coa.create({ code, name, type, isSystem: true, isPostable: false } as any),
+        coa.create({
+          code,
+          name,
+          type,
+          isSystem: true,
+          isPostable: false,
+        } as any),
       );
     }
   }
@@ -391,7 +397,8 @@ describe('Payment method account mappings (e2e)', () => {
             ownedMethodIds,
           ]);
         }
-        if (productId) await ds.query(`DELETE FROM products WHERE id = $1`, [productId]);
+        if (productId)
+          await ds.query(`DELETE FROM products WHERE id = $1`, [productId]);
         if (categoryId) {
           await ds.query(`DELETE FROM categories WHERE id = $1`, [categoryId]);
         }
@@ -899,15 +906,12 @@ describe('Payment method account mappings (e2e)', () => {
           FOR EACH ROW EXECUTE FUNCTION pmam_fail_on_c();
       `);
       try {
-        const res = await put(
-          '/accounting/settings/payment-method-mappings',
-          {
-            mappings: [
-              { paymentMethodId: bulkMethodAId, accountId: accountAId },
-              { paymentMethodId: bulkMethodBId, accountId: accountCId },
-            ],
-          },
-        );
+        const res = await put('/accounting/settings/payment-method-mappings', {
+          mappings: [
+            { paymentMethodId: bulkMethodAId, accountId: accountAId },
+            { paymentMethodId: bulkMethodBId, accountId: accountCId },
+          ],
+        });
         // The brief said "expect 500", but this codebase's global
         // HttpExceptionFilter maps EVERY QueryFailedError to 400 with
         // error: 'Database Error' (http-exception.filter.ts:122-128), so a
@@ -982,10 +986,12 @@ describe('Payment method account mappings (e2e)', () => {
       expect(stranded).toHaveLength(1);
 
       // And it is invisible in the GET, which lists active methods only.
-      const listed = (await get(
-        '/accounting/settings/payment-method-mappings',
-      ).expect(200)).body as any[];
-      expect(listed.find((r) => r.paymentMethodId === doomed.id)).toBeUndefined();
+      const listed = (
+        await get('/accounting/settings/payment-method-mappings').expect(200)
+      ).body as any[];
+      expect(
+        listed.find((r) => r.paymentMethodId === doomed.id),
+      ).toBeUndefined();
 
       // The clear is permitted despite the method being gone...
       await put('/accounting/settings/payment-method-mappings', {
@@ -1022,7 +1028,9 @@ describe('Payment method account mappings (e2e)', () => {
       ownedEntityIds.push(revived.id);
 
       await put('/accounting/settings/payment-method-mappings', {
-        mappings: [{ paymentMethodId: revived.id, accountId: maybankAccountId }],
+        mappings: [
+          { paymentMethodId: revived.id, accountId: maybankAccountId },
+        ],
       }).expect(200);
 
       await ds.getRepository(PaymentMethodEntity).softDelete(revived.id);
@@ -1035,9 +1043,9 @@ describe('Payment method account mappings (e2e)', () => {
       // Restored and visible again, but UNMAPPED — the cleared row did not
       // come back with the method. Had the clear been a soft delete, the row
       // would still be present and this would read 'mapped'.
-      const afterRestore = (await get(
-        '/accounting/settings/payment-method-mappings',
-      ).expect(200)).body as any[];
+      const afterRestore = (
+        await get('/accounting/settings/payment-method-mappings').expect(200)
+      ).body as any[];
       const row = afterRestore.find((r) => r.paymentMethodId === revived.id);
       expect(row).toBeDefined();
       expect(row.status).toBe('unmapped');
@@ -1078,9 +1086,9 @@ describe('Payment method account mappings (e2e)', () => {
       );
       expect(afterClear).toHaveLength(0);
 
-      const clearedList = (await get(
-        '/accounting/settings/payment-method-mappings',
-      ).expect(200)).body as any[];
+      const clearedList = (
+        await get('/accounting/settings/payment-method-mappings').expect(200)
+      ).body as any[];
       const cleared = clearedList.find(
         (r) => r.paymentMethodId === bulkMethodAId,
       );
@@ -1091,9 +1099,9 @@ describe('Payment method account mappings (e2e)', () => {
         mappings: [{ paymentMethodId: bulkMethodAId, accountId: accountBId }],
       }).expect(200);
 
-      const remappedList = (await get(
-        '/accounting/settings/payment-method-mappings',
-      ).expect(200)).body as any[];
+      const remappedList = (
+        await get('/accounting/settings/payment-method-mappings').expect(200)
+      ).body as any[];
       const remapped = remappedList.find(
         (r) => r.paymentMethodId === bulkMethodAId,
       );

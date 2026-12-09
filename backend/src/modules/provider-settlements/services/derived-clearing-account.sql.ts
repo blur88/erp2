@@ -1,4 +1,7 @@
-import { AccountingSourceType, PostingType } from '../../../common/accounting-posting/enums';
+import {
+  AccountingSourceType,
+  PostingType,
+} from '../../../common/accounting-posting/enums';
 
 /**
  * SQL MIRROR of ProviderSettlementDerivationService.clearingAccountFor() (#1285).

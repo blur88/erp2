@@ -8,7 +8,10 @@ import {
   SalesOrderPaymentStatus,
   SalesOrderStatus,
 } from '../../../database/entities/sales-order.entity';
-import { SalesOrderItem, DiscountType } from '../../../database/entities/sales-order-item.entity';
+import {
+  SalesOrderItem,
+  DiscountType,
+} from '../../../database/entities/sales-order-item.entity';
 import { Customer } from '../../../database/entities/customer.entity';
 import { Product } from '../../../database/entities/product.entity';
 import { User } from '../../../database/entities/user.entity';
@@ -23,7 +26,11 @@ import { SalesOrderLifecycleService } from './sales-order-lifecycle.service';
 import { SalesOrderPaymentService } from './sales-order-payment.service';
 import { SalesOrderQueryService } from './sales-order-query.service';
 import { CustomerService } from './customer.service';
-import { quantizeToCents, formatMoney, toMinorUnits } from '@common/utils/money';
+import {
+  quantizeToCents,
+  formatMoney,
+  toMinorUnits,
+} from '@common/utils/money';
 
 describe('SalesOrderService', () => {
   let service: SalesOrderService;
@@ -71,12 +78,18 @@ describe('SalesOrderService', () => {
         },
         {
           provide: getRepositoryToken(Product),
-          useValue: { findOne: (jest.fn as unknown as any)(), find: (jest.fn as unknown as any)() },
+          useValue: {
+            findOne: (jest.fn as unknown as any)(),
+            find: (jest.fn as unknown as any)(),
+          },
         },
         { provide: getRepositoryToken(User), useValue: {} },
         {
           provide: getRepositoryToken(PriceListItem),
-          useValue: { findOne: (jest.fn as unknown as any)(), find: (jest.fn as unknown as any)() },
+          useValue: {
+            findOne: (jest.fn as unknown as any)(),
+            find: (jest.fn as unknown as any)(),
+          },
         },
         {
           provide: CustomerService,
@@ -95,10 +108,16 @@ describe('SalesOrderService', () => {
           provide: SettingsService,
           useValue: { generateDocumentNumber: (jest.fn as unknown as any)() },
         },
-        { provide: AuditLogService, useValue: { log: (jest.fn as unknown as any)() } },
+        {
+          provide: AuditLogService,
+          useValue: { log: (jest.fn as unknown as any)() },
+        },
         {
           provide: SalesOrderFulfillmentService,
-          useValue: { fulfillOrder: (jest.fn as unknown as any)(), unfulfillOrder: (jest.fn as unknown as any)() },
+          useValue: {
+            fulfillOrder: (jest.fn as unknown as any)(),
+            unfulfillOrder: (jest.fn as unknown as any)(),
+          },
         },
         {
           provide: SalesOrderLifecycleService,
@@ -147,7 +166,9 @@ describe('SalesOrderService', () => {
     dataSource.transaction.mockImplementation(async (cb: any) =>
       cb({
         getRepository: (entity: any) =>
-          entity === SalesOrderItem ? salesOrderItemRepository : salesOrderRepository,
+          entity === SalesOrderItem
+            ? salesOrderItemRepository
+            : salesOrderRepository,
       }),
     );
     salesOrderQueryService.findById.mockResolvedValue({ id: 'order-1' } as any);
@@ -156,14 +177,22 @@ describe('SalesOrderService', () => {
   it('delegates cancel then reloads the response', async () => {
     await service.cancel('order-1', 'user-1', 'admin');
 
-    expect(salesOrderLifecycleService.cancel).toHaveBeenCalledWith('order-1', 'user-1', 'admin');
+    expect(salesOrderLifecycleService.cancel).toHaveBeenCalledWith(
+      'order-1',
+      'user-1',
+      'admin',
+    );
     expect(salesOrderQueryService.findById).toHaveBeenCalledWith('order-1');
   });
 
   it('delegates uncancel then reloads the response', async () => {
     await service.uncancel('order-1', 'user-1', 'admin');
 
-    expect(salesOrderLifecycleService.uncancel).toHaveBeenCalledWith('order-1', 'user-1', 'admin');
+    expect(salesOrderLifecycleService.uncancel).toHaveBeenCalledWith(
+      'order-1',
+      'user-1',
+      'admin',
+    );
     expect(salesOrderQueryService.findById).toHaveBeenCalledWith('order-1');
   });
 
@@ -251,9 +280,15 @@ describe('SalesOrderService', () => {
 
       const mockItems = [{ totalAmount: 60 }, { totalAmount: 40 }];
 
-      salesOrderRepository.findOne = (jest.fn as unknown as any)().mockResolvedValue(mockOrder);
-      salesOrderItemRepository.find = (jest.fn as unknown as any)().mockResolvedValue(mockItems);
-      salesOrderRepository.update = (jest.fn as unknown as any)().mockResolvedValue({ affected: 1 });
+      salesOrderRepository.findOne = (
+        jest.fn as unknown as any
+      )().mockResolvedValue(mockOrder);
+      salesOrderItemRepository.find = (
+        jest.fn as unknown as any
+      )().mockResolvedValue(mockItems);
+      salesOrderRepository.update = (
+        jest.fn as unknown as any
+      )().mockResolvedValue({ affected: 1 });
       salesOrderQueryService.findById.mockResolvedValue({
         ...mockOrder,
         shippingAmount: 15,
@@ -261,7 +296,12 @@ describe('SalesOrderService', () => {
       } as any);
       salesOrderLifecycleService.assertEditAllowed.mockResolvedValue(undefined);
 
-      await service.update('order-1', { shippingAmount: 15 } as any, 'user-1', 'admin');
+      await service.update(
+        'order-1',
+        { shippingAmount: 15 } as any,
+        'user-1',
+        'admin',
+      );
 
       expect(salesOrderItemRepository.find).toHaveBeenCalledWith({
         where: { salesOrderId: 'order-1' },
@@ -287,9 +327,15 @@ describe('SalesOrderService', () => {
         shippingAmount: 0,
       } as any;
 
-      salesOrderRepository.findOne = (jest.fn as unknown as any)().mockResolvedValue(existing);
-      salesOrderItemRepository.find = (jest.fn as unknown as any)().mockResolvedValue([{ totalAmount: 1100 }] as any);
-      salesOrderRepository.update = (jest.fn as unknown as any)().mockResolvedValue({ affected: 1 });
+      salesOrderRepository.findOne = (
+        jest.fn as unknown as any
+      )().mockResolvedValue(existing);
+      salesOrderItemRepository.find = (
+        jest.fn as unknown as any
+      )().mockResolvedValue([{ totalAmount: 1100 }] as any);
+      salesOrderRepository.update = (
+        jest.fn as unknown as any
+      )().mockResolvedValue({ affected: 1 });
       salesOrderQueryService.findById.mockResolvedValue({
         ...existing,
         totalAmount: '1100.0000',
@@ -314,7 +360,9 @@ describe('SalesOrderService', () => {
 
   describe('update — atomicity', () => {
     it('throws Customer not found for a customer-only edit with an invalid customerId (no items)', async () => {
-      salesOrderRepository.findOne = (jest.fn as unknown as any)().mockResolvedValue({
+      salesOrderRepository.findOne = (
+        jest.fn as unknown as any
+      )().mockResolvedValue({
         id: 'order-1',
         orderNumber: 'SO-1',
         status: 'DRAFT',
@@ -327,7 +375,9 @@ describe('SalesOrderService', () => {
         notes: null,
         customerId: 'c1',
       });
-      const mgrCustomerRepo = { findOne: (jest.fn as unknown as any)().mockResolvedValue(null) }; // supplied customer does not exist
+      const mgrCustomerRepo = {
+        findOne: (jest.fn as unknown as any)().mockResolvedValue(null),
+      }; // supplied customer does not exist
       const mgrOrderRepo = {
         findOne: (jest.fn as unknown as any)().mockResolvedValue({
           id: 'order-1',
@@ -356,19 +406,23 @@ describe('SalesOrderService', () => {
           return mgrOrderRepo;
         },
       } as unknown as EntityManager;
-      dataSource.transaction = (jest.fn as unknown as any)().mockImplementation(async (cb: any) => cb(manager));
+      dataSource.transaction = (jest.fn as unknown as any)().mockImplementation(
+        async (cb: any) => cb(manager),
+      );
 
       // No items — only a customer change to a non-existent id.
-      await expect(service.update('order-1', { customerId: 'nope' } as any)).rejects.toThrow(
-        'Customer not found',
-      );
+      await expect(
+        service.update('order-1', { customerId: 'nope' } as any),
+      ).rejects.toThrow('Customer not found');
       // The bad customerId must NOT be written.
       expect(mgrOrderRepo.update).not.toHaveBeenCalled();
     });
 
     it('re-asserts editability against the LOCKED row: rejects an order fulfilled after the pre-check', async () => {
       // Pre-lock read passes the editable check (DRAFT)...
-      salesOrderRepository.findOne = (jest.fn as unknown as any)().mockResolvedValue({
+      salesOrderRepository.findOne = (
+        jest.fn as unknown as any
+      )().mockResolvedValue({
         id: 'order-1',
         orderNumber: 'SO-1',
         status: 'DRAFT',
@@ -404,9 +458,12 @@ describe('SalesOrderService', () => {
         find: (jest.fn as unknown as any)(),
       };
       const manager = {
-        getRepository: (e: any) => (e === SalesOrderItem ? mgrItemRepo : mgrOrderRepo),
+        getRepository: (e: any) =>
+          e === SalesOrderItem ? mgrItemRepo : mgrOrderRepo,
       } as unknown as EntityManager;
-      dataSource.transaction = (jest.fn as unknown as any)().mockImplementation(async (cb: any) => cb(manager));
+      dataSource.transaction = (jest.fn as unknown as any)().mockImplementation(
+        async (cb: any) => cb(manager),
+      );
 
       await expect(
         service.update('order-1', {
@@ -421,7 +478,9 @@ describe('SalesOrderService', () => {
 
     it('re-prices existing items at the new customer prices on a customer-only edit', async () => {
       // Customer changes (c1 -> cust-NEW) with NO items in the DTO; existing line must be re-priced.
-      salesOrderRepository.findOne = (jest.fn as unknown as any)().mockResolvedValue({
+      salesOrderRepository.findOne = (
+        jest.fn as unknown as any
+      )().mockResolvedValue({
         id: 'order-1',
         orderNumber: 'SO-1',
         status: 'DRAFT',
@@ -435,15 +494,26 @@ describe('SalesOrderService', () => {
         customerId: 'c1',
       });
       const mgrCustomerRepo = {
-        findOne: (jest.fn as unknown as any)().mockResolvedValue({ id: 'cust-NEW', priceListId: 'PL-NEW' }),
+        findOne: (jest.fn as unknown as any)().mockResolvedValue({
+          id: 'cust-NEW',
+          priceListId: 'PL-NEW',
+        }),
       };
       const mgrProductRepo = {
-        find: (jest.fn as unknown as any)().mockResolvedValue([{ id: 'p1', baseCost: 1 }]),
+        find: (jest.fn as unknown as any)().mockResolvedValue([
+          { id: 'p1', baseCost: 1 },
+        ]),
       };
       const mgrPriceListItemRepo = {
         find: (jest.fn as unknown as any)().mockResolvedValue([
-          { id: 'pli-new', productId: 'p1', priceListId: 'PL-NEW', price: 70,
-            isActive: true, priceList: { isDefault: false, isActive: true, priority: 1 } },
+          {
+            id: 'pli-new',
+            productId: 'p1',
+            priceListId: 'PL-NEW',
+            price: 70,
+            isActive: true,
+            priceList: { isDefault: false, isActive: true, priority: 1 },
+          },
         ]),
       };
       const mgrOrderRepo = {
@@ -460,7 +530,9 @@ describe('SalesOrderService', () => {
           notes: null,
           customerId: 'c1',
         }),
-        update: (jest.fn as unknown as any)().mockResolvedValue({ affected: 1 }),
+        update: (jest.fn as unknown as any)().mockResolvedValue({
+          affected: 1,
+        }),
       };
       // Existing line on the order (qty 2) — re-priced from the new customer's price list (70 each).
       const mgrItemRepo = {
@@ -486,7 +558,9 @@ describe('SalesOrderService', () => {
           return mgrOrderRepo;
         },
       } as unknown as EntityManager;
-      dataSource.transaction = (jest.fn as unknown as any)().mockImplementation(async (cb: any) => cb(manager));
+      dataSource.transaction = (jest.fn as unknown as any)().mockImplementation(
+        async (cb: any) => cb(manager),
+      );
       reconcileSpy.mockResolvedValue({
         id: 'order-1',
         orderNumber: 'SO-1',
@@ -519,7 +593,9 @@ describe('SalesOrderService', () => {
     });
 
     it('reuses the validated supplied customer for pricing (single customer lookup) when items exist', async () => {
-      salesOrderRepository.findOne = (jest.fn as unknown as any)().mockResolvedValue({
+      salesOrderRepository.findOne = (
+        jest.fn as unknown as any
+      )().mockResolvedValue({
         id: 'order-1',
         orderNumber: 'SO-1',
         status: 'DRAFT',
@@ -533,15 +609,26 @@ describe('SalesOrderService', () => {
         customerId: 'old',
       });
       const mgrCustomerRepo = {
-        findOne: (jest.fn as unknown as any)().mockResolvedValue({ id: 'cust-DTO', priceListId: 'PL-DTO' }),
+        findOne: (jest.fn as unknown as any)().mockResolvedValue({
+          id: 'cust-DTO',
+          priceListId: 'PL-DTO',
+        }),
       };
       const mgrProductRepo = {
-        find: (jest.fn as unknown as any)().mockResolvedValue([{ id: 'p1', baseCost: 1 }]),
+        find: (jest.fn as unknown as any)().mockResolvedValue([
+          { id: 'p1', baseCost: 1 },
+        ]),
       };
       const mgrPriceListItemRepo = {
         find: (jest.fn as unknown as any)().mockResolvedValue([
-          { id: 'pli-dto', productId: 'p1', priceListId: 'PL-DTO', price: 55,
-            isActive: true, priceList: { isDefault: false, isActive: true, priority: 1 } },
+          {
+            id: 'pli-dto',
+            productId: 'p1',
+            priceListId: 'PL-DTO',
+            price: 55,
+            isActive: true,
+            priceList: { isDefault: false, isActive: true, priority: 1 },
+          },
         ]),
       };
       const reconciledOrder = {
@@ -571,7 +658,9 @@ describe('SalesOrderService', () => {
           notes: null,
           customerId: 'cust-DTO',
         }),
-        update: (jest.fn as unknown as any)().mockResolvedValue({ affected: 1 }),
+        update: (jest.fn as unknown as any)().mockResolvedValue({
+          affected: 1,
+        }),
       };
       const mgrItemRepo = {
         delete: (jest.fn as unknown as any)().mockResolvedValue(undefined),
@@ -587,7 +676,9 @@ describe('SalesOrderService', () => {
           return mgrOrderRepo;
         },
       } as unknown as EntityManager;
-      dataSource.transaction = (jest.fn as unknown as any)().mockImplementation(async (cb: any) => cb(manager));
+      dataSource.transaction = (jest.fn as unknown as any)().mockImplementation(
+        async (cb: any) => cb(manager),
+      );
       reconcileSpy.mockResolvedValue(reconciledOrder);
 
       await service.update('order-1', {
@@ -597,11 +688,15 @@ describe('SalesOrderService', () => {
 
       // Customer resolved exactly once, then reused for pricing (not looked up again).
       expect(mgrCustomerRepo.findOne).toHaveBeenCalledTimes(1);
-      expect(mgrItemRepo.insert).toHaveBeenCalledWith(expect.objectContaining({ unitPrice: 55 }));
+      expect(mgrItemRepo.insert).toHaveBeenCalledWith(
+        expect.objectContaining({ unitPrice: 55 }),
+      );
     });
 
     it('prices a DTO-supplied customer through the manager repos (under the lock)', async () => {
-      salesOrderRepository.findOne = (jest.fn as unknown as any)().mockResolvedValue({
+      salesOrderRepository.findOne = (
+        jest.fn as unknown as any
+      )().mockResolvedValue({
         id: 'order-1',
         orderNumber: 'SO-1',
         status: 'DRAFT',
@@ -615,15 +710,26 @@ describe('SalesOrderService', () => {
         customerId: 'old',
       });
       const mgrCustomerRepo = {
-        findOne: (jest.fn as unknown as any)().mockResolvedValue({ id: 'cust-DTO', priceListId: 'PL-DTO' }),
+        findOne: (jest.fn as unknown as any)().mockResolvedValue({
+          id: 'cust-DTO',
+          priceListId: 'PL-DTO',
+        }),
       };
       const mgrProductRepo = {
-        find: (jest.fn as unknown as any)().mockResolvedValue([{ id: 'p1', baseCost: 1 }]),
+        find: (jest.fn as unknown as any)().mockResolvedValue([
+          { id: 'p1', baseCost: 1 },
+        ]),
       };
       const mgrPriceListItemRepo = {
         find: (jest.fn as unknown as any)().mockResolvedValue([
-          { id: 'pli-dto', productId: 'p1', priceListId: 'PL-DTO', price: 55,
-            isActive: true, priceList: { isDefault: false, isActive: true, priority: 1 } },
+          {
+            id: 'pli-dto',
+            productId: 'p1',
+            priceListId: 'PL-DTO',
+            price: 55,
+            isActive: true,
+            priceList: { isDefault: false, isActive: true, priority: 1 },
+          },
         ]),
       };
       const reconciledOrder = {
@@ -653,7 +759,9 @@ describe('SalesOrderService', () => {
           notes: null,
           customerId: 'cust-DTO',
         }),
-        update: (jest.fn as unknown as any)().mockResolvedValue({ affected: 1 }),
+        update: (jest.fn as unknown as any)().mockResolvedValue({
+          affected: 1,
+        }),
       };
       const mgrItemRepo = {
         delete: (jest.fn as unknown as any)().mockResolvedValue(undefined),
@@ -669,7 +777,9 @@ describe('SalesOrderService', () => {
           return mgrOrderRepo;
         },
       } as unknown as EntityManager;
-      dataSource.transaction = (jest.fn as unknown as any)().mockImplementation(async (cb: any) => cb(manager));
+      dataSource.transaction = (jest.fn as unknown as any)().mockImplementation(
+        async (cb: any) => cb(manager),
+      );
       reconcileSpy.mockResolvedValue(reconciledOrder);
 
       await service.update('order-1', {
@@ -691,7 +801,9 @@ describe('SalesOrderService', () => {
       expect(customerRepository.findOne).not.toHaveBeenCalled();
       expect(productRepository.findOne).not.toHaveBeenCalled();
       expect(priceListItemRepository.findOne).not.toHaveBeenCalled();
-      expect(mgrItemRepo.insert).toHaveBeenCalledWith(expect.objectContaining({ unitPrice: 55 }));
+      expect(mgrItemRepo.insert).toHaveBeenCalledWith(
+        expect.objectContaining({ unitPrice: 55 }),
+      );
     });
 
     it('audit records a notes change with distinct before/after notes', async () => {
@@ -709,12 +821,16 @@ describe('SalesOrderService', () => {
         customerId: 'c1',
       };
       const reconciledAfter = { ...lockedBefore, notes: 'new note' };
-      salesOrderRepository.findOne = (jest.fn as unknown as any)().mockResolvedValue(lockedBefore);
+      salesOrderRepository.findOne = (
+        jest.fn as unknown as any
+      )().mockResolvedValue(lockedBefore);
       const mgrOrderRepo = {
         findOne: (jest.fn as unknown as any)()
           .mockResolvedValueOnce(lockedBefore)
           .mockResolvedValueOnce(reconciledAfter),
-        update: (jest.fn as unknown as any)().mockResolvedValue({ affected: 1 }),
+        update: (jest.fn as unknown as any)().mockResolvedValue({
+          affected: 1,
+        }),
       };
       const mgrItemRepo = {
         delete: (jest.fn as unknown as any)(),
@@ -722,9 +838,12 @@ describe('SalesOrderService', () => {
         find: (jest.fn as unknown as any)().mockResolvedValue([]),
       };
       const manager = {
-        getRepository: (e: any) => (e === SalesOrderItem ? mgrItemRepo : mgrOrderRepo),
+        getRepository: (e: any) =>
+          e === SalesOrderItem ? mgrItemRepo : mgrOrderRepo,
       } as unknown as EntityManager;
-      dataSource.transaction = (jest.fn as unknown as any)().mockImplementation(async (cb: any) => cb(manager));
+      dataSource.transaction = (jest.fn as unknown as any)().mockImplementation(
+        async (cb: any) => cb(manager),
+      );
 
       await service.update('order-1', { notes: 'new note' } as any);
 
@@ -737,7 +856,9 @@ describe('SalesOrderService', () => {
 
     it('prices fallback-customer items from the LOCKED order customer, not the pre-lock read', async () => {
       // Pre-lock read returns the STALE customer; the locked read returns the FRESH one.
-      salesOrderRepository.findOne = (jest.fn as unknown as any)().mockResolvedValue({
+      salesOrderRepository.findOne = (
+        jest.fn as unknown as any
+      )().mockResolvedValue({
         id: 'order-1',
         orderNumber: 'SO-1',
         status: 'DRAFT',
@@ -756,7 +877,9 @@ describe('SalesOrderService', () => {
           shippingAmount: 0,
           customerId: 'cust-FRESH',
         }),
-        update: (jest.fn as unknown as any)().mockResolvedValue({ affected: 1 }),
+        update: (jest.fn as unknown as any)().mockResolvedValue({
+          affected: 1,
+        }),
       };
       const mgrItemRepo = {
         delete: (jest.fn as unknown as any)().mockResolvedValue(undefined),
@@ -764,22 +887,37 @@ describe('SalesOrderService', () => {
         find: (jest.fn as unknown as any)().mockResolvedValue([]),
       };
       const mgrCustomerRepo = {
-        findOne: (jest.fn as unknown as any)().mockImplementation(({ where }: any) =>
-          Promise.resolve({
-            id: where.id,
-            priceListId: where.id === 'cust-FRESH' ? 'PL-FRESH' : 'PL-STALE',
-          }),
+        findOne: (jest.fn as unknown as any)().mockImplementation(
+          ({ where }: any) =>
+            Promise.resolve({
+              id: where.id,
+              priceListId: where.id === 'cust-FRESH' ? 'PL-FRESH' : 'PL-STALE',
+            }),
         ),
       };
       const mgrProductRepo = {
-        find: (jest.fn as unknown as any)().mockResolvedValue([{ id: 'p1', baseCost: 1 }]),
+        find: (jest.fn as unknown as any)().mockResolvedValue([
+          { id: 'p1', baseCost: 1 },
+        ]),
       };
       const mgrPriceListItemRepo = {
         find: (jest.fn as unknown as any)().mockResolvedValue([
-          { id: 'fresh', productId: 'p1', priceListId: 'PL-FRESH', price: 70,
-            isActive: true, priceList: { isDefault: false, isActive: true, priority: 9 } },
-          { id: 'stale', productId: 'p1', priceListId: 'PL-STALE', price: 999,
-            isActive: true, priceList: { isDefault: false, isActive: true, priority: 1 } },
+          {
+            id: 'fresh',
+            productId: 'p1',
+            priceListId: 'PL-FRESH',
+            price: 70,
+            isActive: true,
+            priceList: { isDefault: false, isActive: true, priority: 9 },
+          },
+          {
+            id: 'stale',
+            productId: 'p1',
+            priceListId: 'PL-STALE',
+            price: 999,
+            isActive: true,
+            priceList: { isDefault: false, isActive: true, priority: 1 },
+          },
         ]),
       };
       const manager = {
@@ -791,7 +929,9 @@ describe('SalesOrderService', () => {
           return mgrOrderRepo;
         },
       } as unknown as EntityManager;
-      dataSource.transaction = (jest.fn as unknown as any)().mockImplementation(async (cb: any) => cb(manager));
+      dataSource.transaction = (jest.fn as unknown as any)().mockImplementation(
+        async (cb: any) => cb(manager),
+      );
       reconcileSpy.mockResolvedValue({
         id: 'order-1',
         orderNumber: 'SO-1',
@@ -806,21 +946,26 @@ describe('SalesOrderService', () => {
         customerId: 'cust-FRESH',
       });
 
-      customerRepository.findOne = (jest.fn as unknown as any)().mockImplementation(({ where }: any) =>
+      customerRepository.findOne = (
+        jest.fn as unknown as any
+      )().mockImplementation(({ where }: any) =>
         Promise.resolve({
           id: where.id,
           priceListId: where.id === 'cust-FRESH' ? 'PL-FRESH' : 'PL-STALE',
         }),
       );
-      productRepository.find = (jest.fn as unknown as any)().mockResolvedValue([{ id: 'p1', baseCost: 1 }]);
-      priceListItemRepository.find = (jest.fn as unknown as any)()
-        .mockImplementation(({ where }: any) =>
-          Promise.resolve(
-            where.priceListId === 'PL-FRESH'
-              ? [{ productId: 'p1', price: 70 }]
-              : [{ productId: 'p1', price: 999 }],
-          ),
-        );
+      productRepository.find = (jest.fn as unknown as any)().mockResolvedValue([
+        { id: 'p1', baseCost: 1 },
+      ]);
+      priceListItemRepository.find = (
+        jest.fn as unknown as any
+      )().mockImplementation(({ where }: any) =>
+        Promise.resolve(
+          where.priceListId === 'PL-FRESH'
+            ? [{ productId: 'p1', price: 70 }]
+            : [{ productId: 'p1', price: 999 }],
+        ),
+      );
 
       await service.update('order-1', {
         items: [{ productId: 'p1', quantity: 1 }],
@@ -837,7 +982,9 @@ describe('SalesOrderService', () => {
     });
 
     it('fallback pricing reads product + price-list through the manager (under the lock)', async () => {
-      salesOrderRepository.findOne = (jest.fn as unknown as any)().mockResolvedValue({
+      salesOrderRepository.findOne = (
+        jest.fn as unknown as any
+      )().mockResolvedValue({
         id: 'order-1',
         orderNumber: 'SO-1',
         status: 'DRAFT',
@@ -847,15 +994,26 @@ describe('SalesOrderService', () => {
         customerId: 'cust-FRESH',
       });
       const mgrCustomerRepo = {
-        findOne: (jest.fn as unknown as any)().mockResolvedValue({ id: 'cust-FRESH', priceListId: 'PL-FRESH' }),
+        findOne: (jest.fn as unknown as any)().mockResolvedValue({
+          id: 'cust-FRESH',
+          priceListId: 'PL-FRESH',
+        }),
       };
       const mgrProductRepo = {
-        find: (jest.fn as unknown as any)().mockResolvedValue([{ id: 'p1', baseCost: 1 }]),
+        find: (jest.fn as unknown as any)().mockResolvedValue([
+          { id: 'p1', baseCost: 1 },
+        ]),
       };
       const mgrPriceListItemRepo = {
         find: (jest.fn as unknown as any)().mockResolvedValue([
-          { id: 'pli-fresh', productId: 'p1', priceListId: 'PL-FRESH', price: 70,
-            isActive: true, priceList: { isDefault: false, isActive: true, priority: 1 } },
+          {
+            id: 'pli-fresh',
+            productId: 'p1',
+            priceListId: 'PL-FRESH',
+            price: 70,
+            isActive: true,
+            priceList: { isDefault: false, isActive: true, priority: 1 },
+          },
         ]),
       };
       const mgrOrderRepo = {
@@ -868,7 +1026,9 @@ describe('SalesOrderService', () => {
           shippingAmount: 0,
           customerId: 'cust-FRESH',
         }),
-        update: (jest.fn as unknown as any)().mockResolvedValue({ affected: 1 }),
+        update: (jest.fn as unknown as any)().mockResolvedValue({
+          affected: 1,
+        }),
       };
       const mgrItemRepo = {
         delete: (jest.fn as unknown as any)().mockResolvedValue(undefined),
@@ -884,7 +1044,9 @@ describe('SalesOrderService', () => {
           return mgrOrderRepo;
         },
       } as unknown as EntityManager;
-      dataSource.transaction = (jest.fn as unknown as any)().mockImplementation(async (cb: any) => cb(manager));
+      dataSource.transaction = (jest.fn as unknown as any)().mockImplementation(
+        async (cb: any) => cb(manager),
+      );
       reconcileSpy.mockResolvedValue({
         id: 'order-1',
         orderNumber: 'SO-1',
@@ -912,11 +1074,15 @@ describe('SalesOrderService', () => {
       );
       expect(productRepository.find).not.toHaveBeenCalled();
       expect(priceListItemRepository.find).not.toHaveBeenCalled();
-      expect(mgrItemRepo.insert).toHaveBeenCalledWith(expect.objectContaining({ unitPrice: 70 }));
+      expect(mgrItemRepo.insert).toHaveBeenCalledWith(
+        expect.objectContaining({ unitPrice: 70 }),
+      );
     });
 
     it('throws Customer not found when the locked fallback customer is missing', async () => {
-      salesOrderRepository.findOne = (jest.fn as unknown as any)().mockResolvedValue({
+      salesOrderRepository.findOne = (
+        jest.fn as unknown as any
+      )().mockResolvedValue({
         id: 'order-1',
         orderNumber: 'SO-1',
         status: 'DRAFT',
@@ -925,7 +1091,9 @@ describe('SalesOrderService', () => {
         shippingAmount: 0,
         customerId: 'gone',
       });
-      const mgrCustomerRepo = { findOne: (jest.fn as unknown as any)().mockResolvedValue(null) };
+      const mgrCustomerRepo = {
+        findOne: (jest.fn as unknown as any)().mockResolvedValue(null),
+      };
       const mgrOrderRepo = {
         findOne: (jest.fn as unknown as any)().mockResolvedValue({
           id: 'order-1',
@@ -950,7 +1118,9 @@ describe('SalesOrderService', () => {
           return mgrOrderRepo;
         },
       } as unknown as EntityManager;
-      dataSource.transaction = (jest.fn as unknown as any)().mockImplementation(async (cb: any) => cb(manager));
+      dataSource.transaction = (jest.fn as unknown as any)().mockImplementation(
+        async (cb: any) => cb(manager),
+      );
 
       await expect(
         service.update('order-1', {
@@ -985,12 +1155,16 @@ describe('SalesOrderService', () => {
         balanceDue: '0.0000',
         customerId: 'c1',
       };
-      salesOrderRepository.findOne = (jest.fn as unknown as any)().mockResolvedValue(lockedBefore);
+      salesOrderRepository.findOne = (
+        jest.fn as unknown as any
+      )().mockResolvedValue(lockedBefore);
       const mgrOrderRepo = {
         findOne: (jest.fn as unknown as any)()
           .mockResolvedValueOnce(lockedBefore)
           .mockResolvedValueOnce(reconciledAfter),
-        update: (jest.fn as unknown as any)().mockResolvedValue({ affected: 1 }),
+        update: (jest.fn as unknown as any)().mockResolvedValue({
+          affected: 1,
+        }),
       };
       const mgrItemRepo = {
         delete: (jest.fn as unknown as any)().mockResolvedValue(undefined),
@@ -1001,9 +1175,13 @@ describe('SalesOrderService', () => {
         findOne: (jest.fn as unknown as any)().mockResolvedValue({ id: 'c1' }),
       };
       const mgrProductRepo = {
-        find: (jest.fn as unknown as any)().mockResolvedValue([{ id: 'p1', baseCost: 1 }]),
+        find: (jest.fn as unknown as any)().mockResolvedValue([
+          { id: 'p1', baseCost: 1 },
+        ]),
       };
-      const mgrPriceListItemRepo = { find: (jest.fn as unknown as any)().mockResolvedValue([]) };
+      const mgrPriceListItemRepo = {
+        find: (jest.fn as unknown as any)().mockResolvedValue([]),
+      };
       const manager = {
         getRepository: (e: any) => {
           if (e === SalesOrderItem) return mgrItemRepo;
@@ -1013,7 +1191,9 @@ describe('SalesOrderService', () => {
           return mgrOrderRepo;
         },
       } as unknown as EntityManager;
-      dataSource.transaction = (jest.fn as unknown as any)().mockImplementation(async (cb: any) => cb(manager));
+      dataSource.transaction = (jest.fn as unknown as any)().mockImplementation(
+        async (cb: any) => cb(manager),
+      );
       // Reconcile returns the reconciled order; update() snapshots it for the audit "after".
       reconcileSpy.mockResolvedValue(reconciledAfter);
 
@@ -1024,14 +1204,18 @@ describe('SalesOrderService', () => {
 
       const auditCall = (auditLogService.log as any).mock.calls.at(-1);
       const payload = auditCall[3];
-      expect(payload.oldValues.totalAmount).not.toBe(payload.newValues.totalAmount);
+      expect(payload.oldValues.totalAmount).not.toBe(
+        payload.newValues.totalAmount,
+      );
       expect(payload.newValues.paymentStatus).toBe('PAID');
       expect(payload.newValues.status).toBe('READY');
     });
 
     it('derives shipping fallback from the LOCKED order and writes via the manager', async () => {
       // Root repos return a STALE order (old shipping=5); the locked read returns fresh shipping=20.
-      salesOrderRepository.findOne = (jest.fn as unknown as any)().mockResolvedValue({
+      salesOrderRepository.findOne = (
+        jest.fn as unknown as any
+      )().mockResolvedValue({
         id: 'order-1',
         orderNumber: 'SO-1',
         status: 'DRAFT',
@@ -1051,7 +1235,9 @@ describe('SalesOrderService', () => {
           shippingAmount: 20,
           customerId: 'c1',
         }),
-        update: (jest.fn as unknown as any)().mockResolvedValue({ affected: 1 }),
+        update: (jest.fn as unknown as any)().mockResolvedValue({
+          affected: 1,
+        }),
       };
       const mgrItemRepo = {
         delete: (jest.fn as unknown as any)().mockResolvedValue(undefined),
@@ -1062,9 +1248,13 @@ describe('SalesOrderService', () => {
         findOne: (jest.fn as unknown as any)().mockResolvedValue({ id: 'c1' }),
       };
       const mgrProductRepo = {
-        find: (jest.fn as unknown as any)().mockResolvedValue([{ id: 'p1', sellingPrice: 100 }]),
+        find: (jest.fn as unknown as any)().mockResolvedValue([
+          { id: 'p1', sellingPrice: 100 },
+        ]),
       };
-      const mgrPriceListItemRepo = { find: (jest.fn as unknown as any)().mockResolvedValue([]) };
+      const mgrPriceListItemRepo = {
+        find: (jest.fn as unknown as any)().mockResolvedValue([]),
+      };
       const manager = {
         getRepository: (e: any) => {
           if (e === SalesOrderItem) return mgrItemRepo;
@@ -1074,7 +1264,9 @@ describe('SalesOrderService', () => {
           return mgrOrderRepo;
         },
       } as unknown as EntityManager;
-      dataSource.transaction = (jest.fn as unknown as any)().mockImplementation(async (cb: any) => cb(manager));
+      dataSource.transaction = (jest.fn as unknown as any)().mockImplementation(
+        async (cb: any) => cb(manager),
+      );
       reconcileSpy.mockResolvedValue({
         id: 'order-1',
         orderNumber: 'SO-1',
@@ -1107,14 +1299,19 @@ describe('SalesOrderService', () => {
       // Total used the LOCKED shipping (20), not the stale root value (5): 100 + 20 = 120.
       expect(mgrOrderRepo.update).toHaveBeenCalledWith(
         'order-1',
-        expect.objectContaining({ shippingAmount: 20, totalAmount: '120.0000' }),
+        expect.objectContaining({
+          shippingAmount: 20,
+          totalAmount: '120.0000',
+        }),
       );
       // Reconcile joined the same transaction.
       expect(reconcileSpy).toHaveBeenCalledWith('order-1', manager);
     });
 
     it('shipping-only edit reads existing items via the manager (locked), not the root repo', async () => {
-      salesOrderRepository.findOne = (jest.fn as unknown as any)().mockResolvedValue({
+      salesOrderRepository.findOne = (
+        jest.fn as unknown as any
+      )().mockResolvedValue({
         id: 'order-1',
         orderNumber: 'SO-1',
         status: 'DRAFT',
@@ -1131,17 +1328,24 @@ describe('SalesOrderService', () => {
           paidAmount: '0.0000',
           customerId: 'c1',
         }),
-        update: (jest.fn as unknown as any)().mockResolvedValue({ affected: 1 }),
+        update: (jest.fn as unknown as any)().mockResolvedValue({
+          affected: 1,
+        }),
       };
       const mgrItemRepo = {
         delete: (jest.fn as unknown as any)(),
         insert: (jest.fn as unknown as any)(),
-        find: (jest.fn as unknown as any)().mockResolvedValue([{ totalAmount: 300 }]),
+        find: (jest.fn as unknown as any)().mockResolvedValue([
+          { totalAmount: 300 },
+        ]),
       };
       const manager = {
-        getRepository: (e: any) => (e === SalesOrderItem ? mgrItemRepo : mgrOrderRepo),
+        getRepository: (e: any) =>
+          e === SalesOrderItem ? mgrItemRepo : mgrOrderRepo,
       } as unknown as EntityManager;
-      dataSource.transaction = (jest.fn as unknown as any)().mockImplementation(async (cb: any) => cb(manager));
+      dataSource.transaction = (jest.fn as unknown as any)().mockImplementation(
+        async (cb: any) => cb(manager),
+      );
       reconcileSpy.mockResolvedValue({
         id: 'order-1',
         orderNumber: 'SO-1',
@@ -1169,7 +1373,9 @@ describe('SalesOrderService', () => {
     });
 
     it('rolls back: when an item insert fails the transaction rejects and reconcile is not called', async () => {
-      salesOrderRepository.findOne = (jest.fn as unknown as any)().mockResolvedValue({
+      salesOrderRepository.findOne = (
+        jest.fn as unknown as any
+      )().mockResolvedValue({
         id: 'order-1',
         orderNumber: 'SO-1',
         status: 'DRAFT',
@@ -1192,16 +1398,22 @@ describe('SalesOrderService', () => {
       };
       const mgrItemRepo = {
         delete: (jest.fn as unknown as any)().mockResolvedValue(undefined),
-        insert: (jest.fn as unknown as any)().mockRejectedValue(new Error('insert failed')),
+        insert: (jest.fn as unknown as any)().mockRejectedValue(
+          new Error('insert failed'),
+        ),
         find: (jest.fn as unknown as any)(),
       };
       const mgrCustomerRepo = {
         findOne: (jest.fn as unknown as any)().mockResolvedValue({ id: 'c1' }),
       };
       const mgrProductRepo = {
-        find: (jest.fn as unknown as any)().mockResolvedValue([{ id: 'p1', sellingPrice: 10 }]),
+        find: (jest.fn as unknown as any)().mockResolvedValue([
+          { id: 'p1', sellingPrice: 10 },
+        ]),
       };
-      const mgrPriceListItemRepo = { find: (jest.fn as unknown as any)().mockResolvedValue([]) };
+      const mgrPriceListItemRepo = {
+        find: (jest.fn as unknown as any)().mockResolvedValue([]),
+      };
       const manager = {
         getRepository: (e: any) => {
           if (e === SalesOrderItem) return mgrItemRepo;
@@ -1211,7 +1423,9 @@ describe('SalesOrderService', () => {
           return mgrOrderRepo;
         },
       } as unknown as EntityManager;
-      dataSource.transaction = (jest.fn as unknown as any)().mockImplementation(async (cb: any) => cb(manager));
+      dataSource.transaction = (jest.fn as unknown as any)().mockImplementation(
+        async (cb: any) => cb(manager),
+      );
 
       await expect(
         service.update('order-1', {
@@ -1230,24 +1444,45 @@ describe('SalesOrderService', () => {
       existingItem: any;
     }) => {
       const mgrCustomerRepo = {
-        findOne: (jest.fn as unknown as any)().mockResolvedValue({ id: 'cust-X', priceListId: opts.customerPriceListId }),
+        findOne: (jest.fn as unknown as any)().mockResolvedValue({
+          id: 'cust-X',
+          priceListId: opts.customerPriceListId,
+        }),
       };
       const mgrProductRepo = {
-        find: (jest.fn as unknown as any)().mockResolvedValue([opts.product ?? { id: 'p1', baseCost: 7 }]),
+        find: (jest.fn as unknown as any)().mockResolvedValue([
+          opts.product ?? { id: 'p1', baseCost: 7 },
+        ]),
       };
-      const mgrPriceListItemRepo = { find: (jest.fn as unknown as any)().mockResolvedValue(opts.priceListItems) };
+      const mgrPriceListItemRepo = {
+        find: (jest.fn as unknown as any)().mockResolvedValue(
+          opts.priceListItems,
+        ),
+      };
       const mgrOrderRepo = {
         findOne: (jest.fn as unknown as any)().mockResolvedValue({
-          id: 'order-1', orderNumber: 'SO-1', status: 'DRAFT', paymentStatus: 'UNPAID',
-          paidAmount: '0.0000', shippingAmount: 0, subtotal: 0, totalAmount: '0.0000', balanceDue: '0.0000',
-          notes: null, customerId: 'old',
+          id: 'order-1',
+          orderNumber: 'SO-1',
+          status: 'DRAFT',
+          paymentStatus: 'UNPAID',
+          paidAmount: '0.0000',
+          shippingAmount: 0,
+          subtotal: 0,
+          totalAmount: '0.0000',
+          balanceDue: '0.0000',
+          notes: null,
+          customerId: 'old',
         }),
-        update: (jest.fn as unknown as any)().mockResolvedValue({ affected: 1 }),
+        update: (jest.fn as unknown as any)().mockResolvedValue({
+          affected: 1,
+        }),
       };
       const mgrItemRepo = {
         delete: (jest.fn as unknown as any)().mockResolvedValue(undefined),
         insert: (jest.fn as unknown as any)().mockResolvedValue(undefined),
-        find: (jest.fn as unknown as any)().mockResolvedValue([opts.existingItem]),
+        find: (jest.fn as unknown as any)().mockResolvedValue([
+          opts.existingItem,
+        ]),
       };
       const manager = {
         getRepository: (e: any) => {
@@ -1262,38 +1497,59 @@ describe('SalesOrderService', () => {
     };
 
     const activeDefaultItem = (price: number) => ({
-      id: 'pli-1', productId: 'p1', priceListId: 'PL-DEF', price,
-      isActive: true, priceList: { isDefault: true, isActive: true, priority: 1 },
+      id: 'pli-1',
+      productId: 'p1',
+      priceListId: 'PL-DEF',
+      price,
+      isActive: true,
+      priceList: { isDefault: true, isActive: true, priority: 1 },
     });
 
     const runReprice = async (manager: EntityManager) => {
-      salesOrderRepository.findOne = (jest.fn as unknown as any)().mockResolvedValue({
-        id: 'order-1', status: 'DRAFT', customerId: 'old',
+      salesOrderRepository.findOne = (
+        jest.fn as unknown as any
+      )().mockResolvedValue({
+        id: 'order-1',
+        status: 'DRAFT',
+        customerId: 'old',
       });
       salesOrderLifecycleService.assertEditAllowed.mockResolvedValue(undefined);
-      dataSource.transaction = (jest.fn as unknown as any)().mockImplementation(async (cb: any) => cb(manager));
+      dataSource.transaction = (jest.fn as unknown as any)().mockImplementation(
+        async (cb: any) => cb(manager),
+      );
       reconcileSpy.mockResolvedValue({ id: 'order-1' } as any);
       await service.update('order-1', { customerId: 'cust-X' } as any);
     };
 
     const runWithItems = async (manager: EntityManager, items: any[]) => {
-      salesOrderRepository.findOne = (jest.fn as unknown as any)().mockResolvedValue({
-        id: 'order-1', status: 'DRAFT', customerId: 'old',
+      salesOrderRepository.findOne = (
+        jest.fn as unknown as any
+      )().mockResolvedValue({
+        id: 'order-1',
+        status: 'DRAFT',
+        customerId: 'old',
       });
       salesOrderLifecycleService.assertEditAllowed.mockResolvedValue(undefined);
-      dataSource.transaction = (jest.fn as unknown as any)().mockImplementation(async (cb: any) => cb(manager));
+      dataSource.transaction = (jest.fn as unknown as any)().mockImplementation(
+        async (cb: any) => cb(manager),
+      );
       reconcileSpy.mockResolvedValue({ id: 'order-1' } as any);
       await service.update('order-1', { customerId: 'cust-X', items } as any);
     };
 
     const existingLine = {
-      productId: 'p1', quantity: 1, discountType: DiscountType.PERCENTAGE,
-      discountPercent: 0, discountAmount: 0, notes: null,
+      productId: 'p1',
+      quantity: 1,
+      discountType: DiscountType.PERCENTAGE,
+      discountPercent: 0,
+      discountAmount: 0,
+      notes: null,
     };
 
     it('resolves the active default-list price when the line has no override', async () => {
       const { manager, mgrItemRepo } = buildManager({
-        priceListItems: [activeDefaultItem(30)], existingItem: existingLine,
+        priceListItems: [activeDefaultItem(30)],
+        existingItem: existingLine,
       });
       await runReprice(manager);
       expect(mgrItemRepo.insert).toHaveBeenCalledWith(
@@ -1306,41 +1562,77 @@ describe('SalesOrderService', () => {
         customerPriceListId: 'PL-VIP',
         priceListItems: [
           activeDefaultItem(30),
-          { id: 'vip', productId: 'p1', priceListId: 'PL-VIP', price: 22,
-            isActive: true, priceList: { isDefault: false, isActive: true, priority: 9 } },
+          {
+            id: 'vip',
+            productId: 'p1',
+            priceListId: 'PL-VIP',
+            price: 22,
+            isActive: true,
+            priceList: { isDefault: false, isActive: true, priority: 9 },
+          },
         ],
         existingItem: existingLine,
       });
       await runReprice(manager);
-      expect(mgrItemRepo.insert).toHaveBeenCalledWith(expect.objectContaining({ unitPrice: 22 }));
+      expect(mgrItemRepo.insert).toHaveBeenCalledWith(
+        expect.objectContaining({ unitPrice: 22 }),
+      );
     });
 
     it('selects the lowest-priority item when there is no customer or default match', async () => {
       const { manager, mgrItemRepo } = buildManager({
         priceListItems: [
-          { id: 'hi', productId: 'p1', priceListId: 'PL-HI', price: 40,
-            isActive: true, priceList: { isDefault: false, isActive: true, priority: 8 } },
-          { id: 'lo', productId: 'p1', priceListId: 'PL-LO', price: 15,
-            isActive: true, priceList: { isDefault: false, isActive: true, priority: 3 } },
+          {
+            id: 'hi',
+            productId: 'p1',
+            priceListId: 'PL-HI',
+            price: 40,
+            isActive: true,
+            priceList: { isDefault: false, isActive: true, priority: 8 },
+          },
+          {
+            id: 'lo',
+            productId: 'p1',
+            priceListId: 'PL-LO',
+            price: 15,
+            isActive: true,
+            priceList: { isDefault: false, isActive: true, priority: 3 },
+          },
         ],
         existingItem: existingLine,
       });
       await runReprice(manager);
-      expect(mgrItemRepo.insert).toHaveBeenCalledWith(expect.objectContaining({ unitPrice: 15 }));
+      expect(mgrItemRepo.insert).toHaveBeenCalledWith(
+        expect.objectContaining({ unitPrice: 15 }),
+      );
     });
 
     it('breaks equal-priority ties by ascending item id', async () => {
       const { manager, mgrItemRepo } = buildManager({
         priceListItems: [
-          { id: 'b', productId: 'p1', priceListId: 'PL-B', price: 40,
-            isActive: true, priceList: { isDefault: false, isActive: true, priority: 5 } },
-          { id: 'a', productId: 'p1', priceListId: 'PL-A', price: 15,
-            isActive: true, priceList: { isDefault: false, isActive: true, priority: 5 } },
+          {
+            id: 'b',
+            productId: 'p1',
+            priceListId: 'PL-B',
+            price: 40,
+            isActive: true,
+            priceList: { isDefault: false, isActive: true, priority: 5 },
+          },
+          {
+            id: 'a',
+            productId: 'p1',
+            priceListId: 'PL-A',
+            price: 15,
+            isActive: true,
+            priceList: { isDefault: false, isActive: true, priority: 5 },
+          },
         ],
         existingItem: existingLine,
       });
       await runReprice(manager);
-      expect(mgrItemRepo.insert).toHaveBeenCalledWith(expect.objectContaining({ unitPrice: 15 }));
+      expect(mgrItemRepo.insert).toHaveBeenCalledWith(
+        expect.objectContaining({ unitPrice: 15 }),
+      );
     });
 
     it('excludes an item whose own isActive flag is false → 0', async () => {
@@ -1349,21 +1641,31 @@ describe('SalesOrderService', () => {
         existingItem: existingLine,
       });
       await runReprice(manager);
-      expect(mgrItemRepo.insert).toHaveBeenCalledWith(expect.objectContaining({ unitPrice: 0 }));
+      expect(mgrItemRepo.insert).toHaveBeenCalledWith(
+        expect.objectContaining({ unitPrice: 0 }),
+      );
     });
 
     it('ignores items whose price list is inactive → 0', async () => {
       const { manager, mgrItemRepo } = buildManager({
-        priceListItems: [{ ...activeDefaultItem(99), priceList: { isDefault: true, isActive: false, priority: 1 } }],
+        priceListItems: [
+          {
+            ...activeDefaultItem(99),
+            priceList: { isDefault: true, isActive: false, priority: 1 },
+          },
+        ],
         existingItem: existingLine,
       });
       await runReprice(manager);
-      expect(mgrItemRepo.insert).toHaveBeenCalledWith(expect.objectContaining({ unitPrice: 0 }));
+      expect(mgrItemRepo.insert).toHaveBeenCalledWith(
+        expect.objectContaining({ unitPrice: 0 }),
+      );
     });
 
     it('with no eligible price-list items, unitPrice is 0 and unitCost is baseCost', async () => {
       const { manager, mgrItemRepo } = buildManager({
-        priceListItems: [], existingItem: existingLine,
+        priceListItems: [],
+        existingItem: existingLine,
       });
       await runReprice(manager);
       expect(mgrItemRepo.insert).toHaveBeenCalledWith(
@@ -1374,10 +1676,15 @@ describe('SalesOrderService', () => {
     it('preserves an explicit unitPrice of 0 even when an eligible price exists', async () => {
       const { manager, mgrItemRepo } = buildManager({
         customerPriceListId: 'PL-DEF',
-        priceListItems: [activeDefaultItem(30)], existingItem: existingLine,
+        priceListItems: [activeDefaultItem(30)],
+        existingItem: existingLine,
       });
-      await runWithItems(manager, [{ productId: 'p1', quantity: 1, unitPrice: 0 }]);
-      expect(mgrItemRepo.insert).toHaveBeenCalledWith(expect.objectContaining({ unitPrice: 0 }));
+      await runWithItems(manager, [
+        { productId: 'p1', quantity: 1, unitPrice: 0 },
+      ]);
+      expect(mgrItemRepo.insert).toHaveBeenCalledWith(
+        expect.objectContaining({ unitPrice: 0 }),
+      );
     });
   });
 
@@ -1400,8 +1707,12 @@ describe('SalesOrderService', () => {
           },
         ],
       } as any;
-      salesOrderRepository.findOne = (jest.fn as unknown as any)().mockResolvedValue(original);
-      const createSpy = jest.spyOn(service, 'create').mockResolvedValue({ id: 'order-2' } as any);
+      salesOrderRepository.findOne = (
+        jest.fn as unknown as any
+      )().mockResolvedValue(original);
+      const createSpy = jest
+        .spyOn(service, 'create')
+        .mockResolvedValue({ id: 'order-2' } as any);
 
       await service.duplicateOrder('order-1', 'user-1');
 
@@ -1430,8 +1741,12 @@ describe('SalesOrderService', () => {
           },
         ],
       } as any;
-      salesOrderRepository.findOne = (jest.fn as unknown as any)().mockResolvedValue(original);
-      const createSpy = jest.spyOn(service, 'create').mockResolvedValue({ id: 'order-2' } as any);
+      salesOrderRepository.findOne = (
+        jest.fn as unknown as any
+      )().mockResolvedValue(original);
+      const createSpy = jest
+        .spyOn(service, 'create')
+        .mockResolvedValue({ id: 'order-2' } as any);
 
       await service.duplicateOrder('order-1', 'user-1');
 

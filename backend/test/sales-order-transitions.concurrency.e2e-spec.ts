@@ -1,43 +1,43 @@
-import { INestApplication } from "@nestjs/common";
-import { Test, TestingModule } from "@nestjs/testing";
-import { DataSource } from "typeorm";
+import { INestApplication } from '@nestjs/common';
+import { Test, TestingModule } from '@nestjs/testing';
+import { DataSource } from 'typeorm';
 
-import { configureTestAppValidation } from "./utils/configure-test-app-validation";
+import { configureTestAppValidation } from './utils/configure-test-app-validation';
 
-import { AppModule } from "../src/app.module";
-import { Category } from "../src/database/entities/category.entity";
+import { AppModule } from '../src/app.module';
+import { Category } from '../src/database/entities/category.entity';
 import {
   Customer,
   CustomerType,
-} from "../src/database/entities/customer.entity";
-import { PaymentMethodEntity } from "../src/database/entities/payment-method.entity";
-import { Product } from "../src/database/entities/product.entity";
+} from '../src/database/entities/customer.entity';
+import { PaymentMethodEntity } from '../src/database/entities/payment-method.entity';
+import { Product } from '../src/database/entities/product.entity';
 import {
   SalesOrder,
   SalesOrderPaymentStatus,
   SalesOrderStatus,
-} from "../src/database/entities/sales-order.entity";
+} from '../src/database/entities/sales-order.entity';
 import {
   DiscountType,
   SalesOrderItem,
-} from "../src/database/entities/sales-order-item.entity";
+} from '../src/database/entities/sales-order-item.entity';
 import {
   StockMovement,
   StockMovementType,
-} from "../src/database/entities/stock-movement.entity";
-import { SalesOrderFulfillmentService } from "../src/modules/sales/services/sales-order-fulfillment.service";
-import { SalesOrderLifecycleService } from "../src/modules/sales/services/sales-order-lifecycle.service";
-import { SalesOrderPaymentService } from "../src/modules/sales/services/sales-order-payment.service";
+} from '../src/database/entities/stock-movement.entity';
+import { SalesOrderFulfillmentService } from '../src/modules/sales/services/sales-order-fulfillment.service';
+import { SalesOrderLifecycleService } from '../src/modules/sales/services/sales-order-lifecycle.service';
+import { SalesOrderPaymentService } from '../src/modules/sales/services/sales-order-payment.service';
 import {
   seedCategory,
   seedDocumentNumberSettings,
   seedPaymentMethod,
   seedProduct,
-} from "./e2e/helpers/seed";
-import { resetSuiteBusinessRows } from "./utils/shared-e2e-business-fixture";
-import { removeSuiteTraces } from "./utils/shared-e2e-traces-fixture";
+} from './e2e/helpers/seed';
+import { resetSuiteBusinessRows } from './utils/shared-e2e-business-fixture';
+import { removeSuiteTraces } from './utils/shared-e2e-traces-fixture';
 
-describe("Sales order transition concurrency (e2e)", () => {
+describe('Sales order transition concurrency (e2e)', () => {
   let app: INestApplication;
   let dataSource: DataSource;
   let fulfillment: SalesOrderFulfillmentService;
@@ -113,10 +113,10 @@ describe("Sales order transition concurrency (e2e)", () => {
           [
             ownedSalesOrderIds.length
               ? ownedSalesOrderIds
-              : ["00000000-0000-0000-0000-000000000000"],
+              : ['00000000-0000-0000-0000-000000000000'],
             paymentRowIds.length
               ? paymentRowIds
-              : ["00000000-0000-0000-0000-000000000000"],
+              : ['00000000-0000-0000-0000-000000000000'],
           ],
         );
       }
@@ -180,7 +180,7 @@ describe("Sales order transition concurrency (e2e)", () => {
         subtotal: total,
         shippingAmount: 0,
         totalAmount: `${total}.0000`,
-        paidAmount: "0.0000",
+        paidAmount: '0.0000',
         balanceDue: `${total}.0000`,
       }),
     );
@@ -224,16 +224,16 @@ describe("Sales order transition concurrency (e2e)", () => {
   function partition(results: PromiseSettledResult<unknown>[]) {
     const fulfilled = results.filter(
       (result): result is PromiseFulfilledResult<unknown> =>
-        result.status === "fulfilled",
+        result.status === 'fulfilled',
     );
     const rejected = results.filter(
-      (result): result is PromiseRejectedResult => result.status === "rejected",
+      (result): result is PromiseRejectedResult => result.status === 'rejected',
     );
     return { fulfilled, rejected };
   }
 
-  it("fulfill vs fulfill: exactly one wins, stock reduced once", async () => {
-    const order = await seedReadyOrder("SO-CC-FF-001", 1);
+  it('fulfill vs fulfill: exactly one wins, stock reduced once', async () => {
+    const order = await seedReadyOrder('SO-CC-FF-001', 1);
 
     const results = await Promise.allSettled([
       fulfillment.fulfillOrder(order.id),
@@ -257,14 +257,14 @@ describe("Sales order transition concurrency (e2e)", () => {
     expect(Number(persistedProduct.stockQuantity)).toBe(999);
   });
 
-  it("cancel vs recordPayment: never CANCELLED with paidAmount > 0", async () => {
-    const order = await seedDraftOrder("SO-CC-CP-001", 1);
+  it('cancel vs recordPayment: never CANCELLED with paidAmount > 0', async () => {
+    const order = await seedDraftOrder('SO-CC-CP-001', 1);
 
     const results = await Promise.allSettled([
       lifecycle.cancel(order.id),
       payment.recordPayment(order.id, {
         paymentMethodId: paymentMethod.id,
-        amount: "100.0000",
+        amount: '100.0000',
         paymentDate: new Date(),
       } as any),
     ]);
@@ -291,8 +291,8 @@ describe("Sales order transition concurrency (e2e)", () => {
     ).toBe(false);
   });
 
-  it("fulfill vs cancel: exactly one terminal state, never both", async () => {
-    const order = await seedReadyOrder("SO-CC-FC-001", 1);
+  it('fulfill vs cancel: exactly one terminal state, never both', async () => {
+    const order = await seedReadyOrder('SO-CC-FC-001', 1);
 
     const results = await Promise.allSettled([
       fulfillment.fulfillOrder(order.id),
@@ -323,7 +323,7 @@ describe("Sales order transition concurrency (e2e)", () => {
     }
   });
 
-  it("two orders for the last unit: exactly one fulfils, stock never goes negative", async () => {
+  it('two orders for the last unit: exactly one fulfils, stock never goes negative', async () => {
     // #1078. The pre-flight sufficiency check in fulfillOrder() reads
     // item.product, hydrated as a relation before any product lock is taken, so
     // it is a snapshot. Both fulfilments used to read stockQuantity = 1, both
@@ -339,8 +339,8 @@ describe("Sales order transition concurrency (e2e)", () => {
       .getRepository(Product)
       .update(product.id, { stockQuantity: 1 });
 
-    const first = await seedReadyOrder("SO-CC-OS-001", 1);
-    const second = await seedReadyOrder("SO-CC-OS-002", 1);
+    const first = await seedReadyOrder('SO-CC-OS-001', 1);
+    const second = await seedReadyOrder('SO-CC-OS-002', 1);
 
     const results = await Promise.allSettled([
       fulfillment.fulfillOrder(first.id),
@@ -377,18 +377,18 @@ describe("Sales order transition concurrency (e2e)", () => {
     expect(saleMovements).toHaveLength(1);
   });
 
-  it("concurrent partial payments: both apply, paidAmount is the sum (no lost update)", async () => {
-    const order = await seedDraftOrder("SO-CC-PP-001", 2);
+  it('concurrent partial payments: both apply, paidAmount is the sum (no lost update)', async () => {
+    const order = await seedDraftOrder('SO-CC-PP-001', 2);
 
     const results = await Promise.allSettled([
       payment.recordPayment(order.id, {
         paymentMethodId: paymentMethod.id,
-        amount: "100.0000",
+        amount: '100.0000',
         paymentDate: new Date(),
       } as any),
       payment.recordPayment(order.id, {
         paymentMethodId: paymentMethod.id,
-        amount: "100.0000",
+        amount: '100.0000',
         paymentDate: new Date(),
       } as any),
     ]);

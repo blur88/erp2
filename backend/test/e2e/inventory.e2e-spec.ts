@@ -1,20 +1,20 @@
-import { Test, TestingModule } from "@nestjs/testing";
-import { INestApplication } from "@nestjs/common";
-import request from "supertest";
-import { DataSource } from "typeorm";
-import { AppModule } from "../../src/app.module";
-import { seedCategory, seedProduct } from "./helpers/seed";
+import { Test, TestingModule } from '@nestjs/testing';
+import { INestApplication } from '@nestjs/common';
+import request from 'supertest';
+import { DataSource } from 'typeorm';
+import { AppModule } from '../../src/app.module';
+import { seedCategory, seedProduct } from './helpers/seed';
 import {
   E2E_ADMIN_USERNAMES,
   E2E_ADMIN_PASSWORD,
   seedSuiteAdmin,
   removeSuiteAdmin,
-} from "../utils/shared-e2e-fixture";
-import { resetSuiteBusinessRows } from "../utils/shared-e2e-business-fixture";
-import { removeSuiteTraces } from "../utils/shared-e2e-traces-fixture";
-import { configureTestAppValidation } from "../utils/configure-test-app-validation";
+} from '../utils/shared-e2e-fixture';
+import { resetSuiteBusinessRows } from '../utils/shared-e2e-business-fixture';
+import { removeSuiteTraces } from '../utils/shared-e2e-traces-fixture';
+import { configureTestAppValidation } from '../utils/configure-test-app-validation';
 
-describe("Inventory (e2e)", () => {
+describe('Inventory (e2e)', () => {
   let app: INestApplication;
   let dataSource: DataSource;
   let accessToken: string;
@@ -42,7 +42,7 @@ describe("Inventory (e2e)", () => {
     await seedSuiteAdmin(dataSource, E2E_ADMIN_USERNAMES.inventory);
 
     const loginRes = await request(app.getHttpServer())
-      .post("/auth/login")
+      .post('/auth/login')
       .send({
         usernameOrEmail: E2E_ADMIN_USERNAMES.inventory,
         password: E2E_ADMIN_PASSWORD,
@@ -72,10 +72,12 @@ describe("Inventory (e2e)", () => {
       ];
       let ownedMovementIds: string[] = [];
       if (ownedAdjustmentIds.length) {
-        const movements = await dataSource.query(
-          `SELECT id FROM stock_movements WHERE "referenceId" = ANY($1)`,
-          [ownedAdjustmentIds],
-        ).catch(() => []);
+        const movements = await dataSource
+          .query(
+            `SELECT id FROM stock_movements WHERE "referenceId" = ANY($1)`,
+            [ownedAdjustmentIds],
+          )
+          .catch(() => []);
         ownedMovementIds = movements.map((r: { id: string }) => r.id);
       }
       if (ownedAdjustmentIds.length) {
@@ -111,71 +113,71 @@ describe("Inventory (e2e)", () => {
 
   // ─── Category CRUD ────────────────────────────────────────────────────────
 
-  describe("Category CRUD", () => {
-    it("POST /inventory/categories — creates a category", async () => {
+  describe('Category CRUD', () => {
+    it('POST /inventory/categories — creates a category', async () => {
       const res = await request(app.getHttpServer())
-        .post("/inventory/categories")
-        .set("Authorization", `Bearer ${accessToken}`)
-        .send({ name: "Electronics" })
+        .post('/inventory/categories')
+        .set('Authorization', `Bearer ${accessToken}`)
+        .send({ name: 'Electronics' })
         .expect(201);
 
-      expect(res.body).toHaveProperty("id");
-      expect(res.body.name).toBe("Electronics");
+      expect(res.body).toHaveProperty('id');
+      expect(res.body.name).toBe('Electronics');
       categoryId = res.body.id;
       ownedCategoryIds.push(categoryId);
     });
 
-    it("GET /inventory/categories — lists categories", async () => {
+    it('GET /inventory/categories — lists categories', async () => {
       const res = await request(app.getHttpServer())
-        .get("/inventory/categories")
-        .set("Authorization", `Bearer ${accessToken}`)
+        .get('/inventory/categories')
+        .set('Authorization', `Bearer ${accessToken}`)
         .expect(200);
 
       const items: any[] = Array.isArray(res.body) ? res.body : res.body.data;
       expect(items.map((c: any) => c.id)).toContain(categoryId);
     });
 
-    it("GET /inventory/categories/:id — returns the category", async () => {
+    it('GET /inventory/categories/:id — returns the category', async () => {
       const res = await request(app.getHttpServer())
         .get(`/inventory/categories/${categoryId}`)
-        .set("Authorization", `Bearer ${accessToken}`)
+        .set('Authorization', `Bearer ${accessToken}`)
         .expect(200);
 
       expect(res.body.id).toBe(categoryId);
-      expect(res.body.name).toBe("Electronics");
+      expect(res.body.name).toBe('Electronics');
     });
 
-    it("PATCH /inventory/categories/:id — updates the category name", async () => {
+    it('PATCH /inventory/categories/:id — updates the category name', async () => {
       const res = await request(app.getHttpServer())
         .patch(`/inventory/categories/${categoryId}`)
-        .set("Authorization", `Bearer ${accessToken}`)
-        .send({ name: "Consumer Electronics" })
+        .set('Authorization', `Bearer ${accessToken}`)
+        .send({ name: 'Consumer Electronics' })
         .expect(200);
 
-      expect(res.body.name).toBe("Consumer Electronics");
+      expect(res.body.name).toBe('Consumer Electronics');
     });
 
-    it("GET /inventory/categories/slug/:slug — returns the category by slug", async () => {
+    it('GET /inventory/categories/slug/:slug — returns the category by slug', async () => {
       const res = await request(app.getHttpServer())
         .get(`/inventory/categories/slug/consumer-electronics`)
-        .set("Authorization", `Bearer ${accessToken}`)
+        .set('Authorization', `Bearer ${accessToken}`)
         .expect(200);
 
       expect(res.body.id).toBe(categoryId);
-      expect(res.body.slug).toBe("consumer-electronics");
+      expect(res.body.slug).toBe('consumer-electronics');
     });
 
-    it("PATCH /inventory/categories/:id/enabled — toggles active status", async () => {
+    it('PATCH /inventory/categories/:id/enabled — toggles active status', async () => {
       const off = await request(app.getHttpServer())
         .patch(`/inventory/categories/${categoryId}/enabled`)
-        .set("Authorization", `Bearer ${accessToken}`)
+        .set('Authorization', `Bearer ${accessToken}`)
         .send({ enabled: false })
         .expect(200);
       expect(off.body.isEnabled).toBe(false);
 
       const on = await request(app.getHttpServer())
         .patch(`/inventory/categories/${categoryId}/enabled`)
-        .set("Authorization", `Bearer ${accessToken}`)
+        .set('Authorization', `Bearer ${accessToken}`)
         .send({ enabled: true })
         .expect(200);
       expect(on.body.isEnabled).toBe(true);
@@ -184,77 +186,77 @@ describe("Inventory (e2e)", () => {
 
   // ─── Product CRUD ─────────────────────────────────────────────────────────
 
-  describe("Product CRUD", () => {
-    it("POST /inventory/products — creates a product", async () => {
+  describe('Product CRUD', () => {
+    it('POST /inventory/products — creates a product', async () => {
       const res = await request(app.getHttpServer())
-        .post("/inventory/products")
-        .set("Authorization", `Bearer ${accessToken}`)
+        .post('/inventory/products')
+        .set('Authorization', `Bearer ${accessToken}`)
         .send({
-          name: "Laptop Pro 15",
+          name: 'Laptop Pro 15',
           categoryId,
           baseCost: 800,
           stockQuantity: 50,
         })
         .expect(201);
 
-      expect(res.body).toHaveProperty("id");
-      expect(res.body.name).toBe("Laptop Pro 15");
+      expect(res.body).toHaveProperty('id');
+      expect(res.body.name).toBe('Laptop Pro 15');
       productId = res.body.id;
       ownedProductIds.push(productId);
     });
 
-    it("GET /inventory/products — lists products", async () => {
+    it('GET /inventory/products — lists products', async () => {
       const res = await request(app.getHttpServer())
-        .get("/inventory/products")
-        .set("Authorization", `Bearer ${accessToken}`)
+        .get('/inventory/products')
+        .set('Authorization', `Bearer ${accessToken}`)
         .expect(200);
 
       const items: any[] = res.body.data ?? res.body;
       expect(items.map((p: any) => p.id)).toContain(productId);
     });
 
-    it("GET /inventory/products/:id — returns the product", async () => {
+    it('GET /inventory/products/:id — returns the product', async () => {
       const res = await request(app.getHttpServer())
         .get(`/inventory/products/${productId}`)
-        .set("Authorization", `Bearer ${accessToken}`)
+        .set('Authorization', `Bearer ${accessToken}`)
         .expect(200);
 
       expect(res.body.id).toBe(productId);
-      expect(res.body.name).toBe("Laptop Pro 15");
+      expect(res.body.name).toBe('Laptop Pro 15');
     });
 
-    it("PATCH /inventory/products/:id — updates the product", async () => {
+    it('PATCH /inventory/products/:id — updates the product', async () => {
       const res = await request(app.getHttpServer())
         .patch(`/inventory/products/${productId}`)
-        .set("Authorization", `Bearer ${accessToken}`)
-        .send({ name: "Laptop Pro 15 Updated", categoryId, baseCost: 850 })
+        .set('Authorization', `Bearer ${accessToken}`)
+        .send({ name: 'Laptop Pro 15 Updated', categoryId, baseCost: 850 })
         .expect(200);
 
-      expect(res.body.name).toBe("Laptop Pro 15 Updated");
+      expect(res.body.name).toBe('Laptop Pro 15 Updated');
     });
 
-    it("DELETE /inventory/products/:id — soft-deletes the product", async () => {
+    it('DELETE /inventory/products/:id — soft-deletes the product', async () => {
       await request(app.getHttpServer())
         .delete(`/inventory/products/${productId}`)
-        .set("Authorization", `Bearer ${accessToken}`)
+        .set('Authorization', `Bearer ${accessToken}`)
         .expect(204);
     });
 
-    it("POST /inventory/products/:id/restore — restores the product", async () => {
+    it('POST /inventory/products/:id/restore — restores the product', async () => {
       const res = await request(app.getHttpServer())
         .post(`/inventory/products/${productId}/restore`)
-        .set("Authorization", `Bearer ${accessToken}`)
+        .set('Authorization', `Bearer ${accessToken}`)
         .expect(200);
 
       expect(res.body.id).toBe(productId);
     });
 
-    it("POST /inventory/products — concurrent case-variant creates: one 201, one 409 (#984)", async () => {
+    it('POST /inventory/products — concurrent case-variant creates: one 201, one 409 (#984)', async () => {
       const base = `Widget ${Date.now()}`;
       const post = (name: string) =>
         request(app.getHttpServer())
-          .post("/inventory/products")
-          .set("Authorization", `Bearer ${accessToken}`)
+          .post('/inventory/products')
+          .set('Authorization', `Bearer ${accessToken}`)
           .send({ name, categoryId, baseCost: 5, stockQuantity: 0 });
 
       const [a, b] = await Promise.all([
@@ -280,44 +282,44 @@ describe("Inventory (e2e)", () => {
 
   // ─── Stock Adjustments ────────────────────────────────────────────────────
 
-  describe("Stock adjustments", () => {
+  describe('Stock adjustments', () => {
     let adjustmentId: string;
 
-    it("POST /inventory/stock-adjustments — creates a draft adjustment", async () => {
+    it('POST /inventory/stock-adjustments — creates a draft adjustment', async () => {
       const res = await request(app.getHttpServer())
-        .post("/inventory/stock-adjustments")
-        .set("Authorization", `Bearer ${accessToken}`)
+        .post('/inventory/stock-adjustments')
+        .set('Authorization', `Bearer ${accessToken}`)
         .send({
-          adjustmentDate: "2026-07-20",
-          notes: "Initial stock count",
+          adjustmentDate: '2026-07-20',
+          notes: 'Initial stock count',
           items: [
             { productId, oldQuantity: 50, newQuantity: 60, difference: 10 },
           ],
         })
         .expect(201);
 
-      expect(res.body).toHaveProperty("id");
+      expect(res.body).toHaveProperty('id');
       adjustmentId = res.body.id;
       ownedAdjustmentIds.push(adjustmentId);
     });
 
-    it("POST /inventory/stock-adjustments/:id/complete — completes the adjustment", async () => {
+    it('POST /inventory/stock-adjustments/:id/complete — completes the adjustment', async () => {
       await request(app.getHttpServer())
         .post(`/inventory/stock-adjustments/${adjustmentId}/complete`)
-        .set("Authorization", `Bearer ${accessToken}`)
+        .set('Authorization', `Bearer ${accessToken}`)
         .expect(201);
     });
 
-    it("GET /inventory/products/:id — stock increased after completion", async () => {
+    it('GET /inventory/products/:id — stock increased after completion', async () => {
       const res = await request(app.getHttpServer())
         .get(`/inventory/products/${productId}`)
-        .set("Authorization", `Bearer ${accessToken}`)
+        .set('Authorization', `Bearer ${accessToken}`)
         .expect(200);
 
       expect(Number(res.body.stockQuantity)).toBe(60);
     });
 
-    it("POST .../complete — rejects a completion that would drive stock negative, leaving no partial write (#982)", async () => {
+    it('POST .../complete — rejects a completion that would drive stock negative, leaving no partial write (#982)', async () => {
       const product = await seedProduct(dataSource, categoryId, {
         name: `Oversell ${Date.now()}`,
         stockQuantity: 2,
@@ -327,11 +329,11 @@ describe("Inventory (e2e)", () => {
 
       // Draft says stock is 10 (a stale snapshot) and removes 10. Live stock is 2.
       const draft = await request(app.getHttpServer())
-        .post("/inventory/stock-adjustments")
-        .set("Authorization", `Bearer ${accessToken}`)
+        .post('/inventory/stock-adjustments')
+        .set('Authorization', `Bearer ${accessToken}`)
         .send({
           adjustmentDate: new Date().toISOString().slice(0, 10),
-          notes: "negative guard",
+          notes: 'negative guard',
           items: [
             {
               productId: product.id,
@@ -346,7 +348,7 @@ describe("Inventory (e2e)", () => {
 
       await request(app.getHttpServer())
         .post(`/inventory/stock-adjustments/${draft.body.id}/complete`)
-        .set("Authorization", `Bearer ${accessToken}`)
+        .set('Authorization', `Bearer ${accessToken}`)
         .expect(400);
 
       // Stock untouched.
@@ -372,7 +374,7 @@ describe("Inventory (e2e)", () => {
         `SELECT status FROM stock_adjustments WHERE id = $1`,
         [draft.body.id],
       );
-      expect(header[0].status).toBe("draft");
+      expect(header[0].status).toBe('draft');
 
       // No stock movement was left behind for this adjustment.
       const movements = await dataSource.query(
@@ -386,8 +388,8 @@ describe("Inventory (e2e)", () => {
 
   // ─── Edge cases ───────────────────────────────────────────────────────────
 
-  describe("Edge cases", () => {
-    it("POST /inventory/products — duplicate barcode returns 409", async () => {
+  describe('Edge cases', () => {
+    it('POST /inventory/products — duplicate barcode returns 409', async () => {
       // Namespaced: fixed names/barcodes collide once nothing truncates these
       // tables. Products are unique case-insensitively on BOTH name and
       // barcode, so the shared barcode must be per-run too — it stays shared
@@ -400,8 +402,8 @@ describe("Inventory (e2e)", () => {
       ownedCategoryIds.push(category.id);
 
       await request(app.getHttpServer())
-        .post("/inventory/products")
-        .set("Authorization", `Bearer ${accessToken}`)
+        .post('/inventory/products')
+        .set('Authorization', `Bearer ${accessToken}`)
         .send({
           name: `Product A ${Date.now()}`,
           categoryId: category.id,
@@ -411,8 +413,8 @@ describe("Inventory (e2e)", () => {
         .expect(201);
 
       const res = await request(app.getHttpServer())
-        .post("/inventory/products")
-        .set("Authorization", `Bearer ${accessToken}`)
+        .post('/inventory/products')
+        .set('Authorization', `Bearer ${accessToken}`)
         .send({
           name: `Product B ${Date.now()}`,
           categoryId: category.id,

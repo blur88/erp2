@@ -1,4 +1,13 @@
-import { Body, Controller, Get, HttpCode, HttpStatus, Post, Query, Request } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  HttpCode,
+  HttpStatus,
+  Post,
+  Query,
+  Request,
+} from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import { SearchAnalyticsService } from './search-analytics.service';
 import { SearchService } from './search.service';
@@ -16,7 +25,8 @@ export class SearchController {
 
   @Get('global')
   @ApiOperation({
-    summary: 'Global search across pages, customers, products, and transactions',
+    summary:
+      'Global search across pages, customers, products, and transactions',
   })
   async searchGlobal(
     @Query() query: GlobalSearchQueryDto,

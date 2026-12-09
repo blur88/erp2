@@ -14,12 +14,13 @@ export class InventoryAnalyticsController {
   ) {}
 
   @Get('dashboard')
-  @ApiOperation({ summary: 'Get inventory analytics for the overview dashboard' })
+  @ApiOperation({
+    summary: 'Get inventory analytics for the overview dashboard',
+  })
   @ApiResponse({ status: 200, type: InventoryAnalyticsResponseDto })
   async getDashboardAnalytics(
     @Query() query: InventoryAnalyticsQueryDto,
   ): Promise<InventoryAnalyticsResponseDto> {
     return this.inventoryAnalyticsService.getInventoryDashboardAnalytics(query);
   }
-
-  }
+}

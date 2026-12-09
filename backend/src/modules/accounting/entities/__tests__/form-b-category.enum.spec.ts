@@ -1,19 +1,31 @@
-import { FormBExpenseCategory, FormBIncomeCategory } from '../form-b-category.enum';
+import {
+  FormBExpenseCategory,
+  FormBIncomeCategory,
+} from '../form-b-category.enum';
 
 describe('Form B categories', () => {
   it('declares the ten Form B expense categories', () => {
     expect(Object.values(FormBExpenseCategory)).toEqual([
-      'LOAN_INTEREST', 'SALARIES_AND_WAGES', 'RENT_LEASE',
-      'CONTRACT_SUBCONTRACT', 'COMMISSION', 'BAD_DEBTS',
-      'TRAVEL_TRANSPORT', 'REPAIRS_MAINTENANCE',
-      'PROMOTION_ADVERTISING', 'OTHER_EXPENSES',
+      'LOAN_INTEREST',
+      'SALARIES_AND_WAGES',
+      'RENT_LEASE',
+      'CONTRACT_SUBCONTRACT',
+      'COMMISSION',
+      'BAD_DEBTS',
+      'TRAVEL_TRANSPORT',
+      'REPAIRS_MAINTENANCE',
+      'PROMOTION_ADVERTISING',
+      'OTHER_EXPENSES',
     ]);
   });
 
   it('declares the five Form B income categories', () => {
     expect(Object.values(FormBIncomeCategory)).toEqual([
-      'OTHER_BUSINESS', 'DIVIDENDS', 'INTEREST_AND_DISCOUNTS',
-      'RENT_ROYALTIES_PREMIUMS', 'OTHER_INCOME',
+      'OTHER_BUSINESS',
+      'DIVIDENDS',
+      'INTEREST_AND_DISCOUNTS',
+      'RENT_ROYALTIES_PREMIUMS',
+      'OTHER_INCOME',
     ]);
   });
 

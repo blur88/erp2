@@ -23,8 +23,14 @@ export class AddBankAccountFlag1790409600000 implements MigrationInterface {
     // soft-deleted payment method (see PaymentMethodAccountMapping), and a
     // soft-deleted ACCOUNT must surface as a conflict, not vanish.
     const rows: Array<{
-      id: string; code: string; name: string; type: string;
-      isPostable: boolean; isProviderClearing: boolean; deletedAt: Date | null; source: string;
+      id: string;
+      code: string;
+      name: string;
+      type: string;
+      isPostable: boolean;
+      isProviderClearing: boolean;
+      deletedAt: Date | null;
+      source: string;
     }> = await queryRunner.query(`
       SELECT a.id, a.code, a.name, a.type::text AS type, a."isPostable",
              a."isProviderClearing", a."deletedAt", c.source
@@ -46,7 +52,10 @@ export class AddBankAccountFlag1790409600000 implements MigrationInterface {
       `SELECT "cashAccountId", "inventoryAccountId", "supplierDepositAccountId" FROM accounting_settings`,
     );
 
-    const byId = new Map<string, { row: (typeof rows)[number]; sources: string[] }>();
+    const byId = new Map<
+      string,
+      { row: (typeof rows)[number]; sources: string[] }
+    >();
     for (const r of rows) {
       const hit = byId.get(r.id);
       if (hit) hit.sources.push(r.source);
@@ -60,12 +69,20 @@ export class AddBankAccountFlag1790409600000 implements MigrationInterface {
         !a.isPostable && 'is not postable',
         a.isProviderClearing && 'is a provider clearing account',
         a.deletedAt && 'is deleted',
-        settings && a.id === settings.cashAccountId && 'is the Accounting Settings Cash account',
-        settings && a.id === settings.inventoryAccountId && 'is the Accounting Settings Inventory account',
-        settings && a.id === settings.supplierDepositAccountId && 'is the Accounting Settings Supplier Deposit account',
+        settings &&
+          a.id === settings.cashAccountId &&
+          'is the Accounting Settings Cash account',
+        settings &&
+          a.id === settings.inventoryAccountId &&
+          'is the Accounting Settings Inventory account',
+        settings &&
+          a.id === settings.supplierDepositAccountId &&
+          'is the Accounting Settings Supplier Deposit account',
       ].filter(Boolean) as string[];
       if (reasons.length) {
-        conflicts.push(`  - ${a.code} ${a.name} [source: ${sources.join('; ')}] — ${reasons.join('; ')}`);
+        conflicts.push(
+          `  - ${a.code} ${a.name} [source: ${sources.join('; ')}] — ${reasons.join('; ')}`,
+        );
       }
     }
 
@@ -88,6 +105,8 @@ export class AddBankAccountFlag1790409600000 implements MigrationInterface {
 
   public async down(queryRunner: QueryRunner): Promise<void> {
     // Drops eligibility metadata only; journals and settlements are untouched.
-    await queryRunner.query(`ALTER TABLE "chart_of_account" DROP COLUMN "isBankAccount"`);
+    await queryRunner.query(
+      `ALTER TABLE "chart_of_account" DROP COLUMN "isBankAccount"`,
+    );
   }
 }

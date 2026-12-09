@@ -54,7 +54,9 @@ function makeChainableQb(rawOneResult: any = {}) {
 describe('SalesAnalyticsService', () => {
   let service: SalesAnalyticsService;
   const settingsService = {
-    getRegionalSettings: (jest.fn as unknown as any)().mockResolvedValue({ timezone: 'UTC' }),
+    getRegionalSettings: (jest.fn as unknown as any)().mockResolvedValue({
+      timezone: 'UTC',
+    }),
   };
 
   beforeEach(async () => {
@@ -76,16 +78,16 @@ describe('SalesAnalyticsService', () => {
     service = module.get<SalesAnalyticsService>(SalesAnalyticsService);
   });
 
-  describe("business calendar results", () => {
+  describe('business calendar results', () => {
     beforeEach(() => {
       settingsService.getRegionalSettings.mockResolvedValue({
-        timezone: "Asia/Kuala_Lumpur",
+        timezone: 'Asia/Kuala_Lumpur',
       });
       for (const name of [
-        "salesOrderRepository",
-        "paymentRepository",
-        "customerRepository",
-        "salesOrderItemRepository",
+        'salesOrderRepository',
+        'paymentRepository',
+        'customerRepository',
+        'salesOrderItemRepository',
       ]) {
         (service as any)[name].createQueryBuilder.mockReturnValue(
           makeChainableQb(),
@@ -97,42 +99,87 @@ describe('SalesAnalyticsService', () => {
       const order = makeChainableQb();
       const payment = makeChainableQb();
       const item = makeChainableQb();
-      (service as any).salesOrderRepository.createQueryBuilder.mockReturnValue(order);
-      (service as any).paymentRepository.createQueryBuilder.mockReturnValue(payment);
-      (service as any).salesOrderItemRepository.createQueryBuilder.mockReturnValue(item);
-      await service.getSalesAnalytics({ startDate: d('2026-03-01'), endDate: d('2026-03-15'), groupBy: 'month' } as any);
+      (service as any).salesOrderRepository.createQueryBuilder.mockReturnValue(
+        order,
+      );
+      (service as any).paymentRepository.createQueryBuilder.mockReturnValue(
+        payment,
+      );
+      (
+        service as any
+      ).salesOrderItemRepository.createQueryBuilder.mockReturnValue(item);
+      await service.getSalesAnalytics({
+        startDate: d('2026-03-01'),
+        endDate: d('2026-03-15'),
+        groupBy: 'month',
+      } as any);
       expect(order.where).toHaveBeenCalledTimes(4);
       for (const call of order.where.mock.calls) {
-        expect(call).toEqual(['order.orderDate BETWEEN :startDate AND :endDate', { startDate: '2026-03-01', endDate: '2026-03-15' }]);
+        expect(call).toEqual([
+          'order.orderDate BETWEEN :startDate AND :endDate',
+          { startDate: '2026-03-01', endDate: '2026-03-15' },
+        ]);
       }
-      expect(payment.where).toHaveBeenCalledWith('payment.paymentDate BETWEEN :startDate AND :endDate', { startDate: '2026-03-01', endDate: '2026-03-15' });
-      expect(item.where).toHaveBeenCalledWith('order.orderDate BETWEEN :startDate AND :endDate', { startDate: '2026-03-01', endDate: '2026-03-15' });
+      expect(payment.where).toHaveBeenCalledWith(
+        'payment.paymentDate BETWEEN :startDate AND :endDate',
+        { startDate: '2026-03-01', endDate: '2026-03-15' },
+      );
+      expect(item.where).toHaveBeenCalledWith(
+        'order.orderDate BETWEEN :startDate AND :endDate',
+        { startDate: '2026-03-01', endDate: '2026-03-15' },
+      );
     });
 
     it('retains new customers in periods without orders', async () => {
       const customers = makeChainableQb();
-      customers.getRawMany.mockResolvedValue([{ period: '2026-03-02', newCustomers: '3' }]);
-      (service as any).customerRepository.createQueryBuilder.mockReturnValue(customers);
-      const result = await service.getSalesAnalytics({ startDate: d('2026-03-01'), endDate: d('2026-03-02'), groupBy: 'day' } as any);
-      expect(result.current.periodData[1]).toEqual({ period: '2026-03-02', newCustomers: 3, orders: 0, revenue: 0, averageOrderValue: 0 });
+      customers.getRawMany.mockResolvedValue([
+        { period: '2026-03-02', newCustomers: '3' },
+      ]);
+      (service as any).customerRepository.createQueryBuilder.mockReturnValue(
+        customers,
+      );
+      const result = await service.getSalesAnalytics({
+        startDate: d('2026-03-01'),
+        endDate: d('2026-03-02'),
+        groupBy: 'day',
+      } as any);
+      expect(result.current.periodData[1]).toEqual({
+        period: '2026-03-02',
+        newCustomers: 3,
+        orders: 0,
+        revenue: 0,
+        averageOrderValue: 0,
+      });
     });
 
-    it.each(['this_week', 'last_week'])('preserves Sunday-start %s presets', async dateRange => {
-      jest.useFakeTimers().setSystemTime(new Date('2026-03-18T04:00:00Z'));
-      try {
-        const result = await service.getSalesAnalytics({ dateRange, groupBy: 'day' } as any);
-        expect(new Date(result.current.periodStart).toISOString()).toBe(dateRange === 'this_week' ? '2026-03-14T16:00:00.000Z' : '2026-03-07T16:00:00.000Z');
-      } finally { jest.useRealTimers(); }
-    });
+    it.each(['this_week', 'last_week'])(
+      'preserves Sunday-start %s presets',
+      async (dateRange) => {
+        jest.useFakeTimers().setSystemTime(new Date('2026-03-18T04:00:00Z'));
+        try {
+          const result = await service.getSalesAnalytics({
+            dateRange,
+            groupBy: 'day',
+          } as any);
+          expect(new Date(result.current.periodStart).toISOString()).toBe(
+            dateRange === 'this_week'
+              ? '2026-03-14T16:00:00.000Z'
+              : '2026-03-07T16:00:00.000Z',
+          );
+        } finally {
+          jest.useRealTimers();
+        }
+      },
+    );
 
     it.each([
-      ["day", "2026-03-31", "2026-04-01", ["2026-03-31", "2026-04-01"]],
-      ["week", "2025-12-28", "2025-12-29", ["2025-52", "2026-01"]],
-      ["month", "2026-01-31", "2026-03-01", ["2026-01", "2026-02", "2026-03"]],
-      ["quarter", "2026-03-31", "2026-04-01", ["2026-Q1", "2026-Q2"]],
-      ["year", "2025-12-31", "2026-01-01", ["2025", "2026"]],
+      ['day', '2026-03-31', '2026-04-01', ['2026-03-31', '2026-04-01']],
+      ['week', '2025-12-28', '2025-12-29', ['2025-52', '2026-01']],
+      ['month', '2026-01-31', '2026-03-01', ['2026-01', '2026-02', '2026-03']],
+      ['quarter', '2026-03-31', '2026-04-01', ['2026-Q1', '2026-Q2']],
+      ['year', '2025-12-31', '2026-01-01', ['2025', '2026']],
     ])(
-      "includes partial %s buckets once",
+      'includes partial %s buckets once',
       async (groupBy, start, end, labels) => {
         const result = await service.getSalesAnalytics({
           startDate: d(start as string),
@@ -145,45 +192,45 @@ describe('SalesAnalyticsService', () => {
 
     it.each([
       [
-        "America/New_York",
-        "2026-03-08",
-        "2026-03-09",
-        "previous_period",
-        "2026-03-06T05:00:00.000Z",
-        "2026-03-08T04:59:59.999Z",
+        'America/New_York',
+        '2026-03-08',
+        '2026-03-09',
+        'previous_period',
+        '2026-03-06T05:00:00.000Z',
+        '2026-03-08T04:59:59.999Z',
       ],
       [
-        "America/New_York",
-        "2026-11-01",
-        "2026-11-02",
-        "previous_period",
-        "2026-10-30T04:00:00.000Z",
-        "2026-11-01T03:59:59.999Z",
+        'America/New_York',
+        '2026-11-01',
+        '2026-11-02',
+        'previous_period',
+        '2026-10-30T04:00:00.000Z',
+        '2026-11-01T03:59:59.999Z',
       ],
       [
-        "Asia/Kuala_Lumpur",
-        "2024-03-01",
-        "2024-03-31",
-        "last_month",
-        "2024-01-31T16:00:00.000Z",
-        "2024-02-29T15:59:59.999Z",
+        'Asia/Kuala_Lumpur',
+        '2024-03-01',
+        '2024-03-31',
+        'last_month',
+        '2024-01-31T16:00:00.000Z',
+        '2024-02-29T15:59:59.999Z',
       ],
       [
-        "Asia/Kuala_Lumpur",
-        "2024-02-29",
-        "2024-02-29",
-        "last_year",
-        "2023-02-27T16:00:00.000Z",
-        "2023-02-28T15:59:59.999Z",
+        'Asia/Kuala_Lumpur',
+        '2024-02-29',
+        '2024-02-29',
+        'last_year',
+        '2023-02-27T16:00:00.000Z',
+        '2023-02-28T15:59:59.999Z',
       ],
     ])(
-      "compares whole business days in %s for %s..%s with %s",
+      'compares whole business days in %s for %s..%s with %s',
       async (timezone, start, end, compareWith, expectedStart, expectedEnd) => {
         settingsService.getRegionalSettings.mockResolvedValue({ timezone });
         const result = await service.getSalesAnalytics({
           startDate: d(start),
           endDate: d(end),
-          groupBy: "day",
+          groupBy: 'day',
           compareWith,
         } as any);
         expect(new Date(result.comparison!.periodStart).toISOString()).toBe(
@@ -195,49 +242,54 @@ describe('SalesAnalyticsService', () => {
       },
     );
 
-    it("uses the business month for presets", async () => {
-      jest.useFakeTimers().setSystemTime(new Date("2026-03-15T04:00:00Z"));
+    it('uses the business month for presets', async () => {
+      jest.useFakeTimers().setSystemTime(new Date('2026-03-15T04:00:00Z'));
       try {
         const result = await service.getSalesAnalytics({
-          dateRange: "this_month",
-          groupBy: "month",
-          compareWith: "last_month",
+          dateRange: 'this_month',
+          groupBy: 'month',
+          compareWith: 'last_month',
         } as any);
         expect(new Date(result.current.periodStart).toISOString()).toBe(
-          "2026-02-28T16:00:00.000Z",
+          '2026-02-28T16:00:00.000Z',
         );
         expect(result.current.periodData.map((p) => p.period)).toEqual([
-          "2026-03",
+          '2026-03',
         ]);
         expect(new Date(result.comparison!.periodStart).toISOString()).toBe(
-          "2026-01-31T16:00:00.000Z",
+          '2026-01-31T16:00:00.000Z',
         );
       } finally {
         jest.useRealTimers();
       }
     });
 
-    it("preserves custom business dates and whole previous days", async () => {
-      const query = await createGlobalValidationPipe().transform({
-        startDate: '2026-03-01', endDate: '2026-03-02',
-        groupBy: 'day', compareWith: 'previous_period',
-      }, { type: 'query', metatype: SalesAnalyticsQueryDto });
+    it('preserves custom business dates and whole previous days', async () => {
+      const query = await createGlobalValidationPipe().transform(
+        {
+          startDate: '2026-03-01',
+          endDate: '2026-03-02',
+          groupBy: 'day',
+          compareWith: 'previous_period',
+        },
+        { type: 'query', metatype: SalesAnalyticsQueryDto },
+      );
       const result = await service.getSalesAnalytics(query);
       expect(new Date(result.current.periodStart).toISOString()).toBe(
-        "2026-02-28T16:00:00.000Z",
+        '2026-02-28T16:00:00.000Z',
       );
       expect(new Date(result.current.periodEnd).toISOString()).toBe(
-        "2026-03-02T15:59:59.999Z",
+        '2026-03-02T15:59:59.999Z',
       );
       expect(result.current.periodData.map((p) => p.period)).toEqual([
-        "2026-03-01",
-        "2026-03-02",
+        '2026-03-01',
+        '2026-03-02',
       ]);
       expect(new Date(result.comparison!.periodEnd).toISOString()).toBe(
-        "2026-02-28T15:59:59.999Z",
+        '2026-02-28T15:59:59.999Z',
       );
       expect(new Date(result.comparison!.periodStart).toISOString()).toBe(
-        "2026-02-26T16:00:00.000Z",
+        '2026-02-26T16:00:00.000Z',
       );
     });
   });
@@ -250,7 +302,9 @@ describe('SalesAnalyticsService', () => {
           d('2026-03-31'),
           'previous_period',
         );
-        expect(result.compareStart.toISOString().slice(0, 10)).toBe('2026-01-29');
+        expect(result.compareStart.toISOString().slice(0, 10)).toBe(
+          '2026-01-29',
+        );
         expect(result.compareEnd.toISOString().slice(0, 10)).toBe('2026-02-28');
       });
 
@@ -260,7 +314,9 @@ describe('SalesAnalyticsService', () => {
           d('2026-02-28'),
           'previous_period',
         );
-        expect(result.compareStart.toISOString().slice(0, 10)).toBe('2026-01-04');
+        expect(result.compareStart.toISOString().slice(0, 10)).toBe(
+          '2026-01-04',
+        );
         expect(result.compareEnd.toISOString().slice(0, 10)).toBe('2026-01-31');
       });
 
@@ -270,7 +326,9 @@ describe('SalesAnalyticsService', () => {
           d('2026-03-15'),
           'previous_period',
         );
-        expect(result.compareStart.toISOString().slice(0, 10)).toBe('2026-03-14');
+        expect(result.compareStart.toISOString().slice(0, 10)).toBe(
+          '2026-03-14',
+        );
         expect(result.compareEnd.toISOString().slice(0, 10)).toBe('2026-03-14');
       });
     });
@@ -282,7 +340,9 @@ describe('SalesAnalyticsService', () => {
           d('2026-03-31'),
           'last_month',
         );
-        expect(result.compareStart.toISOString().slice(0, 10)).toBe('2026-02-01');
+        expect(result.compareStart.toISOString().slice(0, 10)).toBe(
+          '2026-02-01',
+        );
         expect(result.compareEnd.toISOString().slice(0, 10)).toBe('2026-02-28');
       });
 
@@ -292,7 +352,9 @@ describe('SalesAnalyticsService', () => {
           d('2026-02-03'),
           'last_month',
         );
-        expect(result.compareStart.toISOString().slice(0, 10)).toBe('2025-12-28');
+        expect(result.compareStart.toISOString().slice(0, 10)).toBe(
+          '2025-12-28',
+        );
         expect(result.compareEnd.toISOString().slice(0, 10)).toBe('2026-01-03');
       });
     });
@@ -304,7 +366,9 @@ describe('SalesAnalyticsService', () => {
           d('2026-03-31'),
           'last_year',
         );
-        expect(result.compareStart.toISOString().slice(0, 10)).toBe('2025-03-01');
+        expect(result.compareStart.toISOString().slice(0, 10)).toBe(
+          '2025-03-01',
+        );
         expect(result.compareEnd.toISOString().slice(0, 10)).toBe('2025-03-31');
       });
 
@@ -399,7 +463,9 @@ describe('SalesAnalyticsService', () => {
       });
       const errors = await validate(dto);
 
-      expect(errors.filter((e) => e.property === 'fulfillmentStatus')).toHaveLength(0);
+      expect(
+        errors.filter((e) => e.property === 'fulfillmentStatus'),
+      ).toHaveLength(0);
       expect(dto.fulfillmentStatus).toBe('fulfilled');
     });
 
@@ -411,20 +477,25 @@ describe('SalesAnalyticsService', () => {
       });
       const errors = await validate(dto);
 
-      expect(errors.filter((e) => e.property === 'paymentStatus')).toHaveLength(0);
+      expect(errors.filter((e) => e.property === 'paymentStatus')).toHaveLength(
+        0,
+      );
       expect(dto.paymentStatus).toBe('paid');
     });
 
     it('rejects paymentStatus=invalid', async () => {
       const { plainToInstance } = await import('class-transformer');
       const { validate } = await import('class-validator');
-      const { SalesAnalyticsQueryDto } = await import('../dto/sales-analytics.dto');
+      const { SalesAnalyticsQueryDto } =
+        await import('../dto/sales-analytics.dto');
       const dto = plainToInstance(SalesAnalyticsQueryDto, {
         paymentStatus: 'invalid',
       });
       const errors = await validate(dto);
 
-      expect(errors.filter((e) => e.property === 'paymentStatus')).toHaveLength(1);
+      expect(errors.filter((e) => e.property === 'paymentStatus')).toHaveLength(
+        1,
+      );
     });
   });
 
@@ -457,48 +528,71 @@ describe('SalesAnalyticsService', () => {
     it('applies customerId filter when provided', async () => {
       const qb = makeQbChain();
       const customerQb = makeCustomerQbChain();
-      (service as any).salesOrderRepository.createQueryBuilder = (jest.fn as unknown as any)().mockReturnValue(qb);
-      (service as any).customerRepository.createQueryBuilder = (jest.fn as unknown as any)()
-        .mockReturnValue(customerQb);
+      (service as any).salesOrderRepository.createQueryBuilder = (
+        jest.fn as unknown as any
+      )().mockReturnValue(qb);
+      (service as any).customerRepository.createQueryBuilder = (
+        jest.fn as unknown as any
+      )().mockReturnValue(customerQb);
 
       await (service as any).getPeriodData(start, end, 'month', {
         customerId: 'cust-1',
       });
 
-      expect(qb.andWhere).toHaveBeenCalledWith('order.customerId = :customerId', {
-        customerId: 'cust-1',
-      });
+      expect(qb.andWhere).toHaveBeenCalledWith(
+        'order.customerId = :customerId',
+        {
+          customerId: 'cust-1',
+        },
+      );
     });
 
     it('applies salesRepId filter when provided', async () => {
       const qb = makeQbChain();
       const customerQb = makeCustomerQbChain();
-      (service as any).salesOrderRepository.createQueryBuilder = (jest.fn as unknown as any)().mockReturnValue(qb);
-      (service as any).customerRepository.createQueryBuilder = (jest.fn as unknown as any)()
-        .mockReturnValue(customerQb);
+      (service as any).salesOrderRepository.createQueryBuilder = (
+        jest.fn as unknown as any
+      )().mockReturnValue(qb);
+      (service as any).customerRepository.createQueryBuilder = (
+        jest.fn as unknown as any
+      )().mockReturnValue(customerQb);
 
       await (service as any).getPeriodData(start, end, 'month', {
         salesRepId: 'rep-1',
       });
 
-      expect(qb.andWhere).toHaveBeenCalledWith('order.createdByUserId = :salesRepId', {
-        salesRepId: 'rep-1',
-      });
+      expect(qb.andWhere).toHaveBeenCalledWith(
+        'order.createdByUserId = :salesRepId',
+        {
+          salesRepId: 'rep-1',
+        },
+      );
     });
 
     it('applies no extra andWhere calls when query has no filters', async () => {
       const qb = makeQbChain();
       const customerQb = makeCustomerQbChain();
-      (service as any).salesOrderRepository.createQueryBuilder = (jest.fn as unknown as any)().mockReturnValue(qb);
-      (service as any).customerRepository.createQueryBuilder = (jest.fn as unknown as any)()
-        .mockReturnValue(customerQb);
+      (service as any).salesOrderRepository.createQueryBuilder = (
+        jest.fn as unknown as any
+      )().mockReturnValue(qb);
+      (service as any).customerRepository.createQueryBuilder = (
+        jest.fn as unknown as any
+      )().mockReturnValue(customerQb);
 
       await (service as any).getPeriodData(start, end, 'month', {});
 
-      const andWhereCalls = qb.andWhere.mock.calls.map((c: any[]) => c[0] as string);
-      expect(andWhereCalls).not.toContain(expect.stringContaining('customerId'));
-      expect(andWhereCalls).not.toContain(expect.stringContaining('salesRepId'));
-      expect(andWhereCalls).not.toContain(expect.stringContaining('paymentStatus'));
+      const andWhereCalls = qb.andWhere.mock.calls.map(
+        (c: any[]) => c[0] as string,
+      );
+      expect(andWhereCalls).not.toContain(
+        expect.stringContaining('customerId'),
+      );
+      expect(andWhereCalls).not.toContain(
+        expect.stringContaining('salesRepId'),
+      );
+      expect(andWhereCalls).not.toContain(
+        expect.stringContaining('paymentStatus'),
+      );
     });
   });
 
@@ -522,25 +616,36 @@ describe('SalesAnalyticsService', () => {
 
     it('applies salesRepId filter when provided', async () => {
       const qb = makeQbChain();
-      (service as any).salesOrderRepository.createQueryBuilder = (jest.fn as unknown as any)().mockReturnValue(qb);
+      (service as any).salesOrderRepository.createQueryBuilder = (
+        jest.fn as unknown as any
+      )().mockReturnValue(qb);
 
       await (service as any).getTopCustomers(start, end, 10, {
         salesRepId: 'rep-1',
       });
 
-      expect(qb.andWhere).toHaveBeenCalledWith('order.createdByUserId = :salesRepId', {
-        salesRepId: 'rep-1',
-      });
+      expect(qb.andWhere).toHaveBeenCalledWith(
+        'order.createdByUserId = :salesRepId',
+        {
+          salesRepId: 'rep-1',
+        },
+      );
     });
 
     it('does not add salesRepId andWhere when not provided', async () => {
       const qb = makeQbChain();
-      (service as any).salesOrderRepository.createQueryBuilder = (jest.fn as unknown as any)().mockReturnValue(qb);
+      (service as any).salesOrderRepository.createQueryBuilder = (
+        jest.fn as unknown as any
+      )().mockReturnValue(qb);
 
       await (service as any).getTopCustomers(start, end, 10, {});
 
-      const andWhereCalls = qb.andWhere.mock.calls.map((c: any[]) => c[0] as string);
-      expect(andWhereCalls).not.toContain(expect.stringContaining('salesRepId'));
+      const andWhereCalls = qb.andWhere.mock.calls.map(
+        (c: any[]) => c[0] as string,
+      );
+      expect(andWhereCalls).not.toContain(
+        expect.stringContaining('salesRepId'),
+      );
     });
   });
 
@@ -564,56 +669,82 @@ describe('SalesAnalyticsService', () => {
 
     it('applies customerId filter when provided', async () => {
       const qb = makeQbChain();
-      (service as any).salesOrderItemRepository.createQueryBuilder = (jest.fn as unknown as any)().mockReturnValue(qb);
+      (service as any).salesOrderItemRepository.createQueryBuilder = (
+        jest.fn as unknown as any
+      )().mockReturnValue(qb);
 
       await (service as any).getTopProducts(start, end, 10, {
         customerId: 'cust-1',
       });
 
-      expect(qb.andWhere).toHaveBeenCalledWith('order.customerId = :customerId', {
-        customerId: 'cust-1',
-      });
+      expect(qb.andWhere).toHaveBeenCalledWith(
+        'order.customerId = :customerId',
+        {
+          customerId: 'cust-1',
+        },
+      );
     });
 
     it('applies salesRepId filter when provided', async () => {
       const qb = makeQbChain();
-      (service as any).salesOrderItemRepository.createQueryBuilder = (jest.fn as unknown as any)().mockReturnValue(qb);
+      (service as any).salesOrderItemRepository.createQueryBuilder = (
+        jest.fn as unknown as any
+      )().mockReturnValue(qb);
 
       await (service as any).getTopProducts(start, end, 10, {
         salesRepId: 'rep-1',
       });
 
-      expect(qb.andWhere).toHaveBeenCalledWith('order.createdByUserId = :salesRepId', {
-        salesRepId: 'rep-1',
-      });
+      expect(qb.andWhere).toHaveBeenCalledWith(
+        'order.createdByUserId = :salesRepId',
+        {
+          salesRepId: 'rep-1',
+        },
+      );
     });
 
     it('applies both customerId and salesRepId when both provided', async () => {
       const qb = makeQbChain();
-      (service as any).salesOrderItemRepository.createQueryBuilder = (jest.fn as unknown as any)().mockReturnValue(qb);
+      (service as any).salesOrderItemRepository.createQueryBuilder = (
+        jest.fn as unknown as any
+      )().mockReturnValue(qb);
 
       await (service as any).getTopProducts(start, end, 10, {
         customerId: 'cust-1',
         salesRepId: 'rep-1',
       });
 
-      expect(qb.andWhere).toHaveBeenCalledWith('order.customerId = :customerId', {
-        customerId: 'cust-1',
-      });
-      expect(qb.andWhere).toHaveBeenCalledWith('order.createdByUserId = :salesRepId', {
-        salesRepId: 'rep-1',
-      });
+      expect(qb.andWhere).toHaveBeenCalledWith(
+        'order.customerId = :customerId',
+        {
+          customerId: 'cust-1',
+        },
+      );
+      expect(qb.andWhere).toHaveBeenCalledWith(
+        'order.createdByUserId = :salesRepId',
+        {
+          salesRepId: 'rep-1',
+        },
+      );
     });
 
     it('applies no extra andWhere calls when query has no filters', async () => {
       const qb = makeQbChain();
-      (service as any).salesOrderItemRepository.createQueryBuilder = (jest.fn as unknown as any)().mockReturnValue(qb);
+      (service as any).salesOrderItemRepository.createQueryBuilder = (
+        jest.fn as unknown as any
+      )().mockReturnValue(qb);
 
       await (service as any).getTopProducts(start, end, 10, {});
 
-      const andWhereCalls = qb.andWhere.mock.calls.map((c: any[]) => c[0] as string);
-      expect(andWhereCalls).not.toContain(expect.stringContaining('customerId'));
-      expect(andWhereCalls).not.toContain(expect.stringContaining('salesRepId'));
+      const andWhereCalls = qb.andWhere.mock.calls.map(
+        (c: any[]) => c[0] as string,
+      );
+      expect(andWhereCalls).not.toContain(
+        expect.stringContaining('customerId'),
+      );
+      expect(andWhereCalls).not.toContain(
+        expect.stringContaining('salesRepId'),
+      );
     });
   });
 
@@ -646,7 +777,12 @@ describe('SalesAnalyticsService', () => {
           },
         ];
 
-        const result = (service as any).fillPeriodGaps(sparse, start, end, 'day');
+        const result = (service as any).fillPeriodGaps(
+          sparse,
+          start,
+          end,
+          'day',
+        );
 
         expect(result).toHaveLength(5);
         expect(result[0]).toEqual({
@@ -691,7 +827,12 @@ describe('SalesAnalyticsService', () => {
           },
         ];
 
-        const result = (service as any).fillPeriodGaps(sparse, start, end, 'day');
+        const result = (service as any).fillPeriodGaps(
+          sparse,
+          start,
+          end,
+          'day',
+        );
 
         expect(result).toHaveLength(1);
         expect(result[0]).toEqual({
@@ -718,7 +859,12 @@ describe('SalesAnalyticsService', () => {
           },
         ];
 
-        const result = (service as any).fillPeriodGaps(sparse, start, end, 'week');
+        const result = (service as any).fillPeriodGaps(
+          sparse,
+          start,
+          end,
+          'week',
+        );
 
         expect(result).toHaveLength(3);
         expect(result[0]).toEqual({ period: '2026-10', ...zero });
@@ -747,7 +893,12 @@ describe('SalesAnalyticsService', () => {
           },
         ];
 
-        const result = (service as any).fillPeriodGaps(sparse, start, end, 'month');
+        const result = (service as any).fillPeriodGaps(
+          sparse,
+          start,
+          end,
+          'month',
+        );
 
         expect(result).toHaveLength(3);
         expect(result[0]).toEqual({ period: '2026-01', ...zero });
@@ -776,7 +927,12 @@ describe('SalesAnalyticsService', () => {
           },
         ];
 
-        const result = (service as any).fillPeriodGaps(sparse, start, end, 'quarter');
+        const result = (service as any).fillPeriodGaps(
+          sparse,
+          start,
+          end,
+          'quarter',
+        );
 
         expect(result).toHaveLength(2);
         expect(result[0]).toEqual({
@@ -804,7 +960,12 @@ describe('SalesAnalyticsService', () => {
           },
         ];
 
-        const result = (service as any).fillPeriodGaps(sparse, start, end, 'year');
+        const result = (service as any).fillPeriodGaps(
+          sparse,
+          start,
+          end,
+          'year',
+        );
 
         expect(result).toHaveLength(2);
         expect(result[0]).toEqual({
@@ -857,23 +1018,30 @@ describe('SalesAnalyticsService', () => {
       const customerChain = makeChainMock();
       const paymentChain = makeChainMock();
 
-      (service as any).salesOrderRepository.createQueryBuilder = (jest.fn as unknown as any)()
-        .mockReturnValue(orderChain);
-      (service as any).customerRepository.createQueryBuilder = (jest.fn as unknown as any)()
-        .mockReturnValue(customerChain);
-      (service as any).paymentRepository.createQueryBuilder = (jest.fn as unknown as any)()
-        .mockReturnValue(paymentChain);
-      (service as any).salesOrderItemRepository.createQueryBuilder = (jest.fn as unknown as any)()
-        .mockReturnValue(makeChainMock({}, []));
+      (service as any).salesOrderRepository.createQueryBuilder = (
+        jest.fn as unknown as any
+      )().mockReturnValue(orderChain);
+      (service as any).customerRepository.createQueryBuilder = (
+        jest.fn as unknown as any
+      )().mockReturnValue(customerChain);
+      (service as any).paymentRepository.createQueryBuilder = (
+        jest.fn as unknown as any
+      )().mockReturnValue(paymentChain);
+      (service as any).salesOrderItemRepository.createQueryBuilder = (
+        jest.fn as unknown as any
+      )().mockReturnValue(makeChainMock({}, []));
 
       await service.getSalesAnalytics({
         fulfillmentStatus: 'fulfilled',
         dateRange: undefined,
       } as any);
 
-      expect(orderChain.andWhere).toHaveBeenCalledWith('order.isFulfilled = :isFulfilled', {
-        isFulfilled: true,
-      });
+      expect(orderChain.andWhere).toHaveBeenCalledWith(
+        'order.isFulfilled = :isFulfilled',
+        {
+          isFulfilled: true,
+        },
+      );
     });
 
     it('applies fulfillmentStatus filter to getPeriodData orderQuery', async () => {
@@ -881,14 +1049,18 @@ describe('SalesAnalyticsService', () => {
       const customerChain = makeChainMock({}, []);
       const paymentChain = makeChainMock();
 
-      (service as any).salesOrderRepository.createQueryBuilder = (jest.fn as unknown as any)()
-        .mockReturnValue(orderChain);
-      (service as any).customerRepository.createQueryBuilder = (jest.fn as unknown as any)()
-        .mockReturnValue(customerChain);
-      (service as any).paymentRepository.createQueryBuilder = (jest.fn as unknown as any)()
-        .mockReturnValue(paymentChain);
-      (service as any).salesOrderItemRepository.createQueryBuilder = (jest.fn as unknown as any)()
-        .mockReturnValue(makeChainMock({}, []));
+      (service as any).salesOrderRepository.createQueryBuilder = (
+        jest.fn as unknown as any
+      )().mockReturnValue(orderChain);
+      (service as any).customerRepository.createQueryBuilder = (
+        jest.fn as unknown as any
+      )().mockReturnValue(customerChain);
+      (service as any).paymentRepository.createQueryBuilder = (
+        jest.fn as unknown as any
+      )().mockReturnValue(paymentChain);
+      (service as any).salesOrderItemRepository.createQueryBuilder = (
+        jest.fn as unknown as any
+      )().mockReturnValue(makeChainMock({}, []));
 
       await service.getSalesAnalytics({
         fulfillmentStatus: 'unfulfilled',
@@ -906,14 +1078,18 @@ describe('SalesAnalyticsService', () => {
       const customerChain = makeChainMock({}, []);
       const paymentChain = makeChainMock();
 
-      (service as any).salesOrderRepository.createQueryBuilder = (jest.fn as unknown as any)()
-        .mockReturnValue(orderChain);
-      (service as any).customerRepository.createQueryBuilder = (jest.fn as unknown as any)()
-        .mockReturnValue(customerChain);
-      (service as any).paymentRepository.createQueryBuilder = (jest.fn as unknown as any)()
-        .mockReturnValue(paymentChain);
-      (service as any).salesOrderItemRepository.createQueryBuilder = (jest.fn as unknown as any)()
-        .mockReturnValue(makeChainMock({}, []));
+      (service as any).salesOrderRepository.createQueryBuilder = (
+        jest.fn as unknown as any
+      )().mockReturnValue(orderChain);
+      (service as any).customerRepository.createQueryBuilder = (
+        jest.fn as unknown as any
+      )().mockReturnValue(customerChain);
+      (service as any).paymentRepository.createQueryBuilder = (
+        jest.fn as unknown as any
+      )().mockReturnValue(paymentChain);
+      (service as any).salesOrderItemRepository.createQueryBuilder = (
+        jest.fn as unknown as any
+      )().mockReturnValue(makeChainMock({}, []));
 
       await service.getSalesAnalytics({
         fulfillmentStatus: 'fulfilled',
@@ -933,37 +1109,59 @@ describe('SalesAnalyticsService', () => {
 
     it('applies the stored paymentStatus column in getPeriodData', async () => {
       const qb = makeChainableQb();
-      (service as any).salesOrderRepository.createQueryBuilder = (jest.fn as unknown as any)().mockReturnValue(qb);
-      (service as any).customerRepository.createQueryBuilder = (jest.fn as unknown as any)().mockReturnValue(qb);
+      (service as any).salesOrderRepository.createQueryBuilder = (
+        jest.fn as unknown as any
+      )().mockReturnValue(qb);
+      (service as any).customerRepository.createQueryBuilder = (
+        jest.fn as unknown as any
+      )().mockReturnValue(qb);
 
-      await (service as any).getPeriodData(start, end, 'month', { paymentStatus: 'paid' });
-
-      expect(qb.andWhere).toHaveBeenCalledWith('order.paymentStatus = :paymentStatus', {
-        paymentStatus: 'PAID',
+      await (service as any).getPeriodData(start, end, 'month', {
+        paymentStatus: 'paid',
       });
+
+      expect(qb.andWhere).toHaveBeenCalledWith(
+        'order.paymentStatus = :paymentStatus',
+        {
+          paymentStatus: 'PAID',
+        },
+      );
     });
 
     it('applies paymentStatus in getTopCustomers', async () => {
       const qb = makeChainableQb();
-      (service as any).salesOrderRepository.createQueryBuilder = (jest.fn as unknown as any)().mockReturnValue(qb);
+      (service as any).salesOrderRepository.createQueryBuilder = (
+        jest.fn as unknown as any
+      )().mockReturnValue(qb);
 
-      await (service as any).getTopCustomers(start, end, 10, { paymentStatus: 'paid' });
-
-      expect(qb.andWhere).toHaveBeenCalledWith('order.paymentStatus = :paymentStatus', {
-        paymentStatus: 'PAID',
+      await (service as any).getTopCustomers(start, end, 10, {
+        paymentStatus: 'paid',
       });
+
+      expect(qb.andWhere).toHaveBeenCalledWith(
+        'order.paymentStatus = :paymentStatus',
+        {
+          paymentStatus: 'PAID',
+        },
+      );
     });
 
     it('applies paymentStatus in getTopProducts', async () => {
       const qb = makeChainableQb();
-      (service as any).salesOrderItemRepository.createQueryBuilder = (jest.fn as unknown as any)()
-        .mockReturnValue(qb);
+      (service as any).salesOrderItemRepository.createQueryBuilder = (
+        jest.fn as unknown as any
+      )().mockReturnValue(qb);
 
-      await (service as any).getTopProducts(start, end, 10, { paymentStatus: 'paid' });
-
-      expect(qb.andWhere).toHaveBeenCalledWith('order.paymentStatus = :paymentStatus', {
-        paymentStatus: 'PAID',
+      await (service as any).getTopProducts(start, end, 10, {
+        paymentStatus: 'paid',
       });
+
+      expect(qb.andWhere).toHaveBeenCalledWith(
+        'order.paymentStatus = :paymentStatus',
+        {
+          paymentStatus: 'PAID',
+        },
+      );
     });
 
     it.each([
@@ -973,25 +1171,41 @@ describe('SalesAnalyticsService', () => {
       ['overpaid', 'OVERPAID'],
     ])('maps DTO value %s to enum %s', async (input, expected) => {
       const qb = makeChainableQb();
-      (service as any).salesOrderRepository.createQueryBuilder = (jest.fn as unknown as any)().mockReturnValue(qb);
-      (service as any).customerRepository.createQueryBuilder = (jest.fn as unknown as any)().mockReturnValue(qb);
+      (service as any).salesOrderRepository.createQueryBuilder = (
+        jest.fn as unknown as any
+      )().mockReturnValue(qb);
+      (service as any).customerRepository.createQueryBuilder = (
+        jest.fn as unknown as any
+      )().mockReturnValue(qb);
 
-      await (service as any).getPeriodData(start, end, 'month', { paymentStatus: input });
-
-      expect(qb.andWhere).toHaveBeenCalledWith('order.paymentStatus = :paymentStatus', {
-        paymentStatus: expected,
+      await (service as any).getPeriodData(start, end, 'month', {
+        paymentStatus: input,
       });
+
+      expect(qb.andWhere).toHaveBeenCalledWith(
+        'order.paymentStatus = :paymentStatus',
+        {
+          paymentStatus: expected,
+        },
+      );
     });
 
     it('applies customerId in getTopCustomers (previously missing)', async () => {
       const qb = makeChainableQb();
-      (service as any).salesOrderRepository.createQueryBuilder = (jest.fn as unknown as any)().mockReturnValue(qb);
+      (service as any).salesOrderRepository.createQueryBuilder = (
+        jest.fn as unknown as any
+      )().mockReturnValue(qb);
 
-      await (service as any).getTopCustomers(start, end, 10, { customerId: 'cust-1' });
-
-      expect(qb.andWhere).toHaveBeenCalledWith('order.customerId = :customerId', {
+      await (service as any).getTopCustomers(start, end, 10, {
         customerId: 'cust-1',
       });
+
+      expect(qb.andWhere).toHaveBeenCalledWith(
+        'order.customerId = :customerId',
+        {
+          customerId: 'cust-1',
+        },
+      );
     });
 
     it('applies paymentStatus to both metrics builders', async () => {
@@ -1009,22 +1223,34 @@ describe('SalesAnalyticsService', () => {
         overdueInvoicesAmount: '0',
       });
 
-      (service as any).salesOrderRepository.createQueryBuilder = (jest.fn as unknown as any)()
+      (service as any).salesOrderRepository.createQueryBuilder = (
+        jest.fn as unknown as any
+      )()
         .mockReturnValueOnce(orderQb)
         .mockReturnValueOnce(fulfilledQb);
-      (service as any).customerRepository.createQueryBuilder = (jest.fn as unknown as any)()
-        .mockReturnValue(makeChainableQb());
-      (service as any).paymentRepository.createQueryBuilder = (jest.fn as unknown as any)()
-        .mockReturnValue(makeChainableQb());
+      (service as any).customerRepository.createQueryBuilder = (
+        jest.fn as unknown as any
+      )().mockReturnValue(makeChainableQb());
+      (service as any).paymentRepository.createQueryBuilder = (
+        jest.fn as unknown as any
+      )().mockReturnValue(makeChainableQb());
 
-      await (service as any).calculateSalesMetrics(start, end, { paymentStatus: 'paid' });
+      await (service as any).calculateSalesMetrics(start, end, {
+        paymentStatus: 'paid',
+      });
 
-      expect(orderQb.andWhere).toHaveBeenCalledWith('order.paymentStatus = :paymentStatus', {
-        paymentStatus: 'PAID',
-      });
-      expect(fulfilledQb.andWhere).toHaveBeenCalledWith('order.paymentStatus = :paymentStatus', {
-        paymentStatus: 'PAID',
-      });
+      expect(orderQb.andWhere).toHaveBeenCalledWith(
+        'order.paymentStatus = :paymentStatus',
+        {
+          paymentStatus: 'PAID',
+        },
+      );
+      expect(fulfilledQb.andWhere).toHaveBeenCalledWith(
+        'order.paymentStatus = :paymentStatus',
+        {
+          paymentStatus: 'PAID',
+        },
+      );
     });
 
     it('forwards the query to both comparison-period calls', async () => {
@@ -1038,8 +1264,12 @@ describe('SalesAnalyticsService', () => {
       const metricsSpy = jest
         .spyOn(service as any, 'calculateSalesMetrics')
         .mockResolvedValue({} as any);
-      const periodSpy = jest.spyOn(service as any, 'getPeriodData').mockResolvedValue([] as any);
-      jest.spyOn(service as any, 'getTopCustomers').mockResolvedValue([] as any);
+      const periodSpy = jest
+        .spyOn(service as any, 'getPeriodData')
+        .mockResolvedValue([] as any);
+      jest
+        .spyOn(service as any, 'getTopCustomers')
+        .mockResolvedValue([] as any);
       jest.spyOn(service as any, 'getTopProducts').mockResolvedValue([] as any);
 
       await service.getSalesAnalytics(query);
@@ -1053,10 +1283,16 @@ describe('SalesAnalyticsService', () => {
 
     it('emits no payment predicate when paymentStatus is absent', async () => {
       const qb = makeChainableQb();
-      (service as any).salesOrderRepository.createQueryBuilder = (jest.fn as unknown as any)().mockReturnValue(qb);
-      (service as any).customerRepository.createQueryBuilder = (jest.fn as unknown as any)().mockReturnValue(qb);
+      (service as any).salesOrderRepository.createQueryBuilder = (
+        jest.fn as unknown as any
+      )().mockReturnValue(qb);
+      (service as any).customerRepository.createQueryBuilder = (
+        jest.fn as unknown as any
+      )().mockReturnValue(qb);
 
-      await (service as any).getPeriodData(start, end, 'month', { customerId: 'cust-1' });
+      await (service as any).getPeriodData(start, end, 'month', {
+        customerId: 'cust-1',
+      });
 
       const calls = qb.andWhere.mock.calls.map((c: any[]) => c[0]);
       expect(calls).not.toContain('order.paymentStatus = :paymentStatus');

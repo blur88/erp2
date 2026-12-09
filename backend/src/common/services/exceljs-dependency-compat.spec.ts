@@ -3,9 +3,9 @@ import { readFileSync } from 'node:fs';
 const manifest: { overrides?: Record<string, unknown> } = JSON.parse(
   readFileSync('package.json', 'utf8'),
 );
-const lockfile: { packages: Record<string, { name?: string; version: string }> } = JSON.parse(
-  readFileSync('package-lock.json', 'utf8'),
-);
+const lockfile: {
+  packages: Record<string, { name?: string; version: string }>;
+} = JSON.parse(readFileSync('package-lock.json', 'utf8'));
 const hasGlobalGlobOverride = Object.hasOwn(manifest.overrides ?? {}, 'glob');
 const compatibilityFailureMessage =
   'While the backend globally overrides glob, criterion 1 excludes fstream and rimraf below v4 because the affected rimraf wildcard-removal path expects glob to be callable.';

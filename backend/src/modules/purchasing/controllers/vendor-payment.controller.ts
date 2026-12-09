@@ -20,7 +20,10 @@ export class VendorPaymentController {
   @Get(':id')
   @ApiOperation({ summary: 'Get a vendor payment by ID' })
   @ApiParam({ name: 'id', description: 'Vendor payment ID', type: 'string' })
-  @ApiResponse({ status: 200, description: 'Vendor payment retrieved successfully' })
+  @ApiResponse({
+    status: 200,
+    description: 'Vendor payment retrieved successfully',
+  })
   @ApiResponse({ status: 404, description: 'Vendor payment not found' })
   findOne(@Param('id', ParseUUIDPipe) id: string) {
     return this.vendorPaymentService.findOne(id);

@@ -16,7 +16,7 @@ export enum WidgetType {
   PieChart = 'pie_chart',
   Gauge = 'gauge',
   KPI = 'kpi',
-  Table = 'table'
+  Table = 'table',
 }
 
 export interface WidgetConfig {
@@ -66,7 +66,7 @@ export enum KPICategory {
   Financial = 'financial',
   Operational = 'operational',
   Customer = 'customer',
-  Supplier = 'supplier'
+  Supplier = 'supplier',
 }
 
 // Alert Interfaces

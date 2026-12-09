@@ -1,5 +1,11 @@
 import { Controller, Get, Query, ParseUUIDPipe, Param } from '@nestjs/common';
-import { ApiTags, ApiOperation, ApiResponse, ApiQuery, ApiParam } from '@nestjs/swagger';
+import {
+  ApiTags,
+  ApiOperation,
+  ApiResponse,
+  ApiQuery,
+  ApiParam,
+} from '@nestjs/swagger';
 import { SalesAnalyticsService } from '../services/sales-analytics.service';
 import {
   SalesAnalyticsQueryDto,
@@ -15,9 +21,7 @@ import {
 @ApiTags('Sales Analytics')
 @Controller('sales/analytics')
 export class SalesAnalyticsController {
-  constructor(
-    private readonly salesAnalyticsService: SalesAnalyticsService,
-  ) {}
+  constructor(private readonly salesAnalyticsService: SalesAnalyticsService) {}
 
   @Get('dashboard')
   @ApiOperation({ summary: 'Get comprehensive sales analytics for dashboard' })
@@ -142,7 +146,9 @@ export class SalesAnalyticsController {
     description: 'Sales pipeline analytics retrieved successfully',
     type: SalesPipelineResponseDto,
   })
-  async getSalesPipeline(@Query() query: SalesPipelineQueryDto): Promise<SalesPipelineResponseDto> {
+  async getSalesPipeline(
+    @Query() query: SalesPipelineQueryDto,
+  ): Promise<SalesPipelineResponseDto> {
     return this.salesAnalyticsService.getSalesPipeline(query);
   }
 
@@ -186,8 +192,6 @@ export class SalesAnalyticsController {
       customerId,
     });
   }
-
-  
 
   @Get('top-customers')
   @ApiOperation({ summary: 'Get top customers by revenue' })
@@ -369,7 +373,10 @@ export class SalesAnalyticsController {
         groupBy = GroupByPeriod.DAY;
     }
 
-    const analytics = await this.salesAnalyticsService.getSalesTrendAnalytics(days, groupBy);
+    const analytics = await this.salesAnalyticsService.getSalesTrendAnalytics(
+      days,
+      groupBy,
+    );
 
     // Calculate trends and growth
     const trends = analytics.current.periodData.map((current, index) => {
@@ -386,7 +393,9 @@ export class SalesAnalyticsController {
 
     const totalRevenue = trends.reduce((sum, trend) => sum + trend.revenue, 0);
     const totalOrders = trends.reduce((sum, trend) => sum + trend.orders, 0);
-    const growthRates = trends.map((t) => t.growthPercentage).filter((g) => g !== 0);
+    const growthRates = trends
+      .map((t) => t.growthPercentage)
+      .filter((g) => g !== 0);
     const averageGrowth =
       growthRates.length > 0
         ? growthRates.reduce((sum, rate) => sum + rate, 0) / growthRates.length
@@ -449,38 +458,4 @@ export class SalesAnalyticsController {
       salesRepId,
     });
   }
-
-  
-
-  
-
-  
-
-  
-
-  
-
-  
-
-  
-
-  
-
-  
-
-  
-
-  
-
-  
-
-  
-
-  
-
-  
-
-  
-
-  
 }

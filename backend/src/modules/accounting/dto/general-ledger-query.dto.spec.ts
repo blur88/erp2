@@ -52,7 +52,10 @@ describe('GeneralLedgerQueryDto', () => {
   });
 
   it('rejects an unknown sourceType', () => {
-    const errors = validate({ accountId: ACCOUNT_ID, sourceType: 'NOT_A_SOURCE' });
+    const errors = validate({
+      accountId: ACCOUNT_ID,
+      sourceType: 'NOT_A_SOURCE',
+    });
     expect(errors.map((e) => e.property)).toContain('sourceType');
   });
 

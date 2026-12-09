@@ -48,9 +48,14 @@ describe('AccountBalanceService.getRollup', () => {
   const svc = new AccountBalanceService({} as any, {} as any);
   it('sums descendant leaf balances', () => {
     const accounts = [
-      { id: 'g', parentId: null }, { id: 'a', parentId: 'g' }, { id: 'b', parentId: 'g' },
+      { id: 'g', parentId: null },
+      { id: 'a', parentId: 'g' },
+      { id: 'b', parentId: 'g' },
     ] as any[];
-    const leaf = new Map<string, bigint>([['a', 100n], ['b', 250n]]);
+    const leaf = new Map<string, bigint>([
+      ['a', 100n],
+      ['b', 250n],
+    ]);
     expect(svc.getRollup('g', leaf, accounts)).toBe(350n);
   });
 });

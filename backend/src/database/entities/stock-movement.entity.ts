@@ -224,7 +224,8 @@ export class StockMovement extends BaseEntity {
   @BeforeInsert()
   calculateTotalValue() {
     if (this.unitValue && this.quantity) {
-      this.totalValue = Math.abs(Number(this.quantity)) * Number(this.unitValue);
+      this.totalValue =
+        Math.abs(Number(this.quantity)) * Number(this.unitValue);
     }
   }
 
@@ -251,24 +252,32 @@ export class StockMovement extends BaseEntity {
       [StockMovementType.PURCHASE_RECEIPT]: StockMovementType.PURCHASE_RETURN,
       [StockMovementType.SALES_RETURN]: StockMovementType.SALE,
       [StockMovementType.SALE_REVERSAL]: StockMovementType.SALE,
-      [StockMovementType.PRODUCTION_RECEIPT]: StockMovementType.PRODUCTION_CONSUMPTION,
+      [StockMovementType.PRODUCTION_RECEIPT]:
+        StockMovementType.PRODUCTION_CONSUMPTION,
       [StockMovementType.TRANSFER_IN]: StockMovementType.TRANSFER_OUT,
-      [StockMovementType.ADJUSTMENT_INCREASE]: StockMovementType.ADJUSTMENT_DECREASE,
+      [StockMovementType.ADJUSTMENT_INCREASE]:
+        StockMovementType.ADJUSTMENT_DECREASE,
       [StockMovementType.INITIAL_STOCK]: StockMovementType.ADJUSTMENT_DECREASE,
       [StockMovementType.SALE]: StockMovementType.SALES_RETURN,
       [StockMovementType.PURCHASE_RETURN]: StockMovementType.PURCHASE_RECEIPT,
-      [StockMovementType.PRODUCTION_CONSUMPTION]: StockMovementType.PRODUCTION_RECEIPT,
+      [StockMovementType.PRODUCTION_CONSUMPTION]:
+        StockMovementType.PRODUCTION_RECEIPT,
       [StockMovementType.TRANSFER_OUT]: StockMovementType.TRANSFER_IN,
-      [StockMovementType.ADJUSTMENT_DECREASE]: StockMovementType.ADJUSTMENT_INCREASE,
+      [StockMovementType.ADJUSTMENT_DECREASE]:
+        StockMovementType.ADJUSTMENT_INCREASE,
       [StockMovementType.DAMAGE]: StockMovementType.ADJUSTMENT_INCREASE,
       [StockMovementType.EXPIRY]: StockMovementType.ADJUSTMENT_INCREASE,
       [StockMovementType.THEFT]: StockMovementType.ADJUSTMENT_INCREASE,
       [StockMovementType.LOSS]: StockMovementType.ADJUSTMENT_INCREASE,
-      [StockMovementType.OWNER_DRAWING]: StockMovementType.OWNER_DRAWING_REVERSAL,
-      [StockMovementType.OWNER_DRAWING_REVERSAL]: StockMovementType.OWNER_DRAWING,
+      [StockMovementType.OWNER_DRAWING]:
+        StockMovementType.OWNER_DRAWING_REVERSAL,
+      [StockMovementType.OWNER_DRAWING_REVERSAL]:
+        StockMovementType.OWNER_DRAWING,
     };
 
-    return reversalMap[this.movementType] || StockMovementType.ADJUSTMENT_INCREASE;
+    return (
+      reversalMap[this.movementType] || StockMovementType.ADJUSTMENT_INCREASE
+    );
   }
 
   // Static factory methods
@@ -276,7 +285,7 @@ export class StockMovement extends BaseEntity {
     productId: string,
     quantity: number,
     unitPrice: number,
-    referenceId: string
+    referenceId: string,
   ): Partial<StockMovement> {
     return {
       productId,
@@ -292,7 +301,7 @@ export class StockMovement extends BaseEntity {
     productId: string,
     quantity: number,
     unitCost: number,
-    referenceId: string
+    referenceId: string,
   ): Partial<StockMovement> {
     return {
       productId,
@@ -308,11 +317,12 @@ export class StockMovement extends BaseEntity {
     productId: string,
     quantityAdjustment: number,
     reason: string,
-    adjustmentId: string
+    adjustmentId: string,
   ): Partial<StockMovement> {
-    const movementType = quantityAdjustment >= 0
-      ? StockMovementType.ADJUSTMENT_INCREASE
-      : StockMovementType.ADJUSTMENT_DECREASE;
+    const movementType =
+      quantityAdjustment >= 0
+        ? StockMovementType.ADJUSTMENT_INCREASE
+        : StockMovementType.ADJUSTMENT_DECREASE;
 
     return {
       productId,

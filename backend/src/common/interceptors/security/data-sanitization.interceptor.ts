@@ -24,7 +24,9 @@ export class DataSanitizationInterceptor extends BaseLoggingInterceptor {
       requestInfo.body &&
       Object.keys(requestInfo.body).length > 0
     ) {
-      const sanitizedBody = this.sanitizer.sanitizeRequestBody(requestInfo.body);
+      const sanitizedBody = this.sanitizer.sanitizeRequestBody(
+        requestInfo.body,
+      );
       this.logger.debug(`Request Body: ${JSON.stringify(sanitizedBody)}`);
     }
   }
@@ -43,9 +45,7 @@ export class DataSanitizationInterceptor extends BaseLoggingInterceptor {
       this.contextMapper.shouldLogResponseBody(requestInfo.url)
     ) {
       const sanitizedBody = this.sanitizer.sanitizeResponseBody(body);
-      this.logger.debug(
-        `Response Body: ${JSON.stringify(sanitizedBody)}`,
-      );
+      this.logger.debug(`Response Body: ${JSON.stringify(sanitizedBody)}`);
     }
   }
 }

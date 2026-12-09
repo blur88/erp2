@@ -15,20 +15,24 @@ import {
 } from 'class-validator';
 import { Type, Transform } from 'class-transformer';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import {
-  StockMovementType,
-} from '../../../database/entities/stock-movement.entity';
+import { StockMovementType } from '../../../database/entities/stock-movement.entity';
 
 export class CreateStockMovementDto {
   @ApiProperty({ description: 'Product ID' })
   @IsUUID(4)
   productId: string;
 
-  @ApiProperty({ description: 'Type of stock movement', enum: StockMovementType })
+  @ApiProperty({
+    description: 'Type of stock movement',
+    enum: StockMovementType,
+  })
   @IsEnum(StockMovementType)
   movementType: StockMovementType;
 
-  @ApiProperty({ description: 'Movement quantity (positive for inward, negative for outward)' })
+  @ApiProperty({
+    description:
+      'Movement quantity (positive for inward, negative for outward)',
+  })
   @IsNumber({ maxDecimalPlaces: 4 })
   quantity: number;
 
@@ -38,7 +42,9 @@ export class CreateStockMovementDto {
   @Min(0)
   unitValue?: number;
 
-  @ApiPropertyOptional({ description: 'Reference type (sales_order, purchase_order, etc.)' })
+  @ApiPropertyOptional({
+    description: 'Reference type (sales_order, purchase_order, etc.)',
+  })
   @IsOptional()
   @IsString()
   @MaxLength(50)
@@ -68,7 +74,11 @@ export class QueryStockMovementsDto {
   @Min(1)
   page?: number;
 
-  @ApiPropertyOptional({ description: 'Items per page', minimum: 1, maximum: 100 })
+  @ApiPropertyOptional({
+    description: 'Items per page',
+    minimum: 1,
+    maximum: 100,
+  })
   @IsOptional()
   @Type(() => Number)
   @IsInt()
@@ -81,20 +91,23 @@ export class QueryStockMovementsDto {
   @IsUUID(4)
   productId?: string;
 
-  @ApiPropertyOptional({ description: 'Filter by movement type', enum: StockMovementType })
+  @ApiPropertyOptional({
+    description: 'Filter by movement type',
+    enum: StockMovementType,
+  })
   @IsOptional()
   @IsEnum(StockMovementType)
   movementType?: StockMovementType;
 
   @ApiPropertyOptional({ description: 'Filter movements from this date' })
   @IsOptional()
-  @Transform(({ value }) => value ? new Date(value) : undefined)
+  @Transform(({ value }) => (value ? new Date(value) : undefined))
   @IsDate()
   fromDate?: Date;
 
   @ApiPropertyOptional({ description: 'Filter movements to this date' })
   @IsOptional()
-  @Transform(({ value }) => value ? new Date(value) : undefined)
+  @Transform(({ value }) => (value ? new Date(value) : undefined))
   @IsDate()
   toDate?: Date;
 
@@ -113,7 +126,10 @@ export class QueryStockMovementsDto {
   @IsString()
   search?: string;
 
-  @ApiPropertyOptional({ description: 'Sort field', enum: ['movementDate', 'quantity', 'totalValue'] })
+  @ApiPropertyOptional({
+    description: 'Sort field',
+    enum: ['movementDate', 'quantity', 'totalValue'],
+  })
   @IsOptional()
   @IsString()
   sortBy?: string;
@@ -123,10 +139,6 @@ export class QueryStockMovementsDto {
   @IsString()
   sortOrder?: 'ASC' | 'DESC';
 }
-
-
-
-
 
 export class StockReservationDto {
   @ApiProperty({ description: 'Product ID' })
@@ -153,9 +165,11 @@ export class StockReservationDto {
   @IsUUID(4)
   referenceId?: string;
 
-  @ApiPropertyOptional({ description: 'Expiry date for reservation (auto-release after this date)' })
+  @ApiPropertyOptional({
+    description: 'Expiry date for reservation (auto-release after this date)',
+  })
   @IsOptional()
-  @Transform(({ value }) => value ? new Date(value) : undefined)
+  @Transform(({ value }) => (value ? new Date(value) : undefined))
   @IsDate()
   expiryDate?: Date;
 }
@@ -191,7 +205,9 @@ export class StockMovementResponseDto {
   @ApiPropertyOptional({ description: 'Reference ID' })
   referenceId?: string;
 
-  @ApiPropertyOptional({ description: 'Reference number (order number, e.g. PO-26-028)' })
+  @ApiPropertyOptional({
+    description: 'Reference number (order number, e.g. PO-26-028)',
+  })
   referenceNumber?: string;
 
   @ApiPropertyOptional({ description: 'Movement reason' })
@@ -214,7 +230,6 @@ export class StockMovementResponseDto {
   @ApiProperty({ description: 'Movement direction' })
   isOutward: boolean;
 
-
   @ApiProperty({ description: 'Movement description' })
   description: string;
 
@@ -224,7 +239,6 @@ export class StockMovementResponseDto {
   @ApiProperty({ description: 'Last update date' })
   updatedAt: Date;
 }
-
 
 export class StockSummaryDto {
   @ApiProperty({ description: 'Product ID' })
@@ -250,7 +264,6 @@ export class StockSummaryDto {
 
   @ApiProperty({ description: 'Last movement date' })
   lastMovementDate?: Date;
-
 
   @ApiProperty({ description: 'Total inward movements in period' })
   totalInward: number;
@@ -290,7 +303,10 @@ export class LowStockAlertDto {
   @ApiProperty({ description: 'Estimated days until out of stock' })
   estimatedDaysUntilOutOfStock: number;
 
-  @ApiProperty({ description: 'Alert severity', enum: ['LOW', 'MEDIUM', 'HIGH', 'CRITICAL'] })
+  @ApiProperty({
+    description: 'Alert severity',
+    enum: ['LOW', 'MEDIUM', 'HIGH', 'CRITICAL'],
+  })
   alertSeverity: 'LOW' | 'MEDIUM' | 'HIGH' | 'CRITICAL';
 
   @ApiProperty({ description: 'Category name' })
@@ -311,7 +327,10 @@ export class BulkStockAdjustmentItemDto {
   @Min(0)
   newQuantity: number;
 
-  @ApiPropertyOptional({ description: 'Old quantity before adjustment (service uses current stock if omitted)' })
+  @ApiPropertyOptional({
+    description:
+      'Old quantity before adjustment (service uses current stock if omitted)',
+  })
   @IsOptional()
   @IsNumber({ maxDecimalPlaces: 4 })
   @Min(0)
@@ -323,9 +342,11 @@ export class BulkStockAdjustmentItemDto {
 }
 
 export class CreateBulkStockAdjustmentDto {
-  @ApiPropertyOptional({ description: 'Adjustment date (defaults to now if omitted)' })
+  @ApiPropertyOptional({
+    description: 'Adjustment date (defaults to now if omitted)',
+  })
   @IsOptional()
-  @Transform(({ value }) => value ? new Date(value) : new Date())
+  @Transform(({ value }) => (value ? new Date(value) : new Date()))
   @IsDate()
   adjustmentDate?: Date;
 
@@ -334,7 +355,10 @@ export class CreateBulkStockAdjustmentDto {
   @IsString()
   notes?: string;
 
-  @ApiProperty({ description: 'Array of adjustment items', type: [BulkStockAdjustmentItemDto] })
+  @ApiProperty({
+    description: 'Array of adjustment items',
+    type: [BulkStockAdjustmentItemDto],
+  })
   @IsArray()
   @ValidateNested({ each: true })
   @Type(() => BulkStockAdjustmentItemDto)

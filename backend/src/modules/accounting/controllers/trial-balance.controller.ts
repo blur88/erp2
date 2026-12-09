@@ -6,7 +6,13 @@ import { TrialBalanceService } from '../services/trial-balance.service';
 @Controller('accounting/trial-balance')
 export class TrialBalanceController {
   constructor(private readonly service: TrialBalanceService) {}
-  @Get() get(@Query('asOfDate') asOfDate?: string, @Query('showZero') showZero?: string) {
-    return this.service.getTrialBalance({ asOfDate, showZero: showZero === 'true' });
+  @Get() get(
+    @Query('asOfDate') asOfDate?: string,
+    @Query('showZero') showZero?: string,
+  ) {
+    return this.service.getTrialBalance({
+      asOfDate,
+      showZero: showZero === 'true',
+    });
   }
 }

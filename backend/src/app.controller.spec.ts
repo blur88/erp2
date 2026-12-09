@@ -38,8 +38,18 @@ const detail = {
   appliedInstanceFilter: 'current',
   knownInstances: [],
   counters: {
-    oomErrors: { available: false, value: null, lastDelta: 0, lastChangedAt: null },
-    evictedKeys: { available: false, value: null, lastDelta: 0, lastChangedAt: null },
+    oomErrors: {
+      available: false,
+      value: null,
+      lastDelta: 0,
+      lastChangedAt: null,
+    },
+    evictedKeys: {
+      available: false,
+      value: null,
+      lastDelta: 0,
+      lastChangedAt: null,
+    },
   },
   windowStats: { from: null, to: null, perInstance: [] },
 } satisfies RedisMemoryDetail;
@@ -64,12 +74,18 @@ describe('AppController', () => {
   });
 
   it('restricts Redis memory detail to administrators', () => {
-    const roles = Reflect.getMetadata('roles', AppController.prototype.getRedisMemoryDetail);
+    const roles = Reflect.getMetadata(
+      'roles',
+      AppController.prototype.getRedisMemoryDetail,
+    );
     expect(roles).toEqual([UserRole.ADMIN]);
   });
 
   it('does not mark Redis memory detail public', () => {
-    const isPublic = Reflect.getMetadata('isPublic', AppController.prototype.getRedisMemoryDetail);
+    const isPublic = Reflect.getMetadata(
+      'isPublic',
+      AppController.prototype.getRedisMemoryDetail,
+    );
     expect(isPublic).not.toBe(true);
   });
 });

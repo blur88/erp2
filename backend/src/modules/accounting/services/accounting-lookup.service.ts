@@ -8,35 +8,68 @@ import { PaymentMethodAccountMapping } from '../entities/payment-method-account-
 import { PaymentMethodEntity } from '../../../database/entities/payment-method.entity';
 
 export type MappingKey =
-  | 'cash' | 'bank' | 'inventory' | 'supplierDeposit' | 'customerDeposit'
-  | 'openingBalanceEquity' | 'salesRevenue' | 'cogs' | 'defaultExpense'
-  | 'ownerCapital' | 'ownerDrawings';
+  | 'cash'
+  | 'bank'
+  | 'inventory'
+  | 'supplierDeposit'
+  | 'customerDeposit'
+  | 'openingBalanceEquity'
+  | 'salesRevenue'
+  | 'cogs'
+  | 'defaultExpense'
+  | 'ownerCapital'
+  | 'ownerDrawings';
 
 const KEY_TO_COLUMN: Record<MappingKey, keyof AccountingSettings> = {
-  cash: 'cashAccountId', bank: 'bankAccountId', inventory: 'inventoryAccountId',
-  supplierDeposit: 'supplierDepositAccountId', customerDeposit: 'customerDepositAccountId',
-  openingBalanceEquity: 'openingBalanceEquityAccountId', salesRevenue: 'salesRevenueAccountId',
-  cogs: 'cogsAccountId', defaultExpense: 'defaultExpenseAccountId',
-  ownerCapital: 'ownerCapitalAccountId', ownerDrawings: 'ownerDrawingsAccountId',
+  cash: 'cashAccountId',
+  bank: 'bankAccountId',
+  inventory: 'inventoryAccountId',
+  supplierDeposit: 'supplierDepositAccountId',
+  customerDeposit: 'customerDepositAccountId',
+  openingBalanceEquity: 'openingBalanceEquityAccountId',
+  salesRevenue: 'salesRevenueAccountId',
+  cogs: 'cogsAccountId',
+  defaultExpense: 'defaultExpenseAccountId',
+  ownerCapital: 'ownerCapitalAccountId',
+  ownerDrawings: 'ownerDrawingsAccountId',
 };
 
 @Injectable()
 export class AccountingLookupService {
   constructor(
-    @InjectRepository(ChartOfAccount) private readonly coaRepo: Repository<ChartOfAccount>,
-    @InjectRepository(AccountingSettings) private readonly settingsRepo: Repository<AccountingSettings>,
+    @InjectRepository(ChartOfAccount)
+    private readonly coaRepo: Repository<ChartOfAccount>,
+    @InjectRepository(AccountingSettings)
+    private readonly settingsRepo: Repository<AccountingSettings>,
   ) {}
 
-  async resolveAccount(key: MappingKey, manager: EntityManager): Promise<ChartOfAccount> {
-    const settingsRepo = repoFor(manager, AccountingSettings, this.settingsRepo);
+  async resolveAccount(
+    key: MappingKey,
+    manager: EntityManager,
+  ): Promise<ChartOfAccount> {
+    const settingsRepo = repoFor(
+      manager,
+      AccountingSettings,
+      this.settingsRepo,
+    );
     const settings = await settingsRepo.findOne({ where: { id: true } as any });
-    const accountId = settings ? (settings[KEY_TO_COLUMN[key]] as unknown as string | null) : null;
-    if (!accountId) throw new BadRequestException(`Accounting setting '${key}' is not configured`);
+    const accountId = settings
+      ? (settings[KEY_TO_COLUMN[key]] as unknown as string | null)
+      : null;
+    if (!accountId)
+      throw new BadRequestException(
+        `Accounting setting '${key}' is not configured`,
+      );
     const coaRepo = repoFor(manager, ChartOfAccount, this.coaRepo);
     const account = await coaRepo.findOne({ where: { id: accountId } as any });
-    if (!account) throw new BadRequestException(`Mapped account for '${key}' not found`);
-    if (!account.isActive) throw new BadRequestException(`Mapped account for '${key}' is inactive`);
-    if (!account.isPostable) throw new BadRequestException(`Mapped account for '${key}' is not postable`);
+    if (!account)
+      throw new BadRequestException(`Mapped account for '${key}' not found`);
+    if (!account.isActive)
+      throw new BadRequestException(`Mapped account for '${key}' is inactive`);
+    if (!account.isPostable)
+      throw new BadRequestException(
+        `Mapped account for '${key}' is not postable`,
+      );
     return account;
   }
 
@@ -67,10 +100,14 @@ export class AccountingLookupService {
     // soft delete, so this lookup is the only thing standing between a deleted
     // account and a posting.
     const coaRepo = manager.getRepository(ChartOfAccount);
-    const account = await coaRepo.findOne({ where: { id: mapping.accountId } as any });
+    const account = await coaRepo.findOne({
+      where: { id: mapping.accountId } as any,
+    });
 
     const methodRepo = manager.getRepository(PaymentMethodEntity);
-    const method = await methodRepo.findOne({ where: { id: paymentMethodId } as any });
+    const method = await methodRepo.findOne({
+      where: { id: paymentMethodId } as any,
+    });
     const methodLabel = method?.name ?? paymentMethodId;
 
     if (!account) {

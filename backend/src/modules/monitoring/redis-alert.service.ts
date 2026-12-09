@@ -44,7 +44,10 @@ export class RedisAlertService {
    * partial update of state that is meant to describe one instant. It also
    * doubles the lock acquisitions for no benefit.
    */
-  async applySample(input: ApplySampleInput, runId: string | null): Promise<void> {
+  async applySample(
+    input: ApplySampleInput,
+    runId: string | null,
+  ): Promise<void> {
     if (runId === null) {
       // No identity: no durable state can be safely keyed or rebased.
       return;
@@ -52,7 +55,12 @@ export class RedisAlertService {
     await this.repository.mutate(runId, (state, isNewIdentity) => {
       let next = applyPressureState(state, input.pressure);
       if (input.rawOomCounter !== null) {
-        next = applyOomCounter(next, input.rawOomCounter, input.at, isNewIdentity);
+        next = applyOomCounter(
+          next,
+          input.rawOomCounter,
+          input.at,
+          isNewIdentity,
+        );
       }
       return next;
     });
@@ -68,7 +76,9 @@ export class RedisAlertService {
     if (runId === null) {
       // Acknowledging an alert whose current value cannot be confirmed is
       // exactly the blind acknowledgement the mismatch check prevents.
-      throw new ConflictException('Redis identity unavailable; cannot acknowledge');
+      throw new ConflictException(
+        'Redis identity unavailable; cannot acknowledge',
+      );
     }
 
     const next = await this.repository.mutate(runId, (state) => {
@@ -102,7 +112,10 @@ export class RedisAlertService {
     now: string = new Date().toISOString(),
   ): Promise<RedisAlertView> {
     if (runId === null) {
-      return this.unavailableView(unavailableReason ?? 'redis-identity-unknown', now);
+      return this.unavailableView(
+        unavailableReason ?? 'redis-identity-unknown',
+        now,
+      );
     }
     try {
       const state = await this.repository.read(runId);

@@ -1,4 +1,8 @@
-import { Injectable, BadRequestException, NotFoundException } from '@nestjs/common';
+import {
+  Injectable,
+  BadRequestException,
+  NotFoundException,
+} from '@nestjs/common';
 import { EntityManager, IsNull } from 'typeorm';
 import { PriceList } from '@/database/entities';
 
@@ -29,7 +33,9 @@ export class PriceListDefaultService {
    * failing on a constraint violation rather than queueing.
    */
   async acquireLock(manager: EntityManager): Promise<void> {
-    await manager.query('SELECT pg_advisory_xact_lock($1)', [PRICE_LIST_LOCK_KEY]);
+    await manager.query('SELECT pg_advisory_xact_lock($1)', [
+      PRICE_LIST_LOCK_KEY,
+    ]);
   }
 
   /**

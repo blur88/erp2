@@ -1,4 +1,7 @@
-import { checkEligibility, type EligibilityAccount } from './form-b.eligibility';
+import {
+  checkEligibility,
+  type EligibilityAccount,
+} from './form-b.eligibility';
 import type { GraphNode } from './profit-and-loss.graph';
 
 const COGS = 'cogs-root';

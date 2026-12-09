@@ -65,7 +65,10 @@ export class SettingsController {
       this.logger.log('Fetching company settings');
       return await this.settingsService.getCompanySettings();
     } catch (error) {
-      this.logger.error(`Failed to get company settings: ${error.message}`, error.stack);
+      this.logger.error(
+        `Failed to get company settings: ${error.message}`,
+        error.stack,
+      );
       throw error;
     }
   }
@@ -90,9 +93,15 @@ export class SettingsController {
   ): Promise<CompanySettingsResponseDto> {
     try {
       this.logger.log('Updating company settings');
-      return await this.settingsService.updateCompanySettings(updateDto, 'system');
+      return await this.settingsService.updateCompanySettings(
+        updateDto,
+        'system',
+      );
     } catch (error) {
-      this.logger.error(`Failed to update company settings: ${error.message}`, error.stack);
+      this.logger.error(
+        `Failed to update company settings: ${error.message}`,
+        error.stack,
+      );
       throw error;
     }
   }
@@ -106,7 +115,8 @@ export class SettingsController {
       storage: diskStorage({
         destination: './uploads/logos',
         filename: (req, file, callback) => {
-          const uniqueSuffix = Date.now() + '-' + Math.round(Math.random() * 1e9);
+          const uniqueSuffix =
+            Date.now() + '-' + Math.round(Math.random() * 1e9);
           const ext = extname(file.originalname);
           callback(null, `logo-${uniqueSuffix}${ext}`);
         },
@@ -114,7 +124,9 @@ export class SettingsController {
       fileFilter: (req, file, callback) => {
         if (!file.originalname.match(/\.(jpg|jpeg|png|gif|webp)$/i)) {
           return callback(
-            new BadRequestException('Only image files are allowed (jpg, jpeg, png, gif, webp)'),
+            new BadRequestException(
+              'Only image files are allowed (jpg, jpeg, png, gif, webp)',
+            ),
             false,
           );
         }
@@ -206,7 +218,10 @@ export class SettingsController {
       this.logger.log('Fetching regional settings');
       return await this.settingsService.getRegionalSettings();
     } catch (error) {
-      this.logger.error(`Failed to get regional settings: ${error.message}`, error.stack);
+      this.logger.error(
+        `Failed to get regional settings: ${error.message}`,
+        error.stack,
+      );
       throw error;
     }
   }
@@ -231,9 +246,15 @@ export class SettingsController {
   ): Promise<RegionalSettingsResponseDto> {
     try {
       this.logger.log('Updating regional settings');
-      return await this.settingsService.updateRegionalSettings(updateDto, 'system');
+      return await this.settingsService.updateRegionalSettings(
+        updateDto,
+        'system',
+      );
     } catch (error) {
-      this.logger.error(`Failed to update regional settings: ${error.message}`, error.stack);
+      this.logger.error(
+        `Failed to update regional settings: ${error.message}`,
+        error.stack,
+      );
       throw error;
     }
   }
@@ -262,7 +283,10 @@ export class SettingsController {
       const currency = await this.settingsService.getDefaultCurrency();
       return { currency };
     } catch (error) {
-      this.logger.error(`Failed to get default currency: ${error.message}`, error.stack);
+      this.logger.error(
+        `Failed to get default currency: ${error.message}`,
+        error.stack,
+      );
       throw error;
     }
   }
@@ -285,7 +309,10 @@ export class SettingsController {
       this.logger.log('Fetching document number settings');
       return await this.settingsService.getDocumentNumberSettings();
     } catch (error) {
-      this.logger.error(`Failed to get document number settings: ${error.message}`, error.stack);
+      this.logger.error(
+        `Failed to get document number settings: ${error.message}`,
+        error.stack,
+      );
       throw error;
     }
   }
@@ -310,9 +337,15 @@ export class SettingsController {
   ): Promise<DocumentNumberSettingsResponseDto> {
     try {
       this.logger.log('Updating document number settings');
-      return await this.settingsService.updateDocumentNumberSettings(updateDto, 'system');
+      return await this.settingsService.updateDocumentNumberSettings(
+        updateDto,
+        'system',
+      );
     } catch (error) {
-      this.logger.error(`Failed to update document number settings: ${error.message}`, error.stack);
+      this.logger.error(
+        `Failed to update document number settings: ${error.message}`,
+        error.stack,
+      );
       throw error;
     }
   }
@@ -323,7 +356,8 @@ export class SettingsController {
   @Post('document-numbers/generate')
   @ApiOperation({
     summary: 'Generate next document number',
-    description: 'Generate the next document number for a specific document type',
+    description:
+      'Generate the next document number for a specific document type',
   })
   @ApiResponse({
     status: 201,
@@ -336,13 +370,18 @@ export class SettingsController {
   ): Promise<GenerateDocumentNumberResponseDto> {
     try {
       this.logger.log(`Generating document number for ${dto.documentName}`);
-      const documentNumber = await this.settingsService.generateDocumentNumber(dto.documentName);
+      const documentNumber = await this.settingsService.generateDocumentNumber(
+        dto.documentName,
+      );
       return {
         documentNumber,
         documentName: dto.documentName,
       };
     } catch (error) {
-      this.logger.error(`Failed to generate document number: ${error.message}`, error.stack);
+      this.logger.error(
+        `Failed to generate document number: ${error.message}`,
+        error.stack,
+      );
       throw error;
     }
   }
@@ -354,7 +393,8 @@ export class SettingsController {
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
     summary: 'Sync document numbers with database',
-    description: 'Synchronize document number settings with existing database records to prevent conflicts',
+    description:
+      'Synchronize document number settings with existing database records to prevent conflicts',
   })
   @ApiResponse({
     status: 200,
@@ -366,7 +406,10 @@ export class SettingsController {
       await this.settingsService.syncDocumentNumbersWithDatabase();
       return { message: 'Document numbers synchronized successfully' };
     } catch (error) {
-      this.logger.error(`Failed to sync document numbers: ${error.message}`, error.stack);
+      this.logger.error(
+        `Failed to sync document numbers: ${error.message}`,
+        error.stack,
+      );
       throw error;
     }
   }

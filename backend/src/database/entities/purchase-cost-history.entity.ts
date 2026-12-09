@@ -1,16 +1,5 @@
-import {
-  Entity,
-  Column,
-  Index,
-  ManyToOne,
-  JoinColumn,
-} from 'typeorm';
-import {
-  IsDecimal,
-  Min,
-  IsDate,
-  IsUUID,
-} from 'class-validator';
+import { Entity, Column, Index, ManyToOne, JoinColumn } from 'typeorm';
+import { IsDecimal, Min, IsDate, IsUUID } from 'class-validator';
 import { BaseEntity } from './base.entity';
 import type { Product } from './product.entity';
 

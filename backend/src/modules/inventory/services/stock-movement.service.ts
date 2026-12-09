@@ -25,7 +25,10 @@ import { Product } from '../../../database/entities/product.entity';
 import { PurchaseOrder } from '../../../database/entities/purchase-order.entity';
 import { SalesOrder } from '../../../database/entities/sales-order.entity';
 import { OwnerEquityDocument } from '../../owner-equity/entities/owner-equity-document.entity';
-import { repoFor, lockProductForStockUpdate } from '../../../common/db/tx-helpers';
+import {
+  repoFor,
+  lockProductForStockUpdate,
+} from '../../../common/db/tx-helpers';
 import {
   CreateStockMovementDto,
   QueryStockMovementsDto,
@@ -61,7 +64,6 @@ export class StockMovementService {
     private readonly dataSource: DataSource,
   ) {}
 
-
   /**
    * Create a stock movement and update product stock
    */
@@ -83,13 +85,21 @@ export class StockMovementService {
       );
     }
 
-    const stockMovementRepo = repoFor(manager, StockMovement, this.stockMovementRepository);
+    const stockMovementRepo = repoFor(
+      manager,
+      StockMovement,
+      this.stockMovementRepository,
+    );
     const productRepo = repoFor(manager, Product, this.productRepository);
     this.logger.log(
       `Creating stock movement for product ${createMovementDto.productId}: ${createMovementDto.quantity} units`,
     );
 
-    await lockProductForStockUpdate(manager, Product, createMovementDto.productId);
+    await lockProductForStockUpdate(
+      manager,
+      Product,
+      createMovementDto.productId,
+    );
 
     // Re-read WITH relations (category) now that the row is lock-held. The
     // locked instance above is the authority for stockQuantity; this read is
@@ -197,10 +207,13 @@ export class StockMovementService {
     }
 
     if (fromDate && toDate) {
-      queryBuilder.andWhere('movement.movementDate BETWEEN :fromDate AND :toDate', {
-        fromDate,
-        toDate,
-      });
+      queryBuilder.andWhere(
+        'movement.movementDate BETWEEN :fromDate AND :toDate',
+        {
+          fromDate,
+          toDate,
+        },
+      );
     } else if (fromDate) {
       queryBuilder.andWhere('movement.movementDate >= :fromDate', { fromDate });
     } else if (toDate) {
@@ -228,9 +241,12 @@ export class StockMovementService {
 
     // Apply sorting
     const validSortFields = ['movementDate', 'quantity', 'totalValue'];
-    const sortField = validSortFields.includes(sortBy) ? sortBy : 'movementDate';
+    const sortField = validSortFields.includes(sortBy)
+      ? sortBy
+      : 'movementDate';
     // Normalize sort order to uppercase for TypeORM
-    const normalizedSortOrder = sortOrder?.toUpperCase() === 'DESC' ? 'DESC' : 'ASC';
+    const normalizedSortOrder =
+      sortOrder?.toUpperCase() === 'DESC' ? 'DESC' : 'ASC';
     queryBuilder.orderBy(`movement.${sortField}`, normalizedSortOrder);
     // Add secondary sort by createdAt to ensure consistent ordering when primary field has duplicates
     queryBuilder.addOrderBy('movement.createdAt', normalizedSortOrder);
@@ -242,7 +258,7 @@ export class StockMovementService {
     const [movements, total] = await queryBuilder.getManyAndCount();
 
     const referenceNumbers = await this.buildReferenceNumberMap(movements);
-    const data = movements.map(movement =>
+    const data = movements.map((movement) =>
       this.toResponseDto(
         movement,
         movement.referenceType && movement.referenceId
@@ -308,7 +324,11 @@ export class StockMovementService {
       );
     }
 
-    const stockMovementRepo = repoFor(manager, StockMovement, this.stockMovementRepository);
+    const stockMovementRepo = repoFor(
+      manager,
+      StockMovement,
+      this.stockMovementRepository,
+    );
     this.logger.log(`Reversing stock movement: ${id}`);
 
     const movement = await stockMovementRepo.findOne({
@@ -338,7 +358,9 @@ export class StockMovementService {
 
     // Audit logging removed with authentication system
 
-    this.logger.log(`Stock movement reversed successfully: ${savedReversal.id}`);
+    this.logger.log(
+      `Stock movement reversed successfully: ${savedReversal.id}`,
+    );
     const referenceNumber = await this.resolveReferenceNumber(
       savedReversal.referenceType,
       savedReversal.referenceId,
@@ -432,12 +454,17 @@ export class StockMovementService {
       .where('movement.productId = :productId', { productId });
 
     if (fromDate && toDate) {
-      movementsQuery.andWhere('movement.movementDate BETWEEN :fromDate AND :toDate', {
-        fromDate,
-        toDate,
-      });
+      movementsQuery.andWhere(
+        'movement.movementDate BETWEEN :fromDate AND :toDate',
+        {
+          fromDate,
+          toDate,
+        },
+      );
     } else if (fromDate) {
-      movementsQuery.andWhere('movement.movementDate >= :fromDate', { fromDate });
+      movementsQuery.andWhere('movement.movementDate >= :fromDate', {
+        fromDate,
+      });
     } else if (toDate) {
       movementsQuery.andWhere('movement.movementDate <= :toDate', { toDate });
     }
@@ -449,7 +476,7 @@ export class StockMovementService {
     let totalOutward = 0;
     let lastMovementDate: Date | undefined;
 
-    movements.forEach(movement => {
+    movements.forEach((movement) => {
       if (movement.isInward) {
         totalInward += Math.abs(Number(movement.quantity));
       } else if (movement.isOutward) {
@@ -460,7 +487,6 @@ export class StockMovementService {
         lastMovementDate = movement.movementDate;
       }
     });
-
 
     return {
       productId: product.id,
@@ -500,7 +526,10 @@ export class StockMovementService {
         'MAX(movements.movementDate) as lastMovementDate',
       ])
       .groupBy('product.id, category.id')
-      .orderBy('(product.stockQuantity / NULLIF(product.reorderLevel, 0))', 'ASC')
+      .orderBy(
+        '(product.stockQuantity / NULLIF(product.reorderLevel, 0))',
+        'ASC',
+      )
       .getRawMany();
 
     const alerts: LowStockAlertDto[] = [];
@@ -512,7 +541,9 @@ export class StockMovementService {
 
       const recentOutwardMovements = await this.stockMovementRepository
         .createQueryBuilder('movement')
-        .where('movement.productId = :productId', { productId: product.product_id })
+        .where('movement.productId = :productId', {
+          productId: product.product_id,
+        })
         .andWhere('movement.movementDate >= :date', { date: thirtyDaysAgo })
         .andWhere('movement.quantity < 0') // Outward movements
         .getMany();
@@ -525,9 +556,10 @@ export class StockMovementService {
 
       // Calculate estimated days until out of stock
       const currentStock = Number(product.product_stockQuantity);
-      const estimatedDaysUntilOutOfStock = averageDailyUsage > 0 
-        ? Math.floor(currentStock / averageDailyUsage) 
-        : 999;
+      const estimatedDaysUntilOutOfStock =
+        averageDailyUsage > 0
+          ? Math.floor(currentStock / averageDailyUsage)
+          : 999;
 
       // Determine alert severity
       let alertSeverity: 'LOW' | 'MEDIUM' | 'HIGH' | 'CRITICAL' = 'LOW';
@@ -557,13 +589,16 @@ export class StockMovementService {
         name: product.product_name,
         currentStock,
         reorderLevel: Number(product.product_reorderLevel),
-        recommendedOrderQuantity: Number(product.product_optimalStockLevel) - currentStock,
+        recommendedOrderQuantity:
+          Number(product.product_optimalStockLevel) - currentStock,
         daysSinceLastRestock,
         averageDailyUsage,
         estimatedDaysUntilOutOfStock,
         alertSeverity,
         categoryName: product.category_name,
-        lastMovementDate: product.lastMovementDate ? new Date(product.lastMovementDate) : undefined,
+        lastMovementDate: product.lastMovementDate
+          ? new Date(product.lastMovementDate)
+          : undefined,
       });
     }
 
@@ -586,7 +621,11 @@ export class StockMovementService {
   ): Promise<string | undefined> {
     if (!referenceId) return undefined;
     if (referenceType === 'purchase_order') {
-      const repo = repoFor(manager, PurchaseOrder, this.purchaseOrderRepository);
+      const repo = repoFor(
+        manager,
+        PurchaseOrder,
+        this.purchaseOrderRepository,
+      );
       const po = await repo.findOne({
         where: { id: referenceId },
         select: { id: true, orderNumber: true },
@@ -736,7 +775,9 @@ export class StockMovementService {
     manager: EntityManager,
     userId?: string,
   ): Promise<BulkStockAdjustmentResponseDto> {
-    this.logger.log(`Creating bulk stock adjustment with ${createBulkDto.items.length} items`);
+    this.logger.log(
+      `Creating bulk stock adjustment with ${createBulkDto.items.length} items`,
+    );
 
     const movementIds: string[] = [];
     const productRepo = manager.getRepository(Product);
@@ -770,9 +811,10 @@ export class StockMovementService {
       }
 
       // Determine movement type based on difference
-      const movementType = item.difference > 0
-        ? StockMovementType.ADJUSTMENT_INCREASE
-        : StockMovementType.ADJUSTMENT_DECREASE;
+      const movementType =
+        item.difference > 0
+          ? StockMovementType.ADJUSTMENT_INCREASE
+          : StockMovementType.ADJUSTMENT_DECREASE;
 
       // Calculate balances
       const previousBalance = Number(product.stockQuantity);
@@ -814,7 +856,9 @@ export class StockMovementService {
       );
     }
 
-    this.logger.log(`Bulk stock adjustment created successfully with ${movementIds.length} movements`);
+    this.logger.log(
+      `Bulk stock adjustment created successfully with ${movementIds.length} movements`,
+    );
 
     return {
       itemsAdjusted: movementIds.length,
@@ -832,7 +876,11 @@ export class StockMovementService {
     productId: string,
     manager?: EntityManager,
   ): Promise<void> {
-    const stockMovementRepo = repoFor(manager, StockMovement, this.stockMovementRepository);
+    const stockMovementRepo = repoFor(
+      manager,
+      StockMovement,
+      this.stockMovementRepository,
+    );
     const productRepo = repoFor(manager, Product, this.productRepository);
 
     this.logger.log(`Recalculating balances for product ${productId}`);
@@ -847,7 +895,9 @@ export class StockMovementService {
     });
 
     if (movements.length === 0) {
-      this.logger.log(`No movements found for product ${productId}, nothing to recalculate`);
+      this.logger.log(
+        `No movements found for product ${productId}, nothing to recalculate`,
+      );
       return;
     }
 
@@ -857,7 +907,9 @@ export class StockMovementService {
     });
 
     if (!product) {
-      this.logger.warn(`Product ${productId} not found, cannot recalculate balances`);
+      this.logger.warn(
+        `Product ${productId} not found, cannot recalculate balances`,
+      );
       return;
     }
 
@@ -870,7 +922,7 @@ export class StockMovementService {
     let runningBalance = Number(product.stockQuantity) - totalMovement;
 
     this.logger.log(
-      `Product ${productId}: Current stock = ${product.stockQuantity}, Total movement = ${totalMovement}, Starting balance = ${runningBalance}`
+      `Product ${productId}: Current stock = ${product.stockQuantity}, Total movement = ${totalMovement}, Starting balance = ${runningBalance}`,
     );
 
     // Update each movement with recalculated balances
@@ -889,7 +941,7 @@ export class StockMovementService {
         await stockMovementRepo.save(movement);
 
         this.logger.log(
-          `Updated movement ${movement.id}: ${previousBalance} + (${quantity}) = ${newBalance}`
+          `Updated movement ${movement.id}: ${previousBalance} + (${quantity}) = ${newBalance}`,
         );
       }
 
@@ -919,10 +971,16 @@ export class StockMovementService {
       );
     }
 
-    const stockMovementRepo = repoFor(manager, StockMovement, this.stockMovementRepository);
+    const stockMovementRepo = repoFor(
+      manager,
+      StockMovement,
+      this.stockMovementRepository,
+    );
     const productRepo = repoFor(manager, Product, this.productRepository);
 
-    this.logger.log(`Deleting stock movements for ${referenceType}: ${referenceId}`);
+    this.logger.log(
+      `Deleting stock movements for ${referenceType}: ${referenceId}`,
+    );
 
     // First, fetch all movements to revert their quantities
     const movements = await stockMovementRepo.find({
@@ -934,7 +992,9 @@ export class StockMovementService {
     });
 
     if (movements.length === 0) {
-      this.logger.log(`No stock movements found for ${referenceType}: ${referenceId}`);
+      this.logger.log(
+        `No stock movements found for ${referenceType}: ${referenceId}`,
+      );
       return { deletedCount: 0 };
     }
 
@@ -949,10 +1009,13 @@ export class StockMovementService {
       affectedProductIds.add(productId);
       const currentAdjustment = productUpdates.get(productId) || 0;
       // Reverse the movement by negating the quantity
-      productUpdates.set(productId, currentAdjustment - Number(movement.quantity));
+      productUpdates.set(
+        productId,
+        currentAdjustment - Number(movement.quantity),
+      );
 
       this.logger.log(
-        `Will revert ${movement.quantity} units for product ${productId} (movement ${movement.id})`
+        `Will revert ${movement.quantity} units for product ${productId} (movement ${movement.id})`,
       );
     }
 
@@ -965,19 +1028,23 @@ export class StockMovementService {
     const orderedProductIds = [...productUpdates.keys()].sort();
     for (const productId of orderedProductIds) {
       const adjustment = productUpdates.get(productId)!;
-      const product = await lockProductForStockUpdate(manager, Product, productId);
+      const product = await lockProductForStockUpdate(
+        manager,
+        Product,
+        productId,
+      );
 
       if (product) {
         const oldStock = Number(product.stockQuantity);
         const newStock = oldStock + adjustment;
 
         this.logger.log(
-          `Reverting stock for product ${productId}: ${oldStock} + (${adjustment}) = ${newStock}`
+          `Reverting stock for product ${productId}: ${oldStock} + (${adjustment}) = ${newStock}`,
         );
 
         if (newStock < 0) {
           this.logger.warn(
-            `Warning: Reverting stock for product ${productId} would result in negative stock (${newStock}). Setting to 0.`
+            `Warning: Reverting stock for product ${productId} would result in negative stock (${newStock}). Setting to 0.`,
           );
           product.stockQuantity = 0;
         } else {
@@ -986,7 +1053,9 @@ export class StockMovementService {
 
         await productRepo.save(product);
       } else {
-        this.logger.warn(`Product ${productId} not found, skipping stock reversion`);
+        this.logger.warn(
+          `Product ${productId} not found, skipping stock reversion`,
+        );
       }
     }
 
@@ -1001,7 +1070,7 @@ export class StockMovementService {
 
     const deletedCount = Number(result.affected) || 0;
     this.logger.log(
-      `Deleted ${deletedCount} stock movements and reverted quantities for ${productUpdates.size} products (${referenceType}: ${referenceId})`
+      `Deleted ${deletedCount} stock movements and reverted quantities for ${productUpdates.size} products (${referenceType}: ${referenceId})`,
     );
 
     // Recalculate balances for all affected products
@@ -1023,7 +1092,9 @@ export class StockMovementService {
       return { deletedCount: 0 };
     }
 
-    this.logger.log(`Deleting stock movements for ${references.length} references`);
+    this.logger.log(
+      `Deleting stock movements for ${references.length} references`,
+    );
 
     let totalDeletedCount = 0;
     const affectedProductIds = new Set<string>();
@@ -1054,7 +1125,9 @@ export class StockMovementService {
       totalDeletedCount += deletedCount;
     }
 
-    this.logger.log(`Deleted ${totalDeletedCount} stock movements across ${references.length} references`);
+    this.logger.log(
+      `Deleted ${totalDeletedCount} stock movements across ${references.length} references`,
+    );
 
     // Recalculate balances for all affected products
     for (const productId of affectedProductIds) {

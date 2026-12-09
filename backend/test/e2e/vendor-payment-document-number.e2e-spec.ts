@@ -74,7 +74,9 @@ async function seedVendorPaymentRow(): Promise<void> {
 }
 
 beforeAll(async () => {
-  const moduleFixture = await Test.createTestingModule({ imports: [AppModule] }).compile();
+  const moduleFixture = await Test.createTestingModule({
+    imports: [AppModule],
+  }).compile();
   app = moduleFixture.createNestApplication();
   configureTestAppValidation(app);
   await app.init();

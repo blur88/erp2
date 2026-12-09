@@ -48,19 +48,19 @@ const recordMany = (
 describe('RedisMemoryPressureEvaluator', () => {
   it('retains healthy through nine high samples and changes on the tenth', () => {
     const evaluator = new RedisMemoryPressureEvaluator();
-    recordMany(evaluator, Array(10).fill(20), 0);   // minutes 0-9  → healthy
-    recordMany(evaluator, Array(9).fill(80), 10);   // minutes 10-18 → 9 high, not yet
+    recordMany(evaluator, Array(10).fill(20), 0); // minutes 0-9  → healthy
+    recordMany(evaluator, Array(9).fill(80), 10); // minutes 10-18 → 9 high, not yet
     expect(evaluator.snapshot(nowAt(18)).state).toBe('healthy');
-    evaluator.record(valid(80, 19));                // 10th consecutive high
+    evaluator.record(valid(80, 19)); // 10th consecutive high
     expect(evaluator.snapshot(nowAt(19)).state).toBe('sustained-pressure');
   });
 
   it('retains sustained pressure through nine low samples and recovers on the tenth', () => {
     const evaluator = new RedisMemoryPressureEvaluator();
-    recordMany(evaluator, Array(10).fill(90), 0);   // minutes 0-9  → sustained-pressure
-    recordMany(evaluator, Array(9).fill(20), 10);   // minutes 10-18 → 9 low, not yet
+    recordMany(evaluator, Array(10).fill(90), 0); // minutes 0-9  → sustained-pressure
+    recordMany(evaluator, Array(9).fill(20), 10); // minutes 10-18 → 9 low, not yet
     expect(evaluator.snapshot(nowAt(18)).state).toBe('sustained-pressure');
-    evaluator.record(valid(20, 19));                // 10th consecutive low
+    evaluator.record(valid(20, 19)); // 10th consecutive low
     expect(evaluator.snapshot(nowAt(19)).state).toBe('healthy');
   });
 
@@ -94,7 +94,11 @@ describe('RedisMemoryPressureEvaluator', () => {
   it('reports unknown/uncapped for a successful sample with no cap', () => {
     const evaluator = new RedisMemoryPressureEvaluator();
     recordMany(evaluator, Array(10).fill(20), 0);
-    evaluator.record({ ...valid(0, 10), maxBytes: null, utilizationPercent: null });
+    evaluator.record({
+      ...valid(0, 10),
+      maxBytes: null,
+      utilizationPercent: null,
+    });
     expect(evaluator.snapshot(nowAt(10))).toMatchObject({
       state: 'unknown',
       reason: 'uncapped',
@@ -115,22 +119,27 @@ describe('RedisMemoryPressureEvaluator', () => {
     const evaluator = new RedisMemoryPressureEvaluator();
     recordMany(evaluator, Array(10).fill(20), 0);
     const latest = Date.parse(nowAt(9));
-    expect(evaluator.snapshot(new Date(latest + REDIS_STALE_AFTER_MS).toISOString()).state)
-      .toBe('healthy');
-    expect(evaluator.snapshot(new Date(latest + REDIS_STALE_AFTER_MS + 1).toISOString()))
-      .toMatchObject({
-        state: 'unknown',
-        reason: 'stale',
-        stateSince: new Date(latest + REDIS_STALE_AFTER_MS).toISOString(),
-      });
+    expect(
+      evaluator.snapshot(new Date(latest + REDIS_STALE_AFTER_MS).toISOString())
+        .state,
+    ).toBe('healthy');
+    expect(
+      evaluator.snapshot(
+        new Date(latest + REDIS_STALE_AFTER_MS + 1).toISOString(),
+      ),
+    ).toMatchObject({
+      state: 'unknown',
+      reason: 'stale',
+      stateSince: new Date(latest + REDIS_STALE_AFTER_MS).toISOString(),
+    });
   });
 
   it('exposes streak progress toward the next transition', () => {
     const evaluator = new RedisMemoryPressureEvaluator();
-    recordMany(evaluator, Array(10).fill(20), 0);   // healthy established
-    recordMany(evaluator, Array(3).fill(90), 10);   // 3 high samples accumulate
+    recordMany(evaluator, Array(10).fill(20), 0); // healthy established
+    recordMany(evaluator, Array(3).fill(90), 10); // 3 high samples accumulate
     expect(evaluator.snapshot(nowAt(12)).streakSamples).toBe(3);
-    evaluator.record(valid(20, 13));                // same-side sample resets the streak
+    evaluator.record(valid(20, 13)); // same-side sample resets the streak
     expect(evaluator.snapshot(nowAt(13)).streakSamples).toBe(0);
   });
 });

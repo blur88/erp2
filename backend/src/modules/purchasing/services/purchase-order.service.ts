@@ -1,6 +1,22 @@
-import { Injectable, Logger, NotFoundException, BadRequestException, ForbiddenException, HttpException, Inject } from '@nestjs/common';
+import {
+  Injectable,
+  Logger,
+  NotFoundException,
+  BadRequestException,
+  ForbiddenException,
+  HttpException,
+  Inject,
+} from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository, FindOptionsWhere, Like, In, Between, DataSource, EntityManager } from 'typeorm';
+import {
+  Repository,
+  FindOptionsWhere,
+  Like,
+  In,
+  Between,
+  DataSource,
+  EntityManager,
+} from 'typeorm';
 import { applyPagination } from '@/common/pagination/apply-pagination';
 import { BaseCrudService } from '../../../common/services/base-crud.service';
 import {
@@ -11,7 +27,7 @@ import {
   Supplier,
   Product,
   VendorPayment,
-  PaymentMethodEntity
+  PaymentMethodEntity,
 } from '../../../database/entities';
 import {
   CreatePurchaseOrderDto,
@@ -42,7 +58,10 @@ import { PurchaseOrderLifecycleService } from './purchase-order-lifecycle.servic
 import { lockRowForUpdate, repoFor } from '../../../common/db/tx-helpers';
 import { ACCOUNTING_POSTING_PORT } from '../../../common/accounting-posting/accounting-posting.port';
 import type { AccountingPostingPort } from '../../../common/accounting-posting/accounting-posting.port';
-import { AccountingSourceType, PostingType } from '../../../common/accounting-posting/enums';
+import {
+  AccountingSourceType,
+  PostingType,
+} from '../../../common/accounting-posting/enums';
 import {
   formatMoney,
   formatScale4,
@@ -89,7 +108,9 @@ export class PurchaseOrderService extends BaseCrudService<
     return 'PurchaseOrder';
   }
 
-  buildWhereClause(query: PurchaseOrderQueryDto): FindOptionsWhere<PurchaseOrder> {
+  buildWhereClause(
+    query: PurchaseOrderQueryDto,
+  ): FindOptionsWhere<PurchaseOrder> {
     const where: FindOptionsWhere<PurchaseOrder> = {};
 
     if (query.supplierId) where.supplierId = query.supplierId;
@@ -105,7 +126,9 @@ export class PurchaseOrderService extends BaseCrudService<
       .leftJoinAndSelect('po.vendorPayments', 'vendorPayments');
 
     if (query.supplierId) {
-      qb = qb.andWhere('po.supplierId = :supplierId', { supplierId: query.supplierId });
+      qb = qb.andWhere('po.supplierId = :supplierId', {
+        supplierId: query.supplierId,
+      });
     }
     if (query.orderDateFrom) {
       qb = qb.andWhere('po.orderDate >= :orderDateFrom', {
@@ -123,10 +146,14 @@ export class PurchaseOrderService extends BaseCrudService<
         qb = qb.andWhere('(po.paidAmount = 0 OR po.paidAmount IS NULL)');
         break;
       case 'PARTIAL':
-        qb = qb.andWhere('po.paidAmount > 0 AND po.paidAmount < po.totalAmount');
+        qb = qb.andWhere(
+          'po.paidAmount > 0 AND po.paidAmount < po.totalAmount',
+        );
         break;
       case 'PAID':
-        qb = qb.andWhere('po.paidAmount >= po.totalAmount AND po.paidAmount > 0');
+        qb = qb.andWhere(
+          'po.paidAmount >= po.totalAmount AND po.paidAmount > 0',
+        );
         break;
       case 'OVERPAID':
         qb = qb.andWhere('po.paidAmount > po.totalAmount');
@@ -148,7 +175,15 @@ export class PurchaseOrderService extends BaseCrudService<
   }
 
   protected get allowedSortFields(): string[] {
-    return ['orderNumber', 'orderDate', 'status', 'priority', 'totalAmount', 'createdAt', 'deletedAt'];
+    return [
+      'orderNumber',
+      'orderDate',
+      'status',
+      'priority',
+      'totalAmount',
+      'createdAt',
+      'deletedAt',
+    ];
   }
 
   private buildPurchaseOrderListQuery(
@@ -158,7 +193,9 @@ export class PurchaseOrderService extends BaseCrudService<
     let queryBuilder = this.purchaseOrderRepository.createQueryBuilder('po');
 
     if (options.includeDeleted) {
-      queryBuilder = queryBuilder.withDeleted().where('po.deletedAt IS NOT NULL');
+      queryBuilder = queryBuilder
+        .withDeleted()
+        .where('po.deletedAt IS NOT NULL');
     }
 
     if (query.search) {
@@ -193,7 +230,8 @@ export class PurchaseOrderService extends BaseCrudService<
   private async generateSequentialOrderNumber(): Promise<string> {
     // Use document number settings to generate order number
     try {
-      const orderNumber = await this.settingsService.generateDocumentNumber('Purchase Orders');
+      const orderNumber =
+        await this.settingsService.generateDocumentNumber('Purchase Orders');
       this.logger.log(`Generated purchase order number: ${orderNumber}`);
       return orderNumber;
     } catch (error) {
@@ -281,7 +319,9 @@ export class PurchaseOrderService extends BaseCrudService<
     userId?: string,
     username?: string,
   ): Promise<PurchaseOrderResponseDto> {
-    this.logger.log(`Creating purchase order for supplier: ${createPurchaseOrderDto.supplierId}`);
+    this.logger.log(
+      `Creating purchase order for supplier: ${createPurchaseOrderDto.supplierId}`,
+    );
 
     // Validate supplier exists and is active
     const supplier = await this.supplierRepository.findOne({
@@ -293,7 +333,9 @@ export class PurchaseOrderService extends BaseCrudService<
     }
 
     if (!supplier.isActive) {
-      throw new BadRequestException('Cannot create purchase order for inactive supplier');
+      throw new BadRequestException(
+        'Cannot create purchase order for inactive supplier',
+      );
     }
 
     try {
@@ -319,7 +361,9 @@ export class PurchaseOrderService extends BaseCrudService<
         });
 
         if (!product) {
-          throw new BadRequestException(`Product with ID ${itemDto.productId} not found`);
+          throw new BadRequestException(
+            `Product with ID ${itemDto.productId} not found`,
+          );
         }
 
         const item = this.purchaseOrderItemRepository.create({
@@ -341,7 +385,8 @@ export class PurchaseOrderService extends BaseCrudService<
         let unitDiscountMinor = 0n;
         if (item.discountType === 'percentage') {
           unitDiscountMinor =
-            (costMinor * toMinorUnits(String(item.discountPercent ?? 0))) / 1000000n;
+            (costMinor * toMinorUnits(String(item.discountPercent ?? 0))) /
+            1000000n;
         } else if (item.discountType === 'fixed_amount') {
           unitDiscountMinor = toMinorUnits(String(item.discountAmount ?? 0));
         }
@@ -368,22 +413,25 @@ export class PurchaseOrderService extends BaseCrudService<
       // Check supplier credit limit
       const canPurchase = await this.supplierService.canPurchase(
         supplier.id,
-        Number(purchaseOrder.totalAmount)
+        Number(purchaseOrder.totalAmount),
       );
 
       if (!canPurchase) {
-        throw new BadRequestException('Purchase amount exceeds supplier credit limit');
+        throw new BadRequestException(
+          'Purchase amount exceeds supplier credit limit',
+        );
       }
 
       // Save purchase order with items (cascade will save items automatically)
-      const savedPurchaseOrder = await this.purchaseOrderRepository.save(purchaseOrder);
+      const savedPurchaseOrder =
+        await this.purchaseOrderRepository.save(purchaseOrder);
 
       // Update supplier metrics if this is a new order
       const isFirstOrder = supplier.totalOrders === 0;
       await this.supplierService.updatePurchaseMetrics(
         supplier.id,
         Number(savedPurchaseOrder.totalAmount),
-        isFirstOrder
+        isFirstOrder,
       );
 
       // Log audit trail for create
@@ -400,15 +448,23 @@ export class PurchaseOrderService extends BaseCrudService<
             supplierId: supplier.id,
             totalAmount: savedPurchaseOrder.totalAmount,
           },
-        }
+        },
       );
 
-      this.logger.log(`Purchase order created successfully: ${savedPurchaseOrder.orderNumber}`);
+      this.logger.log(
+        `Purchase order created successfully: ${savedPurchaseOrder.orderNumber}`,
+      );
       return await this.findOne(savedPurchaseOrder.id);
     } catch (error) {
-      this.logger.error(`Error creating purchase order: ${error.message}`, error.stack);
+      this.logger.error(
+        `Error creating purchase order: ${error.message}`,
+        error.stack,
+      );
 
-      if (error instanceof NotFoundException || error instanceof BadRequestException) {
+      if (
+        error instanceof NotFoundException ||
+        error instanceof BadRequestException
+      ) {
         throw error;
       }
 
@@ -419,14 +475,22 @@ export class PurchaseOrderService extends BaseCrudService<
   /**
    * Get all purchase orders with filtering and pagination
    */
-  async findAll(query: PurchaseOrderQueryDto): Promise<PurchaseOrderListResponseDto> {
-    this.logger.log(`Finding purchase orders with query: ${JSON.stringify(query)}`);
+  async findAll(
+    query: PurchaseOrderQueryDto,
+  ): Promise<PurchaseOrderListResponseDto> {
+    this.logger.log(
+      `Finding purchase orders with query: ${JSON.stringify(query)}`,
+    );
 
     const page = query.page || 1;
     const limit = query.limit;
-    const queryBuilder = this.buildPurchaseOrderListQuery(query, { includeDeleted: false });
+    const queryBuilder = this.buildPurchaseOrderListQuery(query, {
+      includeDeleted: false,
+    });
 
-    this.applyListOrdering(queryBuilder, query, 'orderNumber', { addSecondaryOrderNumber: true });
+    this.applyListOrdering(queryBuilder, query, 'orderNumber', {
+      addSecondaryOrderNumber: true,
+    });
 
     const total = await queryBuilder.getCount();
 
@@ -434,7 +498,9 @@ export class PurchaseOrderService extends BaseCrudService<
     applyPagination(queryBuilder, page, limit);
 
     const purchaseOrders = await queryBuilder.getMany();
-    const orderDtos = purchaseOrders.map(order => this.mapToResponseDto(order));
+    const orderDtos = purchaseOrders.map((order) =>
+      this.mapToResponseDto(order),
+    );
 
     return {
       orders: orderDtos,
@@ -447,7 +513,10 @@ export class PurchaseOrderService extends BaseCrudService<
     };
   }
 
-  async searchGlobal(query: string, user: any): Promise<GlobalSearchResultDto[]> {
+  async searchGlobal(
+    query: string,
+    user: any,
+  ): Promise<GlobalSearchResultDto[]> {
     if (!canSearchPurchaseOrders(user.role)) return [];
 
     const trimmed = query.trim();
@@ -456,9 +525,12 @@ export class PurchaseOrderService extends BaseCrudService<
       .createQueryBuilder('order')
       .leftJoinAndSelect('order.supplier', 'supplier')
       .where('order.deletedAt IS NULL')
-      .andWhere('(order.orderNumber ILIKE :q OR supplier.companyName ILIKE :q)', {
-        q: `%${trimmed}%`,
-      })
+      .andWhere(
+        '(order.orderNumber ILIKE :q OR supplier.companyName ILIKE :q)',
+        {
+          q: `%${trimmed}%`,
+        },
+      )
       .take(SEARCH_CANDIDATE_LIMIT)
       .getMany();
 
@@ -532,7 +604,9 @@ export class PurchaseOrderService extends BaseCrudService<
     return this.mapToResponseDto(purchaseOrder);
   }
 
-  async findByOrderNumber(orderNumber: string): Promise<PurchaseOrderResponseDto> {
+  async findByOrderNumber(
+    orderNumber: string,
+  ): Promise<PurchaseOrderResponseDto> {
     const purchaseOrder = await this.purchaseOrderRepository
       .createQueryBuilder('po')
       .leftJoinAndSelect('po.supplier', 'supplier')
@@ -560,76 +634,99 @@ export class PurchaseOrderService extends BaseCrudService<
   ): Promise<PurchaseOrderResponseDto> {
     this.logger.log(`Updating purchase order: ${id}`);
     try {
-      const updatedPurchaseOrder = await this.dataSource.transaction(async (manager: EntityManager) => {
-        const itemRepo = repoFor(manager, PurchaseOrderItem, this.purchaseOrderItemRepository);
-        const productRepo = repoFor(manager, Product, this.productRepository);
+      const updatedPurchaseOrder = await this.dataSource.transaction(
+        async (manager: EntityManager) => {
+          const itemRepo = repoFor(
+            manager,
+            PurchaseOrderItem,
+            this.purchaseOrderItemRepository,
+          );
+          const productRepo = repoFor(manager, Product, this.productRepository);
 
-        const purchaseOrder = await lockRowForUpdate(manager, PurchaseOrder, id, {
-          notFoundMessage: `Purchase order with ID ${id} not found`,
-        });
+          const purchaseOrder = await lockRowForUpdate(
+            manager,
+            PurchaseOrder,
+            id,
+            {
+              notFoundMessage: `Purchase order with ID ${id} not found`,
+            },
+          );
 
-        PurchaseOrderLifecycleService.assertStatusEditable(purchaseOrder.status);
+          PurchaseOrderLifecycleService.assertStatusEditable(
+            purchaseOrder.status,
+          );
 
-        const { items: _, ...updateFields } = updatePurchaseOrderDto;
-        Object.assign(purchaseOrder, {
-          ...updateFields,
-          orderDate: updatePurchaseOrderDto.orderDate ? new Date(updatePurchaseOrderDto.orderDate) : purchaseOrder.orderDate,
-        });
+          const { items: _, ...updateFields } = updatePurchaseOrderDto;
+          Object.assign(purchaseOrder, {
+            ...updateFields,
+            orderDate: updatePurchaseOrderDto.orderDate
+              ? new Date(updatePurchaseOrderDto.orderDate)
+              : purchaseOrder.orderDate,
+          });
 
-        if (updatePurchaseOrderDto.items) {
-          await itemRepo.delete({ purchaseOrderId: id });
+          if (updatePurchaseOrderDto.items) {
+            await itemRepo.delete({ purchaseOrderId: id });
 
-          const orderItems: PurchaseOrderItem[] = [];
-          let subtotalMinor = 0n;
-          let lineNum = 1;
+            const orderItems: PurchaseOrderItem[] = [];
+            let subtotalMinor = 0n;
+            let lineNum = 1;
 
-          for (const itemDto of updatePurchaseOrderDto.items) {
-            const product = await productRepo.findOne({ where: { id: itemDto.productId } });
-            if (!product) {
-              throw new BadRequestException(`Product with ID ${itemDto.productId} not found`);
+            for (const itemDto of updatePurchaseOrderDto.items) {
+              const product = await productRepo.findOne({
+                where: { id: itemDto.productId },
+              });
+              if (!product) {
+                throw new BadRequestException(
+                  `Product with ID ${itemDto.productId} not found`,
+                );
+              }
+
+              const item = new PurchaseOrderItem();
+              item.purchaseOrderId = id;
+              item.productId = itemDto.productId;
+              item.quantity = itemDto.quantity;
+              item.unitCost = itemDto.unitPrice;
+              item.discountType = itemDto.discountType || 'percentage';
+              item.discountPercent = itemDto.discountPercent || 0;
+              item.discountAmount = itemDto.discountAmount || 0;
+              item.status = 'pending' as any;
+              item.receivedQuantity = 0;
+              item.lineNumber = lineNum;
+
+              // Same kernel line math as create (#1241).
+              const qtyMinor = toMinorUnits(String(item.quantity ?? 0));
+              const costMinor = toMinorUnits(String(item.unitCost ?? 0));
+              let unitDiscountMinor = 0n;
+              if (item.discountType === 'percentage') {
+                unitDiscountMinor =
+                  (costMinor *
+                    toMinorUnits(String(item.discountPercent ?? 0))) /
+                  1000000n;
+              } else if (item.discountType === 'fixed_amount') {
+                unitDiscountMinor = toMinorUnits(
+                  String(item.discountAmount ?? 0),
+                );
+              }
+              const lineTotalMinor = quantizeToCents(
+                (qtyMinor * (costMinor - unitDiscountMinor)) / 10000n,
+              );
+
+              orderItems.push(item);
+              subtotalMinor += lineTotalMinor;
+              lineNum++;
             }
 
-            const item = new PurchaseOrderItem();
-            item.purchaseOrderId = id;
-            item.productId = itemDto.productId;
-            item.quantity = itemDto.quantity;
-            item.unitCost = itemDto.unitPrice;
-            item.discountType = itemDto.discountType || 'percentage';
-            item.discountPercent = itemDto.discountPercent || 0;
-            item.discountAmount = itemDto.discountAmount || 0;
-            item.status = 'pending' as any;
-            item.receivedQuantity = 0;
-            item.lineNumber = lineNum;
-
-            // Same kernel line math as create (#1241).
-            const qtyMinor = toMinorUnits(String(item.quantity ?? 0));
-            const costMinor = toMinorUnits(String(item.unitCost ?? 0));
-            let unitDiscountMinor = 0n;
-            if (item.discountType === 'percentage') {
-              unitDiscountMinor =
-                (costMinor * toMinorUnits(String(item.discountPercent ?? 0))) / 1000000n;
-            } else if (item.discountType === 'fixed_amount') {
-              unitDiscountMinor = toMinorUnits(String(item.discountAmount ?? 0));
-            }
-            const lineTotalMinor = quantizeToCents(
-              (qtyMinor * (costMinor - unitDiscountMinor)) / 10000n,
-            );
-
-            orderItems.push(item);
-            subtotalMinor += lineTotalMinor;
-            lineNum++;
+            await itemRepo.save(orderItems);
+            purchaseOrder.subtotal = Number(formatScale4(subtotalMinor));
+            purchaseOrder.items = orderItems;
           }
 
-          await itemRepo.save(orderItems);
-          purchaseOrder.subtotal = Number(formatScale4(subtotalMinor));
-          purchaseOrder.items = orderItems;
-        }
+          purchaseOrder.calculateTotals();
 
-        purchaseOrder.calculateTotals();
-
-        await this.reconcilePaymentState(purchaseOrder, manager);
-        return purchaseOrder;
-      });
+          await this.reconcilePaymentState(purchaseOrder, manager);
+          return purchaseOrder;
+        },
+      );
 
       await this.auditLogService.log(
         'UPDATE',
@@ -643,13 +740,18 @@ export class PurchaseOrderService extends BaseCrudService<
             orderNumber: updatedPurchaseOrder.orderNumber,
             totalAmount: updatedPurchaseOrder.totalAmount,
           },
-        }
+        },
       );
 
-      this.logger.log(`Purchase order updated successfully: ${updatedPurchaseOrder.orderNumber}`);
+      this.logger.log(
+        `Purchase order updated successfully: ${updatedPurchaseOrder.orderNumber}`,
+      );
       return await this.findOne(updatedPurchaseOrder.id);
     } catch (error) {
-      this.logger.error(`Error updating purchase order: ${error.message}`, error.stack);
+      this.logger.error(
+        `Error updating purchase order: ${error.message}`,
+        error.stack,
+      );
       if (error instanceof HttpException) {
         throw error;
       }
@@ -664,50 +766,46 @@ export class PurchaseOrderService extends BaseCrudService<
     this.logger.log('Getting purchase order summary');
 
     try {
-      const [
-        totalOrders,
-        totalAmount,
-        overdueOrders,
-        topSuppliers,
-      ] = await Promise.all([
-        // Total orders count
-        this.purchaseOrderRepository.count(),
+      const [totalOrders, totalAmount, overdueOrders, topSuppliers] =
+        await Promise.all([
+          // Total orders count
+          this.purchaseOrderRepository.count(),
 
-        // Total amount
-        this.purchaseOrderRepository
-          .createQueryBuilder('po')
-          .select('SUM(po.totalAmount)', 'total')
-          .getRawOne()
-          .then(result => parseFloat(result.total) || 0),
+          // Total amount
+          this.purchaseOrderRepository
+            .createQueryBuilder('po')
+            .select('SUM(po.totalAmount)', 'total')
+            .getRawOne()
+            .then((result) => parseFloat(result.total) || 0),
 
-        // Overdue orders
-        this.purchaseOrderRepository
-          .createQueryBuilder('po')
-          .where('1=0') // Always returns 0 since expectedDeliveryDate field was removed
-          .getCount(),
+          // Overdue orders
+          this.purchaseOrderRepository
+            .createQueryBuilder('po')
+            .where('1=0') // Always returns 0 since expectedDeliveryDate field was removed
+            .getCount(),
 
-        // Top suppliers by volume
-        this.purchaseOrderRepository
-          .createQueryBuilder('po')
-          .leftJoinAndSelect('po.supplier', 'supplier')
-          .select('supplier.id', 'supplierId')
-          .addSelect('supplier.companyName', 'companyName')
-          .addSelect('COUNT(*)', 'orderCount')
-          .addSelect('SUM(po.totalAmount)', 'totalAmount')
-          .groupBy('supplier.id')
-          .addGroupBy('supplier.companyName')
-          .orderBy('SUM(po.totalAmount)', 'DESC')
-          .limit(5)
-          .getRawMany()
-          .then(results =>
-            results.map(row => ({
-              supplierId: row.supplierId,
-              companyName: row.companyName,
-              orderCount: parseInt(row.orderCount),
-              totalAmount: parseFloat(row.totalAmount),
-            }))
-          ),
-      ]);
+          // Top suppliers by volume
+          this.purchaseOrderRepository
+            .createQueryBuilder('po')
+            .leftJoinAndSelect('po.supplier', 'supplier')
+            .select('supplier.id', 'supplierId')
+            .addSelect('supplier.companyName', 'companyName')
+            .addSelect('COUNT(*)', 'orderCount')
+            .addSelect('SUM(po.totalAmount)', 'totalAmount')
+            .groupBy('supplier.id')
+            .addGroupBy('supplier.companyName')
+            .orderBy('SUM(po.totalAmount)', 'DESC')
+            .limit(5)
+            .getRawMany()
+            .then((results) =>
+              results.map((row) => ({
+                supplierId: row.supplierId,
+                companyName: row.companyName,
+                orderCount: parseInt(row.orderCount),
+                totalAmount: parseFloat(row.totalAmount),
+              })),
+            ),
+        ]);
 
       const averageOrderValue = totalOrders > 0 ? totalAmount / totalOrders : 0;
 
@@ -719,28 +817,63 @@ export class PurchaseOrderService extends BaseCrudService<
         topSuppliers,
       };
     } catch (error) {
-      this.logger.error(`Error getting purchase order summary: ${error.message}`, error.stack);
+      this.logger.error(
+        `Error getting purchase order summary: ${error.message}`,
+        error.stack,
+      );
       throw new BadRequestException('Failed to get purchase order summary');
     }
   }
 
-  async cancel(id: string, userId?: string, username?: string): Promise<PurchaseOrderResponseDto> {
-    const saved = await this.purchaseOrderLifecycleService.cancel(id, userId, username);
+  async cancel(
+    id: string,
+    userId?: string,
+    username?: string,
+  ): Promise<PurchaseOrderResponseDto> {
+    const saved = await this.purchaseOrderLifecycleService.cancel(
+      id,
+      userId,
+      username,
+    );
     return this.findOne(saved.id);
   }
 
-  async uncancel(id: string, userId?: string, username?: string): Promise<PurchaseOrderResponseDto> {
-    const saved = await this.purchaseOrderLifecycleService.uncancel(id, userId, username);
+  async uncancel(
+    id: string,
+    userId?: string,
+    username?: string,
+  ): Promise<PurchaseOrderResponseDto> {
+    const saved = await this.purchaseOrderLifecycleService.uncancel(
+      id,
+      userId,
+      username,
+    );
     return this.findOne(saved.id);
   }
 
-  async receive(id: string, userId?: string, username?: string): Promise<PurchaseOrderResponseDto> {
-    const saved = await this.purchaseOrderLifecycleService.receive(id, userId, username);
+  async receive(
+    id: string,
+    userId?: string,
+    username?: string,
+  ): Promise<PurchaseOrderResponseDto> {
+    const saved = await this.purchaseOrderLifecycleService.receive(
+      id,
+      userId,
+      username,
+    );
     return this.findOne(saved.id);
   }
 
-  async return(id: string, userId?: string, username?: string): Promise<PurchaseOrderResponseDto> {
-    const saved = await this.purchaseOrderLifecycleService.return(id, userId, username);
+  async return(
+    id: string,
+    userId?: string,
+    username?: string,
+  ): Promise<PurchaseOrderResponseDto> {
+    const saved = await this.purchaseOrderLifecycleService.return(
+      id,
+      userId,
+      username,
+    );
     return this.findOne(saved.id);
   }
 
@@ -750,18 +883,30 @@ export class PurchaseOrderService extends BaseCrudService<
 
   async recordVendorPayments(
     id: string,
-    payments: { paymentMethodId: string; amount: string; paymentDate: string; reference?: string }[],
+    payments: {
+      paymentMethodId: string;
+      amount: string;
+      paymentDate: string;
+      reference?: string;
+    }[],
     userId?: string,
     username?: string,
   ): Promise<PurchaseOrderResponseDto> {
     return this.recordOrderPayments(id, payments, userId, username);
   }
 
-  async unpay(id: string, userId?: string, username?: string): Promise<PurchaseOrderResponseDto> {
+  async unpay(
+    id: string,
+    userId?: string,
+    username?: string,
+  ): Promise<PurchaseOrderResponseDto> {
     return this.markAsUnpaid(id, userId, username);
   }
 
-  async duplicateOrder(id: string, userId: string): Promise<PurchaseOrderResponseDto> {
+  async duplicateOrder(
+    id: string,
+    userId: string,
+  ): Promise<PurchaseOrderResponseDto> {
     const original = await this.purchaseOrderRepository.findOne({
       where: { id },
       relations: { items: true },
@@ -805,7 +950,9 @@ export class PurchaseOrderService extends BaseCrudService<
     }
     for (const line of refunds) {
       if (toMinorUnits(line.amount) <= 0n) {
-        throw new BadRequestException('Each refund amount must be greater than zero');
+        throw new BadRequestException(
+          'Each refund amount must be greater than zero',
+        );
       }
     }
     const methodMap = new Map<string, PaymentMethodEntity>();
@@ -815,12 +962,18 @@ export class PurchaseOrderService extends BaseCrudService<
         where: { id: line.paymentMethodId, isActive: true },
       });
       if (!method) {
-        throw new BadRequestException(`Payment method ${line.paymentMethodId} not found or inactive`);
+        throw new BadRequestException(
+          `Payment method ${line.paymentMethodId} not found or inactive`,
+        );
       }
       methodMap.set(line.paymentMethodId, method);
     }
 
-    const savedRefundRows: { id: string; paymentMethodId: string; accountingChannel: 'CASH' | 'BANK' }[] = [];
+    const savedRefundRows: {
+      id: string;
+      paymentMethodId: string;
+      accountingChannel: 'CASH' | 'BANK';
+    }[] = [];
 
     // Resolve the business calendar before opening the transaction — the
     // settings read uses the default DataSource, not this manager (issue #1134).
@@ -828,19 +981,28 @@ export class PurchaseOrderService extends BaseCrudService<
     const refundInstant = new Date();
 
     await this.dataSource.transaction(async (manager: EntityManager) => {
-      const purchaseOrder = await lockRowForUpdate(manager, PurchaseOrder, orderId, {
-        notFoundMessage: 'Purchase order not found',
-      });
+      const purchaseOrder = await lockRowForUpdate(
+        manager,
+        PurchaseOrder,
+        orderId,
+        {
+          notFoundMessage: 'Purchase order not found',
+        },
+      );
       if (
         purchaseOrder.status === PurchaseOrderStatus.CANCELLED ||
         purchaseOrder.status === PurchaseOrderStatus.RECEIVED
       ) {
-        throw new BadRequestException(`Cannot refund a ${purchaseOrder.status} purchase order.`);
+        throw new BadRequestException(
+          `Cannot refund a ${purchaseOrder.status} purchase order.`,
+        );
       }
 
       const repo = manager.getRepository(VendorPayment);
 
-      const existing = await repo.find({ where: { purchaseOrderId: orderId, isActive: true } });
+      const existing = await repo.find({
+        where: { purchaseOrderId: orderId, isActive: true },
+      });
       const netPaidMinor = sumMinor(existing.map((r) => r.amount));
       const totalRefundMinor = sumMinor(refunds.map((l) => l.amount));
       if (totalRefundMinor > netPaidMinor) {
@@ -861,16 +1023,19 @@ export class PurchaseOrderService extends BaseCrudService<
         } as any);
         const saved = await repo.save(refundRow);
         const method = methodMap.get(line.paymentMethodId)!;
-        await this.accounting.postPurchaseRefund({
-          purchaseOrderId: orderId,
-          sourceRef: purchaseOrder.orderNumber,
-          refundRowId: (saved as any).id,
-          channel: method.accountingChannel,
-          paymentMethodId: method.id,
-          amount: formatMoney(quantizeToCents(toMinorUnits(line.amount))),
-          entryDate: formatDateInTimezone(refundInstant, timezone),
-          createdBy: username,
-        }, manager);
+        await this.accounting.postPurchaseRefund(
+          {
+            purchaseOrderId: orderId,
+            sourceRef: purchaseOrder.orderNumber,
+            refundRowId: (saved as any).id,
+            channel: method.accountingChannel,
+            paymentMethodId: method.id,
+            amount: formatMoney(quantizeToCents(toMinorUnits(line.amount))),
+            entryDate: formatDateInTimezone(refundInstant, timezone),
+            createdBy: username,
+          },
+          manager,
+        );
         savedRefundRows.push({
           id: (saved as any).id,
           paymentMethodId: line.paymentMethodId,
@@ -890,7 +1055,11 @@ export class PurchaseOrderService extends BaseCrudService<
           entityId: row.id,
           userId: actor,
           username,
-          newValues: { refundVendorPaymentId: row.id, paymentMethodId: row.paymentMethodId, refund: true },
+          newValues: {
+            refundVendorPaymentId: row.id,
+            paymentMethodId: row.paymentMethodId,
+            refund: true,
+          },
         },
       );
     }
@@ -904,11 +1073,18 @@ export class PurchaseOrderService extends BaseCrudService<
    */
   async recordOrderPayments(
     id: string,
-    payments: { paymentMethodId: string; amount: string; paymentDate: string; reference?: string }[],
+    payments: {
+      paymentMethodId: string;
+      amount: string;
+      paymentDate: string;
+      reference?: string;
+    }[],
     userId?: string,
     username?: string,
   ): Promise<PurchaseOrderResponseDto> {
-    this.logger.log(`Recording ${payments.length} payment lines for purchase order: ${id}`);
+    this.logger.log(
+      `Recording ${payments.length} payment lines for purchase order: ${id}`,
+    );
 
     const actor = userId || 'system';
 
@@ -916,7 +1092,11 @@ export class PurchaseOrderService extends BaseCrudService<
     for (const line of payments) {
       if (methodMap.has(line.paymentMethodId)) continue;
       const method = await this.paymentMethodRepository.findOne({
-        where: { id: line.paymentMethodId, isActive: true, useForPurchases: true } as any,
+        where: {
+          id: line.paymentMethodId,
+          isActive: true,
+          useForPurchases: true,
+        } as any,
       });
       if (!method) {
         throw new BadRequestException(
@@ -945,10 +1125,13 @@ export class PurchaseOrderService extends BaseCrudService<
       }
 
       if (payments.some((p) => toMinorUnits(p.amount) <= 0n)) {
-        throw new BadRequestException('Each payment line amount must be greater than zero');
+        throw new BadRequestException(
+          'Each payment line amount must be greater than zero',
+        );
       }
 
-      const existingPayments = await this.vendorPaymentService.findAllByPurchaseOrder(id, manager);
+      const existingPayments =
+        await this.vendorPaymentService.findAllByPurchaseOrder(id, manager);
       this.assertWithinTotal(
         purchaseOrder,
         existingPayments,
@@ -956,7 +1139,11 @@ export class PurchaseOrderService extends BaseCrudService<
       );
 
       // Check for a previously soft-deleted payment for this PO (from a prior unpay)
-      const vpRepo = repoFor(manager, VendorPayment, this.vendorPaymentRepository);
+      const vpRepo = repoFor(
+        manager,
+        VendorPayment,
+        this.vendorPaymentRepository,
+      );
       const previousPayment = await vpRepo.findOne({
         where: { purchaseOrderId: id },
         withDeleted: true,
@@ -971,25 +1158,33 @@ export class PurchaseOrderService extends BaseCrudService<
           isActive: true,
           paymentMethodId: firstLine.paymentMethodId,
           amount: firstLine.amount,
-          referenceNumber: firstLine.reference || previousPayment.referenceNumber,
+          referenceNumber:
+            firstLine.reference || previousPayment.referenceNumber,
           paymentDate: firstLine.paymentDate as any,
         });
         const restoredPayment = await vpRepo.findOne({
           where: { id: previousPayment.id },
         });
-        this.logger.log(`Restored vendor payment ${restoredPayment.id} for PO ${purchaseOrder.orderNumber}`);
+        this.logger.log(
+          `Restored vendor payment ${restoredPayment.id} for PO ${purchaseOrder.orderNumber}`,
+        );
 
         const method = methodMap.get(firstLine.paymentMethodId)!;
-        await this.accounting.postPurchasePayment({
-          purchaseOrderId: id,
-          sourceRef: purchaseOrder.orderNumber,
-          paymentRowId: restoredPayment.id,
-          channel: method.accountingChannel,
-          paymentMethodId: method.id,
-          amount: formatMoney(quantizeToCents(toMinorUnits(firstLine.amount))),
-          entryDate: firstLine.paymentDate,
-          createdBy: username,
-        }, manager);
+        await this.accounting.postPurchasePayment(
+          {
+            purchaseOrderId: id,
+            sourceRef: purchaseOrder.orderNumber,
+            paymentRowId: restoredPayment.id,
+            channel: method.accountingChannel,
+            paymentMethodId: method.id,
+            amount: formatMoney(
+              quantizeToCents(toMinorUnits(firstLine.amount)),
+            ),
+            entryDate: firstLine.paymentDate,
+            createdBy: username,
+          },
+          manager,
+        );
 
         // Create new payments for remaining lines.
         for (const line of payments.slice(1)) {
@@ -1008,16 +1203,19 @@ export class PurchaseOrderService extends BaseCrudService<
             manager,
           );
           const m = methodMap.get(line.paymentMethodId)!;
-          await this.accounting.postPurchasePayment({
-            purchaseOrderId: id,
-            sourceRef: purchaseOrder.orderNumber,
-            paymentRowId: savedPayment.id,
-            channel: m.accountingChannel,
-            paymentMethodId: m.id,
-            amount: formatMoney(quantizeToCents(toMinorUnits(line.amount))),
-            entryDate: line.paymentDate,
-            createdBy: username,
-          }, manager);
+          await this.accounting.postPurchasePayment(
+            {
+              purchaseOrderId: id,
+              sourceRef: purchaseOrder.orderNumber,
+              paymentRowId: savedPayment.id,
+              channel: m.accountingChannel,
+              paymentMethodId: m.id,
+              amount: formatMoney(quantizeToCents(toMinorUnits(line.amount))),
+              entryDate: line.paymentDate,
+              createdBy: username,
+            },
+            manager,
+          );
         }
       } else {
         // No previous payment — create a vendor payment for each line.
@@ -1037,16 +1235,19 @@ export class PurchaseOrderService extends BaseCrudService<
             manager,
           );
           const method = methodMap.get(line.paymentMethodId)!;
-          await this.accounting.postPurchasePayment({
-            purchaseOrderId: id,
-            sourceRef: purchaseOrder.orderNumber,
-            paymentRowId: savedPayment.id,
-            channel: method.accountingChannel,
-            paymentMethodId: method.id,
-            amount: formatMoney(quantizeToCents(toMinorUnits(line.amount))),
-            entryDate: line.paymentDate,
-            createdBy: username,
-          }, manager);
+          await this.accounting.postPurchasePayment(
+            {
+              purchaseOrderId: id,
+              sourceRef: purchaseOrder.orderNumber,
+              paymentRowId: savedPayment.id,
+              channel: method.accountingChannel,
+              paymentMethodId: method.id,
+              amount: formatMoney(quantizeToCents(toMinorUnits(line.amount))),
+              entryDate: line.paymentDate,
+              createdBy: username,
+            },
+            manager,
+          );
         }
       }
 
@@ -1064,32 +1265,54 @@ export class PurchaseOrderService extends BaseCrudService<
    * partially applied. Only the DRAFT<->READY band is auto-managed here;
    * RECEIVED/CANCELLED orders never reach this method.
    */
-  private async reconcilePaymentState(purchaseOrder: PurchaseOrder, manager?: EntityManager): Promise<void> {
-    const activePayments = await this.vendorPaymentService.findAllByPurchaseOrder(purchaseOrder.id, manager);
-    const paidAmountMinor = sumMinor(activePayments.map((p) => p.amount || '0'));
+  private async reconcilePaymentState(
+    purchaseOrder: PurchaseOrder,
+    manager?: EntityManager,
+  ): Promise<void> {
+    const activePayments =
+      await this.vendorPaymentService.findAllByPurchaseOrder(
+        purchaseOrder.id,
+        manager,
+      );
+    const paidAmountMinor = sumMinor(
+      activePayments.map((p) => p.amount || '0'),
+    );
     const totalMinor = toMinorUnits(purchaseOrder.totalAmount);
 
     purchaseOrder.paidAmount = formatScale4(paidAmountMinor);
-    purchaseOrder.paymentStatus = this.derivePaymentStatus(paidAmountMinor, totalMinor);
+    purchaseOrder.paymentStatus = this.derivePaymentStatus(
+      paidAmountMinor,
+      totalMinor,
+    );
 
     // OVERPAID is not fulfillable. Only exact payment (PAID) promotes to READY,
     // matching the sales-order rule in sales-order-payment.service.ts.
-    const fullyPaid = purchaseOrder.paymentStatus === PurchaseOrderPaymentStatus.PAID;
+    const fullyPaid =
+      purchaseOrder.paymentStatus === PurchaseOrderPaymentStatus.PAID;
 
     // Move DRAFT -> READY when fully paid; revert READY -> DRAFT when no longer
     // fully paid. Never touch RECEIVED/CANCELLED (unreachable here).
     if (fullyPaid && purchaseOrder.status === PurchaseOrderStatus.DRAFT) {
       purchaseOrder.status = PurchaseOrderStatus.READY;
-    } else if (!fullyPaid && purchaseOrder.status === PurchaseOrderStatus.READY) {
+    } else if (
+      !fullyPaid &&
+      purchaseOrder.status === PurchaseOrderStatus.READY
+    ) {
       purchaseOrder.status = PurchaseOrderStatus.DRAFT;
     }
-    await repoFor(manager, PurchaseOrder, this.purchaseOrderRepository).save(purchaseOrder);
+    await repoFor(manager, PurchaseOrder, this.purchaseOrderRepository).save(
+      purchaseOrder,
+    );
   }
 
   /**
    * Mark purchase order as unpaid by soft-deleting the vendor payment
    */
-  async markAsUnpaid(id: string, userId?: string, username?: string): Promise<PurchaseOrderResponseDto> {
+  async markAsUnpaid(
+    id: string,
+    userId?: string,
+    username?: string,
+  ): Promise<PurchaseOrderResponseDto> {
     this.logger.log(`Marking purchase order as unpaid: ${id}`);
 
     const timezone = await resolveAppTimezone(this.settingsService);
@@ -1102,11 +1325,12 @@ export class PurchaseOrderService extends BaseCrudService<
 
       if (purchaseOrder.status === PurchaseOrderStatus.RECEIVED) {
         throw new BadRequestException(
-          'Cannot unpay purchase order with received goods. Please return goods first.'
+          'Cannot unpay purchase order with received goods. Please return goods first.',
         );
       }
 
-      const existingPayments = await this.vendorPaymentService.findAllByPurchaseOrder(id, manager);
+      const existingPayments =
+        await this.vendorPaymentService.findAllByPurchaseOrder(id, manager);
       if (!existingPayments || existingPayments.length === 0) {
         throw new NotFoundException('No payment found for this purchase order');
       }
@@ -1134,27 +1358,30 @@ export class PurchaseOrderService extends BaseCrudService<
     return this.findOne(id);
   }
 
-
   /**
    * Map purchase order entity to response DTO
    */
-  private mapToResponseDto(purchaseOrder: PurchaseOrder): PurchaseOrderResponseDto {
+  private mapToResponseDto(
+    purchaseOrder: PurchaseOrder,
+  ): PurchaseOrderResponseDto {
     return {
       id: purchaseOrder.id,
       orderNumber: purchaseOrder.orderNumber,
-      supplier: purchaseOrder.supplier ? {
-        id: purchaseOrder.supplier.id,
-        slug: purchaseOrder.supplier.slug,
-        supplierCode: purchaseOrder.supplier.id.slice(0, 8).toUpperCase(),
-        companyName: purchaseOrder.supplier.companyName,
-        contactPerson: purchaseOrder.supplier.contactPerson,
-        phone: purchaseOrder.supplier.phone,
-        address: purchaseOrder.supplier.billingStreetAddress,
-        city: purchaseOrder.supplier.billingCity,
-        state: purchaseOrder.supplier.billingState,
-        postalCode: purchaseOrder.supplier.billingPostalCode,
-        country: purchaseOrder.supplier.billingCountry,
-      } : undefined,
+      supplier: purchaseOrder.supplier
+        ? {
+            id: purchaseOrder.supplier.id,
+            slug: purchaseOrder.supplier.slug,
+            supplierCode: purchaseOrder.supplier.id.slice(0, 8).toUpperCase(),
+            companyName: purchaseOrder.supplier.companyName,
+            contactPerson: purchaseOrder.supplier.contactPerson,
+            phone: purchaseOrder.supplier.phone,
+            address: purchaseOrder.supplier.billingStreetAddress,
+            city: purchaseOrder.supplier.billingCity,
+            state: purchaseOrder.supplier.billingState,
+            postalCode: purchaseOrder.supplier.billingPostalCode,
+            country: purchaseOrder.supplier.billingCountry,
+          }
+        : undefined,
       orderDate: purchaseOrder.orderDate,
       receivedDate: purchaseOrder.receivedDate,
       subtotal: Number(purchaseOrder.subtotal),
@@ -1169,38 +1396,43 @@ export class PurchaseOrderService extends BaseCrudService<
       isFullyReceived: purchaseOrder.isFullyReceived(),
       totalReceivedQuantity: purchaseOrder.getTotalReceivedQuantity(),
       totalOrderedQuantity: purchaseOrder.getTotalOrderedQuantity(),
-      items: purchaseOrder.items?.map(item => ({
-        id: item.id,
-        product: item.product ? {
-          id: item.product.id,
-          sku: item.product.barcode || item.product.id.substring(0, 8).toUpperCase(),
-          name: item.product.name,
-        } : undefined,
-        description: item.product?.name || 'Unknown Product',
-        quantity: Number(item.quantity),
-        unitPrice: Number(item.unitCost),
-        discountType: item.discountType,
-        discountPercent: Number(item.discountPercent),
-        discountAmount: Number(item.discountAmount),
-        taxPercent: 0,
-        taxAmount: 0,
-        totalAmount: Number(item.totalAmount),
-        receivedQuantity: Number(item.receivedQuantity),
-        rejectedQuantity: 0,
-        isFullyReceived: item.isFullyReceived,
-        status: item.status,
-      })) || [],
-      vendorPayments: purchaseOrder.vendorPayments?.map(payment => ({
-        id: payment.id,
-        amount: payment.amount,
-        paymentDate: payment.paymentDate,
-        paymentMethodId: payment.paymentMethodId,
-        status: payment.status,
-      })) || [],
+      items:
+        purchaseOrder.items?.map((item) => ({
+          id: item.id,
+          product: item.product
+            ? {
+                id: item.product.id,
+                sku:
+                  item.product.barcode ||
+                  item.product.id.substring(0, 8).toUpperCase(),
+                name: item.product.name,
+              }
+            : undefined,
+          description: item.product?.name || 'Unknown Product',
+          quantity: Number(item.quantity),
+          unitPrice: Number(item.unitCost),
+          discountType: item.discountType,
+          discountPercent: Number(item.discountPercent),
+          discountAmount: Number(item.discountAmount),
+          taxPercent: 0,
+          taxAmount: 0,
+          totalAmount: Number(item.totalAmount),
+          receivedQuantity: Number(item.receivedQuantity),
+          rejectedQuantity: 0,
+          isFullyReceived: item.isFullyReceived,
+          status: item.status,
+        })) || [],
+      vendorPayments:
+        purchaseOrder.vendorPayments?.map((payment) => ({
+          id: payment.id,
+          amount: payment.amount,
+          paymentDate: payment.paymentDate,
+          paymentMethodId: payment.paymentMethodId,
+          status: payment.status,
+        })) || [],
       createdAt: purchaseOrder.createdAt,
       updatedAt: purchaseOrder.updatedAt,
       deletedAt: purchaseOrder.deletedAt,
     };
   }
-
 }

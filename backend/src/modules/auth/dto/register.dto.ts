@@ -1,10 +1,20 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { IsString, IsEmail, IsNotEmpty, MinLength, MaxLength, Matches, IsEnum, ValidateIf } from 'class-validator';
+import {
+  IsString,
+  IsEmail,
+  IsNotEmpty,
+  MinLength,
+  MaxLength,
+  Matches,
+  IsEnum,
+  ValidateIf,
+} from 'class-validator';
 import { UserRole } from '@/database/entities/user.entity';
 
 export class RegisterDto {
   @ApiProperty({
-    description: 'Unique username (3-50 characters, alphanumeric with dots, underscores, hyphens)',
+    description:
+      'Unique username (3-50 characters, alphanumeric with dots, underscores, hyphens)',
     example: 'john.doe',
     minLength: 3,
     maxLength: 50,
@@ -14,7 +24,8 @@ export class RegisterDto {
   @MinLength(3, { message: 'Username must be at least 3 characters' })
   @MaxLength(50, { message: 'Username cannot exceed 50 characters' })
   @Matches(/^[a-zA-Z0-9._-]+$/, {
-    message: 'Username can only contain alphanumeric characters, dots, underscores, and hyphens',
+    message:
+      'Username can only contain alphanumeric characters, dots, underscores, and hyphens',
   })
   username: string;
 
@@ -27,17 +38,21 @@ export class RegisterDto {
   email: string;
 
   @ApiProperty({
-    description: 'Strong password (min 8 characters, must include uppercase, lowercase, number, special character)',
+    description:
+      'Strong password (min 8 characters, must include uppercase, lowercase, number, special character)',
     example: 'SecurePass@123',
     minLength: 8,
   })
   @IsString()
   @IsNotEmpty({ message: 'Password is required' })
   @MinLength(8, { message: 'Password must be at least 8 characters' })
-  @Matches(/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@$!%*?&.])[A-Za-z\d@$!%*?&.]/, {
-    message:
-      'Password must contain at least one uppercase letter, one lowercase letter, one number, and one special character (@$!%*?&.)',
-  })
+  @Matches(
+    /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@$!%*?&.])[A-Za-z\d@$!%*?&.]/,
+    {
+      message:
+        'Password must contain at least one uppercase letter, one lowercase letter, one number, and one special character (@$!%*?&.)',
+    },
+  )
   password: string;
 
   @ApiProperty({

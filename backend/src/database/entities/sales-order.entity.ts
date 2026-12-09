@@ -1,5 +1,20 @@
-import { Entity, Column, Index, ManyToOne, JoinColumn, OneToMany } from 'typeorm';
-import { IsString, IsOptional, IsEnum, MaxLength, IsDecimal, Min, IsDate } from 'class-validator';
+import {
+  Entity,
+  Column,
+  Index,
+  ManyToOne,
+  JoinColumn,
+  OneToMany,
+} from 'typeorm';
+import {
+  IsString,
+  IsOptional,
+  IsEnum,
+  MaxLength,
+  IsDecimal,
+  Min,
+  IsDate,
+} from 'class-validator';
 import { BaseEntity } from './base.entity';
 import type { Customer } from './customer.entity';
 import type { SalesOrderItem } from './sales-order-item.entity';
@@ -28,7 +43,9 @@ export enum SalesOrderPaymentStatus {
 @Index(['paymentStatus'])
 // Trigram index for fuzzy search (#960) — see product.entity.ts for why
 // synchronize:false and the `as any` cast are required.
-@Index('idx_sales_orders_ordernumber_trgm', ['orderNumber'], { synchronize: false } as any)
+@Index('idx_sales_orders_ordernumber_trgm', ['orderNumber'], {
+  synchronize: false,
+} as any)
 export class SalesOrder extends BaseEntity {
   @Column({ type: 'varchar', length: 30, unique: true })
   @IsString()
@@ -131,7 +148,9 @@ export class SalesOrder extends BaseEntity {
 
   /** @deprecated Approximation only — returns updatedAt when fulfilled. Kept for accounting.service compatibility. */
   get fulfilledDate(): Date | undefined {
-    return this.status === SalesOrderStatus.FULFILLED ? this.updatedAt : undefined;
+    return this.status === SalesOrderStatus.FULFILLED
+      ? this.updatedAt
+      : undefined;
   }
 
   /**

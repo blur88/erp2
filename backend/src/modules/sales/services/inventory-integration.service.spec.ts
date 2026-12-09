@@ -14,12 +14,27 @@ describe('InventoryIntegrationService', () => {
   let baseCostCalculator: { reduceStock: any; restoreStock: any };
 
   beforeEach(async () => {
-    baseCostCalculator = { reduceStock: (jest.fn as unknown as any)(), restoreStock: (jest.fn as unknown as any)() };
+    baseCostCalculator = {
+      reduceStock: (jest.fn as unknown as any)(),
+      restoreStock: (jest.fn as unknown as any)(),
+    };
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         InventoryIntegrationService,
-        { provide: getRepositoryToken(Product), useValue: { findOne: (jest.fn as unknown as any)(), save: (jest.fn as unknown as any)() } },
-        { provide: getRepositoryToken(StockMovement), useValue: { create: (jest.fn as unknown as any)((d) => d), save: (jest.fn as unknown as any)() } },
+        {
+          provide: getRepositoryToken(Product),
+          useValue: {
+            findOne: (jest.fn as unknown as any)(),
+            save: (jest.fn as unknown as any)(),
+          },
+        },
+        {
+          provide: getRepositoryToken(StockMovement),
+          useValue: {
+            create: (jest.fn as unknown as any)((d) => d),
+            save: (jest.fn as unknown as any)(),
+          },
+        },
         { provide: getRepositoryToken(SalesOrder), useValue: {} },
         { provide: getRepositoryToken(SalesOrderItem), useValue: {} },
         { provide: BaseCostCalculatorService, useValue: baseCostCalculator },
@@ -33,16 +48,32 @@ describe('InventoryIntegrationService', () => {
     const product = { id: 'p1', stockQuantity: 10 };
     const findOne = (jest.fn as unknown as any)().mockResolvedValue(product);
     const save = (jest.fn as unknown as any)().mockResolvedValue(product);
-    const movementSave = (jest.fn as unknown as any)().mockResolvedValue({ id: 'm1' });
+    const movementSave = (jest.fn as unknown as any)().mockResolvedValue({
+      id: 'm1',
+    });
     const manager = {
-      getRepository: (jest.fn as unknown as any)().mockImplementation((entity) =>
-        entity === StockMovement ? { create: (jest.fn as unknown as any)((d) => d), save: movementSave } : { findOne, save },
+      getRepository: (jest.fn as unknown as any)().mockImplementation(
+        (entity) =>
+          entity === StockMovement
+            ? {
+                create: (jest.fn as unknown as any)((d) => d),
+                save: movementSave,
+              }
+            : { findOne, save },
       ),
     } as any;
     baseCostCalculator.reduceStock.mockRejectedValue(new Error('cost failure'));
 
     await expect(
-      service.adjustStock('p1', -2, 'Sales order fulfillment: SO-1', 'order-1', 'user-1', undefined, manager),
+      service.adjustStock(
+        'p1',
+        -2,
+        'Sales order fulfillment: SO-1',
+        'order-1',
+        'user-1',
+        undefined,
+        manager,
+      ),
     ).rejects.toThrow('cost failure');
     expect(findOne).toHaveBeenCalled();
   });

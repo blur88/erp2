@@ -74,7 +74,10 @@ describe('Balance Sheet account groups (e2e)', () => {
 
     // Inside the shared namespace so no other suite's cleanup owns this row,
     // and run-unique so an interrupted rerun cannot collide.
-    const admin = await seedSuiteAdmin(ds, `${SHARED_E2E_NS}_bsg_admin_${runId}`);
+    const admin = await seedSuiteAdmin(
+      ds,
+      `${SHARED_E2E_NS}_bsg_admin_${runId}`,
+    );
     adminUserId = admin.id;
     adminUsername = admin.username;
 
@@ -90,7 +93,9 @@ describe('Balance Sheet account groups (e2e)', () => {
         .set('Authorization', `Bearer ${token}`)
         .send(body);
     get = (path) =>
-      request(app.getHttpServer()).get(path).set('Authorization', `Bearer ${token}`);
+      request(app.getHttpServer())
+        .get(path)
+        .set('Authorization', `Bearer ${token}`);
 
     const coa = ds.getRepository(ChartOfAccount);
     const parent = await coa.findOneByOrFail({ code: '1000' });
@@ -121,8 +126,12 @@ describe('Balance Sheet account groups (e2e)', () => {
 
     cimbId = await seedAccount('CIMB', `CIMB ${runId}`);
     maybankId = await seedAccount('MAY', `Maybank ${runId}`);
-    atomeId = await seedAccount('ATOME', `Atome ${runId}`, { isBankAccount: true });
-    inactiveId = await seedAccount('INACT', `Inactive ${runId}`, { isActive: false });
+    atomeId = await seedAccount('ATOME', `Atome ${runId}`, {
+      isBankAccount: true,
+    });
+    inactiveId = await seedAccount('INACT', `Inactive ${runId}`, {
+      isActive: false,
+    });
     liabilityId = await seedAccount('LIAB', `Liability ${runId}`, {
       type: 'Liability',
       parentId: (await coa.findOneByOrFail({ code: '2000' })).id,
@@ -186,12 +195,15 @@ describe('Balance Sheet account groups (e2e)', () => {
 
       const list = await get('/accounting/settings/balance-sheet-groups');
       expect(list.status).toBe(200);
-      const byId = new Map(
-        (list.body as any[]).map((r) => [r.accountId, r]),
-      );
-      expect(byId.get(cimbId)).toMatchObject({ group: 'BANK_BALANCE', status: 'ok' });
+      const byId = new Map((list.body as any[]).map((r) => [r.accountId, r]));
+      expect(byId.get(cimbId)).toMatchObject({
+        group: 'BANK_BALANCE',
+        status: 'ok',
+      });
       expect(byId.get(maybankId)).toMatchObject({ group: 'BANK_BALANCE' });
-      expect(byId.get(atomeId)).toMatchObject({ group: 'OTHER_CURRENT_ASSETS' });
+      expect(byId.get(atomeId)).toMatchObject({
+        group: 'OTHER_CURRENT_ASSETS',
+      });
     });
 
     it('REPLACES rather than patches: an omitted account is removed', async () => {
@@ -231,13 +243,17 @@ describe('Balance Sheet account groups (e2e)', () => {
 
   describe('eligibility', () => {
     it('rejects an inactive account', async () => {
-      const res = await setGroups([{ accountId: inactiveId, group: 'BANK_BALANCE' }]);
+      const res = await setGroups([
+        { accountId: inactiveId, group: 'BANK_BALANCE' },
+      ]);
       expect(res.status).toBe(400);
       expect(JSON.stringify(res.body)).toMatch(/inactive/);
     });
 
     it('rejects a non-Asset account', async () => {
-      const res = await setGroups([{ accountId: liabilityId, group: 'BANK_BALANCE' }]);
+      const res = await setGroups([
+        { accountId: liabilityId, group: 'BANK_BALANCE' },
+      ]);
       expect(res.status).toBe(400);
       expect(JSON.stringify(res.body)).toMatch(/wrong type/);
     });
@@ -374,12 +390,12 @@ describe('Balance Sheet account groups (e2e)', () => {
         );
 
         // Start a writer while the row is held. It must NOT complete.
-        pending = setGroups([{ accountId: cimbId, group: 'BANK_BALANCE' }]).then(
-          (r) => {
-            settled = true;
-            return r;
-          },
-        );
+        pending = setGroups([
+          { accountId: cimbId, group: 'BANK_BALANCE' },
+        ]).then((r) => {
+          settled = true;
+          return r;
+        });
 
         // Give it far longer than the ~25ms an unblocked request takes.
         await new Promise((resolve) => setTimeout(resolve, 750));
@@ -413,7 +429,10 @@ describe('Balance Sheet account groups (e2e)', () => {
       const current = await get('/accounting/settings');
 
       await Promise.all([
-        put('/accounting/settings', { ...current.body, bankAccountId: atomeId }),
+        put('/accounting/settings', {
+          ...current.body,
+          bankAccountId: atomeId,
+        }),
         setGroups([{ accountId: atomeId, group: 'OTHER_CURRENT_ASSETS' }]),
       ]);
 
@@ -424,15 +443,17 @@ describe('Balance Sheet account groups (e2e)', () => {
       const groups = await ds.query(
         `SELECT "accountId", "groupLine" FROM balance_sheet_account_groups`,
       );
-      const bankGroupEmpty = !groups.some((g: any) => g.groupLine === 'BANK_BALANCE');
+      const bankGroupEmpty = !groups.some(
+        (g: any) => g.groupLine === 'BANK_BALANCE',
+      );
       const atomeInOther = groups.some(
-        (g: any) => g.accountId === atomeId && g.groupLine === 'OTHER_CURRENT_ASSETS',
+        (g: any) =>
+          g.accountId === atomeId && g.groupLine === 'OTHER_CURRENT_ASSETS',
       );
       const atomeIsBankDefault = settings.bankAccountId === atomeId;
       expect(atomeIsBankDefault && bankGroupEmpty && atomeInOther).toBe(false);
     });
   });
-
 
   describe('read consistency', () => {
     it('keeps the real configuration reader on one snapshot across committed writes', async () => {
@@ -440,10 +461,14 @@ describe('Balance Sheet account groups (e2e)', () => {
         `UPDATE accounting_settings SET "bankAccountId" = $1 WHERE id = true`,
         [cimbId],
       );
-      expect((await setGroups([
-        { accountId: maybankId, group: 'BANK_BALANCE' },
-        { accountId: atomeId, group: 'OTHER_CURRENT_ASSETS' },
-      ])).status).toBe(200);
+      expect(
+        (
+          await setGroups([
+            { accountId: maybankId, group: 'BANK_BALANCE' },
+            { accountId: atomeId, group: 'OTHER_CURRENT_ASSETS' },
+          ])
+        ).status,
+      ).toBe(200);
 
       // Intercept only the reader's next query runner. All SQL, repositories,
       // isolation selection and transaction handling remain production code.
@@ -451,48 +476,65 @@ describe('Balance Sheet account groups (e2e)', () => {
       // delivery of the reader's first SELECT result.
       let firstRead!: () => void;
       let resume!: () => void;
-      const paused = new Promise<void>((resolve) => { firstRead = resolve; });
-      const released = new Promise<void>((resolve) => { resume = resolve; });
+      const paused = new Promise<void>((resolve) => {
+        firstRead = resolve;
+      });
+      const released = new Promise<void>((resolve) => {
+        resume = resolve;
+      });
       const createRunner = ds.createQueryRunner.bind(ds);
       let observedIsolation: string | undefined;
-      const runnerSpy = jest.spyOn(ds, 'createQueryRunner').mockImplementationOnce(() => {
-        const runner = createRunner();
-        const query = runner.query.bind(runner);
-        runner.query = async (...args: Parameters<typeof runner.query>) => {
-          const result = await query(...args);
-          // An assertion, not a narrowing: `Parameters<typeof runner.query>`
-          // widens the first element to `unknown` under this config. It is
-          // sound because this wrapper only ever wraps QueryRunner.query,
-          // whose first argument is the SQL string (#1262).
-          const sql = args[0] as string;
-          if (/^SELECT/.test(sql) && sql.includes('"accounting_settings"')) {
-            const isolation = await query('SHOW transaction_isolation');
-            observedIsolation = isolation[0].transaction_isolation;
-            firstRead();
-            await released;
-          }
-          return result;
-        };
-        return runner;
-      });
+      const runnerSpy = jest
+        .spyOn(ds, 'createQueryRunner')
+        .mockImplementationOnce(() => {
+          const runner = createRunner();
+          const query = runner.query.bind(runner);
+          runner.query = async (...args: Parameters<typeof runner.query>) => {
+            const result = await query(...args);
+            // An assertion, not a narrowing: `Parameters<typeof runner.query>`
+            // widens the first element to `unknown` under this config. It is
+            // sound because this wrapper only ever wraps QueryRunner.query,
+            // whose first argument is the SQL string (#1262).
+            const sql = args[0] as string;
+            if (/^SELECT/.test(sql) && sql.includes('"accounting_settings"')) {
+              const isolation = await query('SHOW transaction_isolation');
+              observedIsolation = isolation[0].transaction_isolation;
+              firstRead();
+              await released;
+            }
+            return result;
+          };
+          return runner;
+        });
       const reading = app.get(BalanceSheetGroupService).getConfiguration();
       try {
         // Fail promptly if the read throws or stops using the intercepted path.
         await Promise.race([
           paused,
-          reading.then(() => { throw new Error('Reader finished without pausing'); }),
+          reading.then(() => {
+            throw new Error('Reader finished without pausing');
+          }),
         ]);
 
         // Both transitions are valid. The final bank fallback is Atome and
         // N39 is CIMB. Mixing the old settings with the new groups would instead
         // put CIMB on both lines, even though no committed state does that.
         const current = await get('/accounting/settings');
-        expect((await put('/accounting/settings', {
-          ...current.body, bankAccountId: atomeId,
-        })).status).toBe(200);
-        expect((await setGroups([
-          { accountId: cimbId, group: 'OTHER_CURRENT_ASSETS' },
-        ])).status).toBe(200);
+        expect(
+          (
+            await put('/accounting/settings', {
+              ...current.body,
+              bankAccountId: atomeId,
+            })
+          ).status,
+        ).toBe(200);
+        expect(
+          (
+            await setGroups([
+              { accountId: cimbId, group: 'OTHER_CURRENT_ASSETS' },
+            ])
+          ).status,
+        ).toBe(200);
 
         resume();
         const snapshot = await reading;
@@ -510,7 +552,9 @@ describe('Balance Sheet account groups (e2e)', () => {
 
         // A subsequent real read sees the committed configuration, proving
         // the writer changes landed and the first result was a pinned snapshot.
-        const latest = await app.get(BalanceSheetGroupService).getConfiguration();
+        const latest = await app
+          .get(BalanceSheetGroupService)
+          .getConfiguration();
         expect(latest.settings.bankAccountId).toBe(atomeId);
         expect(latest.groupedAccountIds).toEqual({
           BANK_BALANCE: [],
@@ -532,11 +576,18 @@ describe('Balance Sheet account groups (e2e)', () => {
         const report = await get(`/accounting/balance-sheet?year=${year}`);
         expect(report.status).toBe(200);
         const rows = (report.body.data ?? report.body).rows as any[];
-        const n38 = rows.find((r) => r.line === 'N38').accounts.map((a: any) => a.accountId);
-        const n39 = rows.find((r) => r.line === 'N39').accounts.map((a: any) => a.accountId);
+        const n38 = rows
+          .find((r) => r.line === 'N38')
+          .accounts.map((a: any) => a.accountId);
+        const n39 = rows
+          .find((r) => r.line === 'N39')
+          .accounts.map((a: any) => a.accountId);
         const overlap = n38.filter((id: string) => n39.includes(id));
         // Named so a failure says WHICH configuration produced the overlap.
-        expect({ state: label, overlap }).toEqual({ state: label, overlap: [] });
+        expect({ state: label, overlap }).toEqual({
+          state: label,
+          overlap: [],
+        });
         return { n38, n39 };
       };
 
@@ -569,8 +620,12 @@ describe('Balance Sheet account groups (e2e)', () => {
       // with state A's groups, would put Atome on both lines.
       const current = await get('/accounting/settings');
       expect(
-        (await put('/accounting/settings', { ...current.body, bankAccountId: atomeId }))
-          .status,
+        (
+          await put('/accounting/settings', {
+            ...current.body,
+            bankAccountId: atomeId,
+          })
+        ).status,
       ).toBe(200);
       const c = await renderAndAssert('C: bank default = Atome, N38 grouped');
       // Atome belongs to N39 only; the displaced fallback must NOT add it to N38.
@@ -590,7 +645,9 @@ describe('Balance Sheet account groups (e2e)', () => {
       const res = await get(`/accounting/balance-sheet?year=${year}`);
       expect(res.status).toBe(200);
 
-      const n38 = (res.body.data ?? res.body).rows.find((r: any) => r.line === 'N38');
+      const n38 = (res.body.data ?? res.body).rows.find(
+        (r: any) => r.line === 'N38',
+      );
       const ids = n38.accounts.map((a: any) => a.accountId).sort();
       expect(ids).toEqual([cimbId, maybankId].sort());
     });
@@ -600,7 +657,9 @@ describe('Balance Sheet account groups (e2e)', () => {
       const year = new Date().getUTCFullYear();
       const res = await get(`/accounting/balance-sheet?year=${year}`);
 
-      const n38 = (res.body.data ?? res.body).rows.find((r: any) => r.line === 'N38');
+      const n38 = (res.body.data ?? res.body).rows.find(
+        (r: any) => r.line === 'N38',
+      );
       expect(n38.accounts.map((a: any) => a.accountId)).toEqual([
         originalBankAccountId,
       ]);

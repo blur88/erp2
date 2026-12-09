@@ -41,8 +41,14 @@ describe('Boolean list-query filters (e2e)', () => {
   let adminUsername = '';
   let get: (path: string) => request.Test;
 
-  const priceListIds: Record<'active' | 'inactive', string> = { active: '', inactive: '' };
-  const methodIds: Record<'active' | 'inactive' | 'purchase' | 'nonPurchase', string> = {
+  const priceListIds: Record<'active' | 'inactive', string> = {
+    active: '',
+    inactive: '',
+  };
+  const methodIds: Record<
+    'active' | 'inactive' | 'purchase' | 'nonPurchase',
+    string
+  > = {
     active: '',
     inactive: '',
     purchase: '',
@@ -59,7 +65,10 @@ describe('Boolean list-query filters (e2e)', () => {
     await app.init();
     ds = moduleFixture.get(DataSource);
 
-    const admin = await seedSuiteAdmin(ds, `${SHARED_E2E_NS}_qbf_admin_${runId}`);
+    const admin = await seedSuiteAdmin(
+      ds,
+      `${SHARED_E2E_NS}_qbf_admin_${runId}`,
+    );
     adminUserId = admin.id;
     adminUsername = admin.username;
 
@@ -70,7 +79,9 @@ describe('Boolean list-query filters (e2e)', () => {
     expect(typeof token).toBe('string');
 
     get = (path) =>
-      request(app.getHttpServer()).get(path).set('Authorization', `Bearer ${token}`);
+      request(app.getHttpServer())
+        .get(path)
+        .set('Authorization', `Bearer ${token}`);
 
     // Neither list is the default: the partial unique index allows exactly one
     // live default, and that row belongs to the boot seeder, not this suite.
@@ -120,7 +131,10 @@ describe('Boolean list-query filters (e2e)', () => {
       await removeSuiteTraces(ds, {
         userIds: [adminUserId],
         usernames: [adminUsername],
-        entityIds: [...Object.values(priceListIds), ...Object.values(methodIds)].filter(Boolean),
+        entityIds: [
+          ...Object.values(priceListIds),
+          ...Object.values(methodIds),
+        ].filter(Boolean),
       });
       await removeSuiteAdmin(ds, adminUsername);
     }
@@ -131,7 +145,9 @@ describe('Boolean list-query filters (e2e)', () => {
     // `search` narrows the page to this suite's rows, so the result is not
     // subject to pagination or to rows other suites own.
     const listOwn = async (filter: string) => {
-      const res = await get(`/price-lists?search=${prefix}&page=1&limit=100&${filter}`).expect(200);
+      const res = await get(
+        `/price-lists?search=${prefix}&page=1&limit=100&${filter}`,
+      ).expect(200);
       return res.body.data as PriceList[];
     };
 
@@ -157,7 +173,9 @@ describe('Boolean list-query filters (e2e)', () => {
       expect(own).toEqual([]);
 
       // Unscoped: the boot-seeded default exists, and nothing non-default leaks in.
-      const res = await get('/price-lists?page=1&limit=100&isDefault=true').expect(200);
+      const res = await get(
+        '/price-lists?page=1&limit=100&isDefault=true',
+      ).expect(200);
       const rows = res.body.data as PriceList[];
       expect(rows.length).toBeGreaterThanOrEqual(1);
       expect(rows.every((r) => r.isDefault === true)).toBe(true);

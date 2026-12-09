@@ -44,7 +44,10 @@ export class UserResponseDto {
   @ApiProperty({ description: 'Number of failed login attempts' })
   failedLoginAttempts: number;
 
-  @ApiProperty({ description: 'Account locked until timestamp', nullable: true })
+  @ApiProperty({
+    description: 'Account locked until timestamp',
+    nullable: true,
+  })
   lockedUntil?: Date;
 
   @ApiProperty({ description: 'Whether account is currently locked' })

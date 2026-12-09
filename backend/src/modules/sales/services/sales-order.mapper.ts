@@ -22,7 +22,10 @@ export function mapSalesOrderToResponseDto(
     paidAmount: order.paidAmount || '0.0000',
     balanceDue:
       order.balanceDue ??
-      formatScale4(toMinorUnits(order.totalAmount) - toMinorUnits(order.paidAmount || '0.0000')),
+      formatScale4(
+        toMinorUnits(order.totalAmount) -
+          toMinorUnits(order.paidAmount || '0.0000'),
+      ),
     notes: order.notes,
     customerId: order.customerId,
     customer: order.customer

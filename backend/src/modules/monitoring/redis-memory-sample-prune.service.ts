@@ -21,12 +21,20 @@ export class RedisMemorySamplePruneService {
   constructor(
     private readonly dataSource: DataSource,
     @Optional()
-    private readonly logger: Logger = new Logger(RedisMemorySamplePruneService.name),
+    private readonly logger: Logger = new Logger(
+      RedisMemorySamplePruneService.name,
+    ),
   ) {}
 
   @Cron(CronExpression.EVERY_DAY_AT_3AM)
-  async prune(): Promise<{ deleted: number; remaining: number; hitCeiling: boolean }> {
-    const cutoff = new Date(Date.now() - REDIS_SAMPLE_RETENTION_DAYS * 86_400_000);
+  async prune(): Promise<{
+    deleted: number;
+    remaining: number;
+    hitCeiling: boolean;
+  }> {
+    const cutoff = new Date(
+      Date.now() - REDIS_SAMPLE_RETENTION_DAYS * 86_400_000,
+    );
     let deleted = 0;
 
     try {
@@ -52,7 +60,9 @@ export class RedisMemorySamplePruneService {
       // UNKNOWN, not zero — a failed delete is not evidence that nothing is
       // left, and reporting an all-clear here would hide a table that is
       // failing to drain.
-      this.logger.warn(`Redis sample prune failed after ${deleted} rows: ${error.message}`);
+      this.logger.warn(
+        `Redis sample prune failed after ${deleted} rows: ${error.message}`,
+      );
       return { deleted, remaining: -1, hitCeiling: false };
     }
 
@@ -67,7 +77,9 @@ export class RedisMemorySamplePruneService {
         .count({ where: { sampledAt: LessThan(cutoff) } });
     } catch (error) {
       // Unknown, never a false all-clear.
-      this.logger.warn(`Redis sample prune could not count remaining rows: ${error.message}`);
+      this.logger.warn(
+        `Redis sample prune could not count remaining rows: ${error.message}`,
+      );
       return { deleted, remaining: -1, hitCeiling: true };
     }
 

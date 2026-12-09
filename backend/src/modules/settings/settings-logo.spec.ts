@@ -32,7 +32,10 @@ describe('SettingsService company logo lifecycle', () => {
     const companySettingsRepository = {
       findOne: (jest.fn as unknown as any)().mockResolvedValue(settings),
       save: (jest.fn as unknown as any)((value: any) => {
-        saved.push({ ...value, fileExistsAtSave: value.logoUrl ? exists(value.logoUrl) : null });
+        saved.push({
+          ...value,
+          fileExistsAtSave: value.logoUrl ? exists(value.logoUrl) : null,
+        });
         return Promise.resolve(value);
       }),
     };
@@ -71,13 +74,19 @@ describe('SettingsService company logo lifecycle', () => {
       expect(saved).toHaveLength(1);
       expect(saved[0].logoUrl).toBe(NEW);
       expect(exists(OLD)).toBe(true);
-      expect(fs.readFileSync(path.join(root, OLD.slice(1)), 'utf8')).toBe('old-logo');
+      expect(fs.readFileSync(path.join(root, OLD.slice(1)), 'utf8')).toBe(
+        'old-logo',
+      );
     });
 
     it('writes the new file before the reference is saved', async () => {
       write(OLD);
       write(NEW);
-      const { service, saved } = buildService({ id: 's1', isActive: true, logoUrl: OLD });
+      const { service, saved } = buildService({
+        id: 's1',
+        isActive: true,
+        logoUrl: OLD,
+      });
 
       await service.updateLogoUrl(NEW, 'tester');
 
@@ -87,7 +96,8 @@ describe('SettingsService company logo lifecycle', () => {
     it('refuses a reference to a file that is not on disk, and saves nothing', async () => {
       write(OLD);
       const settings: any = { id: 's1', isActive: true, logoUrl: OLD };
-      const { service, companySettingsRepository, saved } = buildService(settings);
+      const { service, companySettingsRepository, saved } =
+        buildService(settings);
 
       await expect(service.updateLogoUrl(NEW, 'tester')).rejects.toThrow();
 
@@ -130,7 +140,11 @@ describe('SettingsService company logo lifecycle', () => {
       write(NEW);
       // Print settings hold a reference to the same file as company settings.
       const printSettingsLogoUrl = OLD;
-      const { service } = buildService({ id: 's1', isActive: true, logoUrl: OLD });
+      const { service } = buildService({
+        id: 's1',
+        isActive: true,
+        logoUrl: OLD,
+      });
 
       await service.updateLogoUrl(NEW, 'tester');
 
@@ -140,7 +154,11 @@ describe('SettingsService company logo lifecycle', () => {
     it('still resolves to an existing file after the company logo is removed', async () => {
       write(OLD);
       const printSettingsLogoUrl = OLD;
-      const { service } = buildService({ id: 's1', isActive: true, logoUrl: OLD });
+      const { service } = buildService({
+        id: 's1',
+        isActive: true,
+        logoUrl: OLD,
+      });
 
       await service.deleteLogoUrl('tester');
 

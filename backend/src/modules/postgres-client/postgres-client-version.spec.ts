@@ -1,4 +1,7 @@
-import { parsePgDumpMajor, serverMajorFromVersionNum } from './postgres-client-version';
+import {
+  parsePgDumpMajor,
+  serverMajorFromVersionNum,
+} from './postgres-client-version';
 
 describe('parsePgDumpMajor', () => {
   it.each([

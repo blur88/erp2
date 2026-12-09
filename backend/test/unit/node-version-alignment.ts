@@ -1,7 +1,7 @@
 import {
   dockerStageImages,
   officialImagePin,
-} from "../../../scripts/docker-image-pins.cjs";
+} from '../../../scripts/docker-image-pins.cjs';
 
 /**
  * Node runtime version alignment across the files a Node bump must touch
@@ -9,12 +9,12 @@ import {
  * `backend/Dockerfile`; every other location is checked against it.
  */
 export const NODE_VERSION_FILES = [
-  "backend/Dockerfile",
-  "frontend/Dockerfile",
-  ".nvmrc",
-  ".github/workflows/e2e-leakcheck.yml",
-  "backend/package.json",
-  "frontend/package.json",
+  'backend/Dockerfile',
+  'frontend/Dockerfile',
+  '.nvmrc',
+  '.github/workflows/e2e-leakcheck.yml',
+  'backend/package.json',
+  'frontend/package.json',
 ] as const;
 
 export type NodeVersionSources = Record<
@@ -22,23 +22,23 @@ export type NodeVersionSources = Record<
   string
 >;
 
-const AUTHORITATIVE_DOCKERFILE = "backend/Dockerfile";
+const AUTHORITATIVE_DOCKERFILE = 'backend/Dockerfile';
 const EXACT_VERSION = /^\d+\.\d+\.\d+$/;
 
 function nodeImageTags(dockerfile: string): string[] {
   return dockerStageImages(dockerfile).flatMap((image) => {
     const pin = officialImagePin(image);
-    return pin?.repository === "node" ? [pin.tag] : [];
+    return pin?.repository === 'node' ? [pin.tag] : [];
   });
 }
 
 /** `26.13.1-alpine3.24` → `26.13.1` */
 function versionOfTag(tag: string): string {
-  return tag.split("-")[0];
+  return tag.split('-')[0];
 }
 
 function majorOf(version: string): string {
-  return version.replace(/^v/, "").split(".")[0];
+  return version.replace(/^v/, '').split('.')[0];
 }
 
 export function findNodeVersionMisalignments(
@@ -49,11 +49,11 @@ export function findNodeVersionMisalignments(
   if (!pin || !EXACT_VERSION.test(versionOfTag(pin))) {
     // Every other check compares against this pin, so stop here.
     return [
-      `${AUTHORITATIVE_DOCKERFILE}: first Node FROM must pin an exact version (node:X.Y.Z-...), found ${pin ? `node:${pin}` : "no Node FROM"}`,
+      `${AUTHORITATIVE_DOCKERFILE}: first Node FROM must pin an exact version (node:X.Y.Z-...), found ${pin ? `node:${pin}` : 'no Node FROM'}`,
     ];
   }
 
-  for (const file of ["backend/Dockerfile", "frontend/Dockerfile"] as const) {
+  for (const file of ['backend/Dockerfile', 'frontend/Dockerfile'] as const) {
     const tags = nodeImageTags(sources[file]);
     if (tags.length === 0) {
       problems.push(
@@ -70,14 +70,14 @@ export function findNodeVersionMisalignments(
   }
 
   const pinVersion = versionOfTag(pin);
-  const nvmrc = sources[".nvmrc"].trim();
+  const nvmrc = sources['.nvmrc'].trim();
   if (majorOf(nvmrc) !== majorOf(pinVersion)) {
     problems.push(
       `.nvmrc: ${nvmrc} does not match the Node image major ${majorOf(pinVersion)} (node:${pin})`,
     );
   }
 
-  const workflow = ".github/workflows/e2e-leakcheck.yml";
+  const workflow = '.github/workflows/e2e-leakcheck.yml';
   const workflowVersions = [
     ...sources[workflow].matchAll(/^\s*node-version:\s*["']?([^"'\s#]+)/gm),
   ].map((match) => match[1]);
@@ -95,11 +95,11 @@ export function findNodeVersionMisalignments(
   }
 
   for (const file of [
-    "backend/package.json",
-    "frontend/package.json",
+    'backend/package.json',
+    'frontend/package.json',
   ] as const) {
     const range: string | undefined = JSON.parse(sources[file]).engines?.node;
-    const floor = /^>=\s*(\d+\.\d+\.\d+)$/.exec(range?.trim() ?? "")?.[1];
+    const floor = /^>=\s*(\d+\.\d+\.\d+)$/.exec(range?.trim() ?? '')?.[1];
     if (!floor) {
       problems.push(
         `${file}: engines.node ${JSON.stringify(range)} is not a ">=X.Y.Z" floor this check can verify against the Node image version ${pinVersion}`,
@@ -115,7 +115,7 @@ export function findNodeVersionMisalignments(
 }
 
 function compareVersions(a: string, b: string): number {
-  const [pa, pb] = [a, b].map((v) => v.split(".").map(Number));
+  const [pa, pb] = [a, b].map((v) => v.split('.').map(Number));
   for (let i = 0; i < 3; i++) {
     if (pa[i] !== pb[i]) return pa[i] - pb[i];
   }

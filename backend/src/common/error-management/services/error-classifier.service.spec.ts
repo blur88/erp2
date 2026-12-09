@@ -10,7 +10,11 @@ describe('ErrorClassifierService', () => {
 
   describe('getConstraintType', () => {
     it('returns "duplicate" for duplicate key message', () => {
-      expect(service.getConstraintType('duplicate key value violates unique constraint')).toBe('duplicate');
+      expect(
+        service.getConstraintType(
+          'duplicate key value violates unique constraint',
+        ),
+      ).toBe('duplicate');
     });
 
     it('returns "duplicate" for already exists message', () => {
@@ -18,11 +22,17 @@ describe('ErrorClassifierService', () => {
     });
 
     it('returns "foreign" for foreign key message', () => {
-      expect(service.getConstraintType('violates foreign key constraint')).toBe('foreign');
+      expect(service.getConstraintType('violates foreign key constraint')).toBe(
+        'foreign',
+      );
     });
 
     it('returns "null" for not null message', () => {
-      expect(service.getConstraintType('null value in column violates not-null constraint')).toBe('null');
+      expect(
+        service.getConstraintType(
+          'null value in column violates not-null constraint',
+        ),
+      ).toBe('null');
     });
 
     it('returns "null" for null value message', () => {
@@ -30,11 +40,15 @@ describe('ErrorClassifierService', () => {
     });
 
     it('returns "check" for check constraint message', () => {
-      expect(service.getConstraintType('violates check constraint')).toBe('check');
+      expect(service.getConstraintType('violates check constraint')).toBe(
+        'check',
+      );
     });
 
     it('returns "unknown" for unrecognised message', () => {
-      expect(service.getConstraintType('something completely different')).toBe('unknown');
+      expect(service.getConstraintType('something completely different')).toBe(
+        'unknown',
+      );
     });
   });
 

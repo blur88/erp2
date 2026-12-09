@@ -61,8 +61,13 @@ describe('ListJournalEntriesDto', () => {
 
   it('accepts a fully populated valid query', async () => {
     const { errors } = await check({
-      page: '1', limit: '25', search: 'INV', sourceType: 'SALES_ORDER',
-      status: 'Posted', fromDate: '2026-01-01', toDate: '2026-01-31',
+      page: '1',
+      limit: '25',
+      search: 'INV',
+      sourceType: 'SALES_ORDER',
+      status: 'Posted',
+      fromDate: '2026-01-01',
+      toDate: '2026-01-31',
     });
     expect(errors).toHaveLength(0);
   });

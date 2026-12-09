@@ -61,20 +61,57 @@ export class PurchaseOrderController {
   }
 
   @Get()
-  @ApiOperation({ summary: 'Get all purchase orders with filtering and pagination' })
+  @ApiOperation({
+    summary: 'Get all purchase orders with filtering and pagination',
+  })
   @ApiResponse({
     status: 200,
     description: 'List of purchase orders retrieved successfully',
     type: PurchaseOrderListResponseDto,
   })
-  @ApiQuery({ name: 'page', required: false, type: Number, description: 'Page number' })
-  @ApiQuery({ name: 'limit', required: false, type: Number, description: 'Items per page' })
-  @ApiQuery({ name: 'search', required: false, description: 'Search by order number, supplier name, or notes' })
-  @ApiQuery({ name: 'supplierId', required: false, description: 'Filter by supplier ID' })
-  @ApiQuery({ name: 'orderDateFrom', required: false, description: 'Filter by order date from' })
-  @ApiQuery({ name: 'orderDateTo', required: false, description: 'Filter by order date to' })
-  @ApiQuery({ name: 'sortBy', required: false, description: 'Sort field (orderNumber, orderDate, totalAmount, createdAt)' })
-  @ApiQuery({ name: 'sortOrder', required: false, enum: ['ASC', 'DESC'], description: 'Sort order' })
+  @ApiQuery({
+    name: 'page',
+    required: false,
+    type: Number,
+    description: 'Page number',
+  })
+  @ApiQuery({
+    name: 'limit',
+    required: false,
+    type: Number,
+    description: 'Items per page',
+  })
+  @ApiQuery({
+    name: 'search',
+    required: false,
+    description: 'Search by order number, supplier name, or notes',
+  })
+  @ApiQuery({
+    name: 'supplierId',
+    required: false,
+    description: 'Filter by supplier ID',
+  })
+  @ApiQuery({
+    name: 'orderDateFrom',
+    required: false,
+    description: 'Filter by order date from',
+  })
+  @ApiQuery({
+    name: 'orderDateTo',
+    required: false,
+    description: 'Filter by order date to',
+  })
+  @ApiQuery({
+    name: 'sortBy',
+    required: false,
+    description: 'Sort field (orderNumber, orderDate, totalAmount, createdAt)',
+  })
+  @ApiQuery({
+    name: 'sortOrder',
+    required: false,
+    enum: ['ASC', 'DESC'],
+    description: 'Sort order',
+  })
   async findAll(
     @Query() query: PurchaseOrderQueryDto,
   ): Promise<PurchaseOrderListResponseDto> {
@@ -94,8 +131,15 @@ export class PurchaseOrderController {
 
   @Get('by-number/:orderNumber')
   @ApiOperation({ summary: 'Get purchase order by order number' })
-  @ApiParam({ name: 'orderNumber', description: 'Purchase order number (e.g. PO-001)', type: 'string' })
-  @ApiResponse({ status: 200, description: 'Purchase order retrieved successfully' })
+  @ApiParam({
+    name: 'orderNumber',
+    description: 'Purchase order number (e.g. PO-001)',
+    type: 'string',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Purchase order retrieved successfully',
+  })
   @ApiResponse({ status: 404, description: 'Purchase order not found' })
   async findByOrderNumber(
     @Param('orderNumber') orderNumber: string,
@@ -128,7 +172,10 @@ export class PurchaseOrderController {
     description: 'Purchase order updated successfully',
     type: PurchaseOrderResponseDto,
   })
-  @ApiResponse({ status: 400, description: 'Invalid input data or order cannot be modified' })
+  @ApiResponse({
+    status: 400,
+    description: 'Invalid input data or order cannot be modified',
+  })
   @ApiResponse({ status: 404, description: 'Purchase order not found' })
   async update(
     @Param('id', ParseUUIDPipe) id: string,
@@ -159,7 +206,11 @@ export class PurchaseOrderController {
     @CurrentUser('userId') currentUserId: string,
     @CurrentUser('username') currentUsername: string,
   ): Promise<{ data: PurchaseOrderResponseDto }> {
-    const data = await this.purchaseOrderService.cancel(id, currentUserId, currentUsername);
+    const data = await this.purchaseOrderService.cancel(
+      id,
+      currentUserId,
+      currentUsername,
+    );
     return { data };
   }
 
@@ -177,12 +228,19 @@ export class PurchaseOrderController {
     @CurrentUser('userId') currentUserId: string,
     @CurrentUser('username') currentUsername: string,
   ): Promise<{ data: PurchaseOrderResponseDto }> {
-    const data = await this.purchaseOrderService.uncancel(id, currentUserId, currentUsername);
+    const data = await this.purchaseOrderService.uncancel(
+      id,
+      currentUserId,
+      currentUsername,
+    );
     return { data };
   }
 
   @Post(':id/receive')
-  @ApiOperation({ summary: 'Receive goods for purchase order - posts stock + cost, transitions READY -> RECEIVED' })
+  @ApiOperation({
+    summary:
+      'Receive goods for purchase order - posts stock + cost, transitions READY -> RECEIVED',
+  })
   @ApiParam({ name: 'id', description: 'Purchase order ID', type: 'string' })
   @ApiResponse({
     status: 200,
@@ -197,12 +255,19 @@ export class PurchaseOrderController {
     @CurrentUser('userId') currentUserId: string,
     @CurrentUser('username') currentUsername: string,
   ): Promise<{ data: PurchaseOrderResponseDto }> {
-    const data = await this.purchaseOrderService.receive(id, currentUserId, currentUsername);
+    const data = await this.purchaseOrderService.receive(
+      id,
+      currentUserId,
+      currentUsername,
+    );
     return { data };
   }
 
   @Post(':id/return')
-  @ApiOperation({ summary: 'Return goods for purchase order - reverses stock + cost, transitions RECEIVED -> READY' })
+  @ApiOperation({
+    summary:
+      'Return goods for purchase order - reverses stock + cost, transitions RECEIVED -> READY',
+  })
   @ApiParam({ name: 'id', description: 'Purchase order ID', type: 'string' })
   @ApiResponse({
     status: 200,
@@ -217,15 +282,24 @@ export class PurchaseOrderController {
     @CurrentUser('userId') currentUserId: string,
     @CurrentUser('username') currentUsername: string,
   ): Promise<{ data: PurchaseOrderResponseDto }> {
-    const data = await this.purchaseOrderService.return(id, currentUserId, currentUsername);
+    const data = await this.purchaseOrderService.return(
+      id,
+      currentUserId,
+      currentUsername,
+    );
     return { data };
   }
 
   @Get(':id/payments')
   @ApiOperation({ summary: 'List vendor payments for purchase order' })
   @ApiParam({ name: 'id', description: 'Purchase order ID', type: 'string' })
-  @ApiResponse({ status: 200, description: 'Vendor payments retrieved successfully' })
-  async getPayments(@Param('id', ParseUUIDPipe) id: string): Promise<{ data: any[] }> {
+  @ApiResponse({
+    status: 200,
+    description: 'Vendor payments retrieved successfully',
+  })
+  async getPayments(
+    @Param('id', ParseUUIDPipe) id: string,
+  ): Promise<{ data: any[] }> {
     const data = await this.purchaseOrderService.getPayments(id);
     return { data };
   }
@@ -249,7 +323,9 @@ export class PurchaseOrderController {
   }
 
   @Post(':id/unpay')
-  @ApiOperation({ summary: 'Unmark purchase order as paid - hard deletes vendor payment' })
+  @ApiOperation({
+    summary: 'Unmark purchase order as paid - hard deletes vendor payment',
+  })
   @ApiParam({ name: 'id', description: 'Purchase order ID', type: 'string' })
   @ApiResponse({
     status: 200,
@@ -264,26 +340,43 @@ export class PurchaseOrderController {
     @CurrentUser('userId') currentUserId: string,
     @CurrentUser('username') currentUsername: string,
   ): Promise<{ data: PurchaseOrderResponseDto }> {
-    const result = await this.purchaseOrderService.unpay(id, currentUserId, currentUsername);
+    const result = await this.purchaseOrderService.unpay(
+      id,
+      currentUserId,
+      currentUsername,
+    );
     return { data: result };
   }
 
   @Post(':id/duplicate')
   @ApiOperation({ summary: 'Duplicate a purchase order into a new DRAFT' })
   @ApiParam({ name: 'id', description: 'Purchase order ID', type: 'string' })
-  @ApiResponse({ status: 201, description: 'Duplicate created', type: PurchaseOrderResponseDto })
+  @ApiResponse({
+    status: 201,
+    description: 'Duplicate created',
+    type: PurchaseOrderResponseDto,
+  })
   async duplicateOrder(
     @Param('id', ParseUUIDPipe) id: string,
     @CurrentUser('userId') currentUserId: string,
   ): Promise<{ data: PurchaseOrderResponseDto }> {
-    const data = await this.purchaseOrderService.duplicateOrder(id, currentUserId);
+    const data = await this.purchaseOrderService.duplicateOrder(
+      id,
+      currentUserId,
+    );
     return { data };
   }
 
   @Post(':id/refunds')
-  @ApiOperation({ summary: 'Refund vendor payments — reverses original payment GL' })
+  @ApiOperation({
+    summary: 'Refund vendor payments — reverses original payment GL',
+  })
   @ApiParam({ name: 'id', description: 'Purchase order ID', type: 'string' })
-  @ApiResponse({ status: 200, description: 'Refund recorded', type: PurchaseOrderResponseDto })
+  @ApiResponse({
+    status: 200,
+    description: 'Refund recorded',
+    type: PurchaseOrderResponseDto,
+  })
   @HttpCode(HttpStatus.OK)
   async recordRefunds(
     @Param('id', ParseUUIDPipe) id: string,
@@ -299,5 +392,4 @@ export class PurchaseOrderController {
     );
     return { data };
   }
-
 }

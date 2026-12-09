@@ -49,14 +49,21 @@ export class CategoryController {
     type: CategoryResponseDto,
   })
   @ApiResponse({ status: 400, description: 'Invalid input data' })
-  @ApiResponse({ status: 409, description: 'Category name already exists at this level' })
+  @ApiResponse({
+    status: 409,
+    description: 'Category name already exists at this level',
+  })
   @ApiBody({ type: CreateCategoryDto })
   async create(
     @Body() createCategoryDto: CreateCategoryDto,
     @CurrentUser('userId') currentUserId: string,
     @CurrentUser('username') currentUsername: string,
   ): Promise<CategoryResponseDto> {
-    return this.categoryService.create(createCategoryDto, currentUserId, currentUsername);
+    return this.categoryService.create(
+      createCategoryDto,
+      currentUserId,
+      currentUsername,
+    );
   }
 
   @Get()
@@ -69,13 +76,35 @@ export class CategoryController {
   @ApiQuery({ name: 'page', required: false, description: 'Page number' })
   @ApiQuery({ name: 'limit', required: false, description: 'Items per page' })
   @ApiQuery({ name: 'search', required: false, description: 'Search term' })
-  @ApiQuery({ name: 'parentId', required: false, description: 'Filter by parent category' })
-  @ApiQuery({ name: 'isActive', required: false, description: 'Filter by active status' })
-  @ApiQuery({ name: 'includeTree', required: false, description: 'Include full tree structure' })
-  @ApiQuery({ name: 'includeProductCount', required: false, description: 'Include product count' })
+  @ApiQuery({
+    name: 'parentId',
+    required: false,
+    description: 'Filter by parent category',
+  })
+  @ApiQuery({
+    name: 'isActive',
+    required: false,
+    description: 'Filter by active status',
+  })
+  @ApiQuery({
+    name: 'includeTree',
+    required: false,
+    description: 'Include full tree structure',
+  })
+  @ApiQuery({
+    name: 'includeProductCount',
+    required: false,
+    description: 'Include product count',
+  })
   @ApiQuery({ name: 'sortBy', required: false, description: 'Sort field' })
-  @ApiQuery({ name: 'sortOrder', required: false, description: 'Sort direction (ASC/DESC)' })
-  async findAll(@Query() query: QueryCategoriesDto): Promise<CategoryListResponseDto> {
+  @ApiQuery({
+    name: 'sortOrder',
+    required: false,
+    description: 'Sort direction (ASC/DESC)',
+  })
+  async findAll(
+    @Query() query: QueryCategoriesDto,
+  ): Promise<CategoryListResponseDto> {
     return this.categoryService.findAll(query);
   }
 
@@ -86,7 +115,11 @@ export class CategoryController {
     description: 'Category tree retrieved successfully',
     type: CategoryTreeResponseDto,
   })
-  @ApiQuery({ name: 'includeProductCount', required: false, description: 'Include product count for each category' })
+  @ApiQuery({
+    name: 'includeProductCount',
+    required: false,
+    description: 'Include product count for each category',
+  })
   async getTree(
     @Query('includeProductCount') includeProductCount?: boolean,
   ): Promise<CategoryTreeResponseDto> {
@@ -100,7 +133,11 @@ export class CategoryController {
     description: 'Root categories retrieved successfully',
     type: CategoryListResponseDto,
   })
-  @ApiQuery({ name: 'includeProductCount', required: false, description: 'Include product count' })
+  @ApiQuery({
+    name: 'includeProductCount',
+    required: false,
+    description: 'Include product count',
+  })
   async getRootCategories(
     @Query('includeProductCount') includeProductCount?: boolean,
   ): Promise<CategoryListResponseDto> {
@@ -111,14 +148,28 @@ export class CategoryController {
   }
 
   @Get('check-duplicate')
-  @ApiOperation({ summary: 'Check if category name already exists (including soft-deleted)' })
+  @ApiOperation({
+    summary: 'Check if category name already exists (including soft-deleted)',
+  })
   @ApiResponse({
     status: 200,
     description: 'Duplicate check completed',
   })
-  @ApiQuery({ name: 'name', required: false, description: 'Category name to check' })
-  @ApiQuery({ name: 'parentId', required: false, description: 'Parent category ID' })
-  @ApiQuery({ name: 'excludeId', required: false, description: 'Category ID to exclude from check (for updates)' })
+  @ApiQuery({
+    name: 'name',
+    required: false,
+    description: 'Category name to check',
+  })
+  @ApiQuery({
+    name: 'parentId',
+    required: false,
+    description: 'Parent category ID',
+  })
+  @ApiQuery({
+    name: 'excludeId',
+    required: false,
+    description: 'Category ID to exclude from check (for updates)',
+  })
   async checkDuplicate(
     @Query('name') name?: string,
     @Query('parentId') parentId?: string,
@@ -159,14 +210,26 @@ export class CategoryController {
   })
   @ApiResponse({ status: 404, description: 'Category not found' })
   @ApiParam({ name: 'id', description: 'Category ID' })
-  @ApiQuery({ name: 'includeChildren', required: false, description: 'Include child categories' })
-  @ApiQuery({ name: 'includeProductCount', required: false, description: 'Include product count' })
+  @ApiQuery({
+    name: 'includeChildren',
+    required: false,
+    description: 'Include child categories',
+  })
+  @ApiQuery({
+    name: 'includeProductCount',
+    required: false,
+    description: 'Include product count',
+  })
   async findOne(
     @Param('id', ParseUUIDPipe) id: string,
     @Query('includeChildren') includeChildren?: boolean,
     @Query('includeProductCount') includeProductCount?: boolean,
   ): Promise<CategoryResponseDto> {
-    return this.categoryService.findOne(id, includeChildren, includeProductCount);
+    return this.categoryService.findOne(
+      id,
+      includeChildren,
+      includeProductCount,
+    );
   }
 
   @Get(':id/ancestors')
@@ -178,7 +241,9 @@ export class CategoryController {
   })
   @ApiResponse({ status: 404, description: 'Category not found' })
   @ApiParam({ name: 'id', description: 'Category ID' })
-  async getAncestors(@Param('id', ParseUUIDPipe) id: string): Promise<CategoryAncestorsDto> {
+  async getAncestors(
+    @Param('id', ParseUUIDPipe) id: string,
+  ): Promise<CategoryAncestorsDto> {
     return this.categoryService.getAncestors(id);
   }
 
@@ -191,7 +256,11 @@ export class CategoryController {
   })
   @ApiResponse({ status: 404, description: 'Category not found' })
   @ApiParam({ name: 'id', description: 'Category ID' })
-  @ApiQuery({ name: 'includeProductCount', required: false, description: 'Include product count' })
+  @ApiQuery({
+    name: 'includeProductCount',
+    required: false,
+    description: 'Include product count',
+  })
   async getChildren(
     @Param('id', ParseUUIDPipe) id: string,
     @Query('includeProductCount') includeProductCount?: boolean,
@@ -211,12 +280,16 @@ export class CategoryController {
   })
   @ApiResponse({ status: 404, description: 'Category not found' })
   @ApiParam({ name: 'id', description: 'Category ID' })
-  async getCategoryStats(@Param('id', ParseUUIDPipe) id: string): Promise<CategoryStatsDto> {
+  async getCategoryStats(
+    @Param('id', ParseUUIDPipe) id: string,
+  ): Promise<CategoryStatsDto> {
     return this.categoryService.getCategoryStats(id);
   }
 
   @Get(':id/pricing-recommendations')
-  @ApiOperation({ summary: 'Get pricing recommendations for products in category' })
+  @ApiOperation({
+    summary: 'Get pricing recommendations for products in category',
+  })
   @ApiResponse({
     status: 200,
     description: 'Pricing recommendations retrieved successfully',
@@ -244,7 +317,12 @@ export class CategoryController {
     @CurrentUser('userId') currentUserId: string,
     @CurrentUser('username') currentUsername: string,
   ): Promise<CategoryResponseDto> {
-    return this.categoryService.update(id, updateCategoryDto, currentUserId, currentUsername);
+    return this.categoryService.update(
+      id,
+      updateCategoryDto,
+      currentUserId,
+      currentUsername,
+    );
   }
 
   @Patch(':id/enabled')
@@ -268,7 +346,10 @@ export class CategoryController {
     description: 'Category moved successfully',
     type: CategoryResponseDto,
   })
-  @ApiResponse({ status: 400, description: 'Invalid move operation (circular reference)' })
+  @ApiResponse({
+    status: 400,
+    description: 'Invalid move operation (circular reference)',
+  })
   @ApiResponse({ status: 404, description: 'Category or new parent not found' })
   @ApiParam({ name: 'id', description: 'Category ID' })
   @ApiBody({ type: MoveCategoryDto })

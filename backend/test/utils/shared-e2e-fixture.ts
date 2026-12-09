@@ -1,10 +1,10 @@
-import { DataSource } from "typeorm";
-import * as bcrypt from "bcrypt";
+import { DataSource } from 'typeorm';
+import * as bcrypt from 'bcrypt';
 import {
   User,
   UserRole,
   UserStatus,
-} from "../../src/database/entities/user.entity";
+} from '../../src/database/entities/user.entity';
 
 /**
  * Suite-owned admin users for the six suites that previously called
@@ -27,7 +27,7 @@ import {
  * These names sit outside AUTH_USERNAMES, SEARCH_USERNAMES and the sentinel
  * namespace, so no suite's cleanup owns another's rows.
  */
-export const SHARED_E2E_NS = "e2espec";
+export const SHARED_E2E_NS = 'e2espec';
 
 export const E2E_ADMIN_USERNAMES = {
   sales: `${SHARED_E2E_NS}_sales_admin`,
@@ -39,7 +39,7 @@ export const E2E_ADMIN_USERNAMES = {
   precision: `${SHARED_E2E_NS}_precision_admin`,
 } as const;
 
-export const E2E_ADMIN_PASSWORD = "Admin@123!";
+export const E2E_ADMIN_PASSWORD = 'Admin@123!';
 
 /**
  * Creates (or recreates) one suite-owned admin and returns its id.
@@ -59,8 +59,8 @@ export async function seedSuiteAdmin(
       username,
       email: `${username}@test.example`,
       password: await bcrypt.hash(E2E_ADMIN_PASSWORD, 12),
-      firstName: "E2E",
-      lastName: "Admin",
+      firstName: 'E2E',
+      lastName: 'Admin',
       role: UserRole.ADMIN,
       status: UserStatus.ACTIVE,
       isActive: true,
@@ -96,7 +96,7 @@ export async function removeSuiteAdmin(
   // exists to eliminate.
   const affected = Array.isArray(result) ? result[1] : undefined;
 
-  if (typeof affected !== "number") {
+  if (typeof affected !== 'number') {
     throw new Error(
       `removeSuiteAdmin could not read an affected-row count from the driver ` +
         `(got ${JSON.stringify(result)}). This helper's leak guard depends on ` +

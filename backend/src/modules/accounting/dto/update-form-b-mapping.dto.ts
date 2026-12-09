@@ -1,6 +1,9 @@
 // backend/src/modules/accounting/dto/update-form-b-mapping.dto.ts
 import { IsIn, ValidateIf, IsString } from 'class-validator';
-import { FormBExpenseCategory, FormBIncomeCategory } from '../entities/form-b-category.enum';
+import {
+  FormBExpenseCategory,
+  FormBIncomeCategory,
+} from '../entities/form-b-category.enum';
 
 const ALL = [
   ...Object.values(FormBExpenseCategory),

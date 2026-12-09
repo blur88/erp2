@@ -31,7 +31,12 @@ export class SearchClick {
   @Column({ type: 'varchar', length: 255, name: 'result_id' })
   resultId: string;
 
-  @Column({ type: 'varchar', length: 255, nullable: true, name: 'result_label' })
+  @Column({
+    type: 'varchar',
+    length: 255,
+    nullable: true,
+    name: 'result_label',
+  })
   resultLabel: string | null;
 
   @Column({ type: 'int' })

@@ -1,7 +1,10 @@
 import { ConflictException, Inject, Injectable, Logger } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, EntityManager, Repository } from 'typeorm';
-import { SalesOrder, SalesOrderStatus } from '../../../database/entities/sales-order.entity';
+import {
+  SalesOrder,
+  SalesOrderStatus,
+} from '../../../database/entities/sales-order.entity';
 import { lockRowForUpdate } from '../../../common/db/tx-helpers';
 import { resolveAppTimezone } from '../../../common/utils/app-calendar';
 import { formatDateInTimezone } from '../../../common/utils/date-in-timezone';
@@ -14,7 +17,11 @@ import { ACCOUNTING_POSTING_PORT } from '../../../common/accounting-posting/acco
 import type { AccountingPostingPort } from '../../../common/accounting-posting/accounting-posting.port';
 import { AccountingSourceType } from '../../../common/accounting-posting/enums';
 import { PostingType } from '../../../common/accounting-posting/enums';
-import { formatMoney, quantizeToCents, toMinorUnits } from '@/common/utils/money';
+import {
+  formatMoney,
+  quantizeToCents,
+  toMinorUnits,
+} from '@/common/utils/money';
 
 @Injectable()
 export class SalesOrderFulfillmentService {
@@ -33,107 +40,119 @@ export class SalesOrderFulfillmentService {
     private readonly settingsService: SettingsService,
   ) {}
 
-  async fulfillOrder(id: string, userId?: string, username?: string): Promise<SalesOrder> {
+  async fulfillOrder(
+    id: string,
+    userId?: string,
+    username?: string,
+  ): Promise<SalesOrder> {
     // Business calendar resolved before the transaction opens (issue #1134).
     const timezone = await resolveAppTimezone(this.settingsService);
 
-    const saved = await this.dataSource.transaction(async (manager: EntityManager) => {
-      const order = await lockRowForUpdate(manager, SalesOrder, id, {
-        relations: { items: { product: true }, customer: true },
-        notFoundMessage: 'Sales order not found',
-      });
-      if (order.status === SalesOrderStatus.FULFILLED) {
-        throw new ConflictException('Order is already fulfilled');
-      }
-      if (order.status !== SalesOrderStatus.READY) {
-        throw new ConflictException(
-          'Cannot fulfill order - order must be Ready (paid exactly in full, not over- or under-paid)',
-        );
-      }
-
-      // Pre-flight sufficiency check (#1076, #1078). This reads item.product,
-      // hydrated as a relation before any product lock was taken, so it is a
-      // snapshot and NOT authoritative — it cannot be, since the lock is taken
-      // per-product inside adjustStock() below.
-      //
-      // It is kept because it is the only place that can aggregate: it names
-      // every short item in one message, which a per-product check under the
-      // lock cannot do. It rejects the ordinary "not enough stock" case with a
-      // good error before any work is done.
-      //
-      // The authoritative gate is in adjustStock(), which re-checks against the
-      // lock-held row and throws ConflictException if the depletion would go
-      // negative (#1078). A concurrent fulfilment that slips past this snapshot
-      // is refused there, and the whole transaction rolls back.
-      const offenders = order.items
-        .filter(
-          (item) =>
-            item.product &&
-            item.product.stockQuantity != null &&
-            Number(item.product.stockQuantity) < Number(item.quantity),
-        )
-        .map(
-          (item) =>
-            `${item.product!.name ?? item.productId} (need ${Number(item.quantity)}, have ${Number(item.product!.stockQuantity)})`,
-        );
-
-      if (offenders.length > 0) {
-        throw new ConflictException(
-          `Cannot fulfill — ${offenders.length} item(s) out of stock: ${offenders.join(', ')}`,
-        );
-      }
-
-      let cogsScale8 = 0n;
-      for (const item of order.items) {
-        if (item.product) {
-          const consumed = await this.inventoryIntegrationService.adjustStock(
-            item.productId,
-            -item.quantity,
-            `Sales order fulfillment: ${order.orderNumber}`,
-            order.id,
-            userId,
-            undefined,
-            manager,
-          );
-          cogsScale8 += consumed;
+    const saved = await this.dataSource.transaction(
+      async (manager: EntityManager) => {
+        const order = await lockRowForUpdate(manager, SalesOrder, id, {
+          relations: { items: { product: true }, customer: true },
+          notFoundMessage: 'Sales order not found',
+        });
+        if (order.status === SalesOrderStatus.FULFILLED) {
+          throw new ConflictException('Order is already fulfilled');
         }
-      }
+        if (order.status !== SalesOrderStatus.READY) {
+          throw new ConflictException(
+            'Cannot fulfill order - order must be Ready (paid exactly in full, not over- or under-paid)',
+          );
+        }
 
-      const now = new Date();
-      await manager.getRepository(SalesOrder).update(id, {
-        status: SalesOrderStatus.FULFILLED,
-        updatedAt: now,
-        fulfilledAt: now,
-      });
-      order.status = SalesOrderStatus.FULFILLED;
-      order.fulfilledAt = now;
+        // Pre-flight sufficiency check (#1076, #1078). This reads item.product,
+        // hydrated as a relation before any product lock was taken, so it is a
+        // snapshot and NOT authoritative — it cannot be, since the lock is taken
+        // per-product inside adjustStock() below.
+        //
+        // It is kept because it is the only place that can aggregate: it names
+        // every short item in one message, which a per-product check under the
+        // lock cannot do. It rejects the ordinary "not enough stock" case with a
+        // good error before any work is done.
+        //
+        // The authoritative gate is in adjustStock(), which re-checks against the
+        // lock-held row and throws ConflictException if the depletion would go
+        // negative (#1078). A concurrent fulfilment that slips past this snapshot
+        // is refused there, and the whole transaction rolls back.
+        const offenders = order.items
+          .filter(
+            (item) =>
+              item.product &&
+              item.product.stockQuantity != null &&
+              Number(item.product.stockQuantity) < Number(item.quantity),
+          )
+          .map(
+            (item) =>
+              `${item.product!.name ?? item.productId} (need ${Number(item.quantity)}, have ${Number(item.product!.stockQuantity)})`,
+          );
 
-      // Re-read for document fields only (orderNumber, revenue basis, fulfilledAt).
-      const pricedOrder = await manager.getRepository(SalesOrder).findOne({
-        where: { id },
-        relations: { items: { product: true }, customer: true },
-      });
-      const orderForPosting = pricedOrder ?? order;
+        if (offenders.length > 0) {
+          throw new ConflictException(
+            `Cannot fulfill — ${offenders.length} item(s) out of stock: ${offenders.join(', ')}`,
+          );
+        }
 
-      // Round COGS once across ALL layers/products: (scale8 + 5000) / 10000
-      const cogsMinor = (cogsScale8 + 5000n) / 10000n;
-      // Posting amounts are quantized to cents (#1241); the balance gate in the
-      // posting service verifies the resulting journal before persistence.
-      const revenueAmount = formatMoney(
-        quantizeToCents(toMinorUnits(String(orderForPosting.totalAmount))),
-      );
-      const cogsAmount = formatMoney(quantizeToCents(cogsMinor));
-      await this.accounting.postSalesFulfillment({
-        salesOrderId: id,
-        sourceRef: order.orderNumber,
-        revenueAmount,
-        cogsAmount,
-        entryDate: formatDateInTimezone(orderForPosting.fulfilledAt, timezone),
-        createdBy: username,
-      }, manager);
+        let cogsScale8 = 0n;
+        for (const item of order.items) {
+          if (item.product) {
+            const consumed = await this.inventoryIntegrationService.adjustStock(
+              item.productId,
+              -item.quantity,
+              `Sales order fulfillment: ${order.orderNumber}`,
+              order.id,
+              userId,
+              undefined,
+              manager,
+            );
+            cogsScale8 += consumed;
+          }
+        }
 
-      return order;
-    });
+        const now = new Date();
+        await manager.getRepository(SalesOrder).update(id, {
+          status: SalesOrderStatus.FULFILLED,
+          updatedAt: now,
+          fulfilledAt: now,
+        });
+        order.status = SalesOrderStatus.FULFILLED;
+        order.fulfilledAt = now;
+
+        // Re-read for document fields only (orderNumber, revenue basis, fulfilledAt).
+        const pricedOrder = await manager.getRepository(SalesOrder).findOne({
+          where: { id },
+          relations: { items: { product: true }, customer: true },
+        });
+        const orderForPosting = pricedOrder ?? order;
+
+        // Round COGS once across ALL layers/products: (scale8 + 5000) / 10000
+        const cogsMinor = (cogsScale8 + 5000n) / 10000n;
+        // Posting amounts are quantized to cents (#1241); the balance gate in the
+        // posting service verifies the resulting journal before persistence.
+        const revenueAmount = formatMoney(
+          quantizeToCents(toMinorUnits(String(orderForPosting.totalAmount))),
+        );
+        const cogsAmount = formatMoney(quantizeToCents(cogsMinor));
+        await this.accounting.postSalesFulfillment(
+          {
+            salesOrderId: id,
+            sourceRef: order.orderNumber,
+            revenueAmount,
+            cogsAmount,
+            entryDate: formatDateInTimezone(
+              orderForPosting.fulfilledAt,
+              timezone,
+            ),
+            createdBy: username,
+          },
+          manager,
+        );
+
+        return order;
+      },
+    );
 
     await this.auditLogService.log(
       'FULFILL',
@@ -151,51 +170,66 @@ export class SalesOrderFulfillmentService {
     return saved;
   }
 
-  async unfulfillOrder(id: string, userId?: string, username?: string): Promise<SalesOrder> {
+  async unfulfillOrder(
+    id: string,
+    userId?: string,
+    username?: string,
+  ): Promise<SalesOrder> {
     const timezone = await resolveAppTimezone(this.settingsService);
     const unfulfillInstant = new Date();
 
-    const saved = await this.dataSource.transaction(async (manager: EntityManager) => {
-      const order = await lockRowForUpdate(manager, SalesOrder, id, {
-        relations: { items: { product: true } },
-        notFoundMessage: 'Sales order not found',
-      });
-      if (order.status !== SalesOrderStatus.FULFILLED) {
-        throw new ConflictException('Order is not fulfilled');
-      }
-
-      for (const item of order.items) {
-        if (item.product) {
-          await this.baseCostCalculator.restoreStock(item.productId, item.quantity, manager);
+    const saved = await this.dataSource.transaction(
+      async (manager: EntityManager) => {
+        const order = await lockRowForUpdate(manager, SalesOrder, id, {
+          relations: { items: { product: true } },
+          notFoundMessage: 'Sales order not found',
+        });
+        if (order.status !== SalesOrderStatus.FULFILLED) {
+          throw new ConflictException('Order is not fulfilled');
         }
-      }
 
-      const result = await this.stockMovementService.deleteByReference(
-        'sales_order',
-        order.id,
-        manager,
-      );
-      this.logger.log(`Deleted ${result.deletedCount} stock movements for ${order.orderNumber}`);
+        for (const item of order.items) {
+          if (item.product) {
+            await this.baseCostCalculator.restoreStock(
+              item.productId,
+              item.quantity,
+              manager,
+            );
+          }
+        }
 
-      await manager.getRepository(SalesOrder).update(id, {
-        status: SalesOrderStatus.READY,
-        fulfilledAt: null as any,
-      });
-      order.status = SalesOrderStatus.READY;
-      order.fulfilledAt = undefined;
+        const result = await this.stockMovementService.deleteByReference(
+          'sales_order',
+          order.id,
+          manager,
+        );
+        this.logger.log(
+          `Deleted ${result.deletedCount} stock movements for ${order.orderNumber}`,
+        );
 
-      const entryDate = formatDateInTimezone(unfulfillInstant, timezone);
-      await this.accounting.reverseEntriesForDocument(
-        AccountingSourceType.SALES_ORDER,
-        order.id,
-        [PostingType.SALES_FULFILLMENT_REVENUE, PostingType.SALES_FULFILLMENT_COGS],
-        entryDate,
-        manager,
-        username,
-      );
+        await manager.getRepository(SalesOrder).update(id, {
+          status: SalesOrderStatus.READY,
+          fulfilledAt: null as any,
+        });
+        order.status = SalesOrderStatus.READY;
+        order.fulfilledAt = undefined;
 
-      return order;
-    });
+        const entryDate = formatDateInTimezone(unfulfillInstant, timezone);
+        await this.accounting.reverseEntriesForDocument(
+          AccountingSourceType.SALES_ORDER,
+          order.id,
+          [
+            PostingType.SALES_FULFILLMENT_REVENUE,
+            PostingType.SALES_FULFILLMENT_COGS,
+          ],
+          entryDate,
+          manager,
+          username,
+        );
+
+        return order;
+      },
+    );
 
     await this.auditLogService.log(
       'UPDATE',

@@ -55,7 +55,10 @@ export class BackupStorageUnavailableError extends Error {
  */
 export class WithdrawalUnconfirmedError extends BackupStepError {
   constructor() {
-    super('manifest', 'The manifest of this failed Backup could not be confirmed removed');
+    super(
+      'manifest',
+      'The manifest of this failed Backup could not be confirmed removed',
+    );
     this.name = 'WithdrawalUnconfirmedError';
   }
 }
@@ -144,7 +147,8 @@ export type BackupListResult =
 export const BACKUP_SETTLE_ALARM_MS = 60 * 1000;
 
 /** The part of a retention pass that failed. Each part is independent except the storage steps, which run in order. */
-export type RetentionStep = 'settings' | 'list' | 'expire' | 'incomplete' | 'unexpected';
+export type RetentionStep =
+  'settings' | 'list' | 'expire' | 'incomplete' | 'unexpected';
 
 /** The last retention pass. Shown separately from Backup results; a failure here never changes an attempt. */
 export interface RetentionRecord {
@@ -162,13 +166,17 @@ export interface RetentionRecord {
  * Rejects as soon as `signal` aborts. The underlying call is not cancelled and keeps running, so a caller must wait for
  * it to settle before it decides anything (#2106).
  */
-export function untilAborted<T>(work: Promise<T>, signal: AbortSignal): Promise<T> {
+export function untilAborted<T>(
+  work: Promise<T>,
+  signal: AbortSignal,
+): Promise<T> {
   if (signal.aborted) {
     work.catch(() => undefined);
     return Promise.reject(signal.reason ?? new Error('Backup was cancelled'));
   }
   return new Promise<T>((resolve, reject) => {
-    const onAbort = () => reject(signal.reason ?? new Error('Backup was cancelled'));
+    const onAbort = () =>
+      reject(signal.reason ?? new Error('Backup was cancelled'));
     signal.addEventListener('abort', onAbort, { once: true });
     work.then(
       (value) => {

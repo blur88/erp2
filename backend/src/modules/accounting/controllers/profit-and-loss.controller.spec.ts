@@ -25,8 +25,9 @@ describe('ProfitAndLossQueryDto', () => {
   });
 
   it('requires the year', async () => {
-    expect((await validate(plainToInstance(ProfitAndLossQueryDto, {}))).length)
-      .toBeGreaterThan(0);
+    expect(
+      (await validate(plainToInstance(ProfitAndLossQueryDto, {}))).length,
+    ).toBeGreaterThan(0);
   });
 
   // Range is NOT validated: a well-formed year outside the data returns zeros.
@@ -37,7 +38,11 @@ describe('ProfitAndLossQueryDto', () => {
 
 describe('ProfitAndLossController', () => {
   it('delegates to the service with the parsed year', async () => {
-    const service = { getProfitAndLoss: (jest.fn as unknown as any)().mockResolvedValue({ year: 2026 }) };
+    const service = {
+      getProfitAndLoss: (jest.fn as unknown as any)().mockResolvedValue({
+        year: 2026,
+      }),
+    };
     const controller = new ProfitAndLossController(service as any);
     const res = await controller.get({ year: 2026 } as any);
     expect(service.getProfitAndLoss).toHaveBeenCalledWith({ year: 2026 });

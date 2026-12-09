@@ -24,23 +24,34 @@ beforeAll(async () => {
   }));
   const appMod = await import('./app.service');
   AppService = appMod.AppService;
-  const samplerMod = await import('./modules/monitoring/redis-memory-sampler.service');
+  const samplerMod =
+    await import('./modules/monitoring/redis-memory-sampler.service');
   RedisMemorySamplerService = samplerMod.RedisMemorySamplerService;
 });
 
 const healthyView = {
   latestSample: {
-    at: '2026-08-14T09:12:00.000Z', ok: true, failureReason: null,
-    usedBytes: 2_850_000, maxBytes: 268_435_456, utilizationPercent: 1,
-    evictedKeys: 0, oomErrors: 0,
+    at: '2026-08-14T09:12:00.000Z',
+    ok: true,
+    failureReason: null,
+    usedBytes: 2_850_000,
+    maxBytes: 268_435_456,
+    utilizationPercent: 1,
+    evictedKeys: 0,
+    oomErrors: 0,
   },
   history: {
-    bufferStartedAt: '2026-08-14T09:03:00.000Z', sampleCount: 10,
-    validSampleCount: 10, capacity: 1_440, latestSampleAt: '2026-08-14T09:12:00.000Z',
+    bufferStartedAt: '2026-08-14T09:03:00.000Z',
+    sampleCount: 10,
+    validSampleCount: 10,
+    capacity: 1_440,
+    latestSampleAt: '2026-08-14T09:12:00.000Z',
   },
   pressure: {
-    state: 'healthy', reason: null,
-    stateSince: '2026-08-14T09:12:00.000Z', streakSamples: 10,
+    state: 'healthy',
+    reason: null,
+    stateSince: '2026-08-14T09:12:00.000Z',
+    streakSamples: 10,
   },
 };
 
@@ -55,12 +66,19 @@ describe('AppService', () => {
     redisMock.ping.mockResolvedValue('PONG');
     redisMock.disconnect.mockReturnValue(undefined);
 
-    dataSource = { query: (jest.fn as unknown as any)().mockResolvedValue([{ '?column?': 1 }]) };
+    dataSource = {
+      query: (jest.fn as unknown as any)().mockResolvedValue([
+        { '?column?': 1 },
+      ]),
+    };
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         AppService,
-        { provide: getDataSourceToken(), useValue: dataSource as unknown as DataSource },
+        {
+          provide: getDataSourceToken(),
+          useValue: dataSource as unknown as DataSource,
+        },
         { provide: RedisMemorySamplerService, useValue: samplerMock },
       ],
     }).compile();
@@ -115,7 +133,12 @@ describe('AppService', () => {
     it('explains sustained pressure in the message', async () => {
       samplerMock.getHealthView.mockResolvedValue({
         ...healthyView,
-        pressure: { state: 'sustained-pressure', reason: null, stateSince: '2026-08-14T09:12:00.000Z', streakSamples: 10 },
+        pressure: {
+          state: 'sustained-pressure',
+          reason: null,
+          stateSince: '2026-08-14T09:12:00.000Z',
+          streakSamples: 10,
+        },
       });
 
       const health = await service.getHealth();
@@ -127,7 +150,12 @@ describe('AppService', () => {
     it('explains insufficient post-restart samples in the message', async () => {
       samplerMock.getHealthView.mockResolvedValue({
         ...healthyView,
-        pressure: { state: 'insufficient-samples', reason: null, stateSince: '2026-08-14T09:12:00.000Z', streakSamples: 5 },
+        pressure: {
+          state: 'insufficient-samples',
+          reason: null,
+          stateSince: '2026-08-14T09:12:00.000Z',
+          streakSamples: 5,
+        },
       });
 
       const health = await service.getHealth();
@@ -139,12 +167,22 @@ describe('AppService', () => {
     it('drops the memory block when the latest sample failed', async () => {
       samplerMock.getHealthView.mockResolvedValue({
         latestSample: {
-          at: '2026-08-14T09:12:00.000Z', ok: false, failureReason: 'timeout',
-          usedBytes: null, maxBytes: null, utilizationPercent: null,
-          evictedKeys: null, oomErrors: null,
+          at: '2026-08-14T09:12:00.000Z',
+          ok: false,
+          failureReason: 'timeout',
+          usedBytes: null,
+          maxBytes: null,
+          utilizationPercent: null,
+          evictedKeys: null,
+          oomErrors: null,
         },
         history: healthyView.history,
-        pressure: { state: 'unknown', reason: 'sampling-failed', stateSince: '2026-08-14T09:12:00.000Z', streakSamples: 0 },
+        pressure: {
+          state: 'unknown',
+          reason: 'sampling-failed',
+          stateSince: '2026-08-14T09:12:00.000Z',
+          streakSamples: 0,
+        },
       });
 
       const health = await service.getHealth();
@@ -172,7 +210,9 @@ describe('AppService', () => {
 
       // Redis itself answered PING; the failure is monitoring storage.
       expect(health.services.redis.status).toBe('degraded');
-      expect(health.services.redis.message).toContain('monitoring history unavailable');
+      expect(health.services.redis.message).toContain(
+        'monitoring history unavailable',
+      );
       expect(health.services.redis.memory).toBeNull();
       expect(health.services.redis.pressure).toBeNull();
       expect(health.status).toBe('degraded');
@@ -192,7 +232,12 @@ describe('AppService', () => {
       dataSource.query.mockRejectedValue(new Error('connection terminated'));
       samplerMock.getHealthView.mockResolvedValue({
         ...healthyView,
-        pressure: { state: 'sustained-pressure', reason: null, stateSince: '2026-08-14T09:12:00.000Z', streakSamples: 10 },
+        pressure: {
+          state: 'sustained-pressure',
+          reason: null,
+          stateSince: '2026-08-14T09:12:00.000Z',
+          streakSamples: 10,
+        },
       });
 
       const health = await service.getHealth();

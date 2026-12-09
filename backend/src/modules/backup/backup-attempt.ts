@@ -18,7 +18,13 @@ import {
   parseManifest,
   PUBLISHING_MARKER,
 } from './backup-manifest';
-import { createStagingDir, fsyncPath, hashFile, storageAvailability, withdrawManifest } from './backup-storage';
+import {
+  createStagingDir,
+  fsyncPath,
+  hashFile,
+  storageAvailability,
+  withdrawManifest,
+} from './backup-storage';
 import { ProcessRunner } from './backup-process-runner';
 import { writeLibpqTlsEnv } from './backup-postgres-tls';
 import {
@@ -109,7 +115,11 @@ export async function runBackupAttempt(
    * Runs one step. The step is tracked as in flight until it settles, so a step that outlives the deadline is still
    * awaited before the attempt is decided. Errors leave as BackupStepError with a fixed, safe message.
    */
-  const enter = async <T>(step: BackupStep, safeMessage: string, work: () => Promise<T>): Promise<T> => {
+  const enter = async <T>(
+    step: BackupStep,
+    safeMessage: string,
+    work: () => Promise<T>,
+  ): Promise<T> => {
     currentStep = step;
     if (signal.aborted) throw abortFailure(step, signal);
     // A synchronous throw from the step becomes a rejection here, so it is mapped to the step's safe message below.
@@ -127,30 +137,47 @@ export async function runBackupAttempt(
   try {
     // 1. Storage must be a writable real directory. Nothing is created here: a missing root is refused, never made.
     await enter('storage', 'Backup storage is unavailable', async () => {
-      if (!storageAvailability(root).available) throw new BackupStepError('storage', 'Backup storage is unavailable');
+      if (!storageAvailability(root).available)
+        throw new BackupStepError('storage', 'Backup storage is unavailable');
     });
 
-    attemptDir = await enter('prepare', 'Could not create the temporary directory', () =>
-      prepareAttemptDir(root, attemptId),
+    attemptDir = await enter(
+      'prepare',
+      'Could not create the temporary directory',
+      () => prepareAttemptDir(root, attemptId),
     );
-    stagingDir = await enter('prepare', 'Could not create the staging directory', () =>
-      createStagingDir(root, attemptId, deps.stagingParent),
+    stagingDir = await enter(
+      'prepare',
+      'Could not create the staging directory',
+      () => createStagingDir(root, attemptId, deps.stagingParent),
     );
     // The TLS files are secrets, so they are staged with the plaintext, never written under Backup storage.
-    pgEnv = await enter('prepare', 'Could not write the database TLS files', async () => ({
-      ...deps.toolEnv,
-      ...(await writeLibpqTlsEnv(deps.tls, stagingDir)),
-    }));
+    pgEnv = await enter(
+      'prepare',
+      'Could not write the database TLS files',
+      async () => ({
+        ...deps.toolEnv,
+        ...(await writeLibpqTlsEnv(deps.tls, stagingDir)),
+      }),
+    );
 
     // 2. Version check, before any dump.
-    const status = await enter('version-check', 'The PostgreSQL version check could not complete', () =>
-      deps.versionCheck(),
+    const status = await enter(
+      'version-check',
+      'The PostgreSQL version check could not complete',
+      () => deps.versionCheck(),
     );
     if (status.state === 'mismatch') {
-      throw new BackupStepError('version-check', 'The PostgreSQL client and server major versions do not match');
+      throw new BackupStepError(
+        'version-check',
+        'The PostgreSQL client and server major versions do not match',
+      );
     }
     if (status.state !== 'compatible') {
-      throw new BackupStepError('version-check', 'The PostgreSQL version check could not complete');
+      throw new BackupStepError(
+        'version-check',
+        'The PostgreSQL version check could not complete',
+      );
     }
 
     // 3 and 4. Snapshot transaction, references, and the dump inside it.
@@ -159,24 +186,33 @@ export async function runBackupAttempt(
     let references: string[] = [];
     const dumpPath = path.join(stagingDir, 'erp_db.dump');
     try {
-      const snapshot = await enter('snapshot', 'Could not export a consistent database snapshot', async () => {
-        await db.connect();
-        await db.startTransaction('REPEATABLE READ');
-        // The snapshot is taken by the first statement of the transaction, so it exists no earlier than this
-        // reading. Every transaction committed before the reading is therefore in the Backup. The Recovery point is
-        // this reading, not the attempt's start: it can be earlier than the snapshot, never later, so it never claims
-        // data the Backup lacks. Its precision is the millisecond of the Node clock.
-        const requestedAt = now();
-        const rows = await db.query('SELECT pg_export_snapshot() AS id');
-        const id = String(rows?.[0]?.id ?? '');
-        if (!SNAPSHOT_ID.test(id)) throw new Error('unexpected snapshot identifier');
-        return { id, requestedAt };
-      });
+      const snapshot = await enter(
+        'snapshot',
+        'Could not export a consistent database snapshot',
+        async () => {
+          await db.connect();
+          await db.startTransaction('REPEATABLE READ');
+          // The snapshot is taken by the first statement of the transaction, so it exists no earlier than this
+          // reading. Every transaction committed before the reading is therefore in the Backup. The Recovery point is
+          // this reading, not the attempt's start: it can be earlier than the snapshot, never later, so it never claims
+          // data the Backup lacks. Its precision is the millisecond of the Node clock.
+          const requestedAt = now();
+          const rows = await db.query('SELECT pg_export_snapshot() AS id');
+          const id = String(rows?.[0]?.id ?? '');
+          if (!SNAPSHOT_ID.test(id))
+            throw new Error('unexpected snapshot identifier');
+          return { id, requestedAt };
+        },
+      );
       recoveryPoint = formatRecoveryPoint(snapshot.requestedAt);
       recoveryDir = path.join(root, recoveryPoint);
       onRecoveryPoint(recoveryPoint);
 
-      references = await enter('snapshot', 'Could not read the upload references', () => readUploadReferences(db));
+      references = await enter(
+        'snapshot',
+        'Could not read the upload references',
+        () => readUploadReferences(db),
+      );
 
       await enter('dump', 'pg_dump failed', () =>
         runner.run(
@@ -190,7 +226,9 @@ export async function runBackupAttempt(
         ),
       );
 
-      await enter('snapshot', 'Could not close the snapshot transaction', () => db.commitTransaction());
+      await enter('snapshot', 'Could not close the snapshot transaction', () =>
+        db.commitTransaction(),
+      );
     } finally {
       if (signal.aborted) {
         // Asks the pool to end the connection, which unblocks a query that is still running. Whether the connection has
@@ -203,7 +241,12 @@ export async function runBackupAttempt(
         signal.addEventListener('abort', endOnAbort, { once: true });
         try {
           if (db.isTransactionActive) {
-            await untilSettled(db.rollbackTransaction(), 'A database rollback', signal, deps.settleAlarmMs);
+            await untilSettled(
+              db.rollbackTransaction(),
+              'A database rollback',
+              signal,
+              deps.settleAlarmMs,
+            );
           }
           // A release that finished after the deadline asked the connection to end, so it is not a returned connection:
           // the socket is closed by closeConnection below.
@@ -237,64 +280,84 @@ export async function runBackupAttempt(
 
     // 6. Uploads archive. A missing uploads directory is acceptable only when no logo refers to it.
     const uploadsTarPath = path.join(stagingDir, 'uploads.tar');
-    await enter('uploads-archive', 'Could not archive the uploads directory', async () => {
-      let uploadsSource = deps.uploadsDir;
-      if (!(await isDirectory(deps.uploadsDir))) {
-        if (references.length > 0) {
-          throw new BackupStepError('uploads-archive', 'The uploads directory is missing, but a logo refers to it');
+    await enter(
+      'uploads-archive',
+      'Could not archive the uploads directory',
+      async () => {
+        let uploadsSource = deps.uploadsDir;
+        if (!(await isDirectory(deps.uploadsDir))) {
+          if (references.length > 0) {
+            throw new BackupStepError(
+              'uploads-archive',
+              'The uploads directory is missing, but a logo refers to it',
+            );
+          }
+          logger.warn(
+            'The uploads directory does not exist; archiving an empty uploads set because no logo refers to it',
+          );
+          uploadsSource = await makeEmptyDir(stagingDir);
         }
-        logger.warn(
-          'The uploads directory does not exist; archiving an empty uploads set because no logo refers to it',
+        await runner.run(
+          {
+            command: 'tar',
+            args: ['-cf', '-', '-C', uploadsSource, '.'],
+            env: commandEnv,
+            stdoutPath: uploadsTarPath,
+          },
+          signal,
         );
-        uploadsSource = await makeEmptyDir(stagingDir);
-      }
-      await runner.run(
-        {
-          command: 'tar',
-          args: ['-cf', '-', '-C', uploadsSource, '.'],
-          env: commandEnv,
-          stdoutPath: uploadsTarPath,
-        },
-        signal,
-      );
-    });
-
-    // 7, 8, 9. Checks.
-    await enter('checks', 'A referenced upload is missing from the uploads archive', async () => {
-      const listing = await runner.run(
-        {
-          command: 'tar',
-          args: ['-tf', uploadsTarPath],
-          env: commandEnv,
-          captureStdout: true,
-        },
-        signal,
-      );
-      const entries = new Set(
-        listing.stdout
-          .split('\n')
-          .map(normaliseTarEntry)
-          .filter((entry) => entry.length > 0),
-      );
-      const missing = references.filter((entry) => !entries.has(entry));
-      if (missing.length > 0) throw new Error('reference missing from archive');
-    });
-
-    await enter('checks', 'The database dump could not be read by pg_restore', () =>
-      runner.run(
-        {
-          command: 'pg_restore',
-          args: ['--exit-on-error', '--file=/dev/null', dumpPath],
-          env: pgEnv,
-        },
-        signal,
-      ),
+      },
     );
 
-    await enter('checks', 'The application role is missing from the globals', async () => {
-      const globals = await fsp.readFile(globalsPath, 'utf8');
-      if (!hasRoleStatement(globals, deps.appRole)) throw new Error('role missing from globals');
-    });
+    // 7, 8, 9. Checks.
+    await enter(
+      'checks',
+      'A referenced upload is missing from the uploads archive',
+      async () => {
+        const listing = await runner.run(
+          {
+            command: 'tar',
+            args: ['-tf', uploadsTarPath],
+            env: commandEnv,
+            captureStdout: true,
+          },
+          signal,
+        );
+        const entries = new Set(
+          listing.stdout
+            .split('\n')
+            .map(normaliseTarEntry)
+            .filter((entry) => entry.length > 0),
+        );
+        const missing = references.filter((entry) => !entries.has(entry));
+        if (missing.length > 0)
+          throw new Error('reference missing from archive');
+      },
+    );
+
+    await enter(
+      'checks',
+      'The database dump could not be read by pg_restore',
+      () =>
+        runner.run(
+          {
+            command: 'pg_restore',
+            args: ['--exit-on-error', '--file=/dev/null', dumpPath],
+            env: pgEnv,
+          },
+          signal,
+        ),
+    );
+
+    await enter(
+      'checks',
+      'The application role is missing from the globals',
+      async () => {
+        const globals = await fsp.readFile(globalsPath, 'utf8');
+        if (!hasRoleStatement(globals, deps.appRole))
+          throw new Error('role missing from globals');
+      },
+    );
 
     // 10. Package the three parts into one unencrypted archive.
     const archivePath = path.join(attemptDir, ARCHIVE_NAME);
@@ -302,7 +365,15 @@ export async function runBackupAttempt(
       runner.run(
         {
           command: 'tar',
-          args: ['-cf', '-', '-C', stagingDir, 'erp_db.dump', 'globals.sql', 'uploads.tar'],
+          args: [
+            '-cf',
+            '-',
+            '-C',
+            stagingDir,
+            'erp_db.dump',
+            'globals.sql',
+            'uploads.tar',
+          ],
           env: commandEnv,
           stdoutPath: archivePath,
         },
@@ -314,7 +385,9 @@ export async function runBackupAttempt(
     );
 
     // Recorded here; the store step must reproduce exactly these values from the final location.
-    const archive = await enter('archive', 'Could not read the archive', () => hashFile(archivePath));
+    const archive = await enter('archive', 'Could not read the archive', () =>
+      hashFile(archivePath),
+    );
 
     // 11. Move the archive into the Backup's own directory. An existing directory is refused, never reused.
     const storedArchive = path.join(recoveryDir, ARCHIVE_NAME);
@@ -333,7 +406,10 @@ export async function runBackupAttempt(
     await enter('store', 'Could not store the archive', async () => {
       const stored = await hashFile(storedArchive);
       if (stored.size !== archive.size || stored.sha256 !== archive.sha256) {
-        throw new BackupStepError('store', 'The stored archive did not match the archive');
+        throw new BackupStepError(
+          'store',
+          'The stored archive did not match the archive',
+        );
       }
     });
 
@@ -358,7 +434,9 @@ export async function runBackupAttempt(
       await writeFileDurable(markerPath, '');
       await fsyncPath(recoveryDir);
     });
-    await enter('manifest', 'Writing the manifest failed', () => writeFileDurable(tempPath, manifestText));
+    await enter('manifest', 'Writing the manifest failed', () =>
+      writeFileDurable(tempPath, manifestText),
+    );
     await enter('manifest', 'Writing the manifest failed', async () => {
       await fsp.rename(tempPath, manifestPath);
       await fsyncPath(recoveryDir);
@@ -366,19 +444,34 @@ export async function runBackupAttempt(
 
     // 14. The published manifest must read back and parse, and name this Backup. Every check ends here. The commit below
     // is the only point at which the Backup can become listed, so nothing before it may leave a Backup behind (#2106).
-    await enter('publish', 'The manifest could not be confirmed in storage', async () => {
-      const text = await fsp.readFile(manifestPath, 'utf8');
-      if (parseManifest(text, recoveryPoint).manifest === null) {
-        throw new BackupStepError('publish', 'The manifest could not be confirmed in storage');
-      }
-    });
+    await enter(
+      'publish',
+      'The manifest could not be confirmed in storage',
+      async () => {
+        const text = await fsp.readFile(manifestPath, 'utf8');
+        if (parseManifest(text, recoveryPoint).manifest === null) {
+          throw new BackupStepError(
+            'publish',
+            'The manifest could not be confirmed in storage',
+          );
+        }
+      },
+    );
 
     // 15. Commit: the publishing marker is removed. It starts only before the deadline. Once started, it is awaited to
     // settlement and is never raced against the abort, so a commit that completes is a Backup however late it completes.
     if (signal.aborted) throw abortFailure('publish', signal);
-    const outcome = await commitPublication(markerPath, signal, deps.settleAlarmMs);
+    const outcome = await commitPublication(
+      markerPath,
+      signal,
+      deps.settleAlarmMs,
+    );
     if (outcome === 'unknown') throw new PublicationUnknownError();
-    if (outcome === 'not-committed') throw new BackupStepError('publish', 'The publishing marker could not be removed');
+    if (outcome === 'not-committed')
+      throw new BackupStepError(
+        'publish',
+        'The publishing marker could not be removed',
+      );
 
     // 16. Committed. The directory is flushed so the commit survives a crash. A failed flush is reported as unconfirmed:
     // it is never rolled back, and the marker is never recreated (#2106).
@@ -386,7 +479,12 @@ export async function runBackupAttempt(
       () => true,
       () => false,
     );
-    await untilSettled(flush, 'The directory flush after a Backup commit', signal, deps.settleAlarmMs);
+    await untilSettled(
+      flush,
+      'The directory flush after a Backup commit',
+      signal,
+      deps.settleAlarmMs,
+    );
     return {
       recoveryPoint,
       manifest,
@@ -395,11 +493,22 @@ export async function runBackupAttempt(
   } catch (error) {
     // Nothing is decided while an operation is still running. Each one is awaited however long it takes; the deadline
     // only reports it. The lock is released only after this returns (#2106).
-    if (inFlight) await untilSettled(inFlight, 'A Backup file operation', signal, deps.settleAlarmMs);
+    if (inFlight)
+      await untilSettled(
+        inFlight,
+        'A Backup file operation',
+        signal,
+        deps.settleAlarmMs,
+      );
     // A cancelled attempt's database connection is confirmed closed, not assumed closed, before anything is withdrawn.
     // A connection already returned to the pool is left alone.
     if (signal.aborted && queryRunner && !connectionReturned) {
-      await untilSettled(closeConnection(queryRunner), 'A database connection', signal, deps.settleAlarmMs);
+      await untilSettled(
+        closeConnection(queryRunner),
+        'A database connection',
+        signal,
+        deps.settleAlarmMs,
+      );
     }
     // An unknown publication is neither withdrawn nor assumed failed. Its state is read from storage at restart (#2106).
     if (error instanceof PublicationUnknownError) throw error;
@@ -411,14 +520,29 @@ export async function runBackupAttempt(
       withdrawn = await withdrawManifest(recoveryDir);
     }
     if (recoveryDirCreated && withdrawn)
-      await fsp.rm(recoveryDir, { recursive: true, force: true }).catch(() => undefined);
-    if (!withdrawn) logger.error('The manifest of a failed Backup could not be confirmed removed');
+      await fsp
+        .rm(recoveryDir, { recursive: true, force: true })
+        .catch(() => undefined);
+    if (!withdrawn)
+      logger.error(
+        'The manifest of a failed Backup could not be confirmed removed',
+      );
     const failure = withdrawn ? error : new WithdrawalUnconfirmedError();
     if (failure instanceof BackupStepError) throw failure;
-    throw new BackupStepError(currentStep, 'Unexpected error during the Backup', failure);
+    throw new BackupStepError(
+      currentStep,
+      'Unexpected error during the Backup',
+      failure,
+    );
   } finally {
-    if (stagingDir) await fsp.rm(stagingDir, { recursive: true, force: true }).catch(() => undefined);
-    if (attemptDir) await fsp.rm(attemptDir, { recursive: true, force: true }).catch(() => undefined);
+    if (stagingDir)
+      await fsp
+        .rm(stagingDir, { recursive: true, force: true })
+        .catch(() => undefined);
+    if (attemptDir)
+      await fsp
+        .rm(attemptDir, { recursive: true, force: true })
+        .catch(() => undefined);
   }
 }
 
@@ -436,7 +560,10 @@ export async function untilSettled(
   let alarm: NodeJS.Timeout | undefined;
   const arm = () => {
     alarm = setTimeout(
-      () => logger.error(`${what} has not settled after the Backup deadline. Backups are held until it does.`),
+      () =>
+        logger.error(
+          `${what} has not settled after the Backup deadline. Backups are held until it does.`,
+        ),
       alarmAfterAbortMs,
     );
   };
@@ -467,13 +594,20 @@ async function commitPublication(
     () => null,
     (error: unknown) => ({ error }),
   );
-  await untilSettled(removal, 'The publishing marker removal', signal, alarmAfterAbortMs);
+  await untilSettled(
+    removal,
+    'The publishing marker removal',
+    signal,
+    alarmAfterAbortMs,
+  );
   if ((await removal) === null) return 'committed';
   try {
     await fsp.lstat(markerPath);
     return 'not-committed';
   } catch (error) {
-    return (error as NodeJS.ErrnoException).code === 'ENOENT' ? 'committed' : 'unknown';
+    return (error as NodeJS.ErrnoException).code === 'ENOENT'
+      ? 'committed'
+      : 'unknown';
   }
 }
 
@@ -485,7 +619,9 @@ function requestConnectionEnd(queryRunner: QueryRunner, reason: unknown): void {
   const runner = queryRunner as unknown as {
     releasePostgresConnection?: (error: unknown) => Promise<void>;
   };
-  const ended = runner.releasePostgresConnection ? runner.releasePostgresConnection(reason) : queryRunner.release();
+  const ended = runner.releasePostgresConnection
+    ? runner.releasePostgresConnection(reason)
+    : queryRunner.release();
   ended.catch(() => undefined);
 }
 
@@ -502,7 +638,9 @@ async function closeConnection(queryRunner: QueryRunner): Promise<void> {
   ).databaseConnection;
   const socket = client?.connection?.stream;
   if (!(socket instanceof net.Socket) || socket.closed) return;
-  const closed = new Promise<void>((resolve) => socket.once('close', () => resolve()));
+  const closed = new Promise<void>((resolve) =>
+    socket.once('close', () => resolve()),
+  );
   socket.destroy();
   await closed;
 }
@@ -511,7 +649,9 @@ async function closeConnection(queryRunner: QueryRunner): Promise<void> {
  * Upload references from the snapshot: every company and print logo that is a
  * local /uploads/ path, including soft-deleted rows, as archive entries.
  */
-export async function readUploadReferences(queryRunner: QueryRunner): Promise<string[]> {
+export async function readUploadReferences(
+  queryRunner: QueryRunner,
+): Promise<string[]> {
   const companies = await queryRunner.manager.find(CompanySettings, {
     withDeleted: true,
   });
@@ -532,8 +672,15 @@ export async function readUploadReferences(queryRunner: QueryRunner): Promise<st
 export function referenceToEntry(logoUrl: string): string | null {
   if (!logoUrl || !logoUrl.startsWith(LOCAL_UPLOAD_PREFIX)) return null;
   const segments = logoUrl.slice(LOCAL_UPLOAD_PREFIX.length).split('/');
-  if (segments.some((segment) => segment === '' || segment === '.' || segment === '..')) {
-    throw new BackupStepError('snapshot', 'An upload reference is not a valid path');
+  if (
+    segments.some(
+      (segment) => segment === '' || segment === '.' || segment === '..',
+    )
+  ) {
+    throw new BackupStepError(
+      'snapshot',
+      'An upload reference is not a valid path',
+    );
   }
   return segments.join('/');
 }
@@ -546,7 +693,9 @@ export function normaliseTarEntry(line: string): string {
 /** Whether pg_dumpall's globals create the role, quoted the way pg_dumpall quotes it. */
 export function hasRoleStatement(globals: string, role: string): boolean {
   if (!role) return false;
-  const name = /^[a-z_][a-z0-9_]*$/.test(role) ? role : `"${role.replace(/"/g, '""')}"`;
+  const name = /^[a-z_][a-z0-9_]*$/.test(role)
+    ? role
+    : `"${role.replace(/"/g, '""')}"`;
   const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   return new RegExp(`^CREATE ROLE ${escaped};$`, 'm').test(globals);
 }
@@ -555,12 +704,17 @@ export function hasRoleStatement(globals: string, role: string): boolean {
  * Creates `<root>/.tmp/<attemptId>` (0700). `.tmp` must be a real directory when it exists: a symlink is refused,
  * so work can never be written outside Backup storage.
  */
-async function prepareAttemptDir(root: string, attemptId: string): Promise<string> {
+async function prepareAttemptDir(
+  root: string,
+  attemptId: string,
+): Promise<string> {
   const tmpRoot = path.join(root, '.tmp');
-  const existing = await fsp.lstat(tmpRoot).catch((error: NodeJS.ErrnoException) => {
-    if (error.code === 'ENOENT') return null;
-    throw error;
-  });
+  const existing = await fsp
+    .lstat(tmpRoot)
+    .catch((error: NodeJS.ErrnoException) => {
+      if (error.code === 'ENOENT') return null;
+      throw error;
+    });
   if (existing === null) {
     await fsp.mkdir(tmpRoot, { mode: 0o700 });
   } else if (!existing.isDirectory()) {
@@ -598,10 +752,19 @@ async function makeEmptyDir(parent: string): Promise<string> {
 }
 
 async function removeFiles(dir: string, names: string[]): Promise<void> {
-  await Promise.all(names.map((name) => fsp.rm(path.join(dir, name), { force: true })));
+  await Promise.all(
+    names.map((name) => fsp.rm(path.join(dir, name), { force: true })),
+  );
 }
 
-function abortFailure(step: BackupStep, signal: AbortSignal, cause?: unknown): BackupStepError {
-  const reason = signal.reason instanceof Error ? signal.reason.message : 'Backup was cancelled';
+function abortFailure(
+  step: BackupStep,
+  signal: AbortSignal,
+  cause?: unknown,
+): BackupStepError {
+  const reason =
+    signal.reason instanceof Error
+      ? signal.reason.message
+      : 'Backup was cancelled';
   return new BackupStepError(step, reason, cause);
 }

@@ -76,7 +76,12 @@ export class AppService implements OnModuleDestroy {
     } = {
       backend: { status: 'healthy', message: 'Backend is running' },
       database: { status: 'unknown', message: 'Not checked' },
-      redis: { status: 'unknown', message: 'Not checked', memory: null, pressure: null },
+      redis: {
+        status: 'unknown',
+        message: 'Not checked',
+        memory: null,
+        pressure: null,
+      },
     };
 
     // Check PostgreSQL connection
@@ -86,7 +91,7 @@ export class AppService implements OnModuleDestroy {
     } catch (error) {
       services.database = {
         status: 'unhealthy',
-        message: `Database error: ${error.message}`
+        message: `Database error: ${error.message}`,
       };
     }
 
@@ -159,8 +164,12 @@ export class AppService implements OnModuleDestroy {
     }
 
     // Determine overall status
-    const allHealthy = Object.values(services).every(s => s.status === 'healthy');
-    const anyUnhealthy = Object.values(services).some(s => s.status === 'unhealthy');
+    const allHealthy = Object.values(services).every(
+      (s) => s.status === 'healthy',
+    );
+    const anyUnhealthy = Object.values(services).some(
+      (s) => s.status === 'unhealthy',
+    );
 
     return {
       status: allHealthy ? 'healthy' : anyUnhealthy ? 'unhealthy' : 'degraded',
@@ -179,7 +188,10 @@ export class AppService implements OnModuleDestroy {
   }
 
   private redisMessage(
-    pressure: { state: RedisPressureState; reason: RedisPressureUnknownReason | null },
+    pressure: {
+      state: RedisPressureState;
+      reason: RedisPressureUnknownReason | null;
+    },
     memory: RedisMemory | null,
   ): string {
     switch (pressure.state) {
@@ -204,11 +216,7 @@ export class AppService implements OnModuleDestroy {
       name: 'ERP System API',
       version: resolveAppRelease().version,
       description: 'A comprehensive ERP system with modular architecture',
-      modules: [
-        'users',
-        'inventory',
-        'sales',
-      ],
+      modules: ['users', 'inventory', 'sales'],
       features: [
         'Multi-level pricing',
         'Stock tracking',

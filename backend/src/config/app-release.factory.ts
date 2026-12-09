@@ -39,7 +39,11 @@ export const resolveAppRelease = (
   const appVersion = env.APP_VERSION ?? '';
 
   if (RELEASE_VERSION_PATTERN.test(appVersion)) {
-    return { version: appVersion, status: 'released', configurationError: null };
+    return {
+      version: appVersion,
+      status: 'released',
+      configurationError: null,
+    };
   }
 
   if (env.NODE_ENV === 'production') {
@@ -53,5 +57,9 @@ export const resolveAppRelease = (
     };
   }
 
-  return { version: UNRELEASED_VERSION, status: 'development', configurationError: null };
+  return {
+    version: UNRELEASED_VERSION,
+    status: 'development',
+    configurationError: null,
+  };
 };

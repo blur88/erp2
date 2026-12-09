@@ -29,6 +29,8 @@ export class AddExpenseOverpaidStatus1785900000000 implements MigrationInterface
     await queryRunner.query(
       `ALTER TABLE "expenses" ALTER COLUMN "paymentStatus" SET DEFAULT 'UNPAID'`,
     );
-    await queryRunner.query(`DROP TYPE "public"."expenses_paymentstatus_enum_old"`);
+    await queryRunner.query(
+      `DROP TYPE "public"."expenses_paymentstatus_enum_old"`,
+    );
   }
 }

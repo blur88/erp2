@@ -1,8 +1,18 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import { ARCHIVE_NAME, isRecoveryPoint, MANIFEST_NAME, parseManifest, PUBLISHING_MARKER } from './backup-manifest';
+import {
+  ARCHIVE_NAME,
+  isRecoveryPoint,
+  MANIFEST_NAME,
+  parseManifest,
+  PUBLISHING_MARKER,
+} from './backup-manifest';
 import { readText } from './backup-storage';
-import { BackupListItem, BackupStorageUnavailableError, MalformedBackupItem } from './backup.types';
+import {
+  BackupListItem,
+  BackupStorageUnavailableError,
+  MalformedBackupItem,
+} from './backup.types';
 
 /** Read through the object: ESM named imports of built-ins are snapshots, so tests can intercept these calls. */
 const fsp = fs.promises;
@@ -38,7 +48,8 @@ export async function listStoredBackups(root: string): Promise<StorageListing> {
     const dir = path.join(root, name);
     // An unfinished publication is never listed, even with a manifest, and nothing here may read it as a Backup (#2106).
     // Anything other than a confirmed absence of the marker counts as present.
-    if ((await entryState(path.join(dir, PUBLISHING_MARKER))) !== 'missing') continue;
+    if ((await entryState(path.join(dir, PUBLISHING_MARKER))) !== 'missing')
+      continue;
     const manifestPath = path.join(dir, MANIFEST_NAME);
     const manifestState = await entryState(manifestPath);
     if (manifestState === 'missing') continue; // incomplete attempt: never listed
@@ -66,7 +77,9 @@ export async function listStoredBackups(root: string): Promise<StorageListing> {
       continue;
     }
     const manifest = parsed.manifest;
-    const archive = await fsp.stat(path.join(dir, ARCHIVE_NAME)).catch(() => null);
+    const archive = await fsp
+      .stat(path.join(dir, ARCHIVE_NAME))
+      .catch(() => null);
     if (!archive?.isFile()) {
       malformed.push({
         recoveryPoint: name,
@@ -100,11 +113,15 @@ export async function listStoredBackups(root: string): Promise<StorageListing> {
 }
 
 /** Whether a path exists as a regular file. Any error other than absence is `unreadable`, never `missing`. */
-async function entryState(filePath: string): Promise<'present' | 'missing' | 'unreadable'> {
+async function entryState(
+  filePath: string,
+): Promise<'present' | 'missing' | 'unreadable'> {
   try {
     const entry = await fsp.lstat(filePath);
     return entry.isFile() ? 'present' : 'unreadable';
   } catch (error) {
-    return (error as NodeJS.ErrnoException)?.code === 'ENOENT' ? 'missing' : 'unreadable';
+    return (error as NodeJS.ErrnoException)?.code === 'ENOENT'
+      ? 'missing'
+      : 'unreadable';
   }
 }

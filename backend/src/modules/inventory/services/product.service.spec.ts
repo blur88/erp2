@@ -4,11 +4,17 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import { Repository, Not, DataSource, EntityManager } from 'typeorm';
 import { ProductService } from './product.service';
-import { Product, ProductType } from '../../../database/entities/product.entity';
+import {
+  Product,
+  ProductType,
+} from '../../../database/entities/product.entity';
 import { Category } from '../../../database/entities/category.entity';
 import { SalesOrderItem } from '../../../database/entities/sales-order-item.entity';
 import { PurchaseOrderItem } from '../../../database/entities/purchase-order-item.entity';
-import { StockMovement, StockMovementType } from '../../../database/entities/stock-movement.entity';
+import {
+  StockMovement,
+  StockMovementType,
+} from '../../../database/entities/stock-movement.entity';
 import { StockAdjustmentItem } from '../../../database/entities/stock-adjustment.entity';
 
 import { PurchaseCostHistory } from '../../../database/entities/purchase-cost-history.entity';
@@ -26,13 +32,17 @@ import { UserRole } from '../../../database/entities/user.entity';
  */
 const createMockDataSource = (repos: Map<any, any> = new Map()) => {
   const manager = {
-    getRepository: (jest.fn as unknown as any)((entity: any) => repos.get(entity) ?? {}),
+    getRepository: (jest.fn as unknown as any)(
+      (entity: any) => repos.get(entity) ?? {},
+    ),
   } as unknown as EntityManager;
 
   return {
     manager,
     dataSource: {
-      transaction: (jest.fn as unknown as any)(async (cb: (m: EntityManager) => Promise<any>) => cb(manager)),
+      transaction: (jest.fn as unknown as any)(
+        async (cb: (m: EntityManager) => Promise<any>) => cb(manager),
+      ),
     },
   };
 };
@@ -42,7 +52,10 @@ describe('ProductService pagination removal', () => {
   let productRepository: any;
   const adminUser = { role: UserRole.ADMIN } as any;
 
-  const createProduct = (id: string, overrides: Partial<Product> = {}): Product =>
+  const createProduct = (
+    id: string,
+    overrides: Partial<Product> = {},
+  ): Product =>
     ({
       id,
       name: `Product ${id}`,
@@ -77,7 +90,10 @@ describe('ProductService pagination removal', () => {
       withDeleted: (jest.fn as unknown as any)().mockReturnThis(),
       skip: (jest.fn as unknown as any)().mockReturnThis(),
       take: (jest.fn as unknown as any)().mockReturnThis(),
-      getManyAndCount: (jest.fn as unknown as any)().mockResolvedValue([products, products.length]),
+      getManyAndCount: (jest.fn as unknown as any)().mockResolvedValue([
+        products,
+        products.length,
+      ]),
     };
 
     return qb;
@@ -100,12 +116,22 @@ describe('ProductService pagination removal', () => {
         { provide: getRepositoryToken(StockMovement), useValue: {} },
         { provide: getRepositoryToken(StockAdjustmentItem), useValue: {} },
         { provide: getRepositoryToken(PurchaseCostHistory), useValue: {} },
-        { provide: CategoryService, useValue: { resolveFullPaths: (jest.fn as unknown as any)().mockResolvedValue(new Map()) } },
+        {
+          provide: CategoryService,
+          useValue: {
+            resolveFullPaths: (jest.fn as unknown as any)().mockResolvedValue(
+              new Map(),
+            ),
+          },
+        },
         { provide: StockMovementService, useValue: {} },
         { provide: BaseCostCalculatorService, useValue: {} },
         { provide: SettingsService, useValue: {} },
         { provide: DataSource, useValue: createMockDataSource().dataSource },
-        { provide: AuditLogService, useValue: { log: (jest.fn as unknown as any)() } },
+        {
+          provide: AuditLogService,
+          useValue: { log: (jest.fn as unknown as any)() },
+        },
       ],
     }).compile();
 
@@ -119,7 +145,9 @@ describe('ProductService pagination removal', () => {
     const validDataRow = 'Widget,GOODS,Hardware,12.50';
 
     it('parseCsvContent rejects non-string content', () => {
-      expect(() => (service as any).parseCsvContent({ length: 2 })).toThrow(BadRequestException);
+      expect(() => (service as any).parseCsvContent({ length: 2 })).toThrow(
+        BadRequestException,
+      );
       expect(() => (service as any).parseCsvContent({ length: 2 })).toThrow(
         'CSV content must be a string',
       );
@@ -142,14 +170,18 @@ describe('ProductService pagination removal', () => {
     it('parseCsvContent rejects 1001 data rows plus a header row', () => {
       const content = `${requiredHeader}\n${Array.from({ length: 1001 }, () => validDataRow).join('\n')}`;
 
-      expect(() => (service as any).parseCsvContent(content)).toThrow(BadRequestException);
+      expect(() => (service as any).parseCsvContent(content)).toThrow(
+        BadRequestException,
+      );
       expect(() => (service as any).parseCsvContent(content)).toThrow(
         'Import file exceeds maximum allowed data rows (1000)',
       );
     });
 
     it('parseCsvLine rejects non-string input', () => {
-      expect(() => (service as any).parseCsvLine({ length: 8192 })).toThrow(BadRequestException);
+      expect(() => (service as any).parseCsvLine({ length: 8192 })).toThrow(
+        BadRequestException,
+      );
       expect(() => (service as any).parseCsvLine({ length: 8192 })).toThrow(
         'CSV line must be a string',
       );
@@ -164,18 +196,18 @@ describe('ProductService pagination removal', () => {
     it('parseCsvLine rejects a line longer than 8192 characters', () => {
       const line = 'a'.repeat(8193);
 
-      expect(() => (service as any).parseCsvLine(line)).toThrow(BadRequestException);
+      expect(() => (service as any).parseCsvLine(line)).toThrow(
+        BadRequestException,
+      );
       expect(() => (service as any).parseCsvLine(line)).toThrow(
         'CSV line exceeds maximum allowed length (8192 characters)',
       );
     });
 
     it('parseCsvLine preserves quoted comma parsing for valid CSV lines', () => {
-      expect((service as any).parseCsvLine('Widget,"Hardware, Tools",12.50')).toEqual([
-        'Widget',
-        'Hardware, Tools',
-        '12.50',
-      ]);
+      expect(
+        (service as any).parseCsvLine('Widget,"Hardware, Tools",12.50'),
+      ).toEqual(['Widget', 'Hardware, Tools', '12.50']);
     });
   });
 
@@ -185,8 +217,13 @@ describe('ProductService pagination removal', () => {
       new Map([['cat1', 'Electronics > Phones']]),
     );
     const product = {
-      id: 'p1', slug: 'widget', name: 'Widget', baseCost: 1, stockQuantity: 0,
-      categoryId: 'cat1', category: { id: 'cat1', name: 'Phones' },
+      id: 'p1',
+      slug: 'widget',
+      name: 'Widget',
+      baseCost: 1,
+      stockQuantity: 0,
+      categoryId: 'cat1',
+      category: { id: 'cat1', name: 'Phones' },
     } as any;
     const qb = {
       leftJoinAndSelect: (jest.fn as unknown as any)().mockReturnThis(),
@@ -198,7 +235,10 @@ describe('ProductService pagination removal', () => {
       skip: (jest.fn as unknown as any)().mockReturnThis(),
       take: (jest.fn as unknown as any)().mockReturnThis(),
       withDeleted: (jest.fn as unknown as any)().mockReturnThis(),
-      getManyAndCount: (jest.fn as unknown as any)().mockResolvedValue([[product], 1]),
+      getManyAndCount: (jest.fn as unknown as any)().mockResolvedValue([
+        [product],
+        1,
+      ]),
     };
     productRepository.createQueryBuilder.mockReturnValue(qb as any);
 
@@ -268,7 +308,9 @@ describe('ProductService pagination removal', () => {
         barcode: 'SKU-001',
         deletedAt: null,
       };
-      productRepository.createQueryBuilder = (jest.fn as unknown as any)().mockReturnValue({
+      productRepository.createQueryBuilder = (
+        jest.fn as unknown as any
+      )().mockReturnValue({
         addSelect: (jest.fn as unknown as any)().mockReturnThis(),
         where: (jest.fn as unknown as any)().mockReturnThis(),
         andWhere: (jest.fn as unknown as any)().mockReturnThis(),
@@ -293,7 +335,9 @@ describe('ProductService pagination removal', () => {
     });
 
     it('returns empty array when no matches', async () => {
-      productRepository.createQueryBuilder = (jest.fn as unknown as any)().mockReturnValue({
+      productRepository.createQueryBuilder = (
+        jest.fn as unknown as any
+      )().mockReturnValue({
         addSelect: (jest.fn as unknown as any)().mockReturnThis(),
         where: (jest.fn as unknown as any)().mockReturnThis(),
         andWhere: (jest.fn as unknown as any)().mockReturnThis(),
@@ -311,7 +355,9 @@ describe('ProductService pagination removal', () => {
 
     it('exact barcode match scores SCORE_EXACT_CODE + BOOST_PRODUCT + BOOST_EXACT_MATCH', async () => {
       const mockProduct = { id: 'p1', name: 'Widget', barcode: 'BC-001' };
-      productRepository.createQueryBuilder = (jest.fn as unknown as any)().mockReturnValue({
+      productRepository.createQueryBuilder = (
+        jest.fn as unknown as any
+      )().mockReturnValue({
         addSelect: (jest.fn as unknown as any)().mockReturnThis(),
         where: (jest.fn as unknown as any)().mockReturnThis(),
         andWhere: (jest.fn as unknown as any)().mockReturnThis(),
@@ -328,7 +374,9 @@ describe('ProductService pagination removal', () => {
 
     it('exact name match scores SCORE_EXACT_NAME + BOOST_PRODUCT + BOOST_EXACT_MATCH', async () => {
       const mockProduct = { id: 'p1', name: 'Widget', barcode: 'BC-999' };
-      productRepository.createQueryBuilder = (jest.fn as unknown as any)().mockReturnValue({
+      productRepository.createQueryBuilder = (
+        jest.fn as unknown as any
+      )().mockReturnValue({
         addSelect: (jest.fn as unknown as any)().mockReturnThis(),
         where: (jest.fn as unknown as any)().mockReturnThis(),
         andWhere: (jest.fn as unknown as any)().mockReturnThis(),
@@ -345,7 +393,9 @@ describe('ProductService pagination removal', () => {
 
     it('barcode exact match outranks name exact match', async () => {
       const mockProduct = { id: 'p1', name: 'widget', barcode: 'widget' };
-      productRepository.createQueryBuilder = (jest.fn as unknown as any)().mockReturnValue({
+      productRepository.createQueryBuilder = (
+        jest.fn as unknown as any
+      )().mockReturnValue({
         where: (jest.fn as unknown as any)().mockReturnThis(),
         andWhere: (jest.fn as unknown as any)().mockReturnThis(),
         take: (jest.fn as unknown as any)().mockReturnThis(),
@@ -361,7 +411,9 @@ describe('ProductService pagination removal', () => {
       const fuzzyProduct = { id: 'p2', name: 'Widget Pro', barcode: null };
 
       let callCount = 0;
-      productRepository.createQueryBuilder = (jest.fn as unknown as any)().mockReturnValue({
+      productRepository.createQueryBuilder = (
+        jest.fn as unknown as any
+      )().mockReturnValue({
         addSelect: (jest.fn as unknown as any)().mockReturnThis(),
         where: (jest.fn as unknown as any)().mockReturnThis(),
         andWhere: (jest.fn as unknown as any)().mockReturnThis(),
@@ -384,7 +436,9 @@ describe('ProductService pagination removal', () => {
     });
 
     it('fuzzy fallback returns empty when no fuzzy matches', async () => {
-      productRepository.createQueryBuilder = (jest.fn as unknown as any)().mockReturnValue({
+      productRepository.createQueryBuilder = (
+        jest.fn as unknown as any
+      )().mockReturnValue({
         addSelect: (jest.fn as unknown as any)().mockReturnThis(),
         where: (jest.fn as unknown as any)().mockReturnThis(),
         andWhere: (jest.fn as unknown as any)().mockReturnThis(),
@@ -404,8 +458,12 @@ describe('ProductService pagination removal', () => {
 
   describe('softDelete', () => {
     it('soft deletes a product with no pending sales orders', async () => {
-      productRepository.findOne = (jest.fn as unknown as any)().mockResolvedValue(createProduct('soft-1'));
-      productRepository.softDelete = (jest.fn as unknown as any)().mockResolvedValue({ affected: 1 } as any);
+      productRepository.findOne = (
+        jest.fn as unknown as any
+      )().mockResolvedValue(createProduct('soft-1'));
+      productRepository.softDelete = (
+        jest.fn as unknown as any
+      )().mockResolvedValue({ affected: 1 } as any);
       const itemQb = {
         leftJoin: (jest.fn as unknown as any)().mockReturnThis(),
         where: (jest.fn as unknown as any)().mockReturnThis(),
@@ -413,8 +471,11 @@ describe('ProductService pagination removal', () => {
         getCount: (jest.fn as unknown as any)().mockResolvedValue(0),
       };
 
-      const salesOrderItemRepository = (service as any).salesOrderItemRepository;
-      salesOrderItemRepository.createQueryBuilder = (jest.fn as unknown as any)().mockReturnValue(itemQb);
+      const salesOrderItemRepository = (service as any)
+        .salesOrderItemRepository;
+      salesOrderItemRepository.createQueryBuilder = (
+        jest.fn as unknown as any
+      )().mockReturnValue(itemQb);
 
       await service.softDelete('soft-1', 'user-1', 'tester');
 
@@ -422,7 +483,9 @@ describe('ProductService pagination removal', () => {
     });
 
     it('rejects soft delete when product is in a pending sales order', async () => {
-      productRepository.findOne = (jest.fn as unknown as any)().mockResolvedValue(createProduct('soft-2'));
+      productRepository.findOne = (
+        jest.fn as unknown as any
+      )().mockResolvedValue(createProduct('soft-2'));
       const itemQb = {
         leftJoin: (jest.fn as unknown as any)().mockReturnThis(),
         where: (jest.fn as unknown as any)().mockReturnThis(),
@@ -430,12 +493,15 @@ describe('ProductService pagination removal', () => {
         getCount: (jest.fn as unknown as any)().mockResolvedValue(2),
       };
 
-      const salesOrderItemRepository = (service as any).salesOrderItemRepository;
-      salesOrderItemRepository.createQueryBuilder = (jest.fn as unknown as any)().mockReturnValue(itemQb);
+      const salesOrderItemRepository = (service as any)
+        .salesOrderItemRepository;
+      salesOrderItemRepository.createQueryBuilder = (
+        jest.fn as unknown as any
+      )().mockReturnValue(itemQb);
 
-      await expect(service.softDelete('soft-2', 'user-1', 'tester')).rejects.toThrow(
-        'Cannot delete',
-      );
+      await expect(
+        service.softDelete('soft-2', 'user-1', 'tester'),
+      ).rejects.toThrow('Cannot delete');
     });
   });
 
@@ -465,7 +531,9 @@ describe('ProductService pagination removal', () => {
     });
 
     it('findBySlug loads priceListItems with priceList relation', async () => {
-      productRepository.findOne = (jest.fn as unknown as any)().mockResolvedValue(productWithPriceList);
+      productRepository.findOne = (
+        jest.fn as unknown as any
+      )().mockResolvedValue(productWithPriceList);
 
       const result = await service.findBySlug('product-prod-1');
 
@@ -478,7 +546,9 @@ describe('ProductService pagination removal', () => {
     });
 
     it('findByBarcode loads priceListItems with priceList relation', async () => {
-      productRepository.findOne = (jest.fn as unknown as any)().mockResolvedValue(productWithPriceList);
+      productRepository.findOne = (
+        jest.fn as unknown as any
+      )().mockResolvedValue(productWithPriceList);
 
       const result = await service.findByBarcode('SKU-prod-1');
 
@@ -496,8 +566,12 @@ describe('ProductService pagination removal', () => {
         deletedAt: new Date('2026-03-10T00:00:00.000Z'),
         priceListItems: productWithPriceList.priceListItems,
       });
-      productRepository.findOne = (jest.fn as unknown as any)().mockResolvedValue(restorable);
-      productRepository.restore = (jest.fn as unknown as any)().mockResolvedValue(undefined);
+      productRepository.findOne = (
+        jest.fn as unknown as any
+      )().mockResolvedValue(restorable);
+      productRepository.restore = (
+        jest.fn as unknown as any
+      )().mockResolvedValue(undefined);
 
       const result = await service.restore('prod-1');
 
@@ -513,8 +587,12 @@ describe('ProductService pagination removal', () => {
       const existing = createProduct('prod-1', {
         priceListItems: productWithPriceList.priceListItems,
       });
-      productRepository.findOne = (jest.fn as unknown as any)().mockResolvedValue(existing);
-      productRepository.update = (jest.fn as unknown as any)().mockResolvedValue(undefined);
+      productRepository.findOne = (
+        jest.fn as unknown as any
+      )().mockResolvedValue(existing);
+      productRepository.update = (
+        jest.fn as unknown as any
+      )().mockResolvedValue(undefined);
 
       // No name/barcode change → no conflict query builders are invoked.
       const result = await service.update('prod-1', {} as any);
@@ -559,7 +637,9 @@ describe('ProductService pagination removal', () => {
       productRepository.findOne
         .mockResolvedValueOnce(loaded)
         .mockResolvedValueOnce(reloaded);
-      productRepository.update = (jest.fn as unknown as any)().mockResolvedValue({ affected: 1 });
+      productRepository.update = (
+        jest.fn as unknown as any
+      )().mockResolvedValue({ affected: 1 });
 
       const result = await service.update('p1', {
         type: ProductType.SERVICE,
@@ -572,7 +652,9 @@ describe('ProductService pagination removal', () => {
     });
 
     const pgUnique = (constraint: string) => {
-      const err: any = new Error(`duplicate key value violates unique constraint "${constraint}"`);
+      const err: any = new Error(
+        `duplicate key value violates unique constraint "${constraint}"`,
+      );
       err.code = '23505';
       err.constraint = constraint;
       return err;
@@ -584,18 +666,22 @@ describe('ProductService pagination removal', () => {
       );
       // The pre-flight duplicate check must PASS so the failure comes from the
       // index — that is the race under test.
-      productRepository.createQueryBuilder = (jest.fn as unknown as any)(() => ({
-        where: (jest.fn as unknown as any)().mockReturnThis(),
-        andWhere: (jest.fn as unknown as any)().mockReturnThis(),
-        withDeleted: (jest.fn as unknown as any)().mockReturnThis(),
-        getOne: (jest.fn as unknown as any)().mockResolvedValue(null),
-      })) as any;
+      productRepository.createQueryBuilder = (jest.fn as unknown as any)(
+        () => ({
+          where: (jest.fn as unknown as any)().mockReturnThis(),
+          andWhere: (jest.fn as unknown as any)().mockReturnThis(),
+          withDeleted: (jest.fn as unknown as any)().mockReturnThis(),
+          getOne: (jest.fn as unknown as any)().mockResolvedValue(null),
+        }),
+      ) as any;
       // generateUniqueSlug walks the repository; stub it so its loop cannot
       // interfere with the mocked query builder above.
-      jest.spyOn(service as any, 'generateUniqueSlug').mockResolvedValue('widget');
-      productRepository.update = (jest.fn as unknown as any)().mockRejectedValue(
-        pgUnique('UQ_products_lower_name'),
-      );
+      jest
+        .spyOn(service as any, 'generateUniqueSlug')
+        .mockResolvedValue('widget');
+      productRepository.update = (
+        jest.fn as unknown as any
+      )().mockRejectedValue(pgUnique('UQ_products_lower_name'));
 
       await expect(
         service.update('p1', { name: 'Widget' } as any),
@@ -606,25 +692,35 @@ describe('ProductService pagination removal', () => {
       productRepository.findOne.mockResolvedValue(
         createProduct('p1', { type: ProductType.GOODS, stockQuantity: 0 }),
       );
-      productRepository.createQueryBuilder = (jest.fn as unknown as any)(() => ({
-        where: (jest.fn as unknown as any)().mockReturnThis(),
-        andWhere: (jest.fn as unknown as any)().mockReturnThis(),
-        withDeleted: (jest.fn as unknown as any)().mockReturnThis(),
-        getOne: (jest.fn as unknown as any)().mockResolvedValue(null),
-      })) as any;
-      jest.spyOn(service as any, 'generateUniqueSlug').mockResolvedValue('widget');
+      productRepository.createQueryBuilder = (jest.fn as unknown as any)(
+        () => ({
+          where: (jest.fn as unknown as any)().mockReturnThis(),
+          andWhere: (jest.fn as unknown as any)().mockReturnThis(),
+          withDeleted: (jest.fn as unknown as any)().mockReturnThis(),
+          getOne: (jest.fn as unknown as any)().mockResolvedValue(null),
+        }),
+      ) as any;
+      jest
+        .spyOn(service as any, 'generateUniqueSlug')
+        .mockResolvedValue('widget');
 
       const notUnique: any = new Error('deadlock detected');
       notUnique.code = '40P01';
-      productRepository.update = (jest.fn as unknown as any)().mockRejectedValue(notUnique);
+      productRepository.update = (
+        jest.fn as unknown as any
+      )().mockRejectedValue(notUnique);
 
-      await expect(service.update('p1', { name: 'Widget' } as any)).rejects.toBe(notUnique);
+      await expect(
+        service.update('p1', { name: 'Widget' } as any),
+      ).rejects.toBe(notUnique);
     });
   });
 
   describe('unique-violation translation (#984)', () => {
     const pgUnique = (constraint: string) => {
-      const err: any = new Error(`duplicate key value violates unique constraint "${constraint}"`);
+      const err: any = new Error(
+        `duplicate key value violates unique constraint "${constraint}"`,
+      );
       err.code = '23505';
       err.constraint = constraint;
       return err;
@@ -636,7 +732,11 @@ describe('ProductService pagination removal', () => {
         where: (jest.fn as unknown as any)().mockReturnThis(),
         andWhere: (jest.fn as unknown as any)().mockReturnThis(),
         withDeleted: (jest.fn as unknown as any)().mockReturnThis(),
-        getOne: (jest.fn as unknown as any)().mockResolvedValue({ id: 'p1', name: 'Widget', deletedAt: null }),
+        getOne: (jest.fn as unknown as any)().mockResolvedValue({
+          id: 'p1',
+          name: 'Widget',
+          deletedAt: null,
+        }),
       } as any);
 
       await expect(
@@ -650,7 +750,11 @@ describe('ProductService pagination removal', () => {
         where: (jest.fn as unknown as any)().mockReturnThis(),
         andWhere: (jest.fn as unknown as any)().mockReturnThis(),
         withDeleted: (jest.fn as unknown as any)().mockReturnThis(),
-        getOne: (jest.fn as unknown as any)().mockResolvedValue({ id: 'p1', name: 'Widget', deletedAt: new Date() }),
+        getOne: (jest.fn as unknown as any)().mockResolvedValue({
+          id: 'p1',
+          name: 'Widget',
+          deletedAt: new Date(),
+        }),
       } as any);
 
       await expect(
@@ -664,7 +768,11 @@ describe('ProductService pagination removal', () => {
         where: (jest.fn as unknown as any)().mockReturnThis(),
         andWhere: (jest.fn as unknown as any)().mockReturnThis(),
         withDeleted: (jest.fn as unknown as any)().mockReturnThis(),
-        getOne: (jest.fn as unknown as any)().mockResolvedValue({ id: 'p1', barcode: 'ABC', deletedAt: null }),
+        getOne: (jest.fn as unknown as any)().mockResolvedValue({
+          id: 'p1',
+          barcode: 'ABC',
+          deletedAt: null,
+        }),
       } as any);
 
       await expect(
@@ -680,11 +788,17 @@ describe('ProductService pagination removal', () => {
         where: (jest.fn as unknown as any)().mockReturnThis(),
         andWhere: (jest.fn as unknown as any)().mockReturnThis(),
         withDeleted: (jest.fn as unknown as any)().mockReturnThis(),
-        getOne: (jest.fn as unknown as any)().mockResolvedValue({ id: 'p1', name: 'Widget', deletedAt: null }),
+        getOne: (jest.fn as unknown as any)().mockResolvedValue({
+          id: 'p1',
+          name: 'Widget',
+          deletedAt: null,
+        }),
       } as any);
 
       await expect(
-        translate(pgUnique('IDX_464f927ae360106b783ed0b410'), { name: 'widget' }),
+        translate(pgUnique('IDX_464f927ae360106b783ed0b410'), {
+          name: 'widget',
+        }),
       ).rejects.toThrow(/already exists/);
     });
 
@@ -700,16 +814,22 @@ describe('ProductService pagination removal', () => {
       } as any);
 
       const original = pgUnique('IDX_464f927ae360106b783ed0b410');
-      await expect(translate(original, { name: 'my-product' })).rejects.toBe(original);
+      await expect(translate(original, { name: 'my-product' })).rejects.toBe(
+        original,
+      );
     });
 
     it('rethrows unknown constraints and non-23505 errors unchanged', async () => {
       const translate = (service as any).translateUniqueViolation.bind(service);
 
       const unknownConstraint = pgUnique('SOME_OTHER_INDEX');
-      await expect(translate(unknownConstraint, {})).rejects.toBe(unknownConstraint);
+      await expect(translate(unknownConstraint, {})).rejects.toBe(
+        unknownConstraint,
+      );
 
-      const notUnique: any = new Error('null value violates not-null constraint');
+      const notUnique: any = new Error(
+        'null value violates not-null constraint',
+      );
       notUnique.code = '23502';
       await expect(translate(notUnique, {})).rejects.toBe(notUnique);
     });
@@ -719,9 +839,14 @@ describe('ProductService pagination removal', () => {
 describe('checkProductDependencies', () => {
   let service: ProductService;
 
-  const makeRepo = (countVal: number) => ({ count: (jest.fn as unknown as any)().mockResolvedValue(countVal) }) as any;
+  const makeRepo = (countVal: number) =>
+    ({
+      count: (jest.fn as unknown as any)().mockResolvedValue(countVal),
+    }) as any;
 
-  const buildModule = async (repoOverrides: { token: any; useValue: any }[] = []) => {
+  const buildModule = async (
+    repoOverrides: { token: any; useValue: any }[] = [],
+  ) => {
     const defaultProviders = [
       {
         provide: getRepositoryToken(Product),
@@ -753,19 +878,31 @@ describe('checkProductDependencies', () => {
       providers: [
         ProductService,
         ...mergedProviders,
-        { provide: CategoryService, useValue: { resolveFullPaths: (jest.fn as unknown as any)().mockResolvedValue(new Map()) } },
+        {
+          provide: CategoryService,
+          useValue: {
+            resolveFullPaths: (jest.fn as unknown as any)().mockResolvedValue(
+              new Map(),
+            ),
+          },
+        },
         { provide: StockMovementService, useValue: {} },
         { provide: BaseCostCalculatorService, useValue: {} },
         { provide: SettingsService, useValue: {} },
         { provide: DataSource, useValue: createMockDataSource().dataSource },
-        { provide: AuditLogService, useValue: { log: (jest.fn as unknown as any)() } },
+        {
+          provide: AuditLogService,
+          useValue: { log: (jest.fn as unknown as any)() },
+        },
       ],
     }).compile();
     return module.get(ProductService);
   };
 
   it('returns no dependencies when only initial_stock movement and cost history exist', async () => {
-    const stockMovementRepo = { count: (jest.fn as unknown as any)().mockResolvedValue(0) };
+    const stockMovementRepo = {
+      count: (jest.fn as unknown as any)().mockResolvedValue(0),
+    };
     service = await buildModule([
       { token: getRepositoryToken(StockMovement), useValue: stockMovementRepo },
     ]);
@@ -785,7 +922,9 @@ describe('checkProductDependencies', () => {
   });
 
   it('returns dependency when a non-initial_stock movement exists', async () => {
-    const stockMovementRepo = { count: (jest.fn as unknown as any)().mockResolvedValue(1) };
+    const stockMovementRepo = {
+      count: (jest.fn as unknown as any)().mockResolvedValue(1),
+    };
     service = await buildModule([
       { token: getRepositoryToken(StockMovement), useValue: stockMovementRepo },
     ]);
@@ -799,7 +938,9 @@ describe('checkProductDependencies', () => {
   });
 
   it('returns dependency when a sales order item exists', async () => {
-    const salesOrderItemRepo = { count: (jest.fn as unknown as any)().mockResolvedValue(2) };
+    const salesOrderItemRepo = {
+      count: (jest.fn as unknown as any)().mockResolvedValue(2),
+    };
     service = await buildModule([
       {
         token: getRepositoryToken(SalesOrderItem),
@@ -816,7 +957,9 @@ describe('checkProductDependencies', () => {
   });
 
   it('does NOT include purchase_cost_history in dependency check', async () => {
-    const purchaseCostHistoryRepo = { count: (jest.fn as unknown as any)().mockResolvedValue(5) };
+    const purchaseCostHistoryRepo = {
+      count: (jest.fn as unknown as any)().mockResolvedValue(5),
+    };
     service = await buildModule([
       {
         token: getRepositoryToken(PurchaseCostHistory),
@@ -843,15 +986,20 @@ describe('permanentDelete and bulkPermanentDelete cleanup', () => {
     deletedAt: new Date(),
   } as any;
 
-  const makeCountRepo = (count = 0) => ({ count: (jest.fn as unknown as any)().mockResolvedValue(count) }) as any;
+  const makeCountRepo = (count = 0) =>
+    ({ count: (jest.fn as unknown as any)().mockResolvedValue(count) }) as any;
 
-  const buildModule = async (repoOverrides: { token: any; useValue: any }[] = []) => {
+  const buildModule = async (
+    repoOverrides: { token: any; useValue: any }[] = [],
+  ) => {
     const stockMovementRepo = {
       count: (jest.fn as unknown as any)().mockResolvedValue(0),
       delete: (jest.fn as unknown as any)().mockResolvedValue({ affected: 1 }),
     };
     const productRepo = {
-      findOne: (jest.fn as unknown as any)().mockResolvedValue(softDeletedProduct),
+      findOne: (jest.fn as unknown as any)().mockResolvedValue(
+        softDeletedProduct,
+      ),
       delete: (jest.fn as unknown as any)().mockResolvedValue({ affected: 1 }),
       createQueryBuilder: (jest.fn as unknown as any)(),
     };
@@ -885,12 +1033,22 @@ describe('permanentDelete and bulkPermanentDelete cleanup', () => {
       providers: [
         ProductService,
         ...providers,
-        { provide: CategoryService, useValue: { resolveFullPaths: (jest.fn as unknown as any)().mockResolvedValue(new Map()) } },
+        {
+          provide: CategoryService,
+          useValue: {
+            resolveFullPaths: (jest.fn as unknown as any)().mockResolvedValue(
+              new Map(),
+            ),
+          },
+        },
         { provide: StockMovementService, useValue: {} },
         { provide: BaseCostCalculatorService, useValue: {} },
         { provide: SettingsService, useValue: {} },
         { provide: DataSource, useValue: createMockDataSource().dataSource },
-        { provide: AuditLogService, useValue: { log: (jest.fn as unknown as any)() } },
+        {
+          provide: AuditLogService,
+          useValue: { log: (jest.fn as unknown as any)() },
+        },
       ],
     }).compile();
 
@@ -952,7 +1110,10 @@ describe('create() transaction wrap (#978)', () => {
 
   beforeEach(async () => {
     managerProductRepo = {
-      save: (jest.fn as unknown as any)(async (p: any) => ({ ...p, id: 'product-1' })),
+      save: (jest.fn as unknown as any)(async (p: any) => ({
+        ...p,
+        id: 'product-1',
+      })),
       update: (jest.fn as unknown as any)().mockResolvedValue(undefined),
     };
 
@@ -961,9 +1122,15 @@ describe('create() transaction wrap (#978)', () => {
     mockManager = mocked.manager;
     mockDataSource = mocked.dataSource;
 
-    stockMovementService = { recordInitialStock: (jest.fn as unknown as any)().mockResolvedValue({}) };
-    baseCostCalculator = { addStock: (jest.fn as unknown as any)().mockResolvedValue({}) };
-    auditLogService = { log: (jest.fn as unknown as any)().mockResolvedValue(undefined) };
+    stockMovementService = {
+      recordInitialStock: (jest.fn as unknown as any)().mockResolvedValue({}),
+    };
+    baseCostCalculator = {
+      addStock: (jest.fn as unknown as any)().mockResolvedValue({}),
+    };
+    auditLogService = {
+      log: (jest.fn as unknown as any)().mockResolvedValue(undefined),
+    };
 
     // Injected (non-transactional) product repo: serves the pre-checks only.
     const injectedProductRepo = {
@@ -984,7 +1151,9 @@ describe('create() transaction wrap (#978)', () => {
         { provide: getRepositoryToken(Product), useValue: injectedProductRepo },
         {
           provide: getRepositoryToken(Category),
-          useValue: { findOne: (jest.fn as unknown as any)().mockResolvedValue(category) },
+          useValue: {
+            findOne: (jest.fn as unknown as any)().mockResolvedValue(category),
+          },
         },
         { provide: getRepositoryToken(SalesOrderItem), useValue: {} },
         { provide: getRepositoryToken(PurchaseOrderItem), useValue: {} },
@@ -993,7 +1162,11 @@ describe('create() transaction wrap (#978)', () => {
         { provide: getRepositoryToken(PurchaseCostHistory), useValue: {} },
         {
           provide: CategoryService,
-          useValue: { resolveFullPaths: (jest.fn as unknown as any)().mockResolvedValue(new Map()) },
+          useValue: {
+            resolveFullPaths: (jest.fn as unknown as any)().mockResolvedValue(
+              new Map(),
+            ),
+          },
         },
         { provide: StockMovementService, useValue: stockMovementService },
         { provide: BaseCostCalculatorService, useValue: baseCostCalculator },
@@ -1005,13 +1178,19 @@ describe('create() transaction wrap (#978)', () => {
 
     service = module.get<ProductService>(ProductService);
     // generateUniqueSlug hits the repository; stub it to keep these tests focused.
-    jest.spyOn(service as any, 'generateUniqueSlug').mockResolvedValue('widget');
+    jest
+      .spyOn(service as any, 'generateUniqueSlug')
+      .mockResolvedValue('widget');
   });
 
   it('aborts the transaction and reports a stable code when the stock movement fails', async () => {
-    stockMovementService.recordInitialStock.mockRejectedValue(new Error('movement exploded'));
+    stockMovementService.recordInitialStock.mockRejectedValue(
+      new Error('movement exploded'),
+    );
 
-    await expect(service.create(baseDto, 'user-1', 'tester')).rejects.toMatchObject({
+    await expect(
+      service.create(baseDto, 'user-1', 'tester'),
+    ).rejects.toMatchObject({
       response: {
         code: 'INITIAL_INVENTORY_SETUP_FAILED',
         message:
@@ -1036,7 +1215,9 @@ describe('create() transaction wrap (#978)', () => {
     const rejection = service.create(baseDto, 'user-1', 'tester');
 
     await expect(rejection).rejects.toThrow(BadRequestException);
-    await expect(rejection).rejects.toThrow('Insufficient stock. Available: 0, Requested: 5');
+    await expect(rejection).rejects.toThrow(
+      'Insufficient stock. Available: 0, Requested: 5',
+    );
 
     // Rollback still applies: the transaction aborted, so nothing downstream ran.
     expect(baseCostCalculator.addStock).not.toHaveBeenCalled();
@@ -1044,9 +1225,13 @@ describe('create() transaction wrap (#978)', () => {
   });
 
   it('aborts the transaction when the cost history write fails', async () => {
-    baseCostCalculator.addStock.mockRejectedValue(new Error('cost history exploded'));
+    baseCostCalculator.addStock.mockRejectedValue(
+      new Error('cost history exploded'),
+    );
 
-    await expect(service.create(baseDto, 'user-1', 'tester')).rejects.toMatchObject({
+    await expect(
+      service.create(baseDto, 'user-1', 'tester'),
+    ).rejects.toMatchObject({
       response: { code: 'INITIAL_INVENTORY_SETUP_FAILED' },
     });
 
@@ -1100,10 +1285,15 @@ describe('create() transaction wrap (#978)', () => {
     productRepo.createQueryBuilder = (jest.fn as unknown as any)(() => ({
       where: (jest.fn as unknown as any)().mockReturnThis(),
       withDeleted: (jest.fn as unknown as any)().mockReturnThis(),
-      getOne: (jest.fn as unknown as any)().mockResolvedValue({ id: 'existing', deletedAt: null }),
+      getOne: (jest.fn as unknown as any)().mockResolvedValue({
+        id: 'existing',
+        deletedAt: null,
+      }),
     }));
 
-    await expect(service.create(baseDto, 'user-1', 'tester')).rejects.toThrow(ConflictException);
+    await expect(service.create(baseDto, 'user-1', 'tester')).rejects.toThrow(
+      ConflictException,
+    );
     // The pre-check throws before any write, so the transaction never opened.
     expect(mockDataSource.transaction).not.toHaveBeenCalled();
   });
@@ -1112,19 +1302,26 @@ describe('create() transaction wrap (#978)', () => {
     await service.create(baseDto, undefined, undefined);
 
     expect(stockMovementService.recordInitialStock).not.toHaveBeenCalled();
-    expect(managerProductRepo.update).toHaveBeenCalledWith('product-1', { stockQuantity: 5 });
+    expect(managerProductRepo.update).toHaveBeenCalledWith('product-1', {
+      stockQuantity: 5,
+    });
   });
 
   it('preserves category and stockQuantity on the response', async () => {
     const result = await service.create(baseDto, 'user-1', 'tester');
 
     expect(result.category).not.toBeNull();
-    expect(result.category).toMatchObject({ id: 'category-1', name: 'Category' });
+    expect(result.category).toMatchObject({
+      id: 'category-1',
+      name: 'Category',
+    });
     expect(result.stockQuantity).toBe(5);
   });
 
   const pgUnique = (constraint: string) => {
-    const err: any = new Error(`duplicate key value violates unique constraint "${constraint}"`);
+    const err: any = new Error(
+      `duplicate key value violates unique constraint "${constraint}"`,
+    );
     err.code = '23505';
     err.constraint = constraint;
     return err;
@@ -1133,11 +1330,13 @@ describe('create() transaction wrap (#978)', () => {
   it('#984: a 23505 at product save becomes a 409, not INITIAL_INVENTORY_SETUP_FAILED', async () => {
     // Pre-flight checks passed (injectedProductRepo.getOne resolves null), then a
     // concurrent create won the race at the index.
-    managerProductRepo.save.mockRejectedValue(pgUnique('UQ_products_lower_name'));
-
-    await expect(service.create(baseDto, 'user-1', 'tester')).rejects.toBeInstanceOf(
-      ConflictException,
+    managerProductRepo.save.mockRejectedValue(
+      pgUnique('UQ_products_lower_name'),
     );
+
+    await expect(
+      service.create(baseDto, 'user-1', 'tester'),
+    ).rejects.toBeInstanceOf(ConflictException);
     await expect(service.create(baseDto, 'user-1', 'tester')).rejects.toThrow(
       /already exists/,
     );
@@ -1146,7 +1345,9 @@ describe('create() transaction wrap (#978)', () => {
   });
 
   it('#984: a barcode 23505 maps to the barcode conflict message', async () => {
-    managerProductRepo.save.mockRejectedValue(pgUnique('UQ_products_lower_barcode'));
+    managerProductRepo.save.mockRejectedValue(
+      pgUnique('UQ_products_lower_barcode'),
+    );
 
     await expect(service.create(baseDto, 'user-1', 'tester')).rejects.toThrow(
       /barcode 'SKU-1' already exists/,
@@ -1156,7 +1357,9 @@ describe('create() transaction wrap (#978)', () => {
   it('#984: a non-unique failure still reports INITIAL_INVENTORY_SETUP_FAILED', async () => {
     managerProductRepo.save.mockRejectedValue(new Error('disk on fire'));
 
-    await expect(service.create(baseDto, 'user-1', 'tester')).rejects.toMatchObject({
+    await expect(
+      service.create(baseDto, 'user-1', 'tester'),
+    ).rejects.toMatchObject({
       response: { code: 'INITIAL_INVENTORY_SETUP_FAILED' },
     });
   });
@@ -1183,7 +1386,9 @@ describe('create() transaction wrap (#978)', () => {
         }),
       };
       (service as any).stockMovementService = {
-        findAll: (jest.fn as unknown as any)().mockResolvedValue({ meta: { total: 0 } }),
+        findAll: (jest.fn as unknown as any)().mockResolvedValue({
+          meta: { total: 0 },
+        }),
       };
 
       const stats = await service.getDashboardStats();

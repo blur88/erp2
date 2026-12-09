@@ -1,4 +1,9 @@
-import { findRoot, isDescendantOf, detectCycles, detectDanglingParents } from './profit-and-loss.graph';
+import {
+  findRoot,
+  isDescendantOf,
+  detectCycles,
+  detectDanglingParents,
+} from './profit-and-loss.graph';
 import type { GraphNode } from './profit-and-loss.graph';
 
 const toMap = (nodes: GraphNode[]) => new Map(nodes.map((n) => [n.id, n]));
@@ -71,33 +76,41 @@ describe('isDescendantOf', () => {
 
 describe('detectCycles', () => {
   it('returns [] for an acyclic tree', () => {
-    expect(detectCycles([
-      { id: 'root', parentId: null },
-      { id: 'leaf', parentId: 'root' },
-    ])).toEqual([]);
+    expect(
+      detectCycles([
+        { id: 'root', parentId: null },
+        { id: 'leaf', parentId: 'root' },
+      ]),
+    ).toEqual([]);
   });
 
   it('names every node on a cycle', () => {
-    expect(detectCycles([
-      { id: 'a', parentId: 'b' },
-      { id: 'b', parentId: 'a' },
-      { id: 'ok', parentId: null },
-    ])).toEqual(['a', 'b']);
+    expect(
+      detectCycles([
+        { id: 'a', parentId: 'b' },
+        { id: 'b', parentId: 'a' },
+        { id: 'ok', parentId: null },
+      ]),
+    ).toEqual(['a', 'b']);
   });
 });
 
 describe('detectDanglingParents', () => {
   it('returns [] when every parent resolves', () => {
-    expect(detectDanglingParents([
-      { id: 'root', parentId: null },
-      { id: 'leaf', parentId: 'root' },
-    ])).toEqual([]);
+    expect(
+      detectDanglingParents([
+        { id: 'root', parentId: null },
+        { id: 'leaf', parentId: 'root' },
+      ]),
+    ).toEqual([]);
   });
 
   it('names nodes whose parent is absent', () => {
-    expect(detectDanglingParents([
-      { id: 'orphan', parentId: 'gone' },
-      { id: 'root', parentId: null },
-    ])).toEqual(['orphan']);
+    expect(
+      detectDanglingParents([
+        { id: 'orphan', parentId: 'gone' },
+        { id: 'root', parentId: null },
+      ]),
+    ).toEqual(['orphan']);
   });
 });

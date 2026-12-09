@@ -17,8 +17,11 @@ export interface NormalizedSampleQuery {
  * `windowStats.to` must be provably the bounds both queries actually ran under,
  * which duplicated inline clamping cannot guarantee.
  */
-export function normalizeSampleQuery(query?: SampleQuery | number): NormalizedSampleQuery {
-  const source: SampleQuery = typeof query === 'number' ? { limit: query } : (query ?? {});
+export function normalizeSampleQuery(
+  query?: SampleQuery | number,
+): NormalizedSampleQuery {
+  const source: SampleQuery =
+    typeof query === 'number' ? { limit: query } : (query ?? {});
   return {
     instanceId: source.instanceId,
     allInstances: source.allInstances === true,

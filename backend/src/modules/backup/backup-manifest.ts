@@ -16,7 +16,8 @@ export const UNRELEASED = 'unreleased';
  * Verified, so it never sends a success signal, counts towards the RPO, or takes the
  * place of a Verified Backup in retention (#2106, #2115).
  */
-export const isVerifiedRelease = (release: string): boolean => release !== UNRELEASED;
+export const isVerifiedRelease = (release: string): boolean =>
+  release !== UNRELEASED;
 
 /**
  * The plaintext manifest published last. It holds only what the spec lists:
@@ -99,7 +100,10 @@ const isNonNegativeInteger = (value: unknown): value is number =>
  * the shape this module writes is malformed, and it is reported as such rather
  * than treated as a missing Backup.
  */
-export function parseManifest(text: string, expectedRecoveryPoint: string): ManifestParseResult {
+export function parseManifest(
+  text: string,
+  expectedRecoveryPoint: string,
+): ManifestParseResult {
   let raw: any;
   try {
     raw = JSON.parse(text);
@@ -121,7 +125,10 @@ export function parseManifest(text: string, expectedRecoveryPoint: string): Mani
   if (typeof raw.release !== 'string' || !RELEASE.test(raw.release)) {
     return { manifest: null, reason: 'release is not a version or unreleased' };
   }
-  if (!isNonNegativeInteger(raw.postgres?.server_major) || !isNonNegativeInteger(raw.postgres?.client_major)) {
+  if (
+    !isNonNegativeInteger(raw.postgres?.server_major) ||
+    !isNonNegativeInteger(raw.postgres?.client_major)
+  ) {
     return { manifest: null, reason: 'PostgreSQL versions are missing' };
   }
   if (

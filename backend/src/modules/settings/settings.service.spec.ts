@@ -16,12 +16,21 @@ describe('SettingsService', () => {
     let created: any;
     const companySettingsRepository = {
       findOne: (jest.fn as unknown as any)().mockResolvedValue(null),
-      create: (jest.fn as unknown as any)((v: any) => { created = v; return v; }),
-      save: (jest.fn as unknown as any)((v: any) => Promise.resolve({ ...v, id: 'seeded' })),
+      create: (jest.fn as unknown as any)((v: any) => {
+        created = v;
+        return v;
+      }),
+      save: (jest.fn as unknown as any)((v: any) =>
+        Promise.resolve({ ...v, id: 'seeded' }),
+      ),
     };
     const service = new SettingsService(
-      companySettingsRepository as any, {} as any, {} as any,
-      {} as any, {} as any, {} as any,
+      companySettingsRepository as any,
+      {} as any,
+      {} as any,
+      {} as any,
+      {} as any,
+      {} as any,
       {} as any,
       { transaction: (jest.fn as unknown as any)() } as any,
     );
@@ -34,21 +43,34 @@ describe('SettingsService', () => {
     expect(created.name).toBe('Your Company Name');
   });
 
-
   it('reuses the caller transaction manager (no nested transaction)', async () => {
     const manager = {
       query: (jest.fn as unknown as any)()
-        .mockResolvedValueOnce([{ prefix: 'JE', paddingDigits: 3, nextNumber: 1, lastResetYear: new Date().getFullYear() % 100 }])
+        .mockResolvedValueOnce([
+          {
+            prefix: 'JE',
+            paddingDigits: 3,
+            nextNumber: 1,
+            lastResetYear: new Date().getFullYear() % 100,
+          },
+        ])
         .mockResolvedValueOnce(undefined),
     } as any;
     const dataSourceMock = { transaction: (jest.fn as unknown as any)() };
     const service = new SettingsService(
-      {} as any, {} as any, {} as any,
-      {} as any, {} as any, {} as any,
+      {} as any,
+      {} as any,
+      {} as any,
+      {} as any,
+      {} as any,
+      {} as any,
       {} as any,
       dataSourceMock as any,
     );
-    const num = await service.generateDocumentNumber('Journal Entries', manager);
+    const num = await service.generateDocumentNumber(
+      'Journal Entries',
+      manager,
+    );
     expect(num).toMatch(/^JE-\d{2}-001$/);
     expect(manager.query).toHaveBeenCalled();
     expect(dataSourceMock.transaction).not.toHaveBeenCalled();
@@ -64,62 +86,72 @@ describe('SettingsService', () => {
     ['Purchase Orders', 'PO', 'purchase_orders', 'orderNumber'],
     ['Stock Adjustment', 'SA', 'stock_adjustments', 'adjustmentNumber'],
     ['Expenses', 'EXP', 'expenses', 'expenseNumber'],
-  ])('syncDocumentNumbersWithDatabase for %s', (documentName, prefix, table, column) => {
-    const currentYY = new Date().getFullYear() % 100;
+  ])(
+    'syncDocumentNumbersWithDatabase for %s',
+    (documentName, prefix, table, column) => {
+      const currentYY = new Date().getFullYear() % 100;
 
-    const setup = (max: number | null) => {
-      const documentNumberSettingRepository = {
-        find: (jest.fn as unknown as any)().mockResolvedValue([{ documentName, prefix }]),
-        update: (jest.fn as unknown as any)().mockResolvedValue(undefined),
+      const setup = (max: number | null) => {
+        const documentNumberSettingRepository = {
+          find: (jest.fn as unknown as any)().mockResolvedValue([
+            { documentName, prefix },
+          ]),
+          update: (jest.fn as unknown as any)().mockResolvedValue(undefined),
+        };
+        const dataSource = {
+          query: (jest.fn as unknown as any)().mockResolvedValue([{ max }]),
+        };
+        const service = new SettingsService(
+          {} as any,
+          {} as any,
+          documentNumberSettingRepository as any,
+          {} as any,
+          {} as any,
+          {} as any,
+          {} as any,
+          dataSource as any,
+        );
+        return { service, documentNumberSettingRepository, dataSource };
       };
-      const dataSource = { query: (jest.fn as unknown as any)().mockResolvedValue([{ max }]) };
-      const service = new SettingsService(
-        {} as any, {} as any,
-        documentNumberSettingRepository as any,
-        {} as any, {} as any, {} as any,
-        {} as any,
-        dataSource as any,
-      );
-      return { service, documentNumberSettingRepository, dataSource };
-    };
 
-    it('queries the right table and column with a numeric-suffix max', async () => {
-      const { service, dataSource } = setup(1000);
+      it('queries the right table and column with a numeric-suffix max', async () => {
+        const { service, dataSource } = setup(1000);
 
-      await service.syncDocumentNumbersWithDatabase();
+        await service.syncDocumentNumbersWithDatabase();
 
-      expect(dataSource.query).toHaveBeenCalledTimes(1);
-      const [sql, params] = dataSource.query.mock.calls[0];
-      expect(sql).toContain(`FROM ${table}`);
-      expect(sql).toContain(`split_part("${column}", '-', 3)`);
-      expect(sql).toContain('MAX(');
-      expect(sql).not.toMatch(/ORDER BY[\s\S]*LIMIT/i);
-      // Prefix and year are parameterized; only the identifiers are inlined.
-      expect(params).toEqual([prefix, String(currentYY).padStart(2, '0')]);
-    });
+        expect(dataSource.query).toHaveBeenCalledTimes(1);
+        const [sql, params] = dataSource.query.mock.calls[0];
+        expect(sql).toContain(`FROM ${table}`);
+        expect(sql).toContain(`split_part("${column}", '-', 3)`);
+        expect(sql).toContain('MAX(');
+        expect(sql).not.toMatch(/ORDER BY[\s\S]*LIMIT/i);
+        // Prefix and year are parameterized; only the identifiers are inlined.
+        expect(params).toEqual([prefix, String(currentYY).padStart(2, '0')]);
+      });
 
-    it('sets nextNumber past a four-digit sequence', async () => {
-      const { service, documentNumberSettingRepository } = setup(1000);
+      it('sets nextNumber past a four-digit sequence', async () => {
+        const { service, documentNumberSettingRepository } = setup(1000);
 
-      await service.syncDocumentNumbersWithDatabase();
+        await service.syncDocumentNumbersWithDatabase();
 
-      expect(documentNumberSettingRepository.update).toHaveBeenCalledWith(
-        { documentName },
-        { nextNumber: 1001, lastResetYear: currentYY },
-      );
-    });
+        expect(documentNumberSettingRepository.update).toHaveBeenCalledWith(
+          { documentName },
+          { nextNumber: 1001, lastResetYear: currentYY },
+        );
+      });
 
-    it('sets nextNumber to 1 when the table holds no current-year rows', async () => {
-      const { service, documentNumberSettingRepository } = setup(null);
+      it('sets nextNumber to 1 when the table holds no current-year rows', async () => {
+        const { service, documentNumberSettingRepository } = setup(null);
 
-      await service.syncDocumentNumbersWithDatabase();
+        await service.syncDocumentNumbersWithDatabase();
 
-      expect(documentNumberSettingRepository.update).toHaveBeenCalledWith(
-        { documentName },
-        { nextNumber: 1, lastResetYear: currentYY },
-      );
-    });
-  });
+        expect(documentNumberSettingRepository.update).toHaveBeenCalledWith(
+          { documentName },
+          { nextNumber: 1, lastResetYear: currentYY },
+        );
+      });
+    },
+  );
 
   it('syncDocumentNumbersWithDatabase leaves unknown document types (e.g. Journal Entries) unchanged', async () => {
     const documentNumberSettingRepository = {
@@ -130,9 +162,12 @@ describe('SettingsService', () => {
     };
 
     const service = new SettingsService(
-      {} as any, {} as any,
+      {} as any,
+      {} as any,
       documentNumberSettingRepository as any,
-      {} as any, {} as any, {} as any,
+      {} as any,
+      {} as any,
+      {} as any,
       {} as any,
       {} as any,
     );
@@ -150,17 +185,27 @@ describe('SettingsService', () => {
         .mockResolvedValue(saved),
       findOne: (jest.fn as unknown as any)().mockResolvedValue(null),
       create: (jest.fn as unknown as any)((row) => row),
-      save: (jest.fn as unknown as any)(async (row) => { saved.push(row); return row; }),
+      save: (jest.fn as unknown as any)(async (row) => {
+        saved.push(row);
+        return row;
+      }),
       update: (jest.fn as unknown as any)().mockResolvedValue(undefined),
     };
     // Serves both nextJournalEntrySequence() ({ next }) and the per-type
     // reconciliation max ({ max }) — seeded rows are reconciled in the same call.
-    const dataSource = { query: (jest.fn as unknown as any)().mockResolvedValue([{ next: 8, max: 0 }]) };
+    const dataSource = {
+      query: (jest.fn as unknown as any)().mockResolvedValue([
+        { next: 8, max: 0 },
+      ]),
+    };
 
     const service = new SettingsService(
-      {} as any, {} as any,
+      {} as any,
+      {} as any,
       documentNumberSettingRepository as any,
-      {} as any, {} as any, {} as any,
+      {} as any,
+      {} as any,
+      {} as any,
       {} as any,
       dataSource as any,
     );
@@ -177,18 +222,32 @@ describe('SettingsService', () => {
   it('seeds Journal Entries at 1 when journal_entry table is absent (42P01)', async () => {
     const saved: any[] = [];
     const documentNumberSettingRepository = {
-      find: (jest.fn as unknown as any)().mockResolvedValueOnce([]).mockResolvedValue(saved),
+      find: (jest.fn as unknown as any)()
+        .mockResolvedValueOnce([])
+        .mockResolvedValue(saved),
       findOne: (jest.fn as unknown as any)().mockResolvedValue(null),
       create: (jest.fn as unknown as any)((row) => row),
-      save: (jest.fn as unknown as any)(async (row) => { saved.push(row); return row; }),
+      save: (jest.fn as unknown as any)(async (row) => {
+        saved.push(row);
+        return row;
+      }),
       update: (jest.fn as unknown as any)().mockResolvedValue(undefined),
     };
-    const dataSource = { query: (jest.fn as unknown as any)().mockRejectedValue(Object.assign(new Error('relation "journal_entry" does not exist'), { code: '42P01' })) };
+    const dataSource = {
+      query: (jest.fn as unknown as any)().mockRejectedValue(
+        Object.assign(new Error('relation "journal_entry" does not exist'), {
+          code: '42P01',
+        }),
+      ),
+    };
 
     const service = new SettingsService(
-      {} as any, {} as any,
+      {} as any,
+      {} as any,
       documentNumberSettingRepository as any,
-      {} as any, {} as any, {} as any,
+      {} as any,
+      {} as any,
+      {} as any,
       {} as any,
       dataSource as any,
     );
@@ -210,10 +269,16 @@ describe('SettingsService', () => {
       find: (jest.fn as unknown as any)().mockResolvedValue([]),
     };
     const service = new SettingsService(
-      {} as any, {} as any,
+      {} as any,
+      {} as any,
       repo as any,
-      {} as any, {} as any, {} as any, {} as any,
-      { query: (jest.fn as unknown as any)().mockResolvedValue([{ next: 1 }]) } as any,
+      {} as any,
+      {} as any,
+      {} as any,
+      {} as any,
+      {
+        query: (jest.fn as unknown as any)().mockResolvedValue([{ next: 1 }]),
+      } as any,
     );
 
     await (service as any).createDefaultDocumentNumberSettings();
@@ -235,18 +300,27 @@ describe('SettingsService', () => {
 
   it('rethrows a non-missing-table DB error instead of masking it as 1', async () => {
     const documentNumberSettingRepository = {
-      find: (jest.fn as unknown as any)().mockResolvedValueOnce([]).mockResolvedValue([]),
+      find: (jest.fn as unknown as any)()
+        .mockResolvedValueOnce([])
+        .mockResolvedValue([]),
       findOne: (jest.fn as unknown as any)().mockResolvedValue(null),
       create: (jest.fn as unknown as any)((row) => row),
       save: (jest.fn as unknown as any)(async (row) => row),
       update: (jest.fn as unknown as any)().mockResolvedValue(undefined),
     };
-    const dataSource = { query: (jest.fn as unknown as any)().mockRejectedValue(Object.assign(new Error('connection reset'), { code: '08006' })) };
+    const dataSource = {
+      query: (jest.fn as unknown as any)().mockRejectedValue(
+        Object.assign(new Error('connection reset'), { code: '08006' }),
+      ),
+    };
 
     const service = new SettingsService(
-      {} as any, {} as any,
+      {} as any,
+      {} as any,
       documentNumberSettingRepository as any,
-      {} as any, {} as any, {} as any,
+      {} as any,
+      {} as any,
+      {} as any,
       {} as any,
       dataSource as any,
     );
@@ -262,20 +336,32 @@ describe('SettingsService', () => {
   it('createDefaultDocumentNumberSettings includes Expenses in defaults', async () => {
     const saved: any[] = [];
     const documentNumberSettingRepository = {
-      find: (jest.fn as unknown as any)().mockResolvedValueOnce([]).mockResolvedValue(saved),
+      find: (jest.fn as unknown as any)()
+        .mockResolvedValueOnce([])
+        .mockResolvedValue(saved),
       findOne: (jest.fn as unknown as any)().mockResolvedValue(null),
       create: (jest.fn as unknown as any)((row) => row),
-      save: (jest.fn as unknown as any)(async (row) => { saved.push(row); return row; }),
+      save: (jest.fn as unknown as any)(async (row) => {
+        saved.push(row);
+        return row;
+      }),
       update: (jest.fn as unknown as any)().mockResolvedValue(undefined),
     };
     // Serves both nextJournalEntrySequence() ({ next }) and the per-type
     // reconciliation max ({ max }) — the seeded rows are reconciled in the same call.
-    const dataSource = { query: (jest.fn as unknown as any)().mockResolvedValue([{ next: 1, max: 0 }]) };
+    const dataSource = {
+      query: (jest.fn as unknown as any)().mockResolvedValue([
+        { next: 1, max: 0 },
+      ]),
+    };
 
     const service = new SettingsService(
-      {} as any, {} as any,
+      {} as any,
+      {} as any,
       documentNumberSettingRepository as any,
-      {} as any, {} as any, {} as any,
+      {} as any,
+      {} as any,
+      {} as any,
       {} as any,
       dataSource as any,
     );

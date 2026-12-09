@@ -1,11 +1,19 @@
 import 'reflect-metadata';
 import { plainToInstance } from 'class-transformer';
 import { validate } from 'class-validator';
-import { SalesOrderItemDto, CreateSalesOrderDto, RecordPaymentDto } from './sales-order.dto';
+import {
+  SalesOrderItemDto,
+  CreateSalesOrderDto,
+  RecordPaymentDto,
+} from './sales-order.dto';
 
 describe('SalesOrderItemDto unitPrice transform', () => {
   const build = (unitPrice: unknown) =>
-    plainToInstance(SalesOrderItemDto, { productId: 'p', quantity: 1, unitPrice });
+    plainToInstance(SalesOrderItemDto, {
+      productId: 'p',
+      quantity: 1,
+      unitPrice,
+    });
 
   it('keeps an explicit zero', () => {
     expect(build(0).unitPrice).toBe(0);

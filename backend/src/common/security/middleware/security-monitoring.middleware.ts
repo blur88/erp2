@@ -1,4 +1,8 @@
-import { BadRequestException, Injectable, NestMiddleware } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  NestMiddleware,
+} from '@nestjs/common';
 import type { Request, Response, NextFunction } from 'express';
 import { ThreatDetector } from '../threat-detection/detector';
 import { RequestValidators } from '../threat-detection/validators';
@@ -26,7 +30,7 @@ export class SecurityMonitoringMiddleware implements NestMiddleware {
     try {
       // Skip monitoring for certain endpoints
       const skipPaths = ['/api/upload', '/api/webhooks', '/api/docs'];
-      const shouldSkip = skipPaths.some(path => req.path.startsWith(path));
+      const shouldSkip = skipPaths.some((path) => req.path.startsWith(path));
 
       if (!shouldSkip) {
         // Monitor query parameters for threats

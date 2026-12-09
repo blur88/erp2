@@ -23,9 +23,7 @@ import {
   lockBankAccount,
   lockReconciliation,
 } from './bank-reconciliation.locks';
-import {
-  RECONCILIATION_TEST_HOOK,
-} from './bank-reconciliation.test-hooks';
+import { RECONCILIATION_TEST_HOOK } from './bank-reconciliation.test-hooks';
 import { BankReconciliationService } from './bank-reconciliation.service';
 import { AuditLogService } from '../../audit-logs/services/audit-log.service';
 import { INSERT_VERSION_LINES_SQL } from './bank-reconciliation-snapshot.sql';
@@ -68,17 +66,22 @@ export class BankReconciliationLifecycleService {
       const recon = await lockReconciliation(manager, id);
 
       if ((this.reconciliationService as any)[RECONCILIATION_TEST_HOOK]) {
-        await (this.reconciliationService as any)[RECONCILIATION_TEST_HOOK]('afterLocks', {
-          reconciliationId: id,
-          manager,
-        });
+        await (this.reconciliationService as any)[RECONCILIATION_TEST_HOOK](
+          'afterLocks',
+          {
+            reconciliationId: id,
+            manager,
+          },
+        );
       }
 
       if (recon.lockVersion !== lockVersion) {
         throw new ConflictException(LOCK_VERSION_MISMATCH_TEXT);
       }
       if (recon.status !== BankReconciliationStatus.DRAFT) {
-        throw new ConflictException('Only a draft reconciliation can be completed.');
+        throw new ConflictException(
+          'Only a draft reconciliation can be completed.',
+        );
       }
 
       // 2. Insert version header unsealed
@@ -100,10 +103,13 @@ export class BankReconciliationLifecycleService {
       await manager.save(version);
 
       if ((this.reconciliationService as any)[RECONCILIATION_TEST_HOOK]) {
-        await (this.reconciliationService as any)[RECONCILIATION_TEST_HOOK]('beforeSnapshot', {
-          reconciliationId: id,
-          manager,
-        });
+        await (this.reconciliationService as any)[RECONCILIATION_TEST_HOOK](
+          'beforeSnapshot',
+          {
+            reconciliationId: id,
+            manager,
+          },
+        );
       }
 
       // 3. Execute INSERT_VERSION_LINES_SQL
@@ -115,10 +121,13 @@ export class BankReconciliationLifecycleService {
       ]);
 
       if ((this.reconciliationService as any)[RECONCILIATION_TEST_HOOK]) {
-        await (this.reconciliationService as any)[RECONCILIATION_TEST_HOOK]('afterSnapshot', {
-          reconciliationId: id,
-          manager,
-        });
+        await (this.reconciliationService as any)[RECONCILIATION_TEST_HOOK](
+          'afterSnapshot',
+          {
+            reconciliationId: id,
+            manager,
+          },
+        );
       }
 
       // 4. Validate from the inserted rows
@@ -139,9 +148,15 @@ export class BankReconciliationLifecycleService {
       );
 
       // Check working ids vs inserted MATCHED/OPENING_CLEARED
-      const workingIds = new Set(workingLines.map((l: any) => l.journalEntryLineId));
-      const insertedWorkingLines = versionLines.filter((l: any) => l.role !== 'OUTSTANDING');
-      const insertedWorkingIds = new Set(insertedWorkingLines.map((l: any) => l.journalEntryLineId));
+      const workingIds = new Set(
+        workingLines.map((l: any) => l.journalEntryLineId),
+      );
+      const insertedWorkingLines = versionLines.filter(
+        (l: any) => l.role !== 'OUTSTANDING',
+      );
+      const insertedWorkingIds = new Set(
+        insertedWorkingLines.map((l: any) => l.journalEntryLineId),
+      );
 
       const missingFromSnapshot = workingLines
         .filter((l: any) => !insertedWorkingIds.has(l.journalEntryLineId))
@@ -149,7 +164,10 @@ export class BankReconciliationLifecycleService {
       const extraInSnapshot = insertedWorkingLines
         .filter((l: any) => !workingIds.has(l.journalEntryLineId))
         .map((l: any) => l.journalEntryLineId);
-      const workingSetMismatchIds = [...missingFromSnapshot, ...extraInSnapshot];
+      const workingSetMismatchIds = [
+        ...missingFromSnapshot,
+        ...extraInSnapshot,
+      ];
 
       // Check dates
       const dateViolationIds: string[] = [];
@@ -166,7 +184,9 @@ export class BankReconciliationLifecycleService {
       }
 
       // Financial calculations
-      const matchedVLines = versionLines.filter((l: any) => l.role === 'MATCHED');
+      const matchedVLines = versionLines.filter(
+        (l: any) => l.role === 'MATCHED',
+      );
       const openingClearedVLines =
         recon.sequenceNo === 1
           ? versionLines.filter((l: any) => l.role === 'OPENING_CLEARED')
@@ -186,9 +206,15 @@ export class BankReconciliationLifecycleService {
       const summary = computeSummary({
         openingBalance: recon.openingBalance,
         closingBalance: recon.closingBalance,
-        matched: matchedVLines.map((l: any) => ({ debit: l.moneyIn, credit: l.moneyOut })),
+        matched: matchedVLines.map((l: any) => ({
+          debit: l.moneyIn,
+          credit: l.moneyOut,
+        })),
         openingCleared: openingClearedVLines
-          ? openingClearedVLines.map((l: any) => ({ debit: l.moneyIn, credit: l.moneyOut }))
+          ? openingClearedVLines.map((l: any) => ({
+              debit: l.moneyIn,
+              credit: l.moneyOut,
+            }))
           : null,
         unclassifiedCount,
       });
@@ -249,9 +275,12 @@ export class BankReconciliationLifecycleService {
 
       if (Object.keys(gates).length > 0) {
         const msgs: string[] = [];
-        if (gates.difference !== undefined) msgs.push(`Difference is ${gates.difference}`);
+        if (gates.difference !== undefined)
+          msgs.push(`Difference is ${gates.difference}`);
         if (gates.openingBalanceDifference !== undefined) {
-          msgs.push(`Opening Balance Difference is ${gates.openingBalanceDifference}`);
+          msgs.push(
+            `Opening Balance Difference is ${gates.openingBalanceDifference}`,
+          );
         }
         if (gates.unclassifiedCount !== undefined) {
           msgs.push(
@@ -259,10 +288,14 @@ export class BankReconciliationLifecycleService {
           );
         }
         if (gates.workingSetMismatchIds !== undefined) {
-          msgs.push(`${gates.workingSetMismatchIds.length} working entries mismatched`);
+          msgs.push(
+            `${gates.workingSetMismatchIds.length} working entries mismatched`,
+          );
         }
         if (gates.dateViolationIds !== undefined) {
-          msgs.push(`${gates.dateViolationIds.length} entries violate date bounds`);
+          msgs.push(
+            `${gates.dateViolationIds.length} entries violate date bounds`,
+          );
         }
         if (gates.continuity !== undefined) {
           msgs.push(gates.continuity);
@@ -365,7 +398,9 @@ export class BankReconciliationLifecycleService {
         throw new ConflictException(LOCK_VERSION_MISMATCH_TEXT);
       }
       if (recon.status !== BankReconciliationStatus.COMPLETED) {
-        throw new ConflictException('Only a completed reconciliation can be reopened.');
+        throw new ConflictException(
+          'Only a completed reconciliation can be reopened.',
+        );
       }
 
       const [latest] = await manager.query(
@@ -493,7 +528,13 @@ export class BankReconciliationLifecycleService {
               ) VALUES (
                 gen_random_uuid(), now(), $1, $2, $3, $4, $5
               )`,
-              [recon.id, vl.journalEntryLineId, vl.role, vl.addedBy, vl.addedAt],
+              [
+                recon.id,
+                vl.journalEntryLineId,
+                vl.role,
+                vl.addedBy,
+                vl.addedAt,
+              ],
             );
           }
           if (vl.setupMarked) {
@@ -503,7 +544,12 @@ export class BankReconciliationLifecycleService {
               ) VALUES (
                 gen_random_uuid(), now(), $1, $2, $3, $4
               )`,
-              [recon.id, vl.journalEntryLineId, vl.setupMarkedBy, vl.setupMarkedAt],
+              [
+                recon.id,
+                vl.journalEntryLineId,
+                vl.setupMarkedBy,
+                vl.setupMarkedAt,
+              ],
             );
           }
         }

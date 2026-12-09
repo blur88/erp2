@@ -59,7 +59,9 @@ export class OwnerEquityStockService {
         throw new BadRequestException('Not a stock drawing');
       }
       if (doc.documentStatus !== OwnerEquityDocumentStatus.DRAFT) {
-        throw new BadRequestException('Only draft stock drawings can be completed');
+        throw new BadRequestException(
+          'Only draft stock drawings can be completed',
+        );
       }
       const product = await manager.findOne(Product, {
         where: { id: doc.productId },
@@ -83,16 +85,20 @@ export class OwnerEquityStockService {
       const unitCostMinor = toMinorUnits(String(product.baseCost ?? 0));
       const totalCostMinor = mulMinor(qtyMinor, unitCostMinor);
 
-      const movement = await this.stockMovementService.create({
-        productId: product.id,
-        movementType: StockMovementType.OWNER_DRAWING,
-        quantity: -Number(doc.quantity),
-        unitValue: Number(formatScale4(unitCostMinor)),
-        referenceType: 'owner_equity',
-        referenceId: doc.id,
-        reason: `Owner Stock Drawing ${doc.referenceNumber}`,
-        notes: doc.notes,
-      }, undefined, manager);
+      const movement = await this.stockMovementService.create(
+        {
+          productId: product.id,
+          movementType: StockMovementType.OWNER_DRAWING,
+          quantity: -Number(doc.quantity),
+          unitValue: Number(formatScale4(unitCostMinor)),
+          referenceType: 'owner_equity',
+          referenceId: doc.id,
+          reason: `Owner Stock Drawing ${doc.referenceNumber}`,
+          notes: doc.notes,
+        },
+        undefined,
+        manager,
+      );
 
       // One instant for both the JE date and completedAt, so the two can never
       // straddle a midnight boundary. The JE takes the completion ACTION date,
@@ -107,14 +113,17 @@ export class OwnerEquityStockService {
       // (accounting-posting.service.ts:110-121). Uncomplete then legitimately
       // finds nothing to reverse.
       if (totalCostMinor > 0n) {
-        await this.posting.postOwnerStockDrawing({
-          equityDocumentId: doc.id,
-          stockMovementId: movement.id,
-          amount: formatMoney(quantizeToCents(totalCostMinor)),
-          sourceRef: doc.referenceNumber,
-          entryDate: actionDate,
-          createdBy: username,
-        }, manager);
+        await this.posting.postOwnerStockDrawing(
+          {
+            equityDocumentId: doc.id,
+            stockMovementId: movement.id,
+            amount: formatMoney(quantizeToCents(totalCostMinor)),
+            sourceRef: doc.referenceNumber,
+            entryDate: actionDate,
+            createdBy: username,
+          },
+          manager,
+        );
       }
 
       doc.unitCost = formatScale4(unitCostMinor);
@@ -155,16 +164,20 @@ export class OwnerEquityStockService {
       // stock to the original movement's newBalance
       // (stock-movement.service.ts:272-300), overwriting any movement recorded
       // in between.
-      await this.stockMovementService.create({
-        productId: doc.productId,
-        movementType: StockMovementType.OWNER_DRAWING_REVERSAL,
-        quantity: Number(doc.quantity),
-        unitValue: doc.unitCost ? Number(doc.unitCost) : 0,
-        referenceType: 'owner_equity',
-        referenceId: doc.id,
-        reason: `Owner Stock Drawing Reversal ${doc.referenceNumber}`,
-        notes: doc.notes,
-      }, undefined, manager);
+      await this.stockMovementService.create(
+        {
+          productId: doc.productId,
+          movementType: StockMovementType.OWNER_DRAWING_REVERSAL,
+          quantity: Number(doc.quantity),
+          unitValue: doc.unitCost ? Number(doc.unitCost) : 0,
+          referenceType: 'owner_equity',
+          referenceId: doc.id,
+          reason: `Owner Stock Drawing Reversal ${doc.referenceNumber}`,
+          notes: doc.notes,
+        },
+        undefined,
+        manager,
+      );
 
       await this.posting.reverseEntriesForDocument(
         AccountingSourceType.OWNER_EQUITY,

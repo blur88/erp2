@@ -19,10 +19,14 @@ const makeService = (over: any = {}) => {
   const coaRepo = { find: jest.fn(async () => over.accounts ?? []) };
   const balance = { getLeafBalances: jest.fn(async () => new Map()) };
   const pl = {
-    getProfitAndLoss: jest.fn(async () => over.pl ?? {
-      netProfit: '0.0000', availableYears: [2026],
-      integrity: { anomalies: [], structuralFaults: [], tieOutOk: true },
-    }),
+    getProfitAndLoss: jest.fn(
+      async () =>
+        over.pl ?? {
+          netProfit: '0.0000',
+          availableYears: [2026],
+          integrity: { anomalies: [], structuralFaults: [], tieOutOk: true },
+        },
+    ),
   };
   const settingsService = {} as any;
   /*
@@ -40,12 +44,17 @@ const makeService = (over: any = {}) => {
     getConfiguration: jest.fn(async () => ({
       settings: over.settings ?? {},
       groupedAccountIds: over.groups ?? {
-        BANK_BALANCE: [], OTHER_CURRENT_ASSETS: [],
+        BANK_BALANCE: [],
+        OTHER_CURRENT_ASSETS: [],
       },
     })),
   };
   const service = new BalanceSheetService(
-    coaRepo as any, balance as any, pl as any, settingsService, groups as any,
+    coaRepo as any,
+    balance as any,
+    pl as any,
+    settingsService,
+    groups as any,
   );
   return { service, coaRepo, balance, pl, groups };
 };
@@ -59,7 +68,11 @@ const makeService = (over: any = {}) => {
 const graphFault = (...ids: string[]) => ({
   kind: 'danglingParent' as const,
   settingKey: null,
-  accounts: ids.map((id) => ({ accountId: id, code: id, name: `Account ${id}` })),
+  accounts: ids.map((id) => ({
+    accountId: id,
+    code: id,
+    name: `Account ${id}`,
+  })),
 });
 
 const settingsFault = () => ({
@@ -75,7 +88,10 @@ describe('BalanceSheetService', () => {
     expect(res.asOfDate).toBe('2026-09-08');
     expect(balance.getLeafBalances).toHaveBeenCalledWith('2026-09-08');
     // The SAME cutoff must bound N48.
-    expect(pl.getProfitAndLoss).toHaveBeenCalledWith({ year: 2026, to: '2026-09-08' });
+    expect(pl.getProfitAndLoss).toHaveBeenCalledWith({
+      year: 2026,
+      to: '2026-09-08',
+    });
   });
 
   it('uses 31 December for a past year', async () => {
@@ -83,7 +99,10 @@ describe('BalanceSheetService', () => {
     const res = await service.getBalanceSheet({ year: 2025 });
     expect(res.asOfDate).toBe('2025-12-31');
     expect(balance.getLeafBalances).toHaveBeenCalledWith('2025-12-31');
-    expect(pl.getProfitAndLoss).toHaveBeenCalledWith({ year: 2025, to: '2025-12-31' });
+    expect(pl.getProfitAndLoss).toHaveBeenCalledWith({
+      year: 2025,
+      to: '2025-12-31',
+    });
   });
 
   it('fetches pre-year balances at 31 December of the prior year', async () => {
@@ -95,12 +114,18 @@ describe('BalanceSheetService', () => {
 
   it('rejects a future year with 400', async () => {
     const { service } = makeService();
-    await expect(service.getBalanceSheet({ year: 2027 })).rejects.toThrow(/future/i);
+    await expect(service.getBalanceSheet({ year: 2027 })).rejects.toThrow(
+      /future/i,
+    );
   });
 
   it('nulls N48 on structural faults and on a failed tie-out', async () => {
     for (const integrity of [
-      { anomalies: [], structuralFaults: [graphFault('acc-1')], tieOutOk: true },
+      {
+        anomalies: [],
+        structuralFaults: [graphFault('acc-1')],
+        tieOutOk: true,
+      },
       { anomalies: [], structuralFaults: [], tieOutOk: false },
     ]) {
       const { service } = makeService({
@@ -113,14 +138,24 @@ describe('BalanceSheetService', () => {
 
   it('nulls N47 on structural faults but NOT on a tie-out failure', async () => {
     const faults = await makeService({
-      pl: { netProfit: '5.0000', availableYears: [2026],
-            integrity: { anomalies: [], structuralFaults: [graphFault('acc-1')], tieOutOk: true } },
+      pl: {
+        netProfit: '5.0000',
+        availableYears: [2026],
+        integrity: {
+          anomalies: [],
+          structuralFaults: [graphFault('acc-1')],
+          tieOutOk: true,
+        },
+      },
     }).service.getBalanceSheet({ year: 2026 });
     expect(faults.rows.find((r) => r.line === 'N47')!.amount).toBeNull();
 
     const tieOut = await makeService({
-      pl: { netProfit: '5.0000', availableYears: [2026],
-            integrity: { anomalies: [], structuralFaults: [], tieOutOk: false } },
+      pl: {
+        netProfit: '5.0000',
+        availableYears: [2026],
+        integrity: { anomalies: [], structuralFaults: [], tieOutOk: false },
+      },
     }).service.getBalanceSheet({ year: 2026 });
     expect(tieOut.rows.find((r) => r.line === 'N47')!.amount).not.toBeNull();
   });
@@ -131,17 +166,39 @@ describe('BalanceSheetService', () => {
     // surfaced with `accounts: []`, naming nothing.
     const { service } = makeService({
       accounts: [
-        { id: 'acc-1', code: '1100', name: 'Cash', type: 'Asset', isPostable: true },
-        { id: 'acc-2', code: '1200', name: 'Bank', type: 'Asset', isPostable: true },
+        {
+          id: 'acc-1',
+          code: '1100',
+          name: 'Cash',
+          type: 'Asset',
+          isPostable: true,
+        },
+        {
+          id: 'acc-2',
+          code: '1200',
+          name: 'Bank',
+          type: 'Asset',
+          isPostable: true,
+        },
       ],
       pl: {
-        netProfit: '5.0000', availableYears: [2026],
-        integrity: { anomalies: [], structuralFaults: [graphFault('acc-1', 'acc-2')], tieOutOk: true },
+        netProfit: '5.0000',
+        availableYears: [2026],
+        integrity: {
+          anomalies: [],
+          structuralFaults: [graphFault('acc-1', 'acc-2')],
+          tieOutOk: true,
+        },
       },
     });
     const res = await service.getBalanceSheet({ year: 2026 });
-    const finding = res.findings.find((f) => f.code === 'PROFIT_STRUCTURAL_FAULTS')!;
-    expect(finding.accounts.map((a) => a.accountId)).toEqual(['acc-1', 'acc-2']);
+    const finding = res.findings.find(
+      (f) => f.code === 'PROFIT_STRUCTURAL_FAULTS',
+    )!;
+    expect(finding.accounts.map((a) => a.accountId)).toEqual([
+      'acc-1',
+      'acc-2',
+    ]);
     expect(finding.accounts[0]).toMatchObject({ code: '1100', name: 'Cash' });
   });
 
@@ -151,8 +208,13 @@ describe('BalanceSheetService', () => {
     // must still render; only N48 is invalidated.
     const { service } = makeService({
       pl: {
-        netProfit: '5.0000', availableYears: [2026],
-        integrity: { anomalies: [], structuralFaults: [settingsFault()], tieOutOk: true },
+        netProfit: '5.0000',
+        availableYears: [2026],
+        integrity: {
+          anomalies: [],
+          structuralFaults: [settingsFault()],
+          tieOutOk: true,
+        },
       },
     });
     const res = await service.getBalanceSheet({ year: 2026 });

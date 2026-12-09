@@ -16,7 +16,9 @@ export function parsePgDumpMajor(output: string): number | undefined {
  * `server_version_num` is `MMmmpp` for PostgreSQL 10 and later (190000 -> 19).
  * Undefined when the value is not a server version number.
  */
-export function serverMajorFromVersionNum(versionNum: string): number | undefined {
+export function serverMajorFromVersionNum(
+  versionNum: string,
+): number | undefined {
   if (!serverVersionNum.test(versionNum)) return undefined;
   const major = Math.floor(Number(versionNum) / 10000);
   return major > 0 ? major : undefined;

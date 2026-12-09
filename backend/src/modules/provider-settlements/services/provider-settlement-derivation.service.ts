@@ -3,7 +3,10 @@ import { EntityManager, In, IsNull } from 'typeorm';
 import { JournalEntry } from '../../accounting/entities/journal-entry.entity';
 import { ChartOfAccount } from '../../accounting/entities/chart-of-account.entity';
 import { AccountingLookupService } from '../../accounting/services/accounting-lookup.service';
-import { PostingType, AccountingSourceType } from '../../../common/accounting-posting/enums';
+import {
+  PostingType,
+  AccountingSourceType,
+} from '../../../common/accounting-posting/enums';
 import { toMinorUnits } from '@/common/utils/money';
 
 /**
@@ -27,7 +30,10 @@ export class ProviderSettlementDerivationService {
     if (payments.length === 0) {
       throw new BadRequestException('Select at least one payment');
     }
-    const depositAccount = await this.lookup.resolveAccount('customerDeposit', manager);
+    const depositAccount = await this.lookup.resolveAccount(
+      'customerDeposit',
+      manager,
+    );
 
     // Fetch on the FULL key, not sourceEventId alone. sourceEventId is a bare
     // uuid match across every source type, and a Map keyed only by it would let
@@ -39,14 +45,19 @@ export class ProviderSettlementDerivationService {
         sourceDocumentId: p.salesOrderId,
         sourceEventId: p.id,
         postingType:
-          toMinorUnits(p.amount) < 0n ? PostingType.SALES_REFUND : PostingType.SALES_PAYMENT,
+          toMinorUnits(p.amount) < 0n
+            ? PostingType.SALES_REFUND
+            : PostingType.SALES_PAYMENT,
         reversalOfEntryId: IsNull(),
       })) as any,
       relations: { lines: true },
     });
 
     // Exclude any entry that has itself been reversed.
-    const reversedIds = await this.reversedEntryIds(entries.map((e) => e.id), manager);
+    const reversedIds = await this.reversedEntryIds(
+      entries.map((e) => e.id),
+      manager,
+    );
     const active = entries.filter((e) => !reversedIds.has(e.id));
 
     // Group by event, then require EXACTLY ONE active match per payment.
@@ -71,7 +82,11 @@ export class ProviderSettlementDerivationService {
             `(${matches.map((m) => m.journalNo).join(', ')}); expected exactly one`,
         );
       }
-      const accountId = this.clearingAccountFor(p, matches[0], depositAccount.id);
+      const accountId = this.clearingAccountFor(
+        p,
+        matches[0],
+        depositAccount.id,
+      );
       const bucket = accounts.get(accountId) ?? [];
       bucket.push(p.id);
       accounts.set(accountId, bucket);
@@ -123,7 +138,9 @@ export class ProviderSettlementDerivationService {
     depositAccountId: string,
   ): string {
     const isRefund = toMinorUnits(payment.amount) < 0n;
-    const expectedType = isRefund ? PostingType.SALES_REFUND : PostingType.SALES_PAYMENT;
+    const expectedType = isRefund
+      ? PostingType.SALES_REFUND
+      : PostingType.SALES_PAYMENT;
 
     if (!entry) {
       throw new BadRequestException(
@@ -188,7 +205,10 @@ export class ProviderSettlementDerivationService {
         `Payment ${payment.id}: clearing line ${clearingSide} does not equal the payment amount`,
       );
     }
-    if (toMinorUnits(clearingLine[otherSide === 'debit' ? 'credit' : 'debit']) !== 0n) {
+    if (
+      toMinorUnits(clearingLine[otherSide === 'debit' ? 'credit' : 'debit']) !==
+      0n
+    ) {
       throw new BadRequestException(
         `Payment ${payment.id}: clearing line ${otherSide === 'debit' ? 'credit' : 'debit'} must be zero`,
       );

@@ -31,16 +31,20 @@ export const BACKUP_SETTINGS_FIELDS = [
   'retentionMonthlyCount',
 ] as const satisfies readonly (keyof BackupSettingsValues)[];
 
-export const BACKUP_SETTINGS_DEFAULTS: Readonly<BackupSettingsValues> = Object.freeze({
-  backupTime: '02:00',
-  retentionDailyCount: 7,
-  retentionWeeklyCount: 4,
-  retentionMonthlyCount: 3,
-});
+export const BACKUP_SETTINGS_DEFAULTS: Readonly<BackupSettingsValues> =
+  Object.freeze({
+    backupTime: '02:00',
+    retentionDailyCount: 7,
+    retentionWeeklyCount: 4,
+    retentionMonthlyCount: 3,
+  });
 
 /** Inclusive bounds for the retention counts. */
 export const BACKUP_RETENTION_BOUNDS: Readonly<
-  Record<Exclude<keyof BackupSettingsValues, 'backupTime'>, { min: number; max: number; label: string }>
+  Record<
+    Exclude<keyof BackupSettingsValues, 'backupTime'>,
+    { min: number; max: number; label: string }
+  >
 > = {
   retentionDailyCount: { min: 1, max: 365, label: 'Daily count' },
   retentionWeeklyCount: { min: 1, max: 104, label: 'Weekly count' },
@@ -63,9 +67,14 @@ export interface BackupSettingsValidation {
  * times, non-integers and out-of-range numbers are all errors; nothing is coerced
  * or defaulted.
  */
-export function validateBackupSettings(input: unknown): BackupSettingsValidation {
+export function validateBackupSettings(
+  input: unknown,
+): BackupSettingsValidation {
   if (typeof input !== 'object' || input === null || Array.isArray(input)) {
-    return { ok: false, errors: [{ field: 'body', message: 'Backup settings must be an object' }] };
+    return {
+      ok: false,
+      errors: [{ field: 'body', message: 'Backup settings must be an object' }],
+    };
   }
   const record = input as Record<string, unknown>;
   const errors: BackupSettingsFieldError[] = [];
@@ -78,16 +87,25 @@ export function validateBackupSettings(input: unknown): BackupSettingsValidation
 
   const backupTime = record.backupTime;
   if (typeof backupTime !== 'string' || !BACKUP_TIME_PATTERN.test(backupTime)) {
-    errors.push({ field: 'backupTime', message: 'Backup time must be a 24-hour time from 00:00 to 23:59, in HH:mm form' });
+    errors.push({
+      field: 'backupTime',
+      message:
+        'Backup time must be a 24-hour time from 00:00 to 23:59, in HH:mm form',
+    });
   }
 
-  for (const field of Object.keys(BACKUP_RETENTION_BOUNDS) as (keyof typeof BACKUP_RETENTION_BOUNDS)[]) {
+  for (const field of Object.keys(
+    BACKUP_RETENTION_BOUNDS,
+  ) as (keyof typeof BACKUP_RETENTION_BOUNDS)[]) {
     const { min, max, label } = BACKUP_RETENTION_BOUNDS[field];
     const value = record[field];
     if (typeof value !== 'number' || !Number.isInteger(value)) {
       errors.push({ field, message: `${label} must be a whole number` });
     } else if (value < min || value > max) {
-      errors.push({ field, message: `${label} must be between ${min} and ${max}` });
+      errors.push({
+        field,
+        message: `${label} must be between ${min} and ${max}`,
+      });
     }
   }
 
@@ -116,7 +134,11 @@ export function kualaLumpurDay(ms: number): number {
 
 /** The instant of the Backup time on the given Malaysian day. */
 function occurrenceOnDay(day: number, backupTime: string): number {
-  return day * DAY_MS + backupTimeMinutes(backupTime) * MINUTE_MS - KUALA_LUMPUR_OFFSET_MS;
+  return (
+    day * DAY_MS +
+    backupTimeMinutes(backupTime) * MINUTE_MS -
+    KUALA_LUMPUR_OFFSET_MS
+  );
 }
 
 /**
@@ -126,12 +148,16 @@ function occurrenceOnDay(day: number, backupTime: string): number {
 export function nextBackupOccurrence(from: Date, backupTime: string): Date {
   const day = kualaLumpurDay(from.getTime());
   const today = occurrenceOnDay(day, backupTime);
-  return new Date(today > from.getTime() ? today : occurrenceOnDay(day + 1, backupTime));
+  return new Date(
+    today > from.getTime() ? today : occurrenceOnDay(day + 1, backupTime),
+  );
 }
 
 /** The most recent daily occurrence of the Backup time at or before `at`, in Malaysia time (#2112). */
 export function latestBackupOccurrence(at: Date, backupTime: string): Date {
   const day = kualaLumpurDay(at.getTime());
   const today = occurrenceOnDay(day, backupTime);
-  return new Date(today <= at.getTime() ? today : occurrenceOnDay(day - 1, backupTime));
+  return new Date(
+    today <= at.getTime() ? today : occurrenceOnDay(day - 1, backupTime),
+  );
 }

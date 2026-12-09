@@ -20,10 +20,15 @@ import {
 } from '../entities/bank-reconciliation.entity';
 import { BankReconciliationVersionLineRole } from '../entities/bank-reconciliation-version-line.entity';
 
-export { BankReconciliationStatus, SetupClassification, BankReconciliationVersionLineRole };
+export {
+  BankReconciliationStatus,
+  SetupClassification,
+  BankReconciliationVersionLineRole,
+};
 
 const BALANCE_REGEX = /^-?\d+(\.\d{1,2})?$/;
-const BALANCE_MESSAGE = 'Amount must be a valid signed number with at most 2 decimal places';
+const BALANCE_MESSAGE =
+  'Amount must be a valid signed number with at most 2 decimal places';
 
 export class SetupChangeDto {
   @ApiProperty()
@@ -283,7 +288,12 @@ export interface BankReconciliationDto {
   reconciliationNo: string;
   sequenceNo: number;
   bankAccountId: string;
-  bankAccount: { code: string; name: string; isActive: boolean; isBankAccount: boolean };
+  bankAccount: {
+    code: string;
+    name: string;
+    isActive: boolean;
+    isBankAccount: boolean;
+  };
   periodFrom: string;
   periodTo: string;
   status: BankReconciliationStatus;

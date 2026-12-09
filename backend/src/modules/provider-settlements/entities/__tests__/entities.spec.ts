@@ -1,13 +1,25 @@
 import { getMetadataArgsStorage } from 'typeorm';
-import { ProviderSettlement, ProviderSettlementStatus } from '../provider-settlement.entity';
+import {
+  ProviderSettlement,
+  ProviderSettlementStatus,
+} from '../provider-settlement.entity';
 import { ProviderSettlementLine } from '../provider-settlement-line.entity';
-import { AccountingSourceType, PostingType } from '../../../../common/accounting-posting/enums';
+import {
+  AccountingSourceType,
+  PostingType,
+} from '../../../../common/accounting-posting/enums';
 
 describe('provider settlement entities', () => {
   it('declares the settlement table with its status enum', () => {
-    const table = getMetadataArgsStorage().tables.find((t) => t.target === ProviderSettlement);
+    const table = getMetadataArgsStorage().tables.find(
+      (t) => t.target === ProviderSettlement,
+    );
     expect(table?.name).toBe('provider_settlements');
-    expect(Object.values(ProviderSettlementStatus)).toEqual(['DRAFT', 'POSTED', 'REVERSED']);
+    expect(Object.values(ProviderSettlementStatus)).toEqual([
+      'DRAFT',
+      'POSTED',
+      'REVERSED',
+    ]);
   });
 
   it('claims are enforced by a partial unique index keyed on releasedAt', () => {

@@ -66,17 +66,21 @@ describe('OwnerEquityStockService', () => {
   beforeEach(async () => {
     appTimezone = 'Asia/Kuala_Lumpur';
     settingsService = {
-      getRegionalSettings: (jest.fn as unknown as any)(async () => ({ timezone: appTimezone })),
+      getRegionalSettings: (jest.fn as unknown as any)(async () => ({
+        timezone: appTimezone,
+      })),
     };
     movementMock = {
       create: (jest.fn as unknown as any)().mockResolvedValue({ id: 'mv-1' }),
       reverseMovement: (jest.fn as unknown as any)().mockResolvedValue({}),
     };
     postingMock = {
-      postOwnerStockDrawing: (jest.fn as unknown as any)()
-        .mockResolvedValue({ journalEntryId: 'je-9' }),
-      reverseEntriesForDocument: (jest.fn as unknown as any)()
-        .mockResolvedValue([{ journalEntryId: 'je-10' }]),
+      postOwnerStockDrawing: (jest.fn as unknown as any)().mockResolvedValue({
+        journalEntryId: 'je-9',
+      }),
+      reverseEntriesForDocument: (
+        jest.fn as unknown as any
+      )().mockResolvedValue([{ journalEntryId: 'je-10' }]),
     };
     dataSource = { transaction: (jest.fn as unknown as any)() } as any;
 
@@ -107,14 +111,16 @@ describe('OwnerEquityStockService', () => {
       }),
     };
     txManager = {
-      getRepository: (jest.fn as unknown as any)().mockImplementation((entity: any) => {
-        if (entity === OwnerEquityDocument) return txDocRepo;
-        return {};
-      }),
+      getRepository: (jest.fn as unknown as any)().mockImplementation(
+        (entity: any) => {
+          if (entity === OwnerEquityDocument) return txDocRepo;
+          return {};
+        },
+      ),
       findOne: (jest.fn as unknown as any)().mockResolvedValue(product),
     };
-    (dataSource.transaction as any).mockImplementation(
-      async (cb: any) => cb(txManager),
+    (dataSource.transaction as any).mockImplementation(async (cb: any) =>
+      cb(txManager),
     );
 
     setDoc();
@@ -128,11 +134,15 @@ describe('OwnerEquityStockService', () => {
     it('rejects a SERVICE product', async () => {
       setDoc({ referenceNumber: serviceRef });
       product.type = ProductType.SERVICE;
-      await expect(stock.complete(serviceRef)).rejects.toThrow('Stocked Product');
+      await expect(stock.complete(serviceRef)).rejects.toThrow(
+        'Stocked Product',
+      );
     });
     it('rejects quantity above available stock', async () => {
       product.stockQuantity = 3;
-      await expect(stock.complete(refWithQty(5))).rejects.toThrow('exceeds available stock');
+      await expect(stock.complete(refWithQty(5))).rejects.toThrow(
+        'exceeds available stock',
+      );
     });
     it('normalizes whole-number quantities in the insufficient-stock message', async () => {
       product.stockQuantity = 1;
@@ -155,16 +165,20 @@ describe('OwnerEquityStockService', () => {
       );
     });
     it('snapshots unitCost from baseCost at complete time', async () => {
-      product.baseCost = 12.5;               // changed AFTER the draft was created
+      product.baseCost = 12.5; // changed AFTER the draft was created
       const doc = await stock.complete(ref);
       expect(doc.unitCost).toBe('12.5000');
-      expect(doc.totalCost).toBe('25.0000');  // qty 2
+      expect(doc.totalCost).toBe('25.0000'); // qty 2
     });
     it('creates an OWNER_DRAWING movement and posts the journal entry', async () => {
       await stock.complete(ref);
       expect(movementMock.create).toHaveBeenCalledWith(
-        expect.objectContaining({ movementType: 'owner_drawing', referenceType: 'owner_equity' }),
-        undefined, expect.anything(),
+        expect.objectContaining({
+          movementType: 'owner_drawing',
+          referenceType: 'owner_equity',
+        }),
+        undefined,
+        expect.anything(),
       );
       expect(postingMock.postOwnerStockDrawing).toHaveBeenCalledWith(
         expect.objectContaining({ stockMovementId: 'mv-1', amount: '25.00' }),
@@ -183,7 +197,7 @@ describe('OwnerEquityStockService', () => {
           expect.anything(),
         );
         const [cmd] = postingMock.postOwnerStockDrawing.mock.calls[0];
-        expect(cmd.entryDate).not.toBe(currentDoc.equityDate);   // '2026-08-01'
+        expect(cmd.entryDate).not.toBe(currentDoc.equityDate); // '2026-08-01'
         expect(doc.completedAt.toISOString().slice(0, 10)).toBe('2026-08-24');
       } finally {
         jest.useRealTimers();
@@ -256,8 +270,12 @@ describe('OwnerEquityStockService', () => {
       await stock.uncomplete(completedRef);
       expect(movementMock.reverseMovement).not.toHaveBeenCalled();
       expect(movementMock.create).toHaveBeenCalledWith(
-        expect.objectContaining({ movementType: 'owner_drawing_reversal', quantity: 2 }),
-        undefined, expect.anything(),
+        expect.objectContaining({
+          movementType: 'owner_drawing_reversal',
+          quantity: 2,
+        }),
+        undefined,
+        expect.anything(),
       );
     });
     it('reverses the journal entry and returns to the DRAFT shape', async () => {
@@ -291,7 +309,7 @@ describe('OwnerEquityStockService', () => {
         const [, , , entryDate] =
           postingMock.reverseEntriesForDocument.mock.calls[0];
         expect(entryDate).toBe('2026-08-24');
-        expect(entryDate).not.toBe('2026-08-01');   // doc.equityDate
+        expect(entryDate).not.toBe('2026-08-01'); // doc.equityDate
       } finally {
         jest.useRealTimers();
       }
@@ -321,7 +339,8 @@ describe('OwnerEquityStockService', () => {
         appTimezone = 'Asia/Kuala_Lumpur';
         seedCompleted();
         await stock.uncomplete(completedRef);
-        const [, , , entryDate] = postingMock.reverseEntriesForDocument.mock.calls[0];
+        const [, , , entryDate] =
+          postingMock.reverseEntriesForDocument.mock.calls[0];
         expect(entryDate).toBe('2026-08-25');
       });
 
@@ -329,7 +348,8 @@ describe('OwnerEquityStockService', () => {
         appTimezone = 'UTC';
         seedCompleted();
         await stock.uncomplete(completedRef);
-        const [, , , entryDate] = postingMock.reverseEntriesForDocument.mock.calls[0];
+        const [, , , entryDate] =
+          postingMock.reverseEntriesForDocument.mock.calls[0];
         expect(entryDate).toBe('2026-08-24');
       });
     });

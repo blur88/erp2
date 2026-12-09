@@ -63,8 +63,16 @@ export class SalesOrderController {
 
   @Get()
   @ApiOperation({ summary: 'List sales orders' })
-  @ApiQuery({ name: 'status', required: false, enum: ['DRAFT', 'FULFILLED', 'CANCELLED'] })
-  @ApiQuery({ name: 'paymentStatus', required: false, enum: ['UNPAID', 'PARTIAL', 'PAID', 'OVERPAID'] })
+  @ApiQuery({
+    name: 'status',
+    required: false,
+    enum: ['DRAFT', 'FULFILLED', 'CANCELLED'],
+  })
+  @ApiQuery({
+    name: 'paymentStatus',
+    required: false,
+    enum: ['UNPAID', 'PARTIAL', 'PAID', 'OVERPAID'],
+  })
   @ApiQuery({ name: 'customerId', required: false })
   @ApiQuery({ name: 'fromDate', required: false })
   @ApiQuery({ name: 'toDate', required: false })
@@ -79,7 +87,9 @@ export class SalesOrderController {
 
   @Get('number/:orderNumber')
   @ApiOperation({ summary: 'Get sales order by order number' })
-  async getSalesOrderByNumber(@Param('orderNumber') orderNumber: string): Promise<SalesOrderResponseDto> {
+  async getSalesOrderByNumber(
+    @Param('orderNumber') orderNumber: string,
+  ): Promise<SalesOrderResponseDto> {
     return this.salesOrderService.findByOrderNumber(orderNumber);
   }
 
@@ -87,12 +97,16 @@ export class SalesOrderController {
   @ApiOperation({ summary: 'Get sales order by ID' })
   @ApiParam({ name: 'id', type: 'string' })
   @ApiResponse({ status: 200, type: SalesOrderResponseDto })
-  async getSalesOrderById(@Param('id', ParseUUIDPipe) id: string): Promise<SalesOrderResponseDto> {
+  async getSalesOrderById(
+    @Param('id', ParseUUIDPipe) id: string,
+  ): Promise<SalesOrderResponseDto> {
     return this.salesOrderService.findById(id);
   }
 
   @Put(':id')
-  @ApiOperation({ summary: 'Update sales order (DRAFT or READY; FULFILLED/CANCELLED locked)' })
+  @ApiOperation({
+    summary: 'Update sales order (DRAFT or READY; FULFILLED/CANCELLED locked)',
+  })
   @ApiParam({ name: 'id', type: 'string' })
   async updateSalesOrder(
     @Param('id', ParseUUIDPipe) id: string,
@@ -111,7 +125,11 @@ export class SalesOrderController {
     @CurrentUser('userId') userId: string,
     @CurrentUser('username') username: string,
   ) {
-    const data = await this.salesOrderService.fulfillOrder(id, userId, username);
+    const data = await this.salesOrderService.fulfillOrder(
+      id,
+      userId,
+      username,
+    );
     return { data };
   }
 
@@ -123,7 +141,11 @@ export class SalesOrderController {
     @CurrentUser('userId') userId: string,
     @CurrentUser('username') username: string,
   ) {
-    const data = await this.salesOrderService.unfulfillOrder(id, userId, username);
+    const data = await this.salesOrderService.unfulfillOrder(
+      id,
+      userId,
+      username,
+    );
     return { data };
   }
 
@@ -171,7 +193,12 @@ export class SalesOrderController {
     @CurrentUser('userId') userId: string,
     @CurrentUser('username') username: string,
   ) {
-    const data = await this.salesOrderService.recordPayment(id, dto, userId, username);
+    const data = await this.salesOrderService.recordPayment(
+      id,
+      dto,
+      userId,
+      username,
+    );
     return { data };
   }
 
@@ -184,26 +211,40 @@ export class SalesOrderController {
     @CurrentUser('userId') userId: string,
     @CurrentUser('username') username: string,
   ) {
-    const data = await this.salesOrderService.recordPayments(id, dto.payments, userId, username);
+    const data = await this.salesOrderService.recordPayments(
+      id,
+      dto.payments,
+      userId,
+      username,
+    );
     return { data };
   }
 
   @Post(':id/refunds')
-  @ApiOperation({ summary: 'Record one or more refunds (creates negative payment records)' })
+  @ApiOperation({
+    summary: 'Record one or more refunds (creates negative payment records)',
+  })
   async recordRefunds(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: RecordRefundsDto,
     @CurrentUser('userId') userId: string,
     @CurrentUser('username') username: string,
   ) {
-    const data = await this.salesOrderService.recordRefunds(id, dto.refunds, userId, username)
-    return { data }
+    const data = await this.salesOrderService.recordRefunds(
+      id,
+      dto.refunds,
+      userId,
+      username,
+    );
+    return { data };
   }
 
   @Post(':id/duplicate')
   @ApiOperation({ summary: 'Duplicate sales order' })
   @ApiParam({ name: 'id', type: 'string' })
-  async duplicateOrder(@Param('id', ParseUUIDPipe) id: string): Promise<SalesOrderResponseDto> {
+  async duplicateOrder(
+    @Param('id', ParseUUIDPipe) id: string,
+  ): Promise<SalesOrderResponseDto> {
     return this.salesOrderService.duplicateOrder(id, null);
   }
 }
