@@ -4,7 +4,7 @@ import { SchedulerRegistry } from '@nestjs/schedule';
 import { BackupScheduleService, BACKUP_SCHEDULE_TIMER } from './backup-schedule.service';
 import { BACKUP_SETTINGS_DEFAULTS, BackupSettingsValues, validateBackupSettings } from './backup-settings';
 import { BackupSettingsService, StoredBackupSettings } from './backup-settings.service';
-import { makeReadyHarness } from './backup-test-fixtures';
+import { ATTEMPT_FINISH_MS, makeReadyHarness } from './backup-test-fixtures';
 import { loadRecoveryHold, RecoveryHold } from './backup.config';
 
 /**
@@ -107,14 +107,6 @@ async function makeHarness(
     warnLog: jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined),
   };
 }
-
-/**
- * Real time a released Backup attempt gets to finish. The attempt needs no fake time: it ends when its real file I/O,
- * about five fsyncs, settles. That took about 0.1 s on an idle disk and 0.55 s with 100 ms per fsync, which already
- * exhausted the earlier bound of 20,000 event-loop turns, about 0.5 s (#2141). 4 s allows about 0.8 s per fsync and stays
- * inside Jest's 5 s test timeout, so a stuck attempt fails with the message below.
- */
-const ATTEMPT_FINISH_MS = 4000;
 
 /** Lets the one Backup that is held open run to its end, and waits for the attempt itself to settle. */
 async function finishRunningBackup(h: Harness, release: () => void): Promise<void> {
