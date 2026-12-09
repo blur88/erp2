@@ -21,9 +21,7 @@ vi.mock('@/store/slices/notificationSlice', () => ({
 const Consumer = () => {
   const { showNotification } = useNotification()
   return (
-    <button onClick={() => showNotification('Saved item', 'success', 'Success', 0)}>
-      notify
-    </button>
+    <button onClick={() => showNotification('Saved item', 'success', 'Success', 0)}>notify</button>
   )
 }
 

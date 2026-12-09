@@ -25,16 +25,17 @@ function filterWithAncestors(all: Category[], match: (c: Category) => boolean): 
     if (!match(c)) continue
     keep.add(c.id)
     let pid = c.parentId ?? null
-    while (pid && byId.has(pid)) { keep.add(pid); pid = byId.get(pid)!.parentId ?? null }
+    while (pid && byId.has(pid)) {
+      keep.add(pid)
+      pid = byId.get(pid)!.parentId ?? null
+    }
   }
   return all.filter((c) => keep.has(c.id))
 }
 
 const filterConfig: FilterBarConfig<CategoryFilters> = {
   search: { placeholder: 'Search categories by name...' },
-  fields: [
-    { field: 'status', label: 'Status', type: 'select', options: STATUS_OPTIONS },
-  ],
+  fields: [{ field: 'status', label: 'Status', type: 'select', options: STATUS_OPTIONS }],
   defaults: { search: '', status: null },
 }
 
@@ -49,7 +50,11 @@ export default function CategoriesPage() {
   const searchInputRef = useRef<HTMLInputElement | null>(null)
   const { appliedFilters, draftFilters, handlers, hasActiveFilters } = useFilterBar(filterConfig)
 
-  const { data: categories = [], isFetching, error } = useGetCategoriesQuery({
+  const {
+    data: categories = [],
+    isFetching,
+    error,
+  } = useGetCategoriesQuery({
     includeProductCount: true,
   })
 
@@ -61,7 +66,9 @@ export default function CategoriesPage() {
     const matchesStatus = (c: Category) =>
       appliedFilters.status === null
         ? true
-        : appliedFilters.status === 'active' ? c.isEnabled : !c.isEnabled
+        : appliedFilters.status === 'active'
+          ? c.isEnabled
+          : !c.isEnabled
 
     if (appliedFilters.status !== null) {
       return categories.filter((c) => matchesSearch(c) && matchesStatus(c))
@@ -73,7 +80,10 @@ export default function CategoriesPage() {
     <SimpleListPage
       title="Categories"
       subtitle="Organize your product categories."
-      primaryAction={{ label: 'New Category', onClick: () => navigate(withCurrentListQuery('/inventory/categories/create')) }}
+      primaryAction={{
+        label: 'New Category',
+        onClick: () => navigate(withCurrentListQuery('/inventory/categories/create')),
+      }}
       filterConfig={filterConfig}
       draftFilters={draftFilters}
       handlers={handlers}
@@ -82,7 +92,7 @@ export default function CategoriesPage() {
       sort={{ field: 'name', sortBy, sortOrder, onSort: setSort }}
       isFetching={isFetching}
       error={error ? 'Failed to load categories.' : null}
-      tableSlot={(
+      tableSlot={
         <Box sx={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0 }}>
           <CategoryList
             categories={visibleCategories}
@@ -92,7 +102,7 @@ export default function CategoriesPage() {
             flat={statusActive}
           />
         </Box>
-      )}
+      }
     />
   )
 }

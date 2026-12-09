@@ -1,11 +1,6 @@
 import React from 'react'
 import { useNavigate } from 'react-router-dom'
-import {
-  Box,
-  Typography,
-  Container,
-  Paper,
-} from '@mui/material'
+import { Box, Typography, Container, Paper } from '@mui/material'
 import { AppButton } from '@/components/common/AppButton'
 import { default as HomeIcon } from '@mui/icons-material/Home'
 import { default as ArrowBackIcon } from '@mui/icons-material/ArrowBack'
@@ -80,13 +75,14 @@ const NotFoundPage: React.FC = () => {
           <Typography
             variant="body1"
             sx={{
-              color: "text.secondary",
+              color: 'text.secondary',
               mb: 4,
               maxWidth: 400,
-              mx: 'auto'
-            }}>
-            The page you are looking for might have been removed, had its name changed, 
-            or is temporarily unavailable.
+              mx: 'auto',
+            }}
+          >
+            The page you are looking for might have been removed, had its name changed, or is
+            temporarily unavailable.
           </Typography>
 
           {/* Action Buttons */}
@@ -120,17 +116,20 @@ const NotFoundPage: React.FC = () => {
 
           {/* Help Text */}
           <Box sx={{ mt: 4, pt: 3, borderTop: 1, borderColor: 'divider' }}>
-            <Typography variant="body2" sx={{
-              color: "text.secondary"
-            }}>
-              If you believe this is an error, please contact the system administrator
-              or try refreshing the page.
+            <Typography
+              variant="body2"
+              sx={{
+                color: 'text.secondary',
+              }}
+            >
+              If you believe this is an error, please contact the system administrator or try
+              refreshing the page.
             </Typography>
           </Box>
         </Paper>
       </Box>
     </Container>
-  );
+  )
 }
 
 export default NotFoundPage

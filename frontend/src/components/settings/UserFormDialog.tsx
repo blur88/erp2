@@ -33,7 +33,7 @@ const userSchema = yup.object({
     .max(50, 'Username must be less than 50 characters')
     .matches(
       /^[a-zA-Z0-9._-]+$/,
-      'Username can only contain letters, numbers, dots, underscores, and hyphens'
+      'Username can only contain letters, numbers, dots, underscores, and hyphens',
     ),
   email: yup
     .string()
@@ -42,37 +42,40 @@ const userSchema = yup.object({
     .transform((value) => value?.trim() || null)
     .email('Invalid email format')
     .max(255, 'Email must be less than 255 characters'),
-  password: yup
-    .string()
-    .when('$isEdit', {
-      is: false,
-      then: (schema) =>
-        schema
-          .required('Password is required')
-          .min(8, 'Password must be at least 8 characters')
-          .matches(
-            /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@$!%*?&.])[A-Za-z\d@$!%*?&.]/,
-            'Password must contain uppercase, lowercase, number, and special character (@$!%*?&.)'
-          ),
-      otherwise: (schema) =>
-        schema
-          .optional()
-          .nullable()
-          .test('password-complexity', 'Password must contain uppercase, lowercase, number, and special character (@$!%*?&.)', function(value) {
+  password: yup.string().when('$isEdit', {
+    is: false,
+    then: (schema) =>
+      schema
+        .required('Password is required')
+        .min(8, 'Password must be at least 8 characters')
+        .matches(
+          /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@$!%*?&.])[A-Za-z\d@$!%*?&.]/,
+          'Password must contain uppercase, lowercase, number, and special character (@$!%*?&.)',
+        ),
+    otherwise: (schema) =>
+      schema
+        .optional()
+        .nullable()
+        .test(
+          'password-complexity',
+          'Password must contain uppercase, lowercase, number, and special character (@$!%*?&.)',
+          function (value) {
             if (!value || value.length === 0) return true // Optional when editing
-            return /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@$!%*?&.])[A-Za-z\d@$!%*?&.]/.test(value) && value.length >= 8;
-          }),
-    }),
-  passwordConfirmation: yup
-    .string()
-    .when('password', {
-      is: (password: string) => password && password.length > 0,
-      then: (schema) =>
-        schema
-          .required('Password confirmation is required')
-          .oneOf([yup.ref('password')], 'Passwords must match'),
-      otherwise: (schema) => schema.optional().nullable(),
-    }),
+            return (
+              /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@$!%*?&.])[A-Za-z\d@$!%*?&.]/.test(value) &&
+              value.length >= 8
+            )
+          },
+        ),
+  }),
+  passwordConfirmation: yup.string().when('password', {
+    is: (password: string) => password && password.length > 0,
+    then: (schema) =>
+      schema
+        .required('Password confirmation is required')
+        .oneOf([yup.ref('password')], 'Passwords must match'),
+    otherwise: (schema) => schema.optional().nullable(),
+  }),
   firstName: yup
     .string()
     .optional()
@@ -124,7 +127,13 @@ interface UserFormDialogProps {
   onSuccess: () => void
 }
 
-const UserFormDialog: React.FC<UserFormDialogProps> = ({ open, user, currentUser, onClose, onSuccess }) => {
+const UserFormDialog: React.FC<UserFormDialogProps> = ({
+  open,
+  user,
+  currentUser,
+  onClose,
+  onSuccess,
+}) => {
   const { showSuccess, showError } = useNotification()
   const [createUser] = useCreateUserMutation()
   const [updateUser] = useUpdateUserMutation()
@@ -356,7 +365,11 @@ const UserFormDialog: React.FC<UserFormDialogProps> = ({ open, user, currentUser
                               edge="end"
                               size="small"
                             >
-                              {showPasswordConfirmation ? <VisibilityOffIcon /> : <VisibilityIcon />}
+                              {showPasswordConfirmation ? (
+                                <VisibilityOffIcon />
+                              ) : (
+                                <VisibilityIcon />
+                              )}
                             </IconButton>
                           </InputAdornment>
                         ),
@@ -455,11 +468,12 @@ const UserFormDialog: React.FC<UserFormDialogProps> = ({ open, user, currentUser
                       <Typography
                         variant="caption"
                         sx={{
-                          color: "text.secondary",
+                          color: 'text.secondary',
                           mt: 0.5,
                           ml: 1.5,
-                          display: 'block'
-                        }}>
+                          display: 'block',
+                        }}
+                      >
                         You cannot change your own role
                       </Typography>
                     )}
@@ -489,11 +503,12 @@ const UserFormDialog: React.FC<UserFormDialogProps> = ({ open, user, currentUser
                       <Typography
                         variant="caption"
                         sx={{
-                          color: "text.secondary",
+                          color: 'text.secondary',
                           mt: 0.5,
                           ml: 1.5,
-                          display: 'block'
-                        }}>
+                          display: 'block',
+                        }}
+                      >
                         You cannot change your own status
                       </Typography>
                     )}
@@ -533,7 +548,7 @@ const UserFormDialog: React.FC<UserFormDialogProps> = ({ open, user, currentUser
         </DialogActions>
       </form>
     </Dialog>
-  );
+  )
 }
 
 export default UserFormDialog

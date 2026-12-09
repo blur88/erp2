@@ -95,7 +95,13 @@ vi.mock('@/hooks/useNotification', () => ({
 const DOC_SETTINGS = {
   data: {
     configurations: [
-      { documentName: 'Owner Equity', prefix: 'EQ', nextNumber: 1, paddingDigits: 3, lastResetYear: 26 },
+      {
+        documentName: 'Owner Equity',
+        prefix: 'EQ',
+        nextNumber: 1,
+        paddingDigits: 3,
+        lastResetYear: 26,
+      },
     ],
   },
   isLoading: false,
@@ -105,12 +111,21 @@ const DOC_SETTINGS = {
 // active Stocked Product rows, so no Service product can appear here.
 const PRODUCTS = [
   { id: 'p1', name: 'Widget', type: 'Stocked Product' as const, isActive: true, stockQuantity: 12 },
-  { id: 'p3', name: 'Sprocket', type: 'Stocked Product' as const, isActive: true, stockQuantity: 4 },
+  {
+    id: 'p3',
+    name: 'Sprocket',
+    type: 'Stocked Product' as const,
+    isActive: true,
+    stockQuantity: 4,
+  },
 ]
 
 const PRODUCT_P1 = { id: 'p1', name: 'Widget', type: 'Stocked Product' as const, stockQuantity: 12 }
 
-function buildDoc(type: OwnerEquityType, overrides: Partial<OwnerEquityDocument> = {}): OwnerEquityDocument {
+function buildDoc(
+  type: OwnerEquityType,
+  overrides: Partial<OwnerEquityDocument> = {},
+): OwnerEquityDocument {
   return {
     id: 'eq-1',
     referenceNumber: 'EQ-26-001',
@@ -199,8 +214,14 @@ function renderForm({
         <MemoryRouter initialEntries={[path]}>
           <Routes>
             <Route path="/accounting/owner-equity/create" element={<OwnerEquityFormPage />} />
-            <Route path="/accounting/owner-equity/:referenceNumber/edit" element={<OwnerEquityFormPage />} />
-            <Route path="/accounting/owner-equity/:referenceNumber/view" element={<div>DETAIL</div>} />
+            <Route
+              path="/accounting/owner-equity/:referenceNumber/edit"
+              element={<OwnerEquityFormPage />}
+            />
+            <Route
+              path="/accounting/owner-equity/:referenceNumber/view"
+              element={<div>DETAIL</div>}
+            />
           </Routes>
         </MemoryRouter>
       </Provider>
@@ -231,7 +252,9 @@ describe('OwnerEquityFormPage', () => {
       seedProducts: mockSeedProducts,
     })
     mockGetProduct.mockReturnValue({ data: PRODUCT_P1, isFetching: false })
-    mockCreateOwnerEquity.mockReturnValue({ unwrap: vi.fn().mockResolvedValue(buildDoc('CAPITAL_INJECTION')) })
+    mockCreateOwnerEquity.mockReturnValue({
+      unwrap: vi.fn().mockResolvedValue(buildDoc('CAPITAL_INJECTION')),
+    })
     mockUpdateOwnerEquity.mockReturnValue({ unwrap: vi.fn().mockResolvedValue({}) })
     mockNavigate.mockReset()
     // Default to no origin state: that is what a Detail-opened Edit and a
@@ -398,7 +421,6 @@ describe('OwnerEquityFormPage', () => {
 
       expect(mockNavigate).toHaveBeenCalledWith('/accounting/owner-equity', { state: null })
     })
-
 
     it('stays on the form when the create fails', async () => {
       mockCreateOwnerEquity.mockReturnValue({

@@ -20,7 +20,11 @@ export function getStockStatus(stockQuantity: number, orderedQty: number): Stock
 
 export function getStockOffenders(items: StockOffenderInput[]): StockOffender[] {
   return items
-    .filter((item) => item.product && getStockStatus(Number(item.product.stockQuantity), item.quantity) !== 'in_stock')
+    .filter(
+      (item) =>
+        item.product &&
+        getStockStatus(Number(item.product.stockQuantity), item.quantity) !== 'in_stock',
+    )
     .map((item) => ({
       name: item.product?.name ?? 'Unknown item',
       stock: Number(item.product?.stockQuantity ?? 0),

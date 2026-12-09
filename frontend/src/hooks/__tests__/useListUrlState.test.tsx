@@ -5,7 +5,11 @@ import { beforeEach, describe, expect, it } from 'vitest'
 
 import { useListUrlState } from '@/hooks/useListUrlState'
 
-const SORT = { fields: ['referenceNumber'] as const, defaultField: 'referenceNumber' as const, defaultOrder: 'desc' as const }
+const SORT = {
+  fields: ['referenceNumber'] as const,
+  defaultField: 'referenceNumber' as const,
+  defaultOrder: 'desc' as const,
+}
 
 // BrowserRouter, not MemoryRouter: the hook reads live window.location.search,
 // which MemoryRouter never populates (verified).
@@ -76,10 +80,9 @@ describe('useListUrlState — hydration', () => {
 
   it('does not parse pagination keys when pagination is disabled', () => {
     setUrl('/?page=7&limit=50')
-    const { result } = renderHook(
-      () => useListUrlState({ pagination: false, sort: SORT }),
-      { wrapper: makeWrapper() },
-    )
+    const { result } = renderHook(() => useListUrlState({ pagination: false, sort: SORT }), {
+      wrapper: makeWrapper(),
+    })
     // The foreign values are neither adopted nor stripped.
     expect(result.current.page).toBe(1)
     const params = new URLSearchParams(window.location.search)
@@ -147,7 +150,11 @@ describe('useListUrlState — mutations', () => {
   })
 
   it('setSort(sameField) toggles, setSort(otherField) switches at desc', () => {
-    const sort = { fields: ['name', 'sku'] as const, defaultField: 'name' as const, defaultOrder: 'asc' as const }
+    const sort = {
+      fields: ['name', 'sku'] as const,
+      defaultField: 'name' as const,
+      defaultOrder: 'asc' as const,
+    }
     const { result } = renderHook(() => useListUrlState({ sort }), { wrapper: makeWrapper() })
     expect(result.current.sortOrder).toBe('asc')
 
@@ -171,10 +178,9 @@ describe('useListUrlState — mutations', () => {
 describe('useListUrlState — capability gating', () => {
   it('pagination:false never writes page/limit and leaves a foreign page param intact', () => {
     setUrl('/?page=9')
-    const { result } = renderHook(
-      () => useListUrlState({ pagination: false, sort: SORT }),
-      { wrapper: makeWrapper() },
-    )
+    const { result } = renderHook(() => useListUrlState({ pagination: false, sort: SORT }), {
+      wrapper: makeWrapper(),
+    })
     act(() => result.current.setSort())
     const params = new URLSearchParams(window.location.search)
     expect(params.get('page')).toBe('9')
@@ -194,21 +200,31 @@ describe('useListUrlState — capability gating', () => {
 describe('getManagedListParamKeys', () => {
   it('returns keys only for enabled capabilities', async () => {
     const { getManagedListParamKeys } = await import('@/hooks/useListUrlState')
-    expect(getManagedListParamKeys({ sort: SORT })).toEqual(['page', 'limit', 'sortBy', 'sortOrder'])
+    expect(getManagedListParamKeys({ sort: SORT })).toEqual([
+      'page',
+      'limit',
+      'sortBy',
+      'sortOrder',
+    ])
     expect(getManagedListParamKeys()).toEqual(['page', 'limit'])
-    expect(getManagedListParamKeys({ pagination: false, sort: SORT })).toEqual(['sortBy', 'sortOrder'])
+    expect(getManagedListParamKeys({ pagination: false, sort: SORT })).toEqual([
+      'sortBy',
+      'sortOrder',
+    ])
     expect(getManagedListParamKeys({ namespace: 'orders', sort: SORT })).toEqual([
-      'orders_page', 'orders_limit', 'orders_sortBy', 'orders_sortOrder',
+      'orders_page',
+      'orders_limit',
+      'orders_sortBy',
+      'orders_sortOrder',
     ])
   })
 })
 
 describe('useListUrlState — namespacing', () => {
   it('writes only namespaced keys', () => {
-    const { result } = renderHook(
-      () => useListUrlState({ namespace: 'orders', sort: SORT }),
-      { wrapper: makeWrapper() },
-    )
+    const { result } = renderHook(() => useListUrlState({ namespace: 'orders', sort: SORT }), {
+      wrapper: makeWrapper(),
+    })
     act(() => result.current.setPage(2))
     const params = new URLSearchParams(window.location.search)
     expect(params.get('orders_page')).toBe('2')
@@ -236,7 +252,14 @@ describe('useListUrlState + useFilterBar co-existence', () => {
     const { useFilterBar } = await import('@/hooks/useFilterBar')
     const filterConfig = {
       search: { placeholder: '', debounceMs: 0 },
-      fields: [{ field: 'status' as const, label: 'Status', type: 'select' as const, options: [{ value: 'active', label: 'Active' }] }],
+      fields: [
+        {
+          field: 'status' as const,
+          label: 'Status',
+          type: 'select' as const,
+          options: [{ value: 'active', label: 'Active' }],
+        },
+      ],
       defaults: { search: '', status: null },
     }
 

@@ -67,7 +67,9 @@ vi.mock('@/hooks/useCategoryDuplicateCheck', () => ({
 vi.mock('@/components/inventory/CategorySelector', () => ({
   default: ({ value, onChange, excludeCategories }: any) => (
     <button type="button" onClick={() => onChange(null)}>
-      {excludeCategories?.length ? `Select Parent (excluded: ${excludeCategories.join(',')})` : 'Select Parent'}
+      {excludeCategories?.length
+        ? `Select Parent (excluded: ${excludeCategories.join(',')})`
+        : 'Select Parent'}
     </button>
   ),
 }))

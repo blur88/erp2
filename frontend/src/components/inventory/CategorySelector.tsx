@@ -8,7 +8,7 @@ import {
   Typography,
   Chip,
   CircularProgress,
-  Button
+  Button,
 } from '@mui/material'
 import { default as Add } from '@mui/icons-material/Add'
 import { Category } from '@/types'
@@ -47,7 +47,7 @@ const CategorySelector: React.FC<CategorySelectorProps> = ({
   onCreateCategory,
   allowRoot = false,
   excludeCategories = [],
-  size = 'medium'
+  size = 'medium',
 }) => {
   const [options, setOptions] = useState<CategoryOption[]>([])
   const [loading, setLoading] = useState(false)
@@ -56,35 +56,40 @@ const CategorySelector: React.FC<CategorySelectorProps> = ({
   const loadCategories = useCallback(async () => {
     setLoading(true)
     try {
-      const response = await ApiService.get<any>('/inventory/categories/tree', { params: { includeProductCount: true } })
+      const response = await ApiService.get<any>('/inventory/categories/tree', {
+        params: { includeProductCount: true },
+      })
 
       // The API returns { data: Category[], meta: {...} } or a plain array
       const categoryTree = (response as any)?.data || (Array.isArray(response) ? response : [])
       const flatCategories = flattenCategoryTree(categoryTree)
-      
+
       // Filter out excluded categories and disabled categories (unless it's the current value)
       const filteredCategories = flatCategories.filter(
-        cat => !excludeCategories.includes(cat.id) && (cat.isEnabled !== false || cat.id === value?.id)
+        (cat) =>
+          !excludeCategories.includes(cat.id) && (cat.isEnabled !== false || cat.id === value?.id),
       )
-      
+
       // Add root option if allowed
-      const finalOptions = allowRoot ? [
-        {
-          id: '',
-          name: 'Main Category',
-          displayName: 'Main Category',
-          indentLevel: 0,
-          level: -1,
-          isActive: true,
-          isRoot: true,
-          hasChildren: false,
-          fullPath: '',
-          createdAt: new Date(),
-          updatedAt: new Date()
-        } as CategoryOption,
-        ...filteredCategories
-      ] : filteredCategories
-      
+      const finalOptions = allowRoot
+        ? [
+            {
+              id: '',
+              name: 'Main Category',
+              displayName: 'Main Category',
+              indentLevel: 0,
+              level: -1,
+              isActive: true,
+              isRoot: true,
+              hasChildren: false,
+              fullPath: '',
+              createdAt: new Date(),
+              updatedAt: new Date(),
+            } as CategoryOption,
+            ...filteredCategories,
+          ]
+        : filteredCategories
+
       setOptions(finalOptions)
     } catch (error) {
       console.error('Failed to load categories:', error)
@@ -95,24 +100,24 @@ const CategorySelector: React.FC<CategorySelectorProps> = ({
 
   const flattenCategoryTree = (categories: Category[], level = 0): CategoryOption[] => {
     const flattened: CategoryOption[] = []
-    
-    categories.forEach(category => {
+
+    categories.forEach((category) => {
       // Create display name with indentation
       const indent = '  '.repeat(level)
       const displayName = `${indent}${category.name}`
-      
+
       flattened.push({
         ...category,
         displayName,
-        indentLevel: level
+        indentLevel: level,
       })
-      
+
       // Recursively add children
       if (category.children && category.children.length > 0) {
         flattened.push(...flattenCategoryTree(category.children, level + 1))
       }
     })
-    
+
     return flattened
   }
 
@@ -129,13 +134,12 @@ const CategorySelector: React.FC<CategorySelectorProps> = ({
     }
   }, [value, options.length, loading, loadCategories])
 
-
   const handleSelectChange = (event: any) => {
     const selectedId = event.target.value
     if (!selectedId || selectedId === '') {
       onChange(null)
     } else {
-      const selectedCategory = options.find(opt => opt.id === selectedId)
+      const selectedCategory = options.find((opt) => opt.id === selectedId)
       onChange(selectedCategory || null)
     }
   }
@@ -152,8 +156,8 @@ const CategorySelector: React.FC<CategorySelectorProps> = ({
         required={required}
         sx={{
           '&.MuiInputLabel-shrunk': {
-            fontSize: '0.75rem'
-          }
+            fontSize: '0.75rem',
+          },
         }}
       >
         {label}
@@ -184,19 +188,19 @@ const CategorySelector: React.FC<CategorySelectorProps> = ({
               style: {
                 maxHeight: 'none',
                 maxWidth: 'none',
-                overflow: 'visible'
+                overflow: 'visible',
               },
               sx: {
                 '& .MuiList-root': {
                   maxHeight: '400px',
                   overflow: 'auto',
-                  padding: 0
-                }
-              }
-            }
+                  padding: 0,
+                },
+              },
+            },
           },
           disablePortal: false,
-          sx: { zIndex: 9999 }
+          sx: { zIndex: 9999 },
         }}
       >
         {/* Create category button */}
@@ -225,59 +229,65 @@ const CategorySelector: React.FC<CategorySelectorProps> = ({
         )}
 
         {/* Category options */}
-        {!loading && options.length > 0 ? (
-          options.map((option) => (
-            <MenuItem key={option.id} value={option.id}>
-              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, width: '100%' }}>
+        {!loading && options.length > 0
+          ? options.map((option) => (
+              <MenuItem key={option.id} value={option.id}>
+                <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, width: '100%' }}>
+                  <Typography
+                    variant="body2"
+                    sx={{
+                      pl: option.indentLevel * 2,
+                      fontWeight: option.level === -1 ? 400 : 'inherit',
+                      flex: 1,
+                    }}
+                  >
+                    {option.name}
+                  </Typography>
+
+                  {option.level >= 0 && (
+                    <Chip
+                      label={`L${option.level}`}
+                      size="small"
+                      variant="outlined"
+                      sx={{ height: 'auto', minHeight: '1.125rem', fontSize: '0.6rem' }}
+                    />
+                  )}
+
+                  {option.productCount !== undefined && option.productCount > 0 && (
+                    <Chip
+                      label={option.productCount}
+                      size="small"
+                      color="default"
+                      sx={{ height: 'auto', minHeight: '1.125rem' }}
+                    />
+                  )}
+                </Box>
+              </MenuItem>
+            ))
+          : !loading && (
+              <MenuItem disabled>
                 <Typography
                   variant="body2"
                   sx={{
-                    pl: option.indentLevel * 2,
-                    fontWeight: option.level === -1 ? 400 : 'inherit',
-                    flex: 1
+                    color: 'text.secondary',
                   }}
                 >
-                  {option.name}
+                  No categories found
                 </Typography>
-
-                {option.level >= 0 && (
-                  <Chip
-                    label={`L${option.level}`}
-                    size="small"
-                    variant="outlined"
-                    sx={{ height: 'auto', minHeight: '1.125rem', fontSize: '0.6rem' }}
-                  />
-                )}
-
-                {option.productCount !== undefined && option.productCount > 0 && (
-                  <Chip
-                    label={option.productCount}
-                    size="small"
-                    color="default"
-                    sx={{ height: 'auto', minHeight: '1.125rem' }}
-                  />
-                )}
-
-              </Box>
-            </MenuItem>
-          ))
-        ) : !loading && (
-          <MenuItem disabled>
-            <Typography variant="body2" sx={{
-              color: "text.secondary"
-            }}>
-              No categories found
-            </Typography>
-          </MenuItem>
-        )}
+              </MenuItem>
+            )}
       </Select>
       {helperText && (
-        <Typography variant="caption" color={error ? 'error' : 'text.secondary'} sx={{ mt: 0.5, ml: 1.5 }}>
+        <Typography
+          variant="caption"
+          color={error ? 'error' : 'text.secondary'}
+          sx={{ mt: 0.5, ml: 1.5 }}
+        >
           {helperText}
         </Typography>
       )}
     </FormControl>
-  );
+  )
 }
 
 export default CategorySelector

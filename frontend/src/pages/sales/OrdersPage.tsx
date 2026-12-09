@@ -57,10 +57,11 @@ const OrdersPage: React.FC = () => {
   const { showSuccess, showError } = useNotification()
   const searchInputRef = useRef<HTMLInputElement | null>(null)
 
-  const { sortBy, sortOrder, page, limit, setPage, setLimit, setSort, resetPage } =
-    useListUrlState({
+  const { sortBy, sortOrder, page, limit, setPage, setLimit, setSort, resetPage } = useListUrlState(
+    {
       sort: { fields: ['orderNumber'], defaultField: 'orderNumber', defaultOrder: 'desc' },
-    })
+    },
+  )
 
   const [printOrder, setPrintOrder] = useState<SalesOrder | null>(null)
   const [paymentOrder, setPaymentOrder] = useState<SalesOrder | null>(null)
@@ -81,18 +82,21 @@ const OrdersPage: React.FC = () => {
     return { fromDate: range.from, toDate: range.to }
   }, [appliedFilters.period, weekStartsOn])
 
-  const queryParams = useMemo(() => ({
-    sortBy,
-    sortOrder: sortOrder.toUpperCase() as 'ASC' | 'DESC',
-    search: appliedFilters.search || undefined,
-    customerId: appliedFilters.customerId || undefined,
-    status: appliedFilters.status || undefined,
-    paymentStatus: appliedFilters.paymentStatus || undefined,
-    fromDate: dateRange.fromDate,
-    toDate: dateRange.toDate,
-    page,
-    limit,
-  }), [appliedFilters, dateRange, sortBy, sortOrder, page, limit])
+  const queryParams = useMemo(
+    () => ({
+      sortBy,
+      sortOrder: sortOrder.toUpperCase() as 'ASC' | 'DESC',
+      search: appliedFilters.search || undefined,
+      customerId: appliedFilters.customerId || undefined,
+      status: appliedFilters.status || undefined,
+      paymentStatus: appliedFilters.paymentStatus || undefined,
+      fromDate: dateRange.fromDate,
+      toDate: dateRange.toDate,
+      page,
+      limit,
+    }),
+    [appliedFilters, dateRange, sortBy, sortOrder, page, limit],
+  )
 
   const { data: ordersData, isFetching, error } = useGetSalesOrdersQuery(queryParams)
   const orders = ordersData?.data ?? []
@@ -106,89 +110,123 @@ const OrdersPage: React.FC = () => {
   const [recordPayments] = useRecordOrderPaymentsMutation()
   const [recordRefunds] = useRecordOrderRefundsMutation()
 
-  const handleFulfill = useCallback(async (order: SalesOrder) => {
-    try {
-      await fulfillOrder(order.id).unwrap()
-      showSuccess(`Order ${order.orderNumber} fulfilled`)
-    } catch (e: any) {
-      showError(e?.data?.message || `Failed to fulfill ${order.orderNumber}`)
-    }
-  }, [fulfillOrder, showError, showSuccess])
+  const handleFulfill = useCallback(
+    async (order: SalesOrder) => {
+      try {
+        await fulfillOrder(order.id).unwrap()
+        showSuccess(`Order ${order.orderNumber} fulfilled`)
+      } catch (e: any) {
+        showError(e?.data?.message || `Failed to fulfill ${order.orderNumber}`)
+      }
+    },
+    [fulfillOrder, showError, showSuccess],
+  )
 
-  const handleUnfulfill = useCallback(async (order: SalesOrder) => {
-    try {
-      await unfulfillOrder(order.id).unwrap()
-      showSuccess(`Order ${order.orderNumber} unfulfilled`)
-    } catch (e: any) {
-      showError(e?.data?.message || `Failed to unfulfill ${order.orderNumber}`)
-    }
-  }, [showError, showSuccess, unfulfillOrder])
+  const handleUnfulfill = useCallback(
+    async (order: SalesOrder) => {
+      try {
+        await unfulfillOrder(order.id).unwrap()
+        showSuccess(`Order ${order.orderNumber} unfulfilled`)
+      } catch (e: any) {
+        showError(e?.data?.message || `Failed to unfulfill ${order.orderNumber}`)
+      }
+    },
+    [showError, showSuccess, unfulfillOrder],
+  )
 
-  const handleCancel = useCallback(async (order: SalesOrder) => {
-    try {
-      await cancelOrder({ id: order.id }).unwrap()
-      showSuccess(`Order ${order.orderNumber} cancelled`)
-    } catch (e: any) {
-      showError(e?.data?.message || `Failed to cancel ${order.orderNumber}`)
-    }
-  }, [cancelOrder, showError, showSuccess])
+  const handleCancel = useCallback(
+    async (order: SalesOrder) => {
+      try {
+        await cancelOrder({ id: order.id }).unwrap()
+        showSuccess(`Order ${order.orderNumber} cancelled`)
+      } catch (e: any) {
+        showError(e?.data?.message || `Failed to cancel ${order.orderNumber}`)
+      }
+    },
+    [cancelOrder, showError, showSuccess],
+  )
 
-  const handleUncancel = useCallback(async (order: SalesOrder) => {
-    try {
-      await uncancelOrder(order.id).unwrap()
-      showSuccess(`Order ${order.orderNumber} restored to draft`)
-    } catch (e: any) {
-      showError(e?.data?.message || `Failed to uncancel ${order.orderNumber}`)
-    }
-  }, [uncancelOrder, showError, showSuccess])
+  const handleUncancel = useCallback(
+    async (order: SalesOrder) => {
+      try {
+        await uncancelOrder(order.id).unwrap()
+        showSuccess(`Order ${order.orderNumber} restored to draft`)
+      } catch (e: any) {
+        showError(e?.data?.message || `Failed to uncancel ${order.orderNumber}`)
+      }
+    },
+    [uncancelOrder, showError, showSuccess],
+  )
 
-  const handleDuplicate = useCallback(async (order: SalesOrder) => {
-    try {
-      const newOrder = await duplicateOrder(order.id).unwrap()
-      showSuccess(`Order duplicated as ${newOrder.orderNumber}`)
-    } catch (e: any) {
-      showError(e?.data?.message || `Failed to duplicate ${order.orderNumber}`)
-    }
-  }, [duplicateOrder, showError, showSuccess])
+  const handleDuplicate = useCallback(
+    async (order: SalesOrder) => {
+      try {
+        const newOrder = await duplicateOrder(order.id).unwrap()
+        showSuccess(`Order duplicated as ${newOrder.orderNumber}`)
+      } catch (e: any) {
+        showError(e?.data?.message || `Failed to duplicate ${order.orderNumber}`)
+      }
+    },
+    [duplicateOrder, showError, showSuccess],
+  )
 
   const handleRefund = useCallback((order: SalesOrder) => {
     setRefundOrder(order)
   }, [])
 
-  const handleSubmitRefund = useCallback(async (
-    refunds: { paymentMethodId: string; amount: string; paymentDate: string; reference?: string }[],
-  ) => {
-    if (!refundOrder) return
-    try {
-      await recordRefunds({ id: refundOrder.id, refunds }).unwrap()
-      setRefundOrder(null)
-      showSuccess(`Refund recorded for ${refundOrder.orderNumber}`)
-    } catch (e: any) {
-      showError(e?.data?.message || `Failed to record refund for ${refundOrder.orderNumber}`)
-      throw e
-    }
-  }, [refundOrder, recordRefunds, showError, showSuccess])
+  const handleSubmitRefund = useCallback(
+    async (
+      refunds: {
+        paymentMethodId: string
+        amount: string
+        paymentDate: string
+        reference?: string
+      }[],
+    ) => {
+      if (!refundOrder) return
+      try {
+        await recordRefunds({ id: refundOrder.id, refunds }).unwrap()
+        setRefundOrder(null)
+        showSuccess(`Refund recorded for ${refundOrder.orderNumber}`)
+      } catch (e: any) {
+        showError(e?.data?.message || `Failed to record refund for ${refundOrder.orderNumber}`)
+        throw e
+      }
+    },
+    [refundOrder, recordRefunds, showError, showSuccess],
+  )
 
-  const handleSubmitPayment = useCallback(async (
-    payments: { paymentMethodId: string; amount: string; paymentDate: string; reference?: string }[],
-  ) => {
-    if (!paymentOrder) return
-    try {
-      await recordPayments({ id: paymentOrder.id, payments }).unwrap()
-      setPaymentOrder(null)
-      showSuccess(`Payment recorded for ${paymentOrder.orderNumber}`)
-    } catch (e: any) {
-      showError(e?.data?.message || `Failed to record payment for ${paymentOrder.orderNumber}`)
-      throw e
-    }
-  }, [paymentOrder, recordPayments, showError, showSuccess])
+  const handleSubmitPayment = useCallback(
+    async (
+      payments: {
+        paymentMethodId: string
+        amount: string
+        paymentDate: string
+        reference?: string
+      }[],
+    ) => {
+      if (!paymentOrder) return
+      try {
+        await recordPayments({ id: paymentOrder.id, payments }).unwrap()
+        setPaymentOrder(null)
+        showSuccess(`Payment recorded for ${paymentOrder.orderNumber}`)
+      } catch (e: any) {
+        showError(e?.data?.message || `Failed to record payment for ${paymentOrder.orderNumber}`)
+        throw e
+      }
+    },
+    [paymentOrder, recordPayments, showError, showSuccess],
+  )
 
   return (
     <>
       <SimpleListPage
         title="Sales Orders"
         subtitle="Track sales orders and delivery status"
-        primaryAction={{ label: '+ New Sales Order', onClick: () => navigate(withCurrentListQuery('/sales/orders/create')) }}
+        primaryAction={{
+          label: '+ New Sales Order',
+          onClick: () => navigate(withCurrentListQuery('/sales/orders/create')),
+        }}
         filterConfig={filterConfig}
         draftFilters={draftFilters}
         handlers={handlers}
@@ -197,13 +235,17 @@ const OrdersPage: React.FC = () => {
         sort={{ field: 'orderNumber', sortBy, sortOrder, onSort: setSort }}
         isFetching={isFetching}
         error={error ? 'Failed to load sales orders.' : null}
-        tableSlot={(
+        tableSlot={
           <SalesOrderList
             orders={orders}
             loading={isFetching}
             total={total}
-            onView={(order) => navigate(withCurrentListQuery(`/sales/orders/${order.orderNumber}/view`))}
-            onEdit={(order) => navigate(withCurrentListQuery(`/sales/orders/${order.orderNumber}/edit`))}
+            onView={(order) =>
+              navigate(withCurrentListQuery(`/sales/orders/${order.orderNumber}/view`))
+            }
+            onEdit={(order) =>
+              navigate(withCurrentListQuery(`/sales/orders/${order.orderNumber}/edit`))
+            }
             onPay={(order) => setPaymentOrder(order)}
             onFulfill={handleFulfill}
             onUnfulfill={handleUnfulfill}
@@ -212,7 +254,7 @@ const OrdersPage: React.FC = () => {
             onUncancel={handleUncancel}
             onDuplicate={handleDuplicate}
             onPrint={(order) => setPrintOrder(order)}
-            paginationSlot={(
+            paginationSlot={
               <PagePagination
                 total={total}
                 page={page}
@@ -221,9 +263,9 @@ const OrdersPage: React.FC = () => {
                 onLimitChange={setLimit}
                 pageSizeOptions={PAGINATION.options}
               />
-            )}
+            }
           />
-        )}
+        }
       />
       <SalesOrdersDialogs
         printOrder={printOrder}

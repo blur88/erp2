@@ -17,8 +17,12 @@ vi.mock('@/services/api', () => ({
  * keeps serving pre-payment rows until a browser refresh (issue #1296).
  */
 const ATOME_ROW = {
-  salesOrderId: 'so-1', orderNumber: 'SO-26-001', paymentMethodId: 'pm-atome', paymentMethodName: 'Atome',
-  netAmount: '100.0000', payments: [{ id: 'p-1', paymentDate: '2026-09-20', amount: '100.0000', referenceNumber: null }],
+  salesOrderId: 'so-1',
+  orderNumber: 'SO-26-001',
+  paymentMethodId: 'pm-atome',
+  paymentMethodName: 'Atome',
+  netAmount: '100.0000',
+  payments: [{ id: 'p-1', paymentDate: '2026-09-20', amount: '100.0000', referenceNumber: null }],
 }
 
 const ELIGIBLE_URL = '/accounting/provider-settlements/eligible-rows'
@@ -37,8 +41,9 @@ function routeApiByUrl(eligible: () => unknown[]) {
 function countEligibleGets(): number {
   return vi
     .mocked(api)
-    .mock.calls.filter(([config]: any[]) =>
-      config.url === ELIGIBLE_URL && (config.method ?? 'GET').toUpperCase() === 'GET',
+    .mock.calls.filter(
+      ([config]: any[]) =>
+        config.url === ELIGIBLE_URL && (config.method ?? 'GET').toUpperCase() === 'GET',
     ).length
 }
 
@@ -49,23 +54,26 @@ function makeStore() {
       [salesApiSlice.reducerPath]: salesApiSlice.reducer,
     },
     middleware: (getDefaultMiddleware) =>
-      getDefaultMiddleware()
-        .concat(accountingApiSlice.middleware)
-        .concat(salesApiSlice.middleware),
+      getDefaultMiddleware().concat(accountingApiSlice.middleware).concat(salesApiSlice.middleware),
   })
 }
 
 const ARGS = { settlementDate: '2026-09-26', page: 1, limit: 25 }
 const selectRows = (store: ReturnType<typeof makeStore>) =>
-  accountingApiSlice.endpoints.getEligibleSettlementRows.select(ARGS)(store.getState() as any).data?.data
+  accountingApiSlice.endpoints.getEligibleSettlementRows.select(ARGS)(store.getState() as any).data
+    ?.data
 
 const MUTATIONS = {
-  recordOrderPayments: () => salesApiSlice.endpoints.recordOrderPayments.initiate({
-    id: 'so-1', payments: [{ paymentMethodId: 'pm-atome', amount: '100', paymentDate: '2026-09-20' }],
-  }),
-  recordOrderRefunds: () => salesApiSlice.endpoints.recordOrderRefunds.initiate({
-    id: 'so-1', refunds: [{ paymentMethodId: 'pm-atome', amount: '100', paymentDate: '2026-09-20' }],
-  }),
+  recordOrderPayments: () =>
+    salesApiSlice.endpoints.recordOrderPayments.initiate({
+      id: 'so-1',
+      payments: [{ paymentMethodId: 'pm-atome', amount: '100', paymentDate: '2026-09-20' }],
+    }),
+  recordOrderRefunds: () =>
+    salesApiSlice.endpoints.recordOrderRefunds.initiate({
+      id: 'so-1',
+      refunds: [{ paymentMethodId: 'pm-atome', amount: '100', paymentDate: '2026-09-20' }],
+    }),
   unpaySalesOrder: () => salesApiSlice.endpoints.unpaySalesOrder.initiate('so-1'),
 }
 
@@ -81,7 +89,9 @@ describe('Provider settlement eligible rows cross-slice invalidation', () => {
       routeApiByUrl(() => rows)
       const store = makeStore()
 
-      const sub = store.dispatch(accountingApiSlice.endpoints.getEligibleSettlementRows.initiate(ARGS))
+      const sub = store.dispatch(
+        accountingApiSlice.endpoints.getEligibleSettlementRows.initiate(ARGS),
+      )
       await sub
       expect(countEligibleGets()).toBe(1)
       expect(selectRows(store)).toEqual([])
@@ -97,12 +107,17 @@ describe('Provider settlement eligible rows cross-slice invalidation', () => {
 
   it('does not re-fetch the eligible rows when the mutation fails', async () => {
     vi.mocked(api).mockImplementation(async (config: any) => {
-      if (config.url === ELIGIBLE_URL) return { data: { data: [], meta: { total: 0, page: 1, limit: 25 } } }
-      throw Object.assign(new Error('boom'), { response: { status: 500, data: { message: 'boom' } } })
+      if (config.url === ELIGIBLE_URL)
+        return { data: { data: [], meta: { total: 0, page: 1, limit: 25 } } }
+      throw Object.assign(new Error('boom'), {
+        response: { status: 500, data: { message: 'boom' } },
+      })
     })
     const store = makeStore()
 
-    const sub = store.dispatch(accountingApiSlice.endpoints.getEligibleSettlementRows.initiate(ARGS))
+    const sub = store.dispatch(
+      accountingApiSlice.endpoints.getEligibleSettlementRows.initiate(ARGS),
+    )
     await sub
     await store.dispatch(MUTATIONS.recordOrderPayments())
 
@@ -127,7 +142,9 @@ describe('Provider settlement eligible methods', () => {
     vi.mocked(api).mockImplementation(async () => ({ data: [ATOME] }))
     const store = makeStore()
 
-    const sub = store.dispatch(accountingApiSlice.endpoints.getEligibleSettlementMethods.initiate(METHOD_ARGS))
+    const sub = store.dispatch(
+      accountingApiSlice.endpoints.getEligibleSettlementMethods.initiate(METHOD_ARGS),
+    )
     const result = await sub
 
     expect(methodGets()).toHaveLength(1)
@@ -138,12 +155,14 @@ describe('Provider settlement eligible methods', () => {
 
   it('re-fetches the options after a sales payment', async () => {
     let methods: unknown[] = []
-    vi.mocked(api).mockImplementation(async (config: any) => (
-      config.url === METHODS_URL ? { data: methods } : { data: { id: 'so-1' } }
-    ))
+    vi.mocked(api).mockImplementation(async (config: any) =>
+      config.url === METHODS_URL ? { data: methods } : { data: { id: 'so-1' } },
+    )
     const store = makeStore()
 
-    const sub = store.dispatch(accountingApiSlice.endpoints.getEligibleSettlementMethods.initiate(METHOD_ARGS))
+    const sub = store.dispatch(
+      accountingApiSlice.endpoints.getEligibleSettlementMethods.initiate(METHOD_ARGS),
+    )
     await sub
     expect(methodGets()).toHaveLength(1)
 
@@ -151,9 +170,13 @@ describe('Provider settlement eligible methods', () => {
     await store.dispatch(MUTATIONS.recordOrderPayments())
 
     await vi.waitFor(() => expect(methodGets()).toHaveLength(2))
-    await vi.waitFor(() => expect(
-      accountingApiSlice.endpoints.getEligibleSettlementMethods.select(METHOD_ARGS)(store.getState() as any).data,
-    ).toEqual([ATOME]))
+    await vi.waitFor(() =>
+      expect(
+        accountingApiSlice.endpoints.getEligibleSettlementMethods.select(METHOD_ARGS)(
+          store.getState() as any,
+        ).data,
+      ).toEqual([ATOME]),
+    )
     sub.unsubscribe()
   })
 })

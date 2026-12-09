@@ -22,8 +22,9 @@ function routeApiByUrl() {
 function countJournalEntryGets(): number {
   return vi
     .mocked(api)
-    .mock.calls.filter(([config]: any[]) =>
-      typeof config.url === 'string' && config.url.includes('/accounting/journal-entries'),
+    .mock.calls.filter(
+      ([config]: any[]) =>
+        typeof config.url === 'string' && config.url.includes('/accounting/journal-entries'),
     ).length
 }
 

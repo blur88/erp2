@@ -1,75 +1,70 @@
 // Core types for the ERP system
 
 export interface User {
-  id: string;
-  username: string;
-  email: string;
-  firstName: string;
-  lastName: string;
-  fullName?: string;
-  phoneNumber?: string;
-  role: UserRole;
-  status: 'active' | 'inactive' | 'suspended';
-  isActive: boolean;
-  lastLoginAt?: Date | string;
-  lastLoginIp?: string;
-  failedLoginAttempts: number;
-  lockedUntil?: Date | string;
-  isLocked?: boolean;
-  notes?: string;
-  createdAt: Date | string;
-  updatedAt: Date | string;
+  id: string
+  username: string
+  email: string
+  firstName: string
+  lastName: string
+  fullName?: string
+  phoneNumber?: string
+  role: UserRole
+  status: 'active' | 'inactive' | 'suspended'
+  isActive: boolean
+  lastLoginAt?: Date | string
+  lastLoginIp?: string
+  failedLoginAttempts: number
+  lockedUntil?: Date | string
+  isLocked?: boolean
+  notes?: string
+  createdAt: Date | string
+  updatedAt: Date | string
 }
 
-export type UserRole =
-  | 'admin'
-  | 'manager'
-  | 'sales_staff'
-  | 'inventory_staff'
-  | 'procurement_staff';
+export type UserRole = 'admin' | 'manager' | 'sales_staff' | 'inventory_staff' | 'procurement_staff'
 
 // Product and Inventory types
 export interface Product {
-  id: string;
-  slug: string;
-  name: string;
-  description?: string;
-  barcode: string;
-  type: 'Stocked Product' | 'Service';
-  category?: Category;
-  categoryId?: string;
+  id: string
+  slug: string
+  name: string
+  description?: string
+  barcode: string
+  type: 'Stocked Product' | 'Service'
+  category?: Category
+  categoryId?: string
   // Pricing
-  baseCost: number;
-  pricingTiers?: Record<string, number>; // Dynamic pricing tiers: { "Retail": 100.00, "Wholesale": 80.00, "VIP": 75.00 }
+  baseCost: number
+  pricingTiers?: Record<string, number> // Dynamic pricing tiers: { "Retail": 100.00, "Wholesale": 80.00, "VIP": 75.00 }
   // Stock management
-  stockQuantity: number;
-  isActive: boolean;
-  notes?: string;
-  priceListItems?: ProductPriceListItem[];
+  stockQuantity: number
+  isActive: boolean
+  notes?: string
+  priceListItems?: ProductPriceListItem[]
   // Stock status indicators
-  isOutOfStock: boolean;
-  createdAt: Date;
-  updatedAt: Date;
+  isOutOfStock: boolean
+  createdAt: Date
+  updatedAt: Date
 }
 
 export interface Category {
-  id: string;
-  name: string;
-  slug: string;
-  isEnabled: boolean;
-  description?: string;
-  level: number;
-  parentId?: string | null;
-  fullPath: string;
-  isRoot: boolean;
-  hasChildren: boolean;
-  children?: Category[];
-  parent?: Partial<Category>;
-  productCount?: number; // Number of products in this category
-  isActive: boolean; // Soft delete flag from BaseEntity
-  createdAt: Date | string;
-  updatedAt: Date | string;
-  deletedAt?: Date | string | null; // For soft-deleted categories
+  id: string
+  name: string
+  slug: string
+  isEnabled: boolean
+  description?: string
+  level: number
+  parentId?: string | null
+  fullPath: string
+  isRoot: boolean
+  hasChildren: boolean
+  children?: Category[]
+  parent?: Partial<Category>
+  productCount?: number // Number of products in this category
+  isActive: boolean // Soft delete flag from BaseEntity
+  createdAt: Date | string
+  updatedAt: Date | string
+  deletedAt?: Date | string | null // For soft-deleted categories
 }
 
 export enum StockMovementType {
@@ -98,47 +93,47 @@ export enum StockMovementType {
 }
 
 export interface StockMovement {
-  id: string;
-  productId: string;
-  product?: Product;
-  movementType: StockMovementType;
-  movementDate: Date;
-  quantity: number;
-  previousBalance: number;
-  newBalance: number;
-  unitValue?: number;
-  totalValue?: number;
-  referenceType?: string;
-  referenceId?: string;
-  referenceNumber?: string;
-  reason?: string;
-  notes?: string;
-  isInward: boolean;
-  isOutward: boolean;
-  description: string;
-  createdAt: Date;
-  updatedAt: Date;
+  id: string
+  productId: string
+  product?: Product
+  movementType: StockMovementType
+  movementDate: Date
+  quantity: number
+  previousBalance: number
+  newBalance: number
+  unitValue?: number
+  totalValue?: number
+  referenceType?: string
+  referenceId?: string
+  referenceNumber?: string
+  reason?: string
+  notes?: string
+  isInward: boolean
+  isOutward: boolean
+  description: string
+  createdAt: Date
+  updatedAt: Date
 }
 
 export interface StockAdjustmentItem {
-  id: string;
+  id: string
   product: {
-    id: string;
-    name: string;
-    barcode?: string;
-  };
-  oldQuantity: number;
-  newQuantity: number;
-  difference: number;
-  unitCost?: number;
-  totalValue?: number;
-  notes?: string;
-  isIncrease: boolean;
-  isDecrease: boolean;
-  absoluteDifference: number;
-  liveStock?: number;
-  stockBefore?: number | null;
-  stockAfter?: number | null;
+    id: string
+    name: string
+    barcode?: string
+  }
+  oldQuantity: number
+  newQuantity: number
+  difference: number
+  unitCost?: number
+  totalValue?: number
+  notes?: string
+  isIncrease: boolean
+  isDecrease: boolean
+  absoluteDifference: number
+  liveStock?: number
+  stockBefore?: number | null
+  stockAfter?: number | null
 }
 
 /**
@@ -147,45 +142,45 @@ export interface StockAdjustmentItem {
  * command; the server derives newQuantity as oldQuantity + difference.
  */
 export interface StockAdjustmentItemRequest {
-  productId: string;
-  oldQuantity: number;
-  difference: number;
-  unitCost?: number;
-  notes?: string;
+  productId: string
+  oldQuantity: number
+  difference: number
+  unitCost?: number
+  notes?: string
 }
 
 export interface CreateStockAdjustmentRequest {
-  adjustmentDate: string;
-  notes?: string;
-  items: StockAdjustmentItemRequest[];
+  adjustmentDate: string
+  notes?: string
+  items: StockAdjustmentItemRequest[]
 }
 
 export interface UpdateStockAdjustmentRequest {
-  adjustmentDate?: string;
-  notes?: string;
-  items?: StockAdjustmentItemRequest[];
+  adjustmentDate?: string
+  notes?: string
+  items?: StockAdjustmentItemRequest[]
 }
 
 export interface StockAdjustment {
-  id: string;
-  adjustmentNumber: string;
-  adjustmentDate: string;
-  status: 'draft' | 'completed';
-  notes?: string;
-  itemCount: number;
-  totalValue: number;
+  id: string
+  adjustmentNumber: string
+  adjustmentDate: string
+  status: 'draft' | 'completed'
+  notes?: string
+  itemCount: number
+  totalValue: number
   adjustedByUser?: {
-    id: string;
-    email: string;
-    firstName?: string;
-    lastName?: string;
-  };
-  items?: StockAdjustmentItem[];
-  isEditable?: boolean;
-  canComplete?: boolean;
-  canCancel?: boolean;
-  createdAt: Date;
-  updatedAt: Date;
+    id: string
+    email: string
+    firstName?: string
+    lastName?: string
+  }
+  items?: StockAdjustmentItem[]
+  isEditable?: boolean
+  canComplete?: boolean
+  canCancel?: boolean
+  createdAt: Date
+  updatedAt: Date
 }
 
 // Sales types
@@ -195,140 +190,140 @@ export enum CustomerType {
 }
 
 export interface Customer {
-  id: string;
-  slug: string;
-  type: CustomerType;
-  name: string;
-  phone?: string;
-  email?: string;
+  id: string
+  slug: string
+  type: CustomerType
+  name: string
+  phone?: string
+  email?: string
   // Billing Address
-  billingStreetAddress?: string;
-  billingStreetAddress2?: string;
-  billingCity?: string;
-  billingState?: string;
-  billingPostalCode?: string;
-  billingCountry?: string;
+  billingStreetAddress?: string
+  billingStreetAddress2?: string
+  billingCity?: string
+  billingState?: string
+  billingPostalCode?: string
+  billingCountry?: string
   // Shipping Address
-  shippingStreetAddress?: string;
-  shippingStreetAddress2?: string;
-  shippingCity?: string;
-  shippingState?: string;
-  shippingPostalCode?: string;
-  shippingCountry?: string;
+  shippingStreetAddress?: string
+  shippingStreetAddress2?: string
+  shippingCity?: string
+  shippingState?: string
+  shippingPostalCode?: string
+  shippingCountry?: string
   // Business Information
-  isActive: boolean;
+  isActive: boolean
   // Price List (normalized pricing system - January 2026)
-  priceListId?: string;
-  priceList?: PriceList;
+  priceListId?: string
+  priceList?: PriceList
   // Customer Metrics
-  totalSales: number;
-  totalOrders: number;
-  lastPurchaseDate?: Date;
-  firstPurchaseDate?: Date;
+  totalSales: number
+  totalOrders: number
+  lastPurchaseDate?: Date
+  firstPurchaseDate?: Date
   // Additional Information
-  notes?: string;
-  createdAt: Date;
-  updatedAt: Date;
-  deletedAt?: Date; // Soft delete timestamp from BaseEntity
+  notes?: string
+  createdAt: Date
+  updatedAt: Date
+  deletedAt?: Date // Soft delete timestamp from BaseEntity
   // Computed properties
-  averageOrderValue: number;
+  averageOrderValue: number
 }
 
 export interface SalesOrder {
-  id: string;
-  status: 'DRAFT' | 'READY' | 'FULFILLED' | 'CANCELLED';
-  paymentStatus: 'UNPAID' | 'PARTIAL' | 'PAID' | 'OVERPAID';
-  orderNumber: string;
-  customer?: Customer;
-  customerId: string;
-  items?: SalesOrderItem[];
-  totalAmount: string;
-  paidAmount: string;
-  balanceDue?: string;
-  isFulfilled?: boolean;
-  isPaidInFull?: boolean;
-  canFulfill?: boolean;
-  canUnfulfill?: boolean;
-  orderDate: Date;
-  requiredDate?: Date;
-  shippedDate?: Date;
-  deliveredDate?: Date;
-  fulfilledDate?: Date;
-  fulfilledAt?: Date;
-  shippingAddress?: string;
-  shippingCity?: string;
-  shippingState?: string;
-  shippingPostalCode?: string;
-  shippingCountry?: string;
-  shippingMethod?: string;
-  trackingNumber?: string;
-  customerPoNumber?: string;
-  notes?: string;
-  internalNotes?: string;
-  createdByUserId?: string;
-  createdAt: Date;
-  updatedAt: Date;
-  isOverdue?: boolean;
-  isShippable?: boolean;
-  isCompleted?: boolean;
-  fullShippingAddress?: string;
-  subtotal?: number;
-  shippingAmount?: number;
+  id: string
+  status: 'DRAFT' | 'READY' | 'FULFILLED' | 'CANCELLED'
+  paymentStatus: 'UNPAID' | 'PARTIAL' | 'PAID' | 'OVERPAID'
+  orderNumber: string
+  customer?: Customer
+  customerId: string
+  items?: SalesOrderItem[]
+  totalAmount: string
+  paidAmount: string
+  balanceDue?: string
+  isFulfilled?: boolean
+  isPaidInFull?: boolean
+  canFulfill?: boolean
+  canUnfulfill?: boolean
+  orderDate: Date
+  requiredDate?: Date
+  shippedDate?: Date
+  deliveredDate?: Date
+  fulfilledDate?: Date
+  fulfilledAt?: Date
+  shippingAddress?: string
+  shippingCity?: string
+  shippingState?: string
+  shippingPostalCode?: string
+  shippingCountry?: string
+  shippingMethod?: string
+  trackingNumber?: string
+  customerPoNumber?: string
+  notes?: string
+  internalNotes?: string
+  createdByUserId?: string
+  createdAt: Date
+  updatedAt: Date
+  isOverdue?: boolean
+  isShippable?: boolean
+  isCompleted?: boolean
+  fullShippingAddress?: string
+  subtotal?: number
+  shippingAmount?: number
   // Legacy compatibility
-  total?: number;
-  discount?: number;
-  deliveryDate?: Date;
+  total?: number
+  discount?: number
+  deliveryDate?: Date
   payments?: {
-    id: string;
-    amount: string;
-    paymentDate: Date | string;
-  }[];
+    id: string
+    amount: string
+    paymentDate: Date | string
+  }[]
 }
 
 export interface SalesOrderItem {
-  id: string;
-  product: Product;
-  quantity: number;
-  unitPrice: number;
-  discount: number;
-  total: number;
-  totalAmount: number;
-  discountType?: string;
-  discountPercent?: number;
-  discountAmount?: number;
-  notes?: string;
+  id: string
+  product: Product
+  quantity: number
+  unitPrice: number
+  discount: number
+  total: number
+  totalAmount: number
+  discountType?: string
+  discountPercent?: number
+  discountAmount?: number
+  notes?: string
 }
 
 export interface SalesOrderPayment {
-  id: string;
-  salesOrderId: string;
-  paymentMethodId: string;
+  id: string
+  salesOrderId: string
+  paymentMethodId: string
   paymentMethod?: {
-    id: string;
-    name: string;
-  };
-  referenceNumber?: string;
-  amount: string;
-  paymentDate: string;
-  notes?: string;
-  createdAt: string;
-  updatedAt: string;
+    id: string
+    name: string
+  }
+  referenceNumber?: string
+  amount: string
+  paymentDate: string
+  notes?: string
+  createdAt: string
+  updatedAt: string
 }
 
 export interface Payment {
-  id: string;
-  salesOrderId?: string;
+  id: string
+  salesOrderId?: string
   salesOrder?: {
-    id: string;
-    orderNumber: string;
-  };
-  customer?: Customer;
-  customerId?: string;
-  customerName?: string;
-  amount: string;
-  method?: 'cash' | 'card' | 'bank_transfer' | 'cheque';
-  paymentMethodId?: string;
-  paymentMethodEntity?: PaymentMethodConfig;
+    id: string
+    orderNumber: string
+  }
+  customer?: Customer
+  customerId?: string
+  customerName?: string
+  amount: string
+  method?: 'cash' | 'card' | 'bank_transfer' | 'cheque'
+  paymentMethodId?: string
+  paymentMethodEntity?: PaymentMethodConfig
   paymentMethod?:
     | 'cash'
     | 'card'
@@ -338,15 +333,15 @@ export interface Payment {
     | 'debit_card'
     | 'online_payment'
     | 'mobile_payment'
-    | 'other';
-  reference?: string;
-  referenceNumber?: string;
-  status: 'pending' | 'completed' | 'failed' | 'cancelled' | 'refunded';
-  paymentDate: Date | string;
-  notes?: string;
-  createdAt: Date | string;
-  updatedAt: Date | string;
-  deletedAt?: Date | string;
+    | 'other'
+  reference?: string
+  referenceNumber?: string
+  status: 'pending' | 'completed' | 'failed' | 'cancelled' | 'refunded'
+  paymentDate: Date | string
+  notes?: string
+  createdAt: Date | string
+  updatedAt: Date | string
+  deletedAt?: Date | string
 }
 
 // Purchasing types
@@ -356,164 +351,163 @@ export enum SupplierType {
 }
 
 export interface Supplier {
-  id: string;
-  slug: string;
-  type: 'local' | 'international';
-  companyName: string;
-  isActive: boolean;
-  contactPerson?: string | null;
-  phone?: string | null;
-  email?: string | null;
-  billingStreetAddress?: string | null;
-  billingStreetAddress2?: string | null;
-  billingCity?: string | null;
-  billingState?: string | null;
-  billingPostalCode?: string | null;
-  billingCountry?: string | null;
-  shippingStreetAddress?: string | null;
-  shippingStreetAddress2?: string | null;
-  shippingCity?: string | null;
-  shippingState?: string | null;
-  shippingPostalCode?: string | null;
-  shippingCountry?: string | null;
-  totalPurchases: number;
-  totalOrders: number;
-  averageOrderValue: number;
-  lastPurchaseDate?: Date | string | null;
-  firstPurchaseDate?: Date | string | null;
-  notes?: string | null;
-  createdAt: Date | string;
-  updatedAt: Date | string;
-  deletedAt?: Date | string | null;
+  id: string
+  slug: string
+  type: 'local' | 'international'
+  companyName: string
+  isActive: boolean
+  contactPerson?: string | null
+  phone?: string | null
+  email?: string | null
+  billingStreetAddress?: string | null
+  billingStreetAddress2?: string | null
+  billingCity?: string | null
+  billingState?: string | null
+  billingPostalCode?: string | null
+  billingCountry?: string | null
+  shippingStreetAddress?: string | null
+  shippingStreetAddress2?: string | null
+  shippingCity?: string | null
+  shippingState?: string | null
+  shippingPostalCode?: string | null
+  shippingCountry?: string | null
+  totalPurchases: number
+  totalOrders: number
+  averageOrderValue: number
+  lastPurchaseDate?: Date | string | null
+  firstPurchaseDate?: Date | string | null
+  notes?: string | null
+  createdAt: Date | string
+  updatedAt: Date | string
+  deletedAt?: Date | string | null
 }
 
-export type PurchaseOrderStatus = 'DRAFT' | 'READY' | 'RECEIVED' | 'CANCELLED';
-export type PurchaseOrderPaymentStatus = 'UNPAID' | 'PARTIAL' | 'PAID' | 'OVERPAID';
+export type PurchaseOrderStatus = 'DRAFT' | 'READY' | 'RECEIVED' | 'CANCELLED'
+export type PurchaseOrderPaymentStatus = 'UNPAID' | 'PARTIAL' | 'PAID' | 'OVERPAID'
 
 export interface PurchaseOrder {
-  id: string;
-  orderNumber: string;
-  supplier?: Supplier;
-  supplierId?: string;
-  status: PurchaseOrderStatus;
-  paymentStatus: PurchaseOrderPaymentStatus;
-  items?: PurchaseOrderItem[];
-  total?: number;
-  paidAmount: string;
-  subtotal?: number;
-  discountAmount?: number;
-  shippingAmount?: number;
-  totalAmount: string;
-  orderDate: Date;
-  deletedAt?: Date | string;
-  expectedDate?: Date;
-  receivedDate?: Date | null;
-  notes?: string;
-  vendorPayments?: Partial<VendorPayment>[];
-  createdAt: Date;
-  updatedAt: Date;
+  id: string
+  orderNumber: string
+  supplier?: Supplier
+  supplierId?: string
+  status: PurchaseOrderStatus
+  paymentStatus: PurchaseOrderPaymentStatus
+  items?: PurchaseOrderItem[]
+  total?: number
+  paidAmount: string
+  subtotal?: number
+  discountAmount?: number
+  shippingAmount?: number
+  totalAmount: string
+  orderDate: Date
+  deletedAt?: Date | string
+  expectedDate?: Date
+  receivedDate?: Date | null
+  notes?: string
+  vendorPayments?: Partial<VendorPayment>[]
+  createdAt: Date
+  updatedAt: Date
 }
 
 export interface PurchaseOrderItem {
-  id: string;
-  product?: Product;
-  productId?: string;
-  description?: string;
-  quantity: number;
-  unitPrice?: number;
-  unitCost?: number;
-  discountPercent?: number;
-  discountAmount?: number;
-  total?: number;
-  totalAmount?: number;
-  receivedQuantity?: number;
-  status?: string;
+  id: string
+  product?: Product
+  productId?: string
+  description?: string
+  quantity: number
+  unitPrice?: number
+  unitCost?: number
+  discountPercent?: number
+  discountAmount?: number
+  total?: number
+  totalAmount?: number
+  receivedQuantity?: number
+  status?: string
 }
 
 export interface VendorPayment {
-  id: string;
-  supplier: Supplier;
-  supplierId: string;
-  purchaseOrder?: PurchaseOrder;
-  purchaseOrderId?: string;
-  amount: string;
-  paymentDate: Date | string;
-  paymentMethodId?: string;
-  paymentMethodEntity?: PaymentMethodConfig;
-  referenceNumber?: string;
-  notes?: string;
-  status: 'pending' | 'completed' | 'cancelled' | 'refunded';
-  createdAt: Date | string;
-  updatedAt: Date | string;
-  deletedAt?: Date | string;
-  createdBy?: string;
-  updatedBy?: string;
+  id: string
+  supplier: Supplier
+  supplierId: string
+  purchaseOrder?: PurchaseOrder
+  purchaseOrderId?: string
+  amount: string
+  paymentDate: Date | string
+  paymentMethodId?: string
+  paymentMethodEntity?: PaymentMethodConfig
+  referenceNumber?: string
+  notes?: string
+  status: 'pending' | 'completed' | 'cancelled' | 'refunded'
+  createdAt: Date | string
+  updatedAt: Date | string
+  deletedAt?: Date | string
+  createdBy?: string
+  updatedBy?: string
 }
 
 export interface PaymentMethodConfig {
-  id: string;
-  code: string;
-  name: string;
-  useForPurchases: boolean;
-  accountingChannel: 'CASH' | 'BANK';
-  sortOrder: number;
-  isActive: boolean;
-  createdAt: string;
-  updatedAt: string;
-  deletedAt?: string | null;
+  id: string
+  code: string
+  name: string
+  useForPurchases: boolean
+  accountingChannel: 'CASH' | 'BANK'
+  sortOrder: number
+  isActive: boolean
+  createdAt: string
+  updatedAt: string
+  deletedAt?: string | null
 }
-
 
 // Common types
 // API Response types
 export interface ApiResponse<T> {
-  success: boolean;
-  data?: T;
-  message?: string;
-  errors?: Record<string, string[]>;
+  success: boolean
+  data?: T
+  message?: string
+  errors?: Record<string, string[]>
 }
 
 export interface PaginatedResponse<T> {
-  data: T[];
+  data: T[]
   meta: {
-    total: number;
-    page?: number;
-    limit?: number;
-  };
+    total: number
+    page?: number
+    limit?: number
+  }
 }
 
 export interface QueryParams {
-  page?: number;
-  limit?: number;
-  search?: string;
-  sortBy?: string;
-  sortOrder?: 'asc' | 'desc';
-  filters?: Record<string, any>;
-  isActive?: boolean;
-  categoryId?: string;
+  page?: number
+  limit?: number
+  search?: string
+  sortBy?: string
+  sortOrder?: 'asc' | 'desc'
+  filters?: Record<string, any>
+  isActive?: boolean
+  categoryId?: string
 }
 
 // Notification types
 export interface Notification {
-  id: string;
-  type: 'success' | 'error' | 'warning' | 'info';
-  title: string;
-  message: string;
-  timestamp: string;
-  read: boolean;
+  id: string
+  type: 'success' | 'error' | 'warning' | 'info'
+  title: string
+  message: string
+  timestamp: string
+  read: boolean
 }
 
 // WebSocket types
 export interface WebSocketMessage {
-  type: string;
-  payload: any;
-  timestamp: Date;
+  type: string
+  payload: any
+  timestamp: Date
 }
 
 export interface RealtimeUpdate {
-  entity: string;
-  action: 'created' | 'updated' | 'deleted';
-  data: any;
+  entity: string
+  action: 'created' | 'updated' | 'deleted'
+  data: any
 }
 
 // Audit Log types
@@ -529,118 +523,118 @@ export enum AuditAction {
 }
 
 export interface AuditLog {
-  id: string;
-  userId: string;
-  username?: string;
-  action: string;
-  entityType: string;
-  entityId?: string;
-  description: string;
-  oldValues?: any;
-  newValues?: any;
-  ipAddress?: string;
-  userAgent?: string;
-  metadata?: any;
-  createdAt: Date | string;
-  updatedAt: Date | string;
-  deletedAt?: Date | string;
-  isActive: boolean;
+  id: string
+  userId: string
+  username?: string
+  action: string
+  entityType: string
+  entityId?: string
+  description: string
+  oldValues?: any
+  newValues?: any
+  ipAddress?: string
+  userAgent?: string
+  metadata?: any
+  createdAt: Date | string
+  updatedAt: Date | string
+  deletedAt?: Date | string
+  isActive: boolean
 }
 
 // Price List types
 export interface PriceList {
-  id: string;
-  code: string;
-  name: string;
-  description?: string;
-  isDefault: boolean;
-  effectiveFrom?: string;
-  effectiveTo?: string;
-  isActive: boolean;
-  items?: PriceListItem[];
-  createdAt: Date | string;
-  updatedAt: Date | string;
-  deletedAt?: Date | string;
-  priority?: number;
+  id: string
+  code: string
+  name: string
+  description?: string
+  isDefault: boolean
+  effectiveFrom?: string
+  effectiveTo?: string
+  isActive: boolean
+  items?: PriceListItem[]
+  createdAt: Date | string
+  updatedAt: Date | string
+  deletedAt?: Date | string
+  priority?: number
 }
 
 export interface ProductPriceListItem {
-  id: string;
-  priceListId: string;
-  priceList?: PriceList;
-  price: number;
+  id: string
+  priceListId: string
+  priceList?: PriceList
+  price: number
 }
 
 export interface PriceListItem {
-  id: string;
-  priceListId: string;
-  priceList?: PriceList;
-  productId: string;
-  product?: Product;
-  price: number;
-  costBasis?: number;
-  marginPercent?: number;
-  minQuantity: number;
-  maxQuantity?: number;
-  notes?: string;
-  isActive: boolean;
-  createdAt: Date | string;
-  updatedAt: Date | string;
-  deletedAt?: Date | string;
+  id: string
+  priceListId: string
+  priceList?: PriceList
+  productId: string
+  product?: Product
+  price: number
+  costBasis?: number
+  marginPercent?: number
+  minQuantity: number
+  maxQuantity?: number
+  notes?: string
+  isActive: boolean
+  createdAt: Date | string
+  updatedAt: Date | string
+  deletedAt?: Date | string
 }
 
 // Accounting types
-export type AccountType = 'Asset' | 'Liability' | 'Equity' | 'Income' | 'Expense';
+export type AccountType = 'Asset' | 'Liability' | 'Equity' | 'Income' | 'Expense'
 
 export interface Account {
-  id: string;
-  code: string;
-  name: string;
-  type: AccountType;
-  parentId: string | null;
-  description: string | null;
-  isActive: boolean;
-  createdBy: string | null;
-  isSystem: boolean;
-  isPostable: boolean;
-  isProviderClearing: boolean;
-  isBankAccount: boolean;
-  openingBalance: string;
-  createdAt: string;
-  updatedAt: string;
-  deletedAt?: string | null;
+  id: string
+  code: string
+  name: string
+  type: AccountType
+  parentId: string | null
+  description: string | null
+  isActive: boolean
+  createdBy: string | null
+  isSystem: boolean
+  isPostable: boolean
+  isProviderClearing: boolean
+  isBankAccount: boolean
+  openingBalance: string
+  createdAt: string
+  updatedAt: string
+  deletedAt?: string | null
 }
 
 export interface AccountTreeNode extends Account {
-  balance: string;
-  children: AccountTreeNode[];
+  balance: string
+  children: AccountTreeNode[]
 }
 
 export interface AccountingSettings {
-  id: boolean;
-  cashAccountId: string;
-  bankAccountId: string;
-  inventoryAccountId: string;
-  supplierDepositAccountId: string;
-  customerDepositAccountId: string;
-  openingBalanceEquityAccountId: string;
-  ownerCapitalAccountId: string;
-  ownerDrawingsAccountId: string;
-  salesRevenueAccountId: string;
-  cogsAccountId: string;
-  defaultExpenseAccountId: string;
+  id: boolean
+  cashAccountId: string
+  bankAccountId: string
+  inventoryAccountId: string
+  supplierDepositAccountId: string
+  customerDepositAccountId: string
+  openingBalanceEquityAccountId: string
+  ownerCapitalAccountId: string
+  ownerDrawingsAccountId: string
+  salesRevenueAccountId: string
+  cogsAccountId: string
+  defaultExpenseAccountId: string
 }
 
 export interface PaymentMethodMappingRow {
-  paymentMethodId: string;
-  paymentMethodName: string;
-  paymentMethodCode: string;
-  accountingChannel: 'CASH' | 'BANK';
-  accountId: string | null;
-  accountCode: string | null;
-  accountName: string | null;
-  status: 'mapped' | 'unmapped' | 'invalid';
-  invalidReason: 'inactive' | 'not postable' | 'deleted' | 'missing' | null;
+  paymentMethodId: string
+  paymentMethodName: string
+  paymentMethodCode: string
+  accountingChannel: 'CASH' | 'BANK'
+  accountId: string | null
+  accountCode: string | null
+  accountName: string | null
+  status: 'mapped' | 'unmapped' | 'invalid'
+  invalidReason: 'inactive' | 'not postable' | 'deleted' | 'missing' | null
 }
 
 /**
@@ -650,97 +644,104 @@ export interface PaymentMethodMappingRow {
  * A group with no rows falls back to its single settings account
  * (bankAccountId for N38, supplierDepositAccountId for N39).
  */
-export type BalanceSheetGroupName = 'BANK_BALANCE' | 'OTHER_CURRENT_ASSETS';
+export type BalanceSheetGroupName = 'BANK_BALANCE' | 'OTHER_CURRENT_ASSETS'
 
 export interface BalanceSheetGroupRow {
-  accountId: string;
-  group: BalanceSheetGroupName;
-  accountCode: string | null;
-  accountName: string | null;
-  status: 'ok' | 'invalid';
-  invalidReason: 'inactive' | 'not postable' | 'deleted' | 'missing' | 'wrong type' | null;
+  accountId: string
+  group: BalanceSheetGroupName
+  accountCode: string | null
+  accountName: string | null
+  status: 'ok' | 'invalid'
+  invalidReason: 'inactive' | 'not postable' | 'deleted' | 'missing' | 'wrong type' | null
 }
 
-export type JournalEntryStatus = 'Posted' | 'Reversed';
-export type AccountingSourceType = 'SALES_ORDER' | 'PURCHASE_ORDER' | 'STOCK_ADJUSTMENT' | 'OPENING_BALANCE' | 'EXPENSE' | 'OWNER_EQUITY' | 'PROVIDER_SETTLEMENT';
+export type JournalEntryStatus = 'Posted' | 'Reversed'
+export type AccountingSourceType =
+  | 'SALES_ORDER'
+  | 'PURCHASE_ORDER'
+  | 'STOCK_ADJUSTMENT'
+  | 'OPENING_BALANCE'
+  | 'EXPENSE'
+  | 'OWNER_EQUITY'
+  | 'PROVIDER_SETTLEMENT'
 
 export interface JournalEntry {
-  id: string;
-  journalNo: string;
-  date: string;
-  sourceRef: string | null;
-  description: string | null;
-  debit: string;
-  credit: string;
-  status: JournalEntryStatus;
+  id: string
+  journalNo: string
+  date: string
+  sourceRef: string | null
+  description: string | null
+  debit: string
+  credit: string
+  status: JournalEntryStatus
 }
 
 export interface JournalEntryLine {
-  accountCode: string;
-  accountName: string;
-  debit: string;
-  credit: string;
+  accountCode: string
+  accountName: string
+  debit: string
+  credit: string
 }
 
 export interface JournalEntryDetail {
-  id: string;
-  journalNo: string;
-  status: JournalEntryStatus;
-  entryDate: string;
-  sourceType: AccountingSourceType;
-  sourceDocumentId: string | null;
-  sourceRef: string | null;
-  description: string | null;
-  createdBy: string | null;
-  createdAt: string;
-  lines: JournalEntryLine[];
-  totalDebit: string;
-  totalCredit: string;
-  difference: string;
+  id: string
+  journalNo: string
+  status: JournalEntryStatus
+  entryDate: string
+  sourceType: AccountingSourceType
+  sourceDocumentId: string | null
+  sourceRef: string | null
+  description: string | null
+  createdBy: string | null
+  createdAt: string
+  lines: JournalEntryLine[]
+  totalDebit: string
+  totalCredit: string
+  difference: string
 }
 
 export interface GeneralLedgerAccount {
-  id: string;
-  code: string;
-  name: string;
+  id: string
+  code: string
+  name: string
 }
 
 export interface GeneralLedgerMovement {
   /** Journal line id — stable row identity across pages. */
-  id: string;
-  date: string;
-  journalEntryId: string;
-  journalNo: string;
-  description: string | null;
-  debit: string;
-  credit: string;
-  balance: string;
-  sourceType: AccountingSourceType;
-  sourceDocumentId: string | null;
-  sourceRef: string | null;
+  id: string
+  date: string
+  journalEntryId: string
+  journalNo: string
+  description: string | null
+  debit: string
+  credit: string
+  balance: string
+  sourceType: AccountingSourceType
+  sourceDocumentId: string | null
+  sourceRef: string | null
 }
 
 export interface GeneralLedgerResponse {
-  account: GeneralLedgerAccount;
+  account: GeneralLedgerAccount
   /** Window-scoped: the whole filtered period, unaffected by pagination. */
-  openingBalance: string;
-  movements: GeneralLedgerMovement[];
-  totalDebit: string;
-  totalCredit: string;
-  closingBalance: string;
+  openingBalance: string
+  movements: GeneralLedgerMovement[]
+  totalDebit: string
+  totalCredit: string
+  closingBalance: string
   /** Balance carried into `movements[0]`. Equals openingBalance when unpaginated. */
-  pageOpeningBalance: string;
+  pageOpeningBalance: string
   /** Page-scoped totals. Deliberately NOT the window totals. */
-  pageTotals: { debit: string; credit: string };
-  meta: { total: number; page?: number; limit?: number };
+  pageTotals: { debit: string; credit: string }
+  meta: { total: number; page?: number; limit?: number }
 }
 
 export interface TrialBalanceRow {
-  accountId: string;
-  code: string;
-  name: string;
-  debit: string;
-  credit: string;
+  accountId: string
+  code: string
+  name: string
+  debit: string
+  credit: string
 }
 
 export interface TrialBalanceResponse {
@@ -816,20 +817,34 @@ export interface ProfitAndLossResponse {
 export type FormBAmount = string | null
 
 export type FormBExpenseCategory =
-  | 'LOAN_INTEREST' | 'SALARIES_AND_WAGES' | 'RENT_LEASE'
-  | 'CONTRACT_SUBCONTRACT' | 'COMMISSION' | 'BAD_DEBTS'
-  | 'TRAVEL_TRANSPORT' | 'REPAIRS_MAINTENANCE'
-  | 'PROMOTION_ADVERTISING' | 'OTHER_EXPENSES'
+  | 'LOAN_INTEREST'
+  | 'SALARIES_AND_WAGES'
+  | 'RENT_LEASE'
+  | 'CONTRACT_SUBCONTRACT'
+  | 'COMMISSION'
+  | 'BAD_DEBTS'
+  | 'TRAVEL_TRANSPORT'
+  | 'REPAIRS_MAINTENANCE'
+  | 'PROMOTION_ADVERTISING'
+  | 'OTHER_EXPENSES'
 
 export type FormBIncomeCategory =
-  | 'OTHER_BUSINESS' | 'DIVIDENDS' | 'INTEREST_AND_DISCOUNTS'
-  | 'RENT_ROYALTIES_PREMIUMS' | 'OTHER_INCOME'
+  | 'OTHER_BUSINESS'
+  | 'DIVIDENDS'
+  | 'INTEREST_AND_DISCOUNTS'
+  | 'RENT_ROYALTIES_PREMIUMS'
+  | 'OTHER_INCOME'
 
 export type FormBCategory = FormBExpenseCategory | FormBIncomeCategory
 
 export type FormBEligibilityReason =
-  | 'NOT_EXPENSE_TYPE' | 'NOT_INCOME_TYPE' | 'NOT_POSTABLE' | 'INACTIVE'
-  | 'IS_CONFIGURED_ROOT' | 'DESCENDANT_OF_EXCLUDED_ROOT' | 'GRAPH_FAULT'
+  | 'NOT_EXPENSE_TYPE'
+  | 'NOT_INCOME_TYPE'
+  | 'NOT_POSTABLE'
+  | 'INACTIVE'
+  | 'IS_CONFIGURED_ROOT'
+  | 'DESCENDANT_OF_EXCLUDED_ROOT'
+  | 'GRAPH_FAULT'
 
 export interface FormBAccountRef {
   accountId: string
@@ -876,11 +891,17 @@ export interface FormBReconciliation {
 }
 
 export type FormBFindingCode =
-  | 'UNMAPPED_EXPENSE_ACCOUNTS' | 'UNMAPPED_INCOME_ACCOUNTS'
-  | 'MISSING_BUSINESS_IDENTITY' | 'DISALLOWED_EXPENSES_UNDETERMINED'
-  | 'FORM_VERSION_MISMATCH' | 'MISSING_CONFIGURED_ROOT' | 'INVALID_CONFIGURED_ROOT'
-  | 'MAPPED_ACCOUNT_INELIGIBLE' | 'UNEXPLAINED_INVENTORY_RESIDUAL'
-  | 'ACCOUNTING_VIEW_TIE_OUT_FAILED' | 'ACCOUNTING_VIEW_ANOMALIES'
+  | 'UNMAPPED_EXPENSE_ACCOUNTS'
+  | 'UNMAPPED_INCOME_ACCOUNTS'
+  | 'MISSING_BUSINESS_IDENTITY'
+  | 'DISALLOWED_EXPENSES_UNDETERMINED'
+  | 'FORM_VERSION_MISMATCH'
+  | 'MISSING_CONFIGURED_ROOT'
+  | 'INVALID_CONFIGURED_ROOT'
+  | 'MAPPED_ACCOUNT_INELIGIBLE'
+  | 'UNEXPLAINED_INVENTORY_RESIDUAL'
+  | 'ACCOUNTING_VIEW_TIE_OUT_FAILED'
+  | 'ACCOUNTING_VIEW_ANOMALIES'
   | 'ACCOUNTING_VIEW_STRUCTURAL_FAULTS'
 
 export interface FormBFinding {
@@ -914,8 +935,7 @@ export interface FormBResponse {
 }
 
 export type FormBEligibility =
-  | { eligible: true }
-  | { eligible: false; reason: FormBEligibilityReason }
+  { eligible: true } | { eligible: false; reason: FormBEligibilityReason }
 
 export interface FormBMappingRow {
   accountId: string
@@ -933,7 +953,7 @@ export interface FormBMappingRow {
 export type BalanceSheetAmount = string | null
 
 export type BalanceSheetSection =
-  | 'nonCurrentAssets' | 'otherAssets' | 'currentAssets' | 'liabilities' | 'ownersEquity'
+  'nonCurrentAssets' | 'otherAssets' | 'currentAssets' | 'liabilities' | 'ownersEquity'
 
 export interface BalanceSheetAccountRef {
   accountId: string
@@ -964,29 +984,61 @@ export type BalanceSheetProfitScope = 'priorPeriod' | 'selectedYear'
  * no accounts — precisely the state the backend union makes unrepresentable.
  */
 export type BalanceCheckReason =
-  | { code: 'UNMAPPED_BALANCES'; scope: null; affectedLines: string[]
+  | {
+      code: 'UNMAPPED_BALANCES'
+      scope: null
+      affectedLines: string[]
       message: string
-      accounts: [BalanceSheetAccountAmount, ...BalanceSheetAccountAmount[]] }
-  | { code: 'PROFIT_INTEGRITY'; scope: BalanceSheetProfitScope; affectedLines: string[]
-      message: string; accounts: BalanceSheetAccountRef[] }
+      accounts: [BalanceSheetAccountAmount, ...BalanceSheetAccountAmount[]]
+    }
+  | {
+      code: 'PROFIT_INTEGRITY'
+      scope: BalanceSheetProfitScope
+      affectedLines: string[]
+      message: string
+      accounts: BalanceSheetAccountRef[]
+    }
 
 export type BalanceCheck =
-  | { status: 'balanced'; totalAssets: string; totalLiabilitiesAndEquity: string
-      difference: string; reasons: [] }
-  | { status: 'outOfBalance'; totalAssets: string; totalLiabilitiesAndEquity: string
-      difference: string; reasons: [] }
-  | { status: 'unavailable'; totalAssets: BalanceSheetAmount
+  | {
+      status: 'balanced'
+      totalAssets: string
+      totalLiabilitiesAndEquity: string
+      difference: string
+      reasons: []
+    }
+  | {
+      status: 'outOfBalance'
+      totalAssets: string
+      totalLiabilitiesAndEquity: string
+      difference: string
+      reasons: []
+    }
+  | {
+      status: 'unavailable'
+      totalAssets: BalanceSheetAmount
       totalLiabilitiesAndEquity: BalanceSheetAmount
-      difference: null; reasons: [BalanceCheckReason, ...BalanceCheckReason[]] }
+      difference: null
+      reasons: [BalanceCheckReason, ...BalanceCheckReason[]]
+    }
 
 export type BalanceSheetFinding =
-  | { code: 'UNMAPPED_BALANCE_ACCOUNTS' | 'OPENING_BALANCE_EQUITY_NONZERO'
-      severity: 'warning'; scope: null; affectedLines: string[]
+  | {
+      code: 'UNMAPPED_BALANCE_ACCOUNTS' | 'OPENING_BALANCE_EQUITY_NONZERO'
+      severity: 'warning'
+      scope: null
+      affectedLines: string[]
       message: string
-      accounts: [BalanceSheetAccountAmount, ...BalanceSheetAccountAmount[]] }
-  | { code: 'PROFIT_STRUCTURAL_FAULTS' | 'PROFIT_TIE_OUT_FAILED' | 'PROFIT_ANOMALIES'
-      severity: 'integrity' | 'warning'; scope: BalanceSheetProfitScope
-      affectedLines: string[]; message: string; accounts: BalanceSheetAccountRef[] }
+      accounts: [BalanceSheetAccountAmount, ...BalanceSheetAccountAmount[]]
+    }
+  | {
+      code: 'PROFIT_STRUCTURAL_FAULTS' | 'PROFIT_TIE_OUT_FAILED' | 'PROFIT_ANOMALIES'
+      severity: 'integrity' | 'warning'
+      scope: BalanceSheetProfitScope
+      affectedLines: string[]
+      message: string
+      accounts: BalanceSheetAccountRef[]
+    }
 
 /**
  * Presentation subtotals (#1212). NOT LHDN fields: they carry no N-code and
@@ -1098,7 +1150,8 @@ export interface EligibleSettlementRow {
   payments: SettlementPaymentDetail[]
 }
 
-export type ClaimedRowState = 'current' | 'changed' | 'zero' | 'ineligible' | 'not_provider_clearing'
+export type ClaimedRowState =
+  'current' | 'changed' | 'zero' | 'ineligible' | 'not_provider_clearing'
 
 export interface ClaimedSettlementRow {
   salesOrderId: string
@@ -1207,7 +1260,6 @@ export interface PreviewResultDto {
   invalidClassifications: ReconciliationLineDto[]
   setupSummary: SetupSummaryDto | null
 }
-
 
 export {
   type Expense,

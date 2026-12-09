@@ -22,11 +22,11 @@ const MainLayout: React.FC = () => {
   }, [location.pathname])
 
   const handleDrawerToggle = () => {
-    setMobileOpen(open => !open)
+    setMobileOpen((open) => !open)
   }
 
   const handleToggleCollapse = () => {
-    setCollapsed(current => {
+    setCollapsed((current) => {
       const next = !current
       localStorage.setItem('sidebar-collapsed', String(next))
       return next

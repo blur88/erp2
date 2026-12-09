@@ -1,6 +1,6 @@
 export async function copyToClipboard(
   text: string,
-  container: HTMLElement = document.body
+  container: HTMLElement = document.body,
 ): Promise<boolean> {
   if (navigator.clipboard) {
     try {

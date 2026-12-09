@@ -3,7 +3,9 @@ import { describe, expect, it } from 'vitest'
 import { parseFilters, serializeFilters } from '@/utils/filterBar.url'
 import type { FilterBarConfig } from '@/types/filterBar.types'
 
-interface F { asOfDate: string | null }
+interface F {
+  asOfDate: string | null
+}
 
 const config: FilterBarConfig<F> = {
   fields: [{ field: 'asOfDate', label: 'As of Date', type: 'date' }],

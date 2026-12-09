@@ -1,13 +1,7 @@
 import type { OwnerEquityDocument } from '@/types'
 
 export type OwnerEquityAction =
-  | 'settle'
-  | 'refund'
-  | 'edit'
-  | 'complete'
-  | 'uncomplete'
-  | 'cancel'
-  | 'uncancel'
+  'settle' | 'refund' | 'edit' | 'complete' | 'uncomplete' | 'cancel' | 'uncancel'
 
 export interface OwnerEquityActionMeta {
   action: OwnerEquityAction
@@ -22,7 +16,9 @@ export function getOwnerEquityActionMetas(
   return monetaryMetas(doc.documentStatus, doc.settlementStatus)
 }
 
-function stockDrawingMetas(documentStatus: OwnerEquityDocument['documentStatus']): OwnerEquityActionMeta[] {
+function stockDrawingMetas(
+  documentStatus: OwnerEquityDocument['documentStatus'],
+): OwnerEquityActionMeta[] {
   if (documentStatus === 'COMPLETED') return [{ action: 'uncomplete' }]
   if (documentStatus === 'CANCELLED') return [{ action: 'uncancel' }]
   return [{ action: 'complete' }, { action: 'edit' }, { action: 'cancel' }]

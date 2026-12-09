@@ -16,7 +16,11 @@ export default function SupplierPurchaseOrdersTab({ supplierId }: SupplierPurcha
   const navigate = useNavigate()
   const { page, limit, setPage, setLimit } = useListUrlState({ namespace: 'supOrders' })
   const paginationProps = { page, limit, onPageChange: setPage, onLimitChange: setLimit }
-  const { data, isLoading, isError } = useGetSupplierPurchaseOrdersQuery({ supplierId, page, limit })
+  const { data, isLoading, isError } = useGetSupplierPurchaseOrdersQuery({
+    supplierId,
+    page,
+    limit,
+  })
   const orders = data?.data ?? []
   const total = data?.meta?.total ?? 0
 

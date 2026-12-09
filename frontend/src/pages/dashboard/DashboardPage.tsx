@@ -1,11 +1,5 @@
 import React, { useMemo } from 'react'
-import {
-  Box,
-  Grid,
-  Typography,
-  CircularProgress,
-  Alert,
-} from '@mui/material'
+import { Box, Grid, Typography, CircularProgress, Alert } from '@mui/material'
 import { default as InventoryIcon } from '@mui/icons-material/Inventory2'
 import { default as SalesIcon } from '@mui/icons-material/PointOfSale'
 import { default as PurchasingIcon } from '@mui/icons-material/Assignment'
@@ -15,10 +9,7 @@ import GenericOverviewPage from '@/components/common/GenericOverviewPage'
 import { formatCurrency } from '@/utils/formatters'
 import { useNavigate } from 'react-router-dom'
 import { useCurrency } from '@/hooks/useCurrency'
-import {
-  useGetDashboardStatsQuery,
-  useGetOutOfStockProductsQuery,
-} from '@/store/api/inventoryApi'
+import { useGetDashboardStatsQuery, useGetOutOfStockProductsQuery } from '@/store/api/inventoryApi'
 import { useGetPaymentsQuery, useGetSalesOrdersQuery } from '@/store/api/salesApi'
 import { useGetPurchaseOrdersQuery, useGetSuppliersQuery } from '@/store/api/purchasingApi'
 
@@ -85,10 +76,26 @@ const DashboardPage: React.FC = () => {
     isLoading: purchaseLoading,
     error: purchaseError,
   } = useGetPurchaseOrdersQuery({ sortBy: 'orderDate', sortOrder: 'DESC' })
-  const { data: suppliersResponse, isLoading: suppliersLoading, error: suppliersError } = useGetSuppliersQuery({})
-  const { data: inventoryStats, isLoading: inventoryLoading, error: inventoryError } = useGetDashboardStatsQuery()
-  const { data: outOfStock = [], isLoading: outOfStockLoading, error: outOfStockError } = useGetOutOfStockProductsQuery()
-  const { data: paymentsResponse, isLoading: paymentsLoading, error: paymentsError } = useGetPaymentsQuery({})
+  const {
+    data: suppliersResponse,
+    isLoading: suppliersLoading,
+    error: suppliersError,
+  } = useGetSuppliersQuery({})
+  const {
+    data: inventoryStats,
+    isLoading: inventoryLoading,
+    error: inventoryError,
+  } = useGetDashboardStatsQuery()
+  const {
+    data: outOfStock = [],
+    isLoading: outOfStockLoading,
+    error: outOfStockError,
+  } = useGetOutOfStockProductsQuery()
+  const {
+    data: paymentsResponse,
+    isLoading: paymentsLoading,
+    error: paymentsError,
+  } = useGetPaymentsQuery({})
   const salesOrders = salesOrdersResponse?.data ?? []
   const purchaseOrders = purchaseOrdersResponse?.data ?? []
   const suppliers = suppliersResponse?.data ?? []
@@ -145,7 +152,8 @@ const DashboardPage: React.FC = () => {
 
     const salesOrdersGrowth =
       previousSalesOrders.length > 0
-        ? ((currentSalesOrders.length - previousSalesOrders.length) / previousSalesOrders.length) * 100
+        ? ((currentSalesOrders.length - previousSalesOrders.length) / previousSalesOrders.length) *
+          100
         : currentSalesOrders.length > 0
           ? 100
           : 0
@@ -195,7 +203,10 @@ const DashboardPage: React.FC = () => {
         const orderDate = new Date(order.orderDate)
         return orderDate >= date && orderDate < nextDate
       })
-      const revenue = dayOrders.reduce((sum: number, order: any) => sum + (order.totalAmount || 0), 0)
+      const revenue = dayOrders.reduce(
+        (sum: number, order: any) => sum + (order.totalAmount || 0),
+        0,
+      )
 
       salesPeriodData.push({
         period: date.toISOString(),
@@ -229,7 +240,9 @@ const DashboardPage: React.FC = () => {
           ? 100
           : 0
 
-    const supplierStats: { [key: string]: { name: string; totalSpent: number; orderCount: number } } = {}
+    const supplierStats: {
+      [key: string]: { name: string; totalSpent: number; orderCount: number }
+    } = {}
     purchaseOrders.forEach((order: any) => {
       const supplierId = order.supplier?.id
       const supplierName = order.supplier?.companyName || 'Unknown Supplier'
@@ -266,7 +279,10 @@ const DashboardPage: React.FC = () => {
         const orderDate = new Date(order.orderDate)
         return orderDate >= date && orderDate < nextDate
       })
-      const spent = dayOrders.reduce((sum: number, order: any) => sum + (parseFloat(order.totalAmount) || 0), 0)
+      const spent = dayOrders.reduce(
+        (sum: number, order: any) => sum + (parseFloat(order.totalAmount) || 0),
+        0,
+      )
 
       purchasePeriodData.push({
         period: date.toISOString(),
@@ -276,7 +292,8 @@ const DashboardPage: React.FC = () => {
     }
 
     const activeSuppliers = suppliers.filter((s: any) => !s.deletedAt).length
-    const uniqueCustomers = new Set(salesOrders.map((o: any) => o.customer?.id).filter(Boolean)).size
+    const uniqueCustomers = new Set(salesOrders.map((o: any) => o.customer?.id).filter(Boolean))
+      .size
 
     return {
       sales: {
@@ -290,7 +307,10 @@ const DashboardPage: React.FC = () => {
         periodData: salesPeriodData,
       },
       purchasing: {
-        totalSpent: purchaseOrders.reduce((sum: number, o: any) => sum + (parseFloat(o.totalAmount) || 0), 0),
+        totalSpent: purchaseOrders.reduce(
+          (sum: number, o: any) => sum + (parseFloat(o.totalAmount) || 0),
+          0,
+        ),
         totalOrders: purchaseOrders.length,
         activeSuppliers,
         spentGrowth: purchaseSpentGrowth,
@@ -338,7 +358,8 @@ const DashboardPage: React.FC = () => {
         dashboardData?.purchasing.spentGrowth !== undefined
           ? `${dashboardData.purchasing.spentGrowth > 0 ? '+' : ''}${dashboardData.purchasing.spentGrowth.toFixed(1)}%`
           : '+0.0%',
-      trend: (dashboardData?.purchasing.spentGrowth || 0) >= 0 ? ('up' as const) : ('down' as const),
+      trend:
+        (dashboardData?.purchasing.spentGrowth || 0) >= 0 ? ('up' as const) : ('down' as const),
       icon: PurchasingIcon,
       color: 'warning',
       onClick: () => navigate('/purchasing'),
@@ -416,7 +437,12 @@ const DashboardPage: React.FC = () => {
       </Box>
 
       <InventoryOverview
-        stockHealthMetrics={dashboardData?.inventory.stockHealthMetrics || { inStockPercentage: 100, outOfStockPercentage: 0 }}
+        stockHealthMetrics={
+          dashboardData?.inventory.stockHealthMetrics || {
+            inStockPercentage: 100,
+            outOfStockPercentage: 0,
+          }
+        }
         lowStockItems={dashboardData?.inventory.lowStockItems || []}
         totalProducts={dashboardData?.inventory.totalProducts || 0}
         totalCategories={dashboardData?.inventory.totalCategories || 0}

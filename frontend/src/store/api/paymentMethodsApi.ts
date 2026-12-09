@@ -10,19 +10,24 @@ export const paymentMethodsApiSlice = createApi({
   baseQuery: axiosBaseQuery(),
   tagTypes: ['PaymentMethod', 'DeletedPaymentMethod'],
   endpoints: (builder) => ({
-    getPaymentMethods: builder.query<PaginatedResponse<PaymentMethodConfig>, Record<string, unknown> | undefined>({
+    getPaymentMethods: builder.query<
+      PaginatedResponse<PaymentMethodConfig>,
+      Record<string, unknown> | undefined
+    >({
       query: (params) => ({ url: BASE_URL, params: params ?? {} }),
       transformResponse: normalizePaginated<PaymentMethodConfig>,
       providesTags: ['PaymentMethod'],
     }),
     getActivePaymentMethods: builder.query<PaymentMethodConfig[], void>({
       query: () => ({ url: `${BASE_URL}/active` }),
-      transformResponse: (response: any) => (Array.isArray(response) ? response : response?.data ?? []),
+      transformResponse: (response: any) =>
+        Array.isArray(response) ? response : (response?.data ?? []),
       providesTags: ['PaymentMethod'],
     }),
     getActivePaymentMethodsForPurchases: builder.query<PaymentMethodConfig[], void>({
       query: () => ({ url: `${BASE_URL}/active`, params: { forPurchases: true } }),
-      transformResponse: (response: any) => (Array.isArray(response) ? response : response?.data ?? []),
+      transformResponse: (response: any) =>
+        Array.isArray(response) ? response : (response?.data ?? []),
       providesTags: ['PaymentMethod'],
     }),
     getPaymentMethod: builder.query<PaymentMethodConfig, string>({
@@ -32,7 +37,8 @@ export const paymentMethodsApiSlice = createApi({
     }),
     getDeletedPaymentMethods: builder.query<PaymentMethodConfig[], void>({
       query: () => ({ url: `${BASE_URL}/deleted` }),
-      transformResponse: (response: any) => (Array.isArray(response) ? response : response?.data ?? []),
+      transformResponse: (response: any) =>
+        Array.isArray(response) ? response : (response?.data ?? []),
       providesTags: ['DeletedPaymentMethod'],
     }),
     createPaymentMethod: builder.mutation<PaymentMethodConfig, Partial<PaymentMethodConfig>>({
@@ -40,7 +46,10 @@ export const paymentMethodsApiSlice = createApi({
       transformResponse: normalizeSingle<PaymentMethodConfig>,
       invalidatesTags: ['PaymentMethod'],
     }),
-    updatePaymentMethod: builder.mutation<PaymentMethodConfig, { id: string; data: Partial<PaymentMethodConfig> }>({
+    updatePaymentMethod: builder.mutation<
+      PaymentMethodConfig,
+      { id: string; data: Partial<PaymentMethodConfig> }
+    >({
       query: ({ id, data }) => ({ url: `${BASE_URL}/${id}`, method: 'PATCH', data }),
       transformResponse: normalizeSingle<PaymentMethodConfig>,
       invalidatesTags: ['PaymentMethod'],

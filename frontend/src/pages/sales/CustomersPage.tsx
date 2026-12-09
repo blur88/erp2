@@ -7,10 +7,7 @@ import { useFilterBar } from '@/hooks/useFilterBar'
 import { useListUrlState } from '@/hooks/useListUrlState'
 import { withCurrentListQuery } from '@/utils/listQuery'
 import { useNotification } from '@/hooks/useNotification'
-import {
-  useGetCustomersQuery,
-  useUpdateCustomerMutation,
-} from '@/store/api/salesApi'
+import { useGetCustomersQuery, useUpdateCustomerMutation } from '@/store/api/salesApi'
 import type { Customer } from '@/types'
 import { STATUS_OPTIONS, CUSTOMER_TYPE_OPTIONS } from '@/constants/filterOptions'
 import type { FilterBarConfig } from '@/types/filterBar.types'
@@ -40,10 +37,11 @@ const CustomersPage: React.FC = () => {
   const location = useLocation()
   const { showSuccess, showError } = useNotification()
   const [pageError, setPageError] = useState<string | null>(null)
-  const { sortBy, sortOrder, page, limit, setPage, setLimit, setSort, resetPage } =
-    useListUrlState({
+  const { sortBy, sortOrder, page, limit, setPage, setLimit, setSort, resetPage } = useListUrlState(
+    {
       sort: { fields: ['name'], defaultField: 'name', defaultOrder: 'asc' },
-    })
+    },
+  )
 
   const searchInputRef = useRef<HTMLInputElement | null>(null)
   const { appliedFilters, draftFilters, handlers, hasActiveFilters } = useFilterBar(filterConfig, {
@@ -51,48 +49,60 @@ const CustomersPage: React.FC = () => {
   })
   const [updateCustomer] = useUpdateCustomerMutation()
 
-  const queryParams = useMemo(() => ({
-    search: appliedFilters.search || undefined,
-    isActive:
-      appliedFilters.status === 'active'
-        ? true
-        : appliedFilters.status === 'inactive'
-          ? false
-          : undefined,
-    type: appliedFilters.type ?? undefined,
-    priceListId: appliedFilters.priceListId ?? undefined,
-    sortBy,
-    sortOrder: sortOrder.toUpperCase() as 'ASC' | 'DESC',
-    page,
-    limit,
-  }), [appliedFilters, sortBy, sortOrder, page, limit])
+  const queryParams = useMemo(
+    () => ({
+      search: appliedFilters.search || undefined,
+      isActive:
+        appliedFilters.status === 'active'
+          ? true
+          : appliedFilters.status === 'inactive'
+            ? false
+            : undefined,
+      type: appliedFilters.type ?? undefined,
+      priceListId: appliedFilters.priceListId ?? undefined,
+      sortBy,
+      sortOrder: sortOrder.toUpperCase() as 'ASC' | 'DESC',
+      page,
+      limit,
+    }),
+    [appliedFilters, sortBy, sortOrder, page, limit],
+  )
 
-  const { data: customersResponse, isLoading, isFetching, error } = useGetCustomersQuery(queryParams)
+  const {
+    data: customersResponse,
+    isLoading,
+    isFetching,
+    error,
+  } = useGetCustomersQuery(queryParams)
   const customers = customersResponse?.data ?? []
   const total = customersResponse?.meta.total ?? 0
 
-  const handleStatusToggle = useCallback(async (customer: Customer) => {
-    try {
-      await updateCustomer({ id: customer.id, data: { isActive: !customer.isActive } }).unwrap()
-      showSuccess(
-        customer.isActive
-          ? `${customer.name} set as inactive`
-          : `${customer.name} reactivated`,
-      )
-    } catch {
-      const msg = customer.isActive
-        ? `Failed to deactivate ${customer.name}`
-        : `Failed to reactivate ${customer.name}`
-      setPageError(msg)
-      showError(msg)
-    }
-  }, [updateCustomer, showSuccess, showError])
+  const handleStatusToggle = useCallback(
+    async (customer: Customer) => {
+      try {
+        await updateCustomer({ id: customer.id, data: { isActive: !customer.isActive } }).unwrap()
+        showSuccess(
+          customer.isActive ? `${customer.name} set as inactive` : `${customer.name} reactivated`,
+        )
+      } catch {
+        const msg = customer.isActive
+          ? `Failed to deactivate ${customer.name}`
+          : `Failed to reactivate ${customer.name}`
+        setPageError(msg)
+        showError(msg)
+      }
+    },
+    [updateCustomer, showSuccess, showError],
+  )
 
   return (
     <SimpleListPage
       title="Customers"
       subtitle="Manage customer records and active/inactive status."
-      primaryAction={{ label: 'New Customer', onClick: () => navigate(withCurrentListQuery('/sales/customers/create')) }}
+      primaryAction={{
+        label: 'New Customer',
+        onClick: () => navigate(withCurrentListQuery('/sales/customers/create')),
+      }}
       filterConfig={filterConfig}
       draftFilters={draftFilters}
       handlers={handlers}
@@ -102,13 +112,13 @@ const CustomersPage: React.FC = () => {
       isFetching={isFetching}
       error={pageError || (error ? 'Failed to load customers.' : null)}
       onErrorClose={() => setPageError(null)}
-      tableSlot={(
+      tableSlot={
         <CustomerList
           customers={customers}
           loading={isLoading || isFetching}
           total={total}
           onStatusToggle={handleStatusToggle}
-          paginationSlot={(
+          paginationSlot={
             <PagePagination
               total={total}
               page={page}
@@ -117,9 +127,9 @@ const CustomersPage: React.FC = () => {
               onLimitChange={setLimit}
               pageSizeOptions={PAGINATION.options}
             />
-          )}
+          }
         />
-      )}
+      }
     />
   )
 }

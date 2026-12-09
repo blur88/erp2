@@ -54,9 +54,11 @@ describe('ChartOfAccountsPage sort config', () => {
   beforeEach(() => {
     captured = null
     vi.mocked(useGetAccountTreeQuery).mockReset()
-    vi.mocked(useGetAccountTreeQuery).mockReturnValue(
-      { data: [], isFetching: false, error: undefined } as any,
-    )
+    vi.mocked(useGetAccountTreeQuery).mockReturnValue({
+      data: [],
+      isFetching: false,
+      error: undefined,
+    } as any)
   })
 
   // Accounting convention, and the order the backend already returns (#899).

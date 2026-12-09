@@ -2,8 +2,8 @@ import { configureStore } from '@reduxjs/toolkit'
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { Provider } from 'react-redux'
-import { BrowserRouter, MemoryRouter, Route, Routes, useLocation  } from 'react-router-dom'
-import { beforeEach, describe, expect, it, vi  } from 'vitest'
+import { BrowserRouter, MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const CATEGORY = vi.hoisted(() => ({
   id: 'cat-1',
@@ -21,7 +21,9 @@ const CATEGORY = vi.hoisted(() => ({
 }))
 
 vi.mock('@/store/api/inventoryApi', async () => {
-  const actual = await vi.importActual<typeof import('@/store/api/inventoryApi')>('@/store/api/inventoryApi')
+  const actual = await vi.importActual<typeof import('@/store/api/inventoryApi')>(
+    '@/store/api/inventoryApi',
+  )
   return {
     ...actual,
     useGetCategoryBySlugQuery: () => ({ data: CATEGORY, isLoading: false, isError: false }),

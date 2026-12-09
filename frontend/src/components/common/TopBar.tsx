@@ -103,8 +103,14 @@ interface BreadcrumbSegment {
   isNavigable: boolean
 }
 
-function buildBreadcrumbs(pathname: string, matches: MatchShape[], leafOverride?: string): BreadcrumbSegment[] {
-  const leafMatch = [...matches].reverse().find(match => (match.handle as RouteHandle | undefined)?.title)
+function buildBreadcrumbs(
+  pathname: string,
+  matches: MatchShape[],
+  leafOverride?: string,
+): BreadcrumbSegment[] {
+  const leafMatch = [...matches]
+    .reverse()
+    .find((match) => (match.handle as RouteHandle | undefined)?.title)
   const leafHandle = leafMatch?.handle as RouteHandle | undefined
   const leafHandleTitle = leafHandle?.title
   // Routes that opt in via handle.breadcrumbParam (e.g. order-detail pages) use
@@ -147,7 +153,11 @@ const TopBar: React.FC<TopBarProps> = ({ collapsed, onMobileMenuOpen }) => {
   const [shortcutsAnchorEl, setShortcutsAnchorEl] = useState<HTMLElement | null>(null)
 
   const sidebarWidth = collapsed ? DRAWER_WIDTH_COLLAPSED : DRAWER_WIDTH_EXPANDED
-  const breadcrumbs = buildBreadcrumbs(location.pathname, matches, (location.state as any)?.breadcrumbTitle)
+  const breadcrumbs = buildBreadcrumbs(
+    location.pathname,
+    matches,
+    (location.state as any)?.breadcrumbTitle,
+  )
   const leafLabel = breadcrumbs[breadcrumbs.length - 1]?.label ?? ''
 
   useEffect(() => {
@@ -205,14 +215,30 @@ const TopBar: React.FC<TopBarProps> = ({ collapsed, onMobileMenuOpen }) => {
             </IconButton>
           )}
 
-          <Box sx={{ flexGrow: 1, overflow: 'hidden', display: 'flex', alignItems: 'center', height: '100%' }}>
+          <Box
+            sx={{
+              flexGrow: 1,
+              overflow: 'hidden',
+              display: 'flex',
+              alignItems: 'center',
+              height: '100%',
+            }}
+          >
             {isMobile ? (
-              <Typography noWrap variant="body2" sx={{ color: theme.palette.text.primary, fontWeight: 500 }}>
+              <Typography
+                noWrap
+                variant="body2"
+                sx={{ color: theme.palette.text.primary, fontWeight: 500 }}
+              >
                 {leafLabel}
               </Typography>
             ) : breadcrumbs.length > 0 ? (
               <Breadcrumbs
-                separator={<NavigateNextIcon sx={{ fontSize: 14, color: theme.palette.text.secondary, mx: 0.5 }} />}
+                separator={
+                  <NavigateNextIcon
+                    sx={{ fontSize: 14, color: theme.palette.text.secondary, mx: 0.5 }}
+                  />
+                }
                 aria-label="breadcrumb"
                 sx={{
                   display: 'flex',
@@ -225,20 +251,55 @@ const TopBar: React.FC<TopBarProps> = ({ collapsed, onMobileMenuOpen }) => {
                   const isLast = index === breadcrumbs.length - 1
                   if (isLast) {
                     return (
-                      <Typography key={segment.path} sx={{ fontSize: '13px', color: theme.palette.text.primary, fontWeight: 500, display: 'flex', alignItems: 'center', lineHeight: 1.4 }}>
+                      <Typography
+                        key={segment.path}
+                        sx={{
+                          fontSize: '13px',
+                          color: theme.palette.text.primary,
+                          fontWeight: 500,
+                          display: 'flex',
+                          alignItems: 'center',
+                          lineHeight: 1.4,
+                        }}
+                      >
                         {segment.label}
                       </Typography>
                     )
                   }
                   if (segment.isNavigable) {
                     return (
-                      <Link key={segment.path} component={RouterLink} to={segment.path} underline="hover" sx={{ fontSize: '13px', fontWeight: 400, color: theme.palette.text.secondary, display: 'flex', alignItems: 'center', lineHeight: 1.4, transition: 'color 0.15s ease', '&:hover': { color: theme.palette.text.primary } }}>
+                      <Link
+                        key={segment.path}
+                        component={RouterLink}
+                        to={segment.path}
+                        underline="hover"
+                        sx={{
+                          fontSize: '13px',
+                          fontWeight: 400,
+                          color: theme.palette.text.secondary,
+                          display: 'flex',
+                          alignItems: 'center',
+                          lineHeight: 1.4,
+                          transition: 'color 0.15s ease',
+                          '&:hover': { color: theme.palette.text.primary },
+                        }}
+                      >
                         {segment.label}
                       </Link>
                     )
                   }
                   return (
-                    <Typography key={segment.path} sx={{ fontSize: '13px', fontWeight: 400, color: theme.palette.text.secondary, display: 'flex', alignItems: 'center', lineHeight: 1.4 }}>
+                    <Typography
+                      key={segment.path}
+                      sx={{
+                        fontSize: '13px',
+                        fontWeight: 400,
+                        color: theme.palette.text.secondary,
+                        display: 'flex',
+                        alignItems: 'center',
+                        lineHeight: 1.4,
+                      }}
+                    >
                       {segment.label}
                     </Typography>
                   )
@@ -266,11 +327,27 @@ const TopBar: React.FC<TopBarProps> = ({ collapsed, onMobileMenuOpen }) => {
                 '&:hover': { borderColor: theme.palette.grey[700] },
               }}
             >
-              <SearchIcon sx={{ fontSize: 16, color: theme.palette.text.secondary, flexShrink: 0 }} />
-              <Typography sx={{ fontSize: '0.8125rem', color: theme.palette.text.secondary, flexGrow: 1 }}>
+              <SearchIcon
+                sx={{ fontSize: 16, color: theme.palette.text.secondary, flexShrink: 0 }}
+              />
+              <Typography
+                sx={{ fontSize: '0.8125rem', color: theme.palette.text.secondary, flexGrow: 1 }}
+              >
                 Search...
               </Typography>
-              <Box component="kbd" sx={{ bgcolor: theme.palette.background.default, border: `1px solid ${theme.palette.grey[700]}`, borderRadius: '4px', px: 0.75, py: 0.25, fontSize: '11px', color: theme.palette.text.secondary, flexShrink: 0 }}>
+              <Box
+                component="kbd"
+                sx={{
+                  bgcolor: theme.palette.background.default,
+                  border: `1px solid ${theme.palette.grey[700]}`,
+                  borderRadius: '4px',
+                  px: 0.75,
+                  py: 0.25,
+                  fontSize: '11px',
+                  color: theme.palette.text.secondary,
+                  flexShrink: 0,
+                }}
+              >
                 Ctrl+K
               </Box>
             </Box>
@@ -316,7 +393,10 @@ const TopBar: React.FC<TopBarProps> = ({ collapsed, onMobileMenuOpen }) => {
         onClose={() => setNotificationAnchorEl(null)}
       />
       <SearchModal open={searchOpen} onClose={() => setSearchOpen(false)} />
-      <KeyboardShortcutsPanel anchorEl={shortcutsAnchorEl} onClose={() => setShortcutsAnchorEl(null)} />
+      <KeyboardShortcutsPanel
+        anchorEl={shortcutsAnchorEl}
+        onClose={() => setShortcutsAnchorEl(null)}
+      />
     </>
   )
 }

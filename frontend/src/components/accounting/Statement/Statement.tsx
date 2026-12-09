@@ -78,7 +78,6 @@ export function Statement({ rows, figureHeads, label, className }: StatementProp
         // The header follows the edge-to-edge SO/PO table structure. Body
         // insets are carried by the statement cells below.
         padding: 0,
-
       }}
     >
       <Box

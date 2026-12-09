@@ -6,7 +6,9 @@ import type { SalesOrder, SalesOrderItem } from '@/types'
 
 import OrderOverviewTab from '../OrderOverviewTab'
 
-function makeItem(overrides: Partial<SalesOrderItem> & Record<string, unknown> = {}): SalesOrderItem & Record<string, unknown> {
+function makeItem(
+  overrides: Partial<SalesOrderItem> & Record<string, unknown> = {},
+): SalesOrderItem & Record<string, unknown> {
   return {
     id: 'i1',
     product: {
@@ -101,23 +103,29 @@ describe('OrderOverviewTab', () => {
   })
 
   it('renders percentage discount as X%', () => {
-    renderTab(makeOrder({
-      items: [makeItem({ discountType: 'percentage', discountPercent: 10 })],
-    }))
+    renderTab(
+      makeOrder({
+        items: [makeItem({ discountType: 'percentage', discountPercent: 10 })],
+      }),
+    )
     expect(screen.getByText('10.00%')).toBeInTheDocument()
   })
 
   it('renders amount discount as currency', () => {
-    renderTab(makeOrder({
-      items: [makeItem({ discountType: 'amount', discountAmount: 5 })],
-    }))
+    renderTab(
+      makeOrder({
+        items: [makeItem({ discountType: 'amount', discountAmount: 5 })],
+      }),
+    )
     expect(screen.getByText(/5\.00/)).toBeInTheDocument()
   })
 
   it('renders no discount as dash when discount is zero', () => {
-    renderTab(makeOrder({
-      items: [makeItem({ discountType: 'percentage', discountPercent: 0, discountAmount: 0 })],
-    }))
+    renderTab(
+      makeOrder({
+        items: [makeItem({ discountType: 'percentage', discountPercent: 0, discountAmount: 0 })],
+      }),
+    )
     expect(screen.getAllByText('—').length).toBeGreaterThanOrEqual(1)
   })
 
@@ -129,24 +137,28 @@ describe('OrderOverviewTab', () => {
   })
 
   it('shows the real partial balance due', () => {
-    renderTab(makeOrder({
-      paymentStatus: 'PARTIAL',
-      totalAmount: '1000.0000',
-      paidAmount: '400.0000',
-      balanceDue: '600.0000',
-    }))
+    renderTab(
+      makeOrder({
+        paymentStatus: 'PARTIAL',
+        totalAmount: '1000.0000',
+        paidAmount: '400.0000',
+        balanceDue: '600.0000',
+      }),
+    )
 
     expect(screen.getAllByText('Balance Due').length).toBeGreaterThan(0)
     expect(screen.getAllByText(/600/).length).toBeGreaterThan(0)
   })
 
   it('shows Surplus for an overpaid order', () => {
-    renderTab(makeOrder({
-      paymentStatus: 'OVERPAID',
-      totalAmount: '1000.0000',
-      paidAmount: '1200.0000',
-      balanceDue: '-200.0000',
-    }))
+    renderTab(
+      makeOrder({
+        paymentStatus: 'OVERPAID',
+        totalAmount: '1000.0000',
+        paidAmount: '1200.0000',
+        balanceDue: '-200.0000',
+      }),
+    )
 
     expect(screen.getAllByText('Surplus').length).toBeGreaterThan(0)
     expect(screen.queryByText(/-.*200/)).toBeNull()

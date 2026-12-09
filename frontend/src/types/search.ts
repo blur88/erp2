@@ -1,9 +1,4 @@
-export type GlobalSearchResultType =
-  | 'page'
-  | 'customer'
-  | 'product'
-  | 'transaction'
-  | 'supplier'
+export type GlobalSearchResultType = 'page' | 'customer' | 'product' | 'transaction' | 'supplier'
 
 export interface GlobalSearchResultDto {
   type: GlobalSearchResultType

@@ -64,12 +64,7 @@ describe('CategorySelector', () => {
     const mockGet = ApiService.get as ReturnType<typeof vi.fn>
     mockGet.mockResolvedValue([enabledA, disabledCurrent, disabledOther])
 
-    render(
-      <CategorySelector
-        value={disabledCurrent}
-        onChange={vi.fn()}
-      />
-    )
+    render(<CategorySelector value={disabledCurrent} onChange={vi.fn()} />)
 
     expect(screen.getByText('Disabled Current')).toBeInTheDocument()
 

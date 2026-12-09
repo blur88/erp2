@@ -38,10 +38,7 @@ import type {
 import { reconciliationErrorMessage } from './reconciliationErrorMessage'
 import { currentListPath, forwardListQuery } from '@/utils/listQuery'
 
-import {
-  accountWritable,
-  readOnlyNotice,
-} from './bankReconciliationActions'
+import { accountWritable, readOnlyNotice } from './bankReconciliationActions'
 import InvalidEntriesPanel from './InvalidEntriesPanel'
 import {
   clearDraft,
@@ -84,7 +81,9 @@ export default function BankReconciliationFormPage(): React.ReactElement {
   // Manage create token in URL query
   const searchParams = new URLSearchParams(location.search)
   const draftTokenFromUrl = searchParams.get('draft')
-  const [createToken, setCreateToken] = useState<string>(() => draftTokenFromUrl || newCreateToken())
+  const [createToken, setCreateToken] = useState<string>(
+    () => draftTokenFromUrl || newCreateToken(),
+  )
 
   useEffect(() => {
     if (!isEdit && !draftTokenFromUrl) {
@@ -93,15 +92,16 @@ export default function BankReconciliationFormPage(): React.ReactElement {
   }, [isEdit, draftTokenFromUrl, createToken, navigate])
 
   const storageKey = useMemo(() => {
-    return isEdit
-      ? draftKey(userId, { reconciliationId: id! })
-      : draftKey(userId, { createToken })
+    return isEdit ? draftKey(userId, { reconciliationId: id! }) : draftKey(userId, { createToken })
   }, [isEdit, userId, id, createToken])
 
   // Queries & Mutations
   const { data: accountsPage, isLoading: accountsLoading } = useGetAccountsQuery({})
-  const { data: existingDetail, isLoading: existingLoading, isError: existingError } =
-    useGetBankReconciliationQuery(id!, { skip: !isEdit })
+  const {
+    data: existingDetail,
+    isLoading: existingLoading,
+    isError: existingError,
+  } = useGetBankReconciliationQuery(id!, { skip: !isEdit })
 
   const [form, setForm] = useState<ReconciliationFormState>(emptyForm)
   const [baseline, setBaseline] = useState<ReconciliationFormState>(emptyForm)
@@ -139,7 +139,7 @@ export default function BankReconciliationFormPage(): React.ReactElement {
       skip: !form.bankAccountId || isEdit,
     })
 
-  const isFirst = isEdit ? existingDetail?.sequenceNo === 1 : nextPeriod?.isFirst ?? false
+  const isFirst = isEdit ? existingDetail?.sequenceNo === 1 : (nextPeriod?.isFirst ?? false)
   const blockedReason = !isEdit && nextPeriod?.blockedReason ? nextPeriod.blockedReason : null
 
   // Redirection when account not writable in edit mode
@@ -450,15 +450,18 @@ export default function BankReconciliationFormPage(): React.ReactElement {
     runSetupSearch,
   ])
 
-  useEffect(() => () => {
-    if (previewTimerRef.current) clearTimeout(previewTimerRef.current)
-    if (checklistDebounceRef.current) clearTimeout(checklistDebounceRef.current)
-    if (setupDebounceRef.current) clearTimeout(setupDebounceRef.current)
-    // Ignore responses from requests that were already running on unmount.
-    previewSeqRef.current += 1
-    checklistSeqRef.current += 1
-    setupSeqRef.current += 1
-  }, [])
+  useEffect(
+    () => () => {
+      if (previewTimerRef.current) clearTimeout(previewTimerRef.current)
+      if (checklistDebounceRef.current) clearTimeout(checklistDebounceRef.current)
+      if (setupDebounceRef.current) clearTimeout(setupDebounceRef.current)
+      // Ignore responses from requests that were already running on unmount.
+      previewSeqRef.current += 1
+      checklistSeqRef.current += 1
+      setupSeqRef.current += 1
+    },
+    [],
+  )
 
   // Handlers for Checklist & Setup
   const handleToggleMatched = useCallback((line: ReconciliationLineDto) => {
@@ -569,7 +572,10 @@ export default function BankReconciliationFormPage(): React.ReactElement {
   // Blockers for Save
   const hasInvalidSelections = invalidMatched.length > 0 || invalidClassifications.length > 0
   const changedElsewhere =
-    isEdit && baseLockVersion !== null && !!existingDetail && existingDetail.lockVersion !== baseLockVersion
+    isEdit &&
+    baseLockVersion !== null &&
+    !!existingDetail &&
+    existingDetail.lockVersion !== baseLockVersion
   const canSave =
     !isSaving &&
     !blockedReason &&
@@ -609,8 +615,8 @@ export default function BankReconciliationFormPage(): React.ReactElement {
 
       {staleLockWarning && (
         <Alert severity="warning">
-          Your unsaved changes could not be restored because this reconciliation was changed elsewhere.
-          The current saved version is shown.
+          Your unsaved changes could not be restored because this reconciliation was changed
+          elsewhere. The current saved version is shown.
         </Alert>
       )}
 
@@ -720,7 +726,9 @@ export default function BankReconciliationFormPage(): React.ReactElement {
           classificationOf={classificationOf}
           onClassify={handleClassify}
           onClear={handleClearClassification}
-          onPageChange={(p) => setPicker((prev) => ({ ...prev, setup: { ...prev.setup, page: p } }))}
+          onPageChange={(p) =>
+            setPicker((prev) => ({ ...prev, setup: { ...prev.setup, page: p } }))
+          }
           onSearchChange={(s) =>
             setPicker((prev) => ({ ...prev, setup: { ...prev.setup, search: s, page: 1 } }))
           }
@@ -761,8 +769,8 @@ export default function BankReconciliationFormPage(): React.ReactElement {
         moneyOut={totals?.moneyOut ?? '0.00'}
         calculatedClosingBalance={totals?.calculatedClosingBalance ?? '0.00'}
         difference={totals?.difference ?? '0.00'}
-        openingBalanceDifference={isFirst ? setupSummary?.openingBalanceDifference ?? null : null}
-        unclassifiedCount={isFirst ? setupSummary?.unclassifiedCount ?? null : null}
+        openingBalanceDifference={isFirst ? (setupSummary?.openingBalanceDifference ?? null) : null}
+        unclassifiedCount={isFirst ? (setupSummary?.unclassifiedCount ?? null) : null}
       />
 
       {/* Bottom Action Bar */}
@@ -770,11 +778,7 @@ export default function BankReconciliationFormPage(): React.ReactElement {
         <AppButton variant="secondary" onClick={handleCancel} disabled={isSaving}>
           Cancel
         </AppButton>
-        <AppButton
-          variant="primary"
-          onClick={handleSave}
-          disabled={!canSave}
-        >
+        <AppButton variant="primary" onClick={handleSave} disabled={!canSave}>
           {isSaving ? (isEdit ? 'Saving...' : 'Creating...') : isEdit ? 'Save Changes' : 'Create'}
         </AppButton>
       </Box>

@@ -17,11 +17,9 @@ describe('BasePrintTemplate money formatting (#1241)', () => {
     render(
       <BasePrintTemplate
         {...baseProps}
-        items={
-          [{ description: 'Widget', quantity: 1, unitPrice: '0.335', amount: '0.335' }] as any
-        }
+        items={[{ description: 'Widget', quantity: 1, unitPrice: '0.335', amount: '0.335' }] as any}
         totals={{ subtotal: '100', shipping: 0, total: '100' } as any}
-      />
+      />,
     )
 
     expect(screen.getAllByText('RM 0.34').length).toBeGreaterThan(0)
@@ -32,11 +30,9 @@ describe('BasePrintTemplate money formatting (#1241)', () => {
     render(
       <BasePrintTemplate
         {...baseProps}
-        items={
-          [{ description: 'Widget', quantity: 1, unitPrice: 0, amount: '-0.0032' }] as any
-        }
+        items={[{ description: 'Widget', quantity: 1, unitPrice: 0, amount: '-0.0032' }] as any}
         totals={{ subtotal: '-0.0032', shipping: 0, total: '-0.0032' } as any}
-      />
+      />,
     )
 
     expect(screen.queryByText(/-0\.00/)).toBeNull()

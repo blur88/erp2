@@ -130,8 +130,7 @@ describe('ProductsPage', () => {
     expect(actions).toContainElement(newProductButton)
     // And Import comes BEFORE New Product in DOM order.
     expect(
-      importButton.compareDocumentPosition(newProductButton)
-        & Node.DOCUMENT_POSITION_FOLLOWING,
+      importButton.compareDocumentPosition(newProductButton) & Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy()
   })
 
@@ -153,9 +152,7 @@ describe('ProductsPage', () => {
     renderPage()
     // Status filter defaults to All -> must send isActive key as undefined so the
     // endpoint default (isActive: true) is overridden and inactive products show.
-    expect(getProductsSpy).toHaveBeenCalledWith(
-      expect.objectContaining({ isActive: undefined }),
-    )
+    expect(getProductsSpy).toHaveBeenCalledWith(expect.objectContaining({ isActive: undefined }))
   })
 
   it('filters the full fetched set to low-stock rows when Low Stock is selected', () => {

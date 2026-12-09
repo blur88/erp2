@@ -43,7 +43,8 @@ function serveLikeBackend() {
 function renderWithStore(ui: ReactElement) {
   const store = configureStore({
     reducer: { [priceListApiSlice.reducerPath]: priceListApiSlice.reducer },
-    middleware: (getDefaultMiddleware) => getDefaultMiddleware().concat(priceListApiSlice.middleware),
+    middleware: (getDefaultMiddleware) =>
+      getDefaultMiddleware().concat(priceListApiSlice.middleware),
   })
   return render(<Provider store={store}>{ui}</Provider>)
 }
@@ -68,7 +69,9 @@ describe('PriceListSelector', () => {
       />,
     )
 
-    expect(screen.getByLabelText('Price List').closest('.MuiInputBase-root')).toHaveClass('MuiInputBase-sizeSmall')
+    expect(screen.getByLabelText('Price List').closest('.MuiInputBase-root')).toHaveClass(
+      'MuiInputBase-sizeSmall',
+    )
     expect(container.firstElementChild).toHaveStyle({ marginTop: '8px' })
   })
 
@@ -85,7 +88,9 @@ describe('PriceListSelector', () => {
     await waitFor(() =>
       expect(api).toHaveBeenCalledWith(expect.objectContaining({ url: '/price-lists' })),
     )
-    const listCall = vi.mocked(api).mock.calls.find(([config]: any) => config.url === '/price-lists')
+    const listCall = vi
+      .mocked(api)
+      .mock.calls.find(([config]: any) => config.url === '/price-lists')
     expect((listCall![0] as any).params).not.toHaveProperty('limit')
     expect((listCall![0] as any).params).not.toHaveProperty('page')
   })

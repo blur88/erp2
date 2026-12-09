@@ -27,13 +27,44 @@ const detail = {
 }
 
 const rows = [
-  { id: 'a1', adjustmentNumber: 'SA-000001', adjustmentDate: '2026-06-29', status: 'draft', itemCount: 2, totalValue: 100 },
-  { id: 'a2', adjustmentNumber: 'SA-000002', adjustmentDate: '2026-06-28', status: 'completed', itemCount: 1, totalValue: 50 },
-  { id: 'a3', adjustmentNumber: 'SA-000003', adjustmentDate: '2026-06-27', status: 'draft', itemCount: 0, totalValue: 0 },
+  {
+    id: 'a1',
+    adjustmentNumber: 'SA-000001',
+    adjustmentDate: '2026-06-29',
+    status: 'draft',
+    itemCount: 2,
+    totalValue: 100,
+  },
+  {
+    id: 'a2',
+    adjustmentNumber: 'SA-000002',
+    adjustmentDate: '2026-06-28',
+    status: 'completed',
+    itemCount: 1,
+    totalValue: 50,
+  },
+  {
+    id: 'a3',
+    adjustmentNumber: 'SA-000003',
+    adjustmentDate: '2026-06-27',
+    status: 'draft',
+    itemCount: 0,
+    totalValue: 0,
+  },
 ]
 
 const renderList = () =>
-  render(<MemoryRouter><StockAdjustmentList rows={rows as any} total={3} loading={false} paginationSlot={null} hasActiveFilters={false} /></MemoryRouter>)
+  render(
+    <MemoryRouter>
+      <StockAdjustmentList
+        rows={rows as any}
+        total={3}
+        loading={false}
+        paginationSlot={null}
+        hasActiveFilters={false}
+      />
+    </MemoryRouter>,
+  )
 
 beforeEach(() => {
   h.triggerMock.mockReset()
@@ -118,7 +149,13 @@ it('shows a spinner (not an empty list) before the first fetch settles', async (
 it('shows "No adjustments found" when there are no rows and no active filters', () => {
   render(
     <MemoryRouter>
-      <StockAdjustmentList rows={[] as any} total={0} loading={false} paginationSlot={null} hasActiveFilters={false} />
+      <StockAdjustmentList
+        rows={[] as any}
+        total={0}
+        loading={false}
+        paginationSlot={null}
+        hasActiveFilters={false}
+      />
     </MemoryRouter>,
   )
   expect(screen.getByText('No adjustments found')).toBeInTheDocument()
@@ -127,7 +164,13 @@ it('shows "No adjustments found" when there are no rows and no active filters', 
 it('shows "No adjustments match filters" when there are no rows and filters are active', () => {
   render(
     <MemoryRouter>
-      <StockAdjustmentList rows={[] as any} total={0} loading={false} paginationSlot={null} hasActiveFilters={true} />
+      <StockAdjustmentList
+        rows={[] as any}
+        total={0}
+        loading={false}
+        paginationSlot={null}
+        hasActiveFilters={true}
+      />
     </MemoryRouter>,
   )
   expect(screen.getByText('No adjustments match filters')).toBeInTheDocument()

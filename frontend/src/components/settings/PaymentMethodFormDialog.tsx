@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react'
 import {
   Dialog,
   DialogTitle,
@@ -13,14 +13,14 @@ import {
   MenuItem,
   InputLabel,
   FormControl,
-} from '@mui/material';
-import type { PaymentMethodConfig } from '@/types';
+} from '@mui/material'
+import type { PaymentMethodConfig } from '@/types'
 
 interface PaymentMethodFormDialogProps {
-  open: boolean;
-  onClose: () => void;
-  onSubmit: (data: Partial<PaymentMethodConfig>) => Promise<void> | void;
-  initialData?: PaymentMethodConfig | null;
+  open: boolean
+  onClose: () => void
+  onSubmit: (data: Partial<PaymentMethodConfig>) => Promise<void> | void
+  initialData?: PaymentMethodConfig | null
 }
 
 const PaymentMethodFormDialog: React.FC<PaymentMethodFormDialogProps> = ({
@@ -29,27 +29,27 @@ const PaymentMethodFormDialog: React.FC<PaymentMethodFormDialogProps> = ({
   onSubmit,
   initialData,
 }) => {
-  const isEdit = !!initialData;
+  const isEdit = !!initialData
 
-  const [code, setCode] = useState('');
-  const [name, setName] = useState('');
-  const [accountingChannel, setAccountingChannel] = useState<'CASH' | 'BANK'>('BANK');
-  const [useForPurchases, setUseForPurchases] = useState(true);
-  const [sortOrder, setSortOrder] = useState(0);
+  const [code, setCode] = useState('')
+  const [name, setName] = useState('')
+  const [accountingChannel, setAccountingChannel] = useState<'CASH' | 'BANK'>('BANK')
+  const [useForPurchases, setUseForPurchases] = useState(true)
+  const [sortOrder, setSortOrder] = useState(0)
 
   useEffect(() => {
     if (open) {
-      setCode(initialData?.code || '');
-      setName(initialData?.name || '');
-      setAccountingChannel(initialData?.accountingChannel ?? 'BANK');
-      setUseForPurchases(initialData?.useForPurchases ?? true);
-      setSortOrder(initialData?.sortOrder || 0);
+      setCode(initialData?.code || '')
+      setName(initialData?.name || '')
+      setAccountingChannel(initialData?.accountingChannel ?? 'BANK')
+      setUseForPurchases(initialData?.useForPurchases ?? true)
+      setSortOrder(initialData?.sortOrder || 0)
     }
-  }, [open, initialData]);
+  }, [open, initialData])
 
   const disabled = useMemo(() => {
-    return !code.trim() || !name.trim();
-  }, [code, name]);
+    return !code.trim() || !name.trim()
+  }, [code, name])
 
   const handleSubmit = async () => {
     await onSubmit({
@@ -58,8 +58,8 @@ const PaymentMethodFormDialog: React.FC<PaymentMethodFormDialogProps> = ({
       accountingChannel,
       useForPurchases,
       sortOrder,
-    });
-  };
+    })
+  }
 
   return (
     <Dialog open={open} onClose={onClose} fullWidth maxWidth="sm">
@@ -119,7 +119,7 @@ const PaymentMethodFormDialog: React.FC<PaymentMethodFormDialogProps> = ({
         </Button>
       </DialogActions>
     </Dialog>
-  );
-};
+  )
+}
 
-export default PaymentMethodFormDialog;
+export default PaymentMethodFormDialog

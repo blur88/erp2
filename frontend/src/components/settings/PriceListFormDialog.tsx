@@ -27,7 +27,10 @@ const priceListSchema = yup.object({
     .string()
     .required('Code is required')
     .max(50, 'Code must be less than 50 characters')
-    .matches(/^[a-zA-Z0-9_-]+$/, 'Code can only contain letters, numbers, underscores, and hyphens'),
+    .matches(
+      /^[a-zA-Z0-9_-]+$/,
+      'Code can only contain letters, numbers, underscores, and hyphens',
+    ),
   name: yup.string().required('Name is required').max(200, 'Name must be less than 200 characters'),
   description: yup
     .string()
@@ -65,7 +68,12 @@ interface PriceListFormDialogProps {
   onSuccess: () => void
 }
 
-const PriceListFormDialog: React.FC<PriceListFormDialogProps> = ({ open, priceList, onClose, onSuccess }) => {
+const PriceListFormDialog: React.FC<PriceListFormDialogProps> = ({
+  open,
+  priceList,
+  onClose,
+  onSuccess,
+}) => {
   const { showError } = useNotification()
   const [createPriceList] = useCreatePriceListMutation()
   const [updatePriceList] = useUpdatePriceListMutation()
@@ -104,9 +112,7 @@ const PriceListFormDialog: React.FC<PriceListFormDialogProps> = ({ open, priceLi
           code: priceList.code,
           name: priceList.name,
           description: priceList.description || null,
-          effectiveFrom: priceList.effectiveFrom
-            ? toDateInputValue(priceList.effectiveFrom)
-            : null,
+          effectiveFrom: priceList.effectiveFrom ? toDateInputValue(priceList.effectiveFrom) : null,
           effectiveTo: priceList.effectiveTo ? toDateInputValue(priceList.effectiveTo) : null,
           isDefault: priceList.isDefault,
           isActive: priceList.isActive,
@@ -326,11 +332,12 @@ const PriceListFormDialog: React.FC<PriceListFormDialogProps> = ({ open, priceLi
               <Typography
                 variant="caption"
                 sx={{
-                  color: "text.secondary",
-                  display: "block",
+                  color: 'text.secondary',
+                  display: 'block',
                   ml: 4,
-                  mt: -1
-                }}>
+                  mt: -1,
+                }}
+              >
                 The default price list is used when no specific price list is assigned
               </Typography>
             </Grid>
@@ -340,17 +347,21 @@ const PriceListFormDialog: React.FC<PriceListFormDialogProps> = ({ open, priceLi
                 name="isActive"
                 control={control}
                 render={({ field }) => (
-                  <FormControlLabel control={<Switch {...field} checked={field.value} />} label="Active" />
+                  <FormControlLabel
+                    control={<Switch {...field} checked={field.value} />}
+                    label="Active"
+                  />
                 )}
               />
               <Typography
                 variant="caption"
                 sx={{
-                  color: "text.secondary",
-                  display: "block",
+                  color: 'text.secondary',
+                  display: 'block',
                   ml: 4,
-                  mt: -1
-                }}>
+                  mt: -1,
+                }}
+              >
                 Inactive price lists cannot be used in transactions
               </Typography>
             </Grid>
@@ -366,7 +377,7 @@ const PriceListFormDialog: React.FC<PriceListFormDialogProps> = ({ open, priceLi
         </DialogActions>
       </form>
     </Dialog>
-  );
+  )
 }
 
 export default PriceListFormDialog

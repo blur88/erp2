@@ -71,12 +71,20 @@ export const userManagementApiSlice = createApi({
       invalidatesTags: ['User', 'UserStats'],
     }),
     unlockUser: builder.mutation<User, string>({
-      query: (id) => ({ url: `/users/${id}/admin`, method: 'PATCH', data: { unlockAccount: true } }),
+      query: (id) => ({
+        url: `/users/${id}/admin`,
+        method: 'PATCH',
+        data: { unlockAccount: true },
+      }),
       transformResponse: normalizeSingle<User>,
       invalidatesTags: ['User', 'UserStats'],
     }),
     resetPassword: builder.mutation<User, { id: string; newPassword: string }>({
-      query: ({ id, newPassword }) => ({ url: `/users/${id}/admin`, method: 'PATCH', data: { password: newPassword } }),
+      query: ({ id, newPassword }) => ({
+        url: `/users/${id}/admin`,
+        method: 'PATCH',
+        data: { password: newPassword },
+      }),
       transformResponse: normalizeSingle<User>,
       invalidatesTags: ['User'],
     }),

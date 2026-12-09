@@ -72,13 +72,18 @@ export function usePurchasingAnalytics(params: PurchasingAnalyticsParams) {
 
     try {
       const response = await api.get('/purchasing/analytics/dashboard', {
-        params: Object.fromEntries(Object.entries(nextParams).filter(([, value]) => value !== undefined)),
+        params: Object.fromEntries(
+          Object.entries(nextParams).filter(([, value]) => value !== undefined),
+        ),
         signal: controller.signal,
       })
       setData(response.data)
       setIsLoading(false)
     } catch (err: unknown) {
-      if ((err as { name?: string }).name === 'AbortError' || (err as { name?: string }).name === 'CanceledError') {
+      if (
+        (err as { name?: string }).name === 'AbortError' ||
+        (err as { name?: string }).name === 'CanceledError'
+      ) {
         return
       }
       setError(err instanceof Error ? err : new Error(String(err)))

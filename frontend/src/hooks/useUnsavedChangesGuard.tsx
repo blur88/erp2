@@ -3,7 +3,10 @@ import { useBlocker } from 'react-router-dom'
 
 import ConfirmationDialog from '@/components/common/ConfirmationDialog'
 
-export function useUnsavedChangesGuard(isDirty: boolean, isSubmitting = false): {
+export function useUnsavedChangesGuard(
+  isDirty: boolean,
+  isSubmitting = false,
+): {
   UnsavedChangesDialog: React.ReactElement
 } {
   const savedRef = useRef(false)
@@ -52,8 +55,12 @@ export function useUnsavedChangesGuard(isDirty: boolean, isSubmitting = false): 
       confirmText="Discard"
       cancelText="Keep editing"
       severity="warning"
-      onConfirm={() => { if (blocker.state === 'blocked') blocker.proceed() }}
-      onCancel={() => { if (blocker.state === 'blocked') blocker.reset() }}
+      onConfirm={() => {
+        if (blocker.state === 'blocked') blocker.proceed()
+      }}
+      onCancel={() => {
+        if (blocker.state === 'blocked') blocker.reset()
+      }}
     />
   )
 

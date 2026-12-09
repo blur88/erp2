@@ -55,18 +55,26 @@ function getFilterConfig(
     search: { placeholder: 'Search by expense no., description...' },
     fields: [
       { field: 'period', label: 'Period', type: 'period' },
-      { field: 'expenseAccountId', label: 'Account', type: 'select',
+      {
+        field: 'expenseAccountId',
+        label: 'Account',
+        type: 'select',
         options: accountOptions,
         optionsReady: accountsReady,
         optionsLoading: accountsLoading,
-        emptyLabel: 'All accounts' },
+        emptyLabel: 'All accounts',
+      },
       { field: 'paymentStatus', label: 'Payment', type: 'payment-status', valueCase: 'upper' },
-      { field: 'documentStatus', label: 'Status', type: 'select',
+      {
+        field: 'documentStatus',
+        label: 'Status',
+        type: 'select',
         options: [
           { value: 'DRAFT', label: 'Draft' },
           { value: 'COMPLETED', label: 'Completed' },
           { value: 'CANCELLED', label: 'Cancelled' },
-        ] as const },
+        ] as const,
+      },
     ],
     defaults: {
       search: '',
@@ -87,14 +95,15 @@ export default function ExpensesPage() {
   const navigate = useNavigate()
   const location = useLocation()
   const [highlightId, setHighlightId] = useState<string | null>(null)
-  const { page, limit, sortBy, sortOrder, setPage, setLimit, setSort, resetPage } =
-    useListUrlState({
+  const { page, limit, sortBy, sortOrder, setPage, setLimit, setSort, resetPage } = useListUrlState(
+    {
       sort: {
         fields: [EXPENSE_SORT_FIELD],
         defaultField: EXPENSE_SORT_FIELD,
         defaultOrder: 'desc',
       },
-    })
+    },
+  )
   const [payExpenseRow, setPayExpenseRow] = useState<Expense | null>(null)
   const [refundExpenseRow, setRefundExpenseRow] = useState<Expense | null>(null)
   const [cancelExpenseRow, setCancelExpenseRow] = useState<Expense | null>(null)
@@ -115,8 +124,9 @@ export default function ExpensesPage() {
     [accountOptions, accountsReady, accountsLoading],
   )
 
-  const { appliedFilters, draftFilters, handlers, hasActiveFilters } =
-    useFilterBar(filterConfig, { onApply: resetPage })
+  const { appliedFilters, draftFilters, handlers, hasActiveFilters } = useFilterBar(filterConfig, {
+    onApply: resetPage,
+  })
 
   const weekStartsOn = getStartOfWeek()
 
@@ -221,11 +231,16 @@ export default function ExpensesPage() {
   }, [refundExpenseDetail])
 
   const netPaidMinor = useMemo(
-    () => (refundExpenseDetail?.payments ?? []).reduce((s, p) => s + (toScaledAmount(p.amount) ?? 0n), 0n),
+    () =>
+      (refundExpenseDetail?.payments ?? []).reduce(
+        (s, p) => s + (toScaledAmount(p.amount) ?? 0n),
+        0n,
+      ),
     [refundExpenseDetail],
   )
   const availableForRefund = fromScaledAmount(netPaidMinor > 0n ? netPaidMinor : 0n)
-  const surplusMinor = netPaidMinor - (toScaledAmount(refundExpenseDetail?.totalAmount ?? '0') ?? 0n)
+  const surplusMinor =
+    netPaidMinor - (toScaledAmount(refundExpenseDetail?.totalAmount ?? '0') ?? 0n)
   const seedTarget = fromScaledAmount(
     surplusMinor > 0n ? surplusMinor : netPaidMinor > 0n ? netPaidMinor : 0n,
   )
@@ -235,7 +250,14 @@ export default function ExpensesPage() {
   }
 
   const handlePaySubmit = useCallback(
-    async (payments: { paymentMethodId: string; amount: string; paymentDate: string; reference?: string }[]) => {
+    async (
+      payments: {
+        paymentMethodId: string
+        amount: string
+        paymentDate: string
+        reference?: string
+      }[],
+    ) => {
       if (!payExpenseRow) return
       try {
         await doPayExpense({
@@ -255,7 +277,9 @@ export default function ExpensesPage() {
   )
 
   const handleRefundSubmit = useCallback(
-    async (lines: { paymentMethodId: string; amount: string; reference?: string; date?: string }[]) => {
+    async (
+      lines: { paymentMethodId: string; amount: string; reference?: string; date?: string }[],
+    ) => {
       if (!refundExpenseRow) return
       try {
         await doRefundExpense({
@@ -301,41 +325,35 @@ export default function ExpensesPage() {
     }
   }, [uncancelExpenseRow, doUncancelExpense, showSuccess, showError])
 
-  const buildRowActions = useCallback(
-    (row: Expense): RowAction[] => {
-      const metas = getExpenseActionMetas(row)
-      const actions: RowAction[] = [
-        { label: 'View', onClick: () => handleView(row) },
-      ]
-      for (const meta of metas) {
-        actions.push({
-          label:
-            meta.action.charAt(0).toUpperCase() + meta.action.slice(1),
-          onClick: () => {
-            if (meta.action === 'edit') {
-              // Tell the form where Edit was opened from so Save/Cancel/Back
-              // can come back here instead of falling through to Detail.
-              navigate(withCurrentListQuery(`/accounting/expenses/${row.id}/edit`), {
-                state: { expenseEditOrigin: 'list' },
-              })
-            } else if (meta.action === 'pay') {
-              setPayExpenseRow(row)
-            } else if (meta.action === 'refund') {
-              setRefundExpenseRow(row)
-            } else if (meta.action === 'cancel') {
-              setCancelExpenseRow(row)
-            } else if (meta.action === 'uncancel') {
-              setUncancelExpenseRow(row)
-            }
-          },
-          disabled: meta.disabled,
-          tooltip: meta.tooltip,
-        })
-      }
-      return actions
-    },
-    [],
-  )
+  const buildRowActions = useCallback((row: Expense): RowAction[] => {
+    const metas = getExpenseActionMetas(row)
+    const actions: RowAction[] = [{ label: 'View', onClick: () => handleView(row) }]
+    for (const meta of metas) {
+      actions.push({
+        label: meta.action.charAt(0).toUpperCase() + meta.action.slice(1),
+        onClick: () => {
+          if (meta.action === 'edit') {
+            // Tell the form where Edit was opened from so Save/Cancel/Back
+            // can come back here instead of falling through to Detail.
+            navigate(withCurrentListQuery(`/accounting/expenses/${row.id}/edit`), {
+              state: { expenseEditOrigin: 'list' },
+            })
+          } else if (meta.action === 'pay') {
+            setPayExpenseRow(row)
+          } else if (meta.action === 'refund') {
+            setRefundExpenseRow(row)
+          } else if (meta.action === 'cancel') {
+            setCancelExpenseRow(row)
+          } else if (meta.action === 'uncancel') {
+            setUncancelExpenseRow(row)
+          }
+        },
+        disabled: meta.disabled,
+        tooltip: meta.tooltip,
+      })
+    }
+    return actions
+  }, [])
 
   const columns: ColumnConfig<Expense>[] = [
     { key: 'expenseNumber', render: (row) => row.expenseNumber },
@@ -344,9 +362,7 @@ export default function ExpensesPage() {
     {
       key: 'account',
       render: (row) =>
-        row.expenseAccount
-          ? `${row.expenseAccount.code} ${row.expenseAccount.name}`
-          : '-',
+        row.expenseAccount ? `${row.expenseAccount.code} ${row.expenseAccount.name}` : '-',
     },
     { key: 'totalAmount', render: (row) => formatCurrency(row.totalAmount) },
     { key: 'paidAmount', render: (row) => formatCurrency(row.paidAmount) },
@@ -359,9 +375,7 @@ export default function ExpensesPage() {
     {
       key: 'paymentStatus',
       raw: true,
-      render: (row) => (
-        <StatusChip status={row.paymentStatus} />
-      ),
+      render: (row) => <StatusChip status={row.paymentStatus} />,
     },
     {
       key: 'actions',

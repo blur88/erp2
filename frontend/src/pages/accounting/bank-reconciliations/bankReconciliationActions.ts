@@ -1,12 +1,7 @@
 import type { BankReconciliationDto, ReconciliationSummaryDto } from '@/types'
 
 export type BankReconciliationActionKey =
-  | 'view'
-  | 'edit'
-  | 'complete'
-  | 'discard'
-  | 'reopen'
-  | 'cancelReopen'
+  'view' | 'edit' | 'complete' | 'discard' | 'reopen' | 'cancelReopen'
 
 /** An account that is no longer an active bank account is read-only. */
 export function accountWritable(r: BankReconciliationDto): boolean {
@@ -42,7 +37,8 @@ export function readOnlyNotice(r: BankReconciliationDto): string | null {
 export function lockedReason(r: BankReconciliationDto): string | null {
   if (r.status !== 'COMPLETED') return null
   if (!accountWritable(r)) return readOnlyNotice(r)
-  if (!r.isLatest) return 'A later reconciliation exists for this bank account, so this one is locked.'
+  if (!r.isLatest)
+    return 'A later reconciliation exists for this bank account, so this one is locked.'
   if (r.accountHasDraft) {
     return 'A draft exists for this bank account. Complete or discard it before reopening.'
   }

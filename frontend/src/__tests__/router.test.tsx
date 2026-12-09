@@ -81,7 +81,7 @@ function buildRouter(initialPath: string) {
         ],
       },
     ],
-    { initialEntries: [initialPath] }
+    { initialEntries: [initialPath] },
   )
 }
 

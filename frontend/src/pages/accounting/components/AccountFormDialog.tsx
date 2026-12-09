@@ -84,14 +84,24 @@ interface AccountFormDialogProps {
 const accountSchema = yup.object({
   code: yup.string().required('Code is required').max(20, 'Code must be 20 characters or less'),
   name: yup.string().required('Name is required').max(120, 'Name must be 120 characters or less'),
-  type: yup.string().oneOf(ACCOUNT_TYPES.map((t) => t.value)).required('Type is required'),
+  type: yup
+    .string()
+    .oneOf(ACCOUNT_TYPES.map((t) => t.value))
+    .required('Type is required'),
   parentId: yup.string().nullable().default(''),
   description: yup.string().nullable().default(''),
   isProviderClearing: yup.boolean().default(false),
   isBankAccount: yup.boolean().default(false),
 })
 
-export default function AccountFormDialog({ open, account, parent = null, tree, onClose, onSuccess }: AccountFormDialogProps) {
+export default function AccountFormDialog({
+  open,
+  account,
+  parent = null,
+  tree,
+  onClose,
+  onSuccess,
+}: AccountFormDialogProps) {
   const { showError } = useNotification()
   const [createAccount] = useCreateAccountMutation()
   const [updateAccount] = useUpdateAccountMutation()
@@ -107,7 +117,15 @@ export default function AccountFormDialog({ open, account, parent = null, tree, 
     formState: { errors },
   } = useForm<AccountFormData>({
     resolver: yupResolver(accountSchema) as any,
-    defaultValues: { code: '', name: '', type: 'Asset', parentId: '', description: '', isProviderClearing: false, isBankAccount: false },
+    defaultValues: {
+      code: '',
+      name: '',
+      type: 'Asset',
+      parentId: '',
+      description: '',
+      isProviderClearing: false,
+      isBankAccount: false,
+    },
   })
 
   const selectedType = watch('type')
@@ -324,7 +342,8 @@ export default function AccountFormDialog({ open, account, parent = null, tree, 
                       label="Provider clearing account"
                     />
                     <FormHelperText>
-                      Payments recorded to this account can be settled in Provider Settlements. Changing this does not alter posted journals or settlements.
+                      Payments recorded to this account can be settled in Provider Settlements.
+                      Changing this does not alter posted journals or settlements.
                     </FormHelperText>
                   </FormControl>
                 )}
@@ -350,7 +369,8 @@ export default function AccountFormDialog({ open, account, parent = null, tree, 
                       label="Bank account"
                     />
                     <FormHelperText>
-                      Only bank accounts can receive Provider Settlements. Changing this does not alter posted journals or settlements.
+                      Only bank accounts can receive Provider Settlements. Changing this does not
+                      alter posted journals or settlements.
                     </FormHelperText>
                   </FormControl>
                 )}

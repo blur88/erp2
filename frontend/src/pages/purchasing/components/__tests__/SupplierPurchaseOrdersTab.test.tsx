@@ -17,7 +17,9 @@ function renderTab(supplierId: string) {
   const store = configureStore({ reducer: { p: (s = {}) => s } })
   return render(
     <Provider store={store}>
-      <MemoryRouter><SupplierPurchaseOrdersTab supplierId={supplierId} /></MemoryRouter>
+      <MemoryRouter>
+        <SupplierPurchaseOrdersTab supplierId={supplierId} />
+      </MemoryRouter>
     </Provider>,
   )
 }
@@ -33,7 +35,18 @@ describe('SupplierPurchaseOrdersTab', () => {
 
   it('renders rows and the footer total', () => {
     mockQuery.mockReturnValue({
-      data: { data: [{ id: 'po1', orderNumber: 'PO-001', orderDate: '2026-01-01', status: 'pending', totalAmount: 500 }], meta: { total: 73 } },
+      data: {
+        data: [
+          {
+            id: 'po1',
+            orderNumber: 'PO-001',
+            orderDate: '2026-01-01',
+            status: 'pending',
+            totalAmount: 500,
+          },
+        ],
+        meta: { total: 73 },
+      },
       isLoading: false,
     })
     renderTab('sup-1')

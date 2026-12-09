@@ -1,13 +1,5 @@
 import React from 'react'
-import {
-  Box,
-  Divider,
-  Table,
-  TableBody,
-  TableCell,
-  TableRow,
-  Typography,
-} from '@mui/material'
+import { Box, Divider, Table, TableBody, TableCell, TableRow, Typography } from '@mui/material'
 import { useTheme } from '@mui/material/styles'
 
 import TopBarUtilityPanel from './TopBarUtilityPanel'
@@ -30,14 +22,26 @@ const GLOBAL_SHORTCUTS = [
   { key: '?', action: 'Show keyboard shortcuts' },
 ]
 
-function ShortcutGroup({ label, shortcuts }: { label: string; shortcuts: { key: string; action: string }[] }) {
+function ShortcutGroup({
+  label,
+  shortcuts,
+}: {
+  label: string
+  shortcuts: { key: string; action: string }[]
+}) {
   const theme = useTheme()
 
   return (
     <Box sx={{ mb: 2 }}>
       <Typography
         variant="overline"
-        sx={{ color: theme.palette.text.secondary, fontWeight: 600, letterSpacing: '0.08em', display: 'block', mb: 1 }}
+        sx={{
+          color: theme.palette.text.secondary,
+          fontWeight: 600,
+          letterSpacing: '0.08em',
+          display: 'block',
+          mb: 1,
+        }}
       >
         {label}
       </Typography>
@@ -80,7 +84,12 @@ const KeyboardShortcutsPanel: React.FC<KeyboardShortcutsPanelProps> = ({ anchorE
   const theme = useTheme()
 
   return (
-    <TopBarUtilityPanel anchorEl={anchorEl} onClose={onClose} title="Keyboard Shortcuts" width={380}>
+    <TopBarUtilityPanel
+      anchorEl={anchorEl}
+      onClose={onClose}
+      title="Keyboard Shortcuts"
+      width={380}
+    >
       <Box sx={{ p: 2 }}>
         <ShortcutGroup label="List Navigation" shortcuts={LIST_NAVIGATION_SHORTCUTS} />
         <Divider sx={{ my: 2 }} />

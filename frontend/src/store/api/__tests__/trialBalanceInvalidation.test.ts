@@ -15,7 +15,15 @@ function routeApiByUrl() {
       return { data: { data: [], meta: { page: 1, limit: 20, total: 0, totalPages: 0 } } }
     }
     if (typeof config.url === 'string' && config.url.includes('/accounting/trial-balance')) {
-      return { data: { rows: [], totalDebit: '0.0000', totalCredit: '0.0000', difference: '0.0000', balanced: true } }
+      return {
+        data: {
+          rows: [],
+          totalDebit: '0.0000',
+          totalCredit: '0.0000',
+          difference: '0.0000',
+          balanced: true,
+        },
+      }
     }
     if (typeof config.url === 'string' && config.url.includes('/accounting/accounts')) {
       return { data: { id: 'acc-1', code: '1000', name: 'Cash' } }
@@ -27,8 +35,8 @@ function routeApiByUrl() {
 function countByUrl(fragment: string): number {
   return vi
     .mocked(api)
-    .mock.calls.filter(([config]: any[]) =>
-      typeof config.url === 'string' && config.url.includes(fragment),
+    .mock.calls.filter(
+      ([config]: any[]) => typeof config.url === 'string' && config.url.includes(fragment),
     ).length
 }
 
@@ -43,9 +51,7 @@ function makeStore() {
       [salesApiSlice.reducerPath]: salesApiSlice.reducer,
     },
     middleware: (getDefaultMiddleware) =>
-      getDefaultMiddleware()
-        .concat(accountingApiSlice.middleware)
-        .concat(salesApiSlice.middleware),
+      getDefaultMiddleware().concat(accountingApiSlice.middleware).concat(salesApiSlice.middleware),
   })
 }
 
@@ -113,7 +119,10 @@ describe('Trial Balance cross-slice invalidation', () => {
     // so no Trial Balance refetch is ever scheduled — the count stays at 1
     // deterministically, with no arbitrary timer.
     await store.dispatch(
-      accountingApiSlice.endpoints.updateAccount.initiate({ id: 'acc-1', data: { name: 'Renamed' } }),
+      accountingApiSlice.endpoints.updateAccount.initiate({
+        id: 'acc-1',
+        data: { name: 'Renamed' },
+      }),
     )
     await Promise.resolve()
 

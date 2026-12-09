@@ -32,13 +32,72 @@ const RESPONSE: ProfitAndLossResponse = {
   year: 2026,
   availableYears: [2026, 2025],
   sections: [
-    { rowId: 'revenue.section', key: 'revenue', label: 'Revenue', totalLabel: 'Total Revenue', total: '120000.0000', totalRowId: 'revenue.total',
-      rows: [{ rowId: 'account:sales', accountId: 'sales', code: '4100', name: 'Sales Revenue', isPostable: true, amount: '120000.0000', children: [] }] },
-    { rowId: 'cogs.section', key: 'cogs', label: 'Cost of Sales', totalLabel: 'Total Cost of Sales', total: '63000.0000', totalRowId: 'cogs.total',
-      rows: [{ rowId: 'account:cogs', accountId: 'cogs', code: '5100', name: 'Cost of Goods Sold', isPostable: true, amount: '63000.0000', children: [] }] },
-    { rowId: 'otherIncome.section', key: 'otherIncome', label: 'Other Income', totalLabel: 'Total Other Income', total: '0.0000', totalRowId: 'otherIncome.total', rows: [] },
-    { rowId: 'expenses.section', key: 'expenses', label: 'Operating Expenses', totalLabel: 'Total Expenses', total: '8000.0000', totalRowId: 'expenses.total',
-      rows: [{ rowId: 'account:oe', accountId: 'oe', code: '6990', name: 'Other Expenses', isPostable: true, amount: '8000.0000', children: [] }] },
+    {
+      rowId: 'revenue.section',
+      key: 'revenue',
+      label: 'Revenue',
+      totalLabel: 'Total Revenue',
+      total: '120000.0000',
+      totalRowId: 'revenue.total',
+      rows: [
+        {
+          rowId: 'account:sales',
+          accountId: 'sales',
+          code: '4100',
+          name: 'Sales Revenue',
+          isPostable: true,
+          amount: '120000.0000',
+          children: [],
+        },
+      ],
+    },
+    {
+      rowId: 'cogs.section',
+      key: 'cogs',
+      label: 'Cost of Sales',
+      totalLabel: 'Total Cost of Sales',
+      total: '63000.0000',
+      totalRowId: 'cogs.total',
+      rows: [
+        {
+          rowId: 'account:cogs',
+          accountId: 'cogs',
+          code: '5100',
+          name: 'Cost of Goods Sold',
+          isPostable: true,
+          amount: '63000.0000',
+          children: [],
+        },
+      ],
+    },
+    {
+      rowId: 'otherIncome.section',
+      key: 'otherIncome',
+      label: 'Other Income',
+      totalLabel: 'Total Other Income',
+      total: '0.0000',
+      totalRowId: 'otherIncome.total',
+      rows: [],
+    },
+    {
+      rowId: 'expenses.section',
+      key: 'expenses',
+      label: 'Operating Expenses',
+      totalLabel: 'Total Expenses',
+      total: '8000.0000',
+      totalRowId: 'expenses.total',
+      rows: [
+        {
+          rowId: 'account:oe',
+          accountId: 'oe',
+          code: '6990',
+          name: 'Other Expenses',
+          isPostable: true,
+          amount: '8000.0000',
+          children: [],
+        },
+      ],
+    },
   ],
   inventoryAdjustments: '200.0000',
   inventoryAdjustmentsRowId: 'cogs.adjustments',
@@ -46,44 +105,97 @@ const RESPONSE: ProfitAndLossResponse = {
   totalCostOfSalesRowId: 'cogs.total',
   grossProfit: '56800.0000',
   netProfit: '48800.0000',
-  integrity: { anomalies: [], structuralFaults: [], tieOutOk: true, independentNetProfit: '48800.0000' },
+  integrity: {
+    anomalies: [],
+    structuralFaults: [],
+    tieOutOk: true,
+    independentNetProfit: '48800.0000',
+  },
 }
 
 /** RESPONSE with a non-postable structural category that expands. */
 const withStructuralFixture: ProfitAndLossResponse = {
   ...RESPONSE,
-  sections: RESPONSE.sections.map((s) => s.key !== 'expenses' ? s : {
-    ...s,
-    rows: [{
-      rowId: 'account:oh', accountId: 'oh', code: '6500', name: 'Overheads',
-      isPostable: false, amount: '8730.0000',
-      children: [
-        { rowId: 'account:phone', accountId: 'phone', code: '6920', name: 'Telephone', isPostable: true, amount: '730.0000', children: [] },
-        { rowId: 'account:oe', accountId: 'oe', code: '6990', name: 'Other Expenses', isPostable: true, amount: '8000.0000', children: [] },
-      ],
-    }],
-  }),
+  sections: RESPONSE.sections.map((s) =>
+    s.key !== 'expenses'
+      ? s
+      : {
+          ...s,
+          rows: [
+            {
+              rowId: 'account:oh',
+              accountId: 'oh',
+              code: '6500',
+              name: 'Overheads',
+              isPostable: false,
+              amount: '8730.0000',
+              children: [
+                {
+                  rowId: 'account:phone',
+                  accountId: 'phone',
+                  code: '6920',
+                  name: 'Telephone',
+                  isPostable: true,
+                  amount: '730.0000',
+                  children: [],
+                },
+                {
+                  rowId: 'account:oe',
+                  accountId: 'oe',
+                  code: '6990',
+                  name: 'Other Expenses',
+                  isPostable: true,
+                  amount: '8000.0000',
+                  children: [],
+                },
+              ],
+            },
+          ],
+        },
+  ),
 }
 
 const renderPage = (search = '?year=2026') =>
-  render(<MemoryRouter initialEntries={[`/accounting/profit-and-loss${search}`]}><ProfitAndLossPage /></MemoryRouter>)
+  render(
+    <MemoryRouter initialEntries={[`/accounting/profit-and-loss${search}`]}>
+      <ProfitAndLossPage />
+    </MemoryRouter>,
+  )
 
 const CURRENT_YEAR_FOR_MOCKS = new Date().getFullYear()
 beforeEach(() => {
   vi.clearAllMocks()
   window.history.replaceState({}, '', '/')
   mockUseGetProfitAndLossQuery.mockImplementation((arg: any, opts: any) => {
-    if (opts?.skip) return { data: undefined, currentData: undefined, isLoading: false, isFetching: false, isError: false }
+    if (opts?.skip)
+      return {
+        data: undefined,
+        currentData: undefined,
+        isLoading: false,
+        isFetching: false,
+        isError: false,
+      }
     const year = arg?.year ?? CURRENT_YEAR_FOR_MOCKS
     // Make the requested year authoritative so it is not considered stale
-    const avail = RESPONSE.availableYears.includes(year) ? RESPONSE.availableYears : [...RESPONSE.availableYears, year].sort((a, b) => b - a)
+    const avail = RESPONSE.availableYears.includes(year)
+      ? RESPONSE.availableYears
+      : [...RESPONSE.availableYears, year].sort((a, b) => b - a)
     const resp = { ...RESPONSE, year, availableYears: avail }
     return { data: resp, currentData: resp, isLoading: false, isFetching: false, isError: false }
   })
   mockUseGetFormBQuery.mockImplementation((arg: any, opts: any) => {
-    if (opts?.skip) return { data: undefined, currentData: undefined, isLoading: false, isFetching: false, isError: false }
+    if (opts?.skip)
+      return {
+        data: undefined,
+        currentData: undefined,
+        isLoading: false,
+        isFetching: false,
+        isError: false,
+      }
     const year = arg?.year ?? CURRENT_YEAR_FOR_MOCKS
-    const avail = [2026, 2025].includes(year) ? [2026, 2025] : [...[2026, 2025], year].sort((a, b) => b - a)
+    const avail = [2026, 2025].includes(year)
+      ? [2026, 2025]
+      : [...[2026, 2025], year].sort((a, b) => b - a)
     const resp: any = {
       year,
       formVersion: 2025,
@@ -93,9 +205,20 @@ beforeEach(() => {
         registrationNumber: { value: null, source: 'companySettings' },
       },
       rows: [],
-      reconciliation: { n7: null, accountingTotalCostOfSales: null, inventoryAdjustments: null, ownerStockDrawings: null, residual: null },
+      reconciliation: {
+        n7: null,
+        accountingTotalCostOfSales: null,
+        inventoryAdjustments: null,
+        ownerStockDrawings: null,
+        residual: null,
+      },
       findings: [],
-      readiness: { hasWarnings: false, hasIncomplete: false, hasIntegrity: false, counts: { warning: 0, incomplete: 0, integrity: 0 } },
+      readiness: {
+        hasWarnings: false,
+        hasIncomplete: false,
+        hasIntegrity: false,
+        counts: { warning: 0, incomplete: 0, integrity: 0 },
+      },
     }
     return { data: resp, currentData: resp, isLoading: false, isFetching: false, isError: false }
   })
@@ -157,8 +280,11 @@ describe('ProfitAndLossPage', () => {
   it('expands a structural category over its children', async () => {
     const withStructural = withStructuralFixture
     mockQuery.mockReturnValue({
-      data: withStructural, currentData: withStructural,
-      isLoading: false, isFetching: false, isError: false,
+      data: withStructural,
+      currentData: withStructural,
+      isLoading: false,
+      isFetching: false,
+      isError: false,
     })
     renderPage()
     expect(screen.queryByTestId('pl-row-account:phone')).toBeNull()
@@ -171,12 +297,17 @@ describe('ProfitAndLossPage', () => {
       ...RESPONSE,
       integrity: {
         ...RESPONSE.integrity,
-        anomalies: [{ accountId: 'x', code: '1900', name: 'Stray', component: 'ordinary' as const, count: 0 }],
+        anomalies: [
+          { accountId: 'x', code: '1900', name: 'Stray', component: 'ordinary' as const, count: 0 },
+        ],
       },
     }
     mockQuery.mockReturnValue({
-      data: withAnomaly, currentData: withAnomaly,
-      isLoading: false, isFetching: false, isError: false,
+      data: withAnomaly,
+      currentData: withAnomaly,
+      isLoading: false,
+      isFetching: false,
+      isError: false,
     })
     renderPage()
     expect(screen.getByTestId('pl-integrity-warning')).toHaveTextContent('1900')
@@ -187,16 +318,21 @@ describe('ProfitAndLossPage', () => {
       ...RESPONSE,
       integrity: {
         ...RESPONSE.integrity,
-        structuralFaults: [{
-          kind: 'missingConfiguredAccount' as const,
-          settingKey: 'salesRevenueAccountId',
-          accounts: [],
-        }],
+        structuralFaults: [
+          {
+            kind: 'missingConfiguredAccount' as const,
+            settingKey: 'salesRevenueAccountId',
+            accounts: [],
+          },
+        ],
       },
     }
     mockQuery.mockReturnValue({
-      data: withFault, currentData: withFault,
-      isLoading: false, isFetching: false, isError: false,
+      data: withFault,
+      currentData: withFault,
+      isLoading: false,
+      isFetching: false,
+      isError: false,
     })
     renderPage()
     expect(screen.getByTestId('pl-integrity-warning')).toHaveTextContent('salesRevenueAccountId')
@@ -208,14 +344,26 @@ describe('ProfitAndLossPage', () => {
   })
 
   it('shows a skeleton while loading, without stale figures', () => {
-    mockQuery.mockReturnValue({ data: undefined, currentData: undefined, isLoading: true, isFetching: true, isError: false })
+    mockQuery.mockReturnValue({
+      data: undefined,
+      currentData: undefined,
+      isLoading: true,
+      isFetching: true,
+      isError: false,
+    })
     renderPage()
     expect(screen.getByTestId('pl-loading')).toBeInTheDocument()
     expect(screen.queryByText(/48,800/)).toBeNull()
   })
 
   it('shows the error message on failure', () => {
-    mockQuery.mockReturnValue({ data: undefined, currentData: undefined, isLoading: false, isFetching: false, isError: true })
+    mockQuery.mockReturnValue({
+      data: undefined,
+      currentData: undefined,
+      isLoading: false,
+      isFetching: false,
+      isError: true,
+    })
     renderPage()
     expect(screen.getByText('Unable to load Profit & Loss. Please try again.')).toBeInTheDocument()
   })
@@ -224,9 +372,11 @@ describe('ProfitAndLossPage', () => {
   // year's figures under the new year's heading while the refetch is in flight.
   it('shows no stale figures while a new year is fetching', () => {
     mockQuery.mockReturnValue({
-      data: RESPONSE,          // RTK Query keeps the old year here
-      currentData: undefined,  // ...but not here
-      isLoading: false, isFetching: true, isError: false,
+      data: RESPONSE, // RTK Query keeps the old year here
+      currentData: undefined, // ...but not here
+      isLoading: false,
+      isFetching: true,
+      isError: false,
     })
     renderPage()
     expect(screen.getByTestId('pl-loading')).toBeInTheDocument()
@@ -263,8 +413,11 @@ describe('ProfitAndLossPage', () => {
 
   it('renders nested child rows when a group is expanded', async () => {
     mockQuery.mockReturnValue({
-      data: withStructuralFixture, currentData: withStructuralFixture,
-      isLoading: false, isFetching: false, isError: false,
+      data: withStructuralFixture,
+      currentData: withStructuralFixture,
+      isLoading: false,
+      isFetching: false,
+      isError: false,
     })
     renderPage()
     await userEvent.click(screen.getByTestId('pl-expand-account:oh'))
@@ -298,7 +451,10 @@ describe('ProfitAndLossPage', () => {
         <ProfitAndLossPage />
       </MemoryRouter>,
     )
-    expect(mockQuery).toHaveBeenCalledWith({ year: new Date().getFullYear() }, expect.objectContaining({ skip: false }))
+    expect(mockQuery).toHaveBeenCalledWith(
+      { year: new Date().getFullYear() },
+      expect.objectContaining({ skip: false }),
+    )
     expect(mockQuery).not.toHaveBeenCalledWith({ year: 999 }, expect.anything())
   })
 
@@ -309,7 +465,11 @@ describe('ProfitAndLossPage', () => {
 
   it('writes the chosen year to the URL', async () => {
     window.history.replaceState({}, '', '/accounting/profit-and-loss?year=2026')
-    render(<BrowserRouter><ProfitAndLossPage /></BrowserRouter>)
+    render(
+      <BrowserRouter>
+        <ProfitAndLossPage />
+      </BrowserRouter>,
+    )
     await userEvent.click(screen.getByRole('combobox', { name: /year/i }))
     await userEvent.click(screen.getByRole('option', { name: '2025' }))
     await waitFor(() => {
@@ -319,12 +479,19 @@ describe('ProfitAndLossPage', () => {
 
   it('normalizes a malformed year in the URL', async () => {
     window.history.replaceState({}, '', '/accounting/profit-and-loss?year=abc')
-    render(<BrowserRouter><ProfitAndLossPage /></BrowserRouter>)
+    render(
+      <BrowserRouter>
+        <ProfitAndLossPage />
+      </BrowserRouter>,
+    )
     await waitFor(() => {
       expect(new URLSearchParams(window.location.search).get('year')).toBeNull()
     })
     // After normalization the query should use the current year
-    expect(mockQuery).toHaveBeenCalledWith({ year: new Date().getFullYear() }, expect.objectContaining({ skip: false }))
+    expect(mockQuery).toHaveBeenCalledWith(
+      { year: new Date().getFullYear() },
+      expect.objectContaining({ skip: false }),
+    )
   })
 
   it('requests the year from the URL, not the current year', () => {
@@ -338,7 +505,10 @@ describe('ProfitAndLossPage', () => {
         <ProfitAndLossPage />
       </MemoryRouter>,
     )
-    expect(mockQuery).toHaveBeenCalledWith({ year: new Date().getFullYear() }, expect.objectContaining({ skip: false }))
+    expect(mockQuery).toHaveBeenCalledWith(
+      { year: new Date().getFullYear() },
+      expect.objectContaining({ skip: false }),
+    )
   })
 
   it('renders the whole statement as a single table', () => {
@@ -365,18 +535,28 @@ describe('ProfitAndLossPage', () => {
     // judges it stale and resets to the current year, discarding the request.
     const noActivity = { ...RESPONSE, year: 1990, availableYears: [2026, 2025] }
     mockQuery.mockReturnValue({
-      data: noActivity, currentData: noActivity,
-      isLoading: false, isFetching: false, isError: false,
+      data: noActivity,
+      currentData: noActivity,
+      isLoading: false,
+      isFetching: false,
+      isError: false,
     })
     window.history.replaceState({}, '', '/accounting/profit-and-loss?year=1990')
-    render(<BrowserRouter><ProfitAndLossPage /></BrowserRouter>)
+    render(
+      <BrowserRouter>
+        <ProfitAndLossPage />
+      </BrowserRouter>,
+    )
 
     await waitFor(() => {
       expect(screen.getByRole('combobox', { name: /year/i })).toHaveTextContent('1990')
     })
     expect(new URLSearchParams(window.location.search).get('year')).toBe('1990')
     // And no second query for the current year — the reset would show up here.
-    expect(mockQuery).not.toHaveBeenCalledWith({ year: new Date().getFullYear() }, expect.anything())
+    expect(mockQuery).not.toHaveBeenCalledWith(
+      { year: new Date().getFullYear() },
+      expect.anything(),
+    )
   })
 
   it('renders the statement as a table with a head and rows', () => {
@@ -406,11 +586,18 @@ describe('ProfitAndLossPage', () => {
     const currentYear = new Date().getFullYear()
     const withYears = { ...RESPONSE, availableYears: [currentYear, 2024] }
     mockQuery.mockReturnValue({
-      data: withYears, currentData: withYears,
-      isLoading: false, isFetching: false, isError: false,
+      data: withYears,
+      currentData: withYears,
+      isLoading: false,
+      isFetching: false,
+      isError: false,
     })
     window.history.replaceState({}, '', '/accounting/profit-and-loss?year=2024')
-    render(<BrowserRouter><ProfitAndLossPage /></BrowserRouter>)
+    render(
+      <BrowserRouter>
+        <ProfitAndLossPage />
+      </BrowserRouter>,
+    )
 
     await userEvent.click(screen.getByRole('combobox', { name: /year/i }))
     await userEvent.click(screen.getByRole('option', { name: String(currentYear) }))
@@ -428,27 +615,53 @@ describe('ProfitAndLossPage', () => {
   /** A group nested inside a group, to prove the walk recurses. */
   const deeplyNestedFixture: ProfitAndLossResponse = {
     ...RESPONSE,
-    sections: RESPONSE.sections.map((s) => s.key !== 'expenses' ? s : {
-      ...s,
-      rows: [{
-        rowId: 'account:admin', accountId: 'admin', code: '6000', name: 'Administrative',
-        isPostable: false, amount: '8730.0000',
-        children: [{
-          rowId: 'account:oh', accountId: 'oh', code: '6500', name: 'Overheads',
-          isPostable: false, amount: '730.0000',
-          children: [{
-            rowId: 'account:phone', accountId: 'phone', code: '6920', name: 'Telephone',
-            isPostable: true, amount: '730.0000', children: [],
-          }],
-        }],
-      }],
-    }),
+    sections: RESPONSE.sections.map((s) =>
+      s.key !== 'expenses'
+        ? s
+        : {
+            ...s,
+            rows: [
+              {
+                rowId: 'account:admin',
+                accountId: 'admin',
+                code: '6000',
+                name: 'Administrative',
+                isPostable: false,
+                amount: '8730.0000',
+                children: [
+                  {
+                    rowId: 'account:oh',
+                    accountId: 'oh',
+                    code: '6500',
+                    name: 'Overheads',
+                    isPostable: false,
+                    amount: '730.0000',
+                    children: [
+                      {
+                        rowId: 'account:phone',
+                        accountId: 'phone',
+                        code: '6920',
+                        name: 'Telephone',
+                        isPostable: true,
+                        amount: '730.0000',
+                        children: [],
+                      },
+                    ],
+                  },
+                ],
+              },
+            ],
+          },
+    ),
   }
 
   it('expands a group nested inside another group', async () => {
     mockQuery.mockReturnValue({
-      data: deeplyNestedFixture, currentData: deeplyNestedFixture,
-      isLoading: false, isFetching: false, isError: false,
+      data: deeplyNestedFixture,
+      currentData: deeplyNestedFixture,
+      isLoading: false,
+      isFetching: false,
+      isError: false,
     })
     renderPage()
 
@@ -462,8 +675,11 @@ describe('ProfitAndLossPage', () => {
 
   it('never makes a nested group row navigable', async () => {
     mockQuery.mockReturnValue({
-      data: deeplyNestedFixture, currentData: deeplyNestedFixture,
-      isLoading: false, isFetching: false, isError: false,
+      data: deeplyNestedFixture,
+      currentData: deeplyNestedFixture,
+      isLoading: false,
+      isFetching: false,
+      isError: false,
     })
     renderPage()
     await userEvent.click(screen.getByTestId('pl-expand-account:admin'))
@@ -518,12 +734,10 @@ describe('ProfitAndLossPage — view switching', () => {
   // Only ONE endpoint may run: the inactive view's query must not fire.
   it('queries only the active view endpoint', () => {
     renderPage('?year=2025&view=tax')
-    expect(mockUseGetFormBQuery).toHaveBeenCalledWith(
-      { year: 2025 }, expect.anything(),
-    )
+    expect(mockUseGetFormBQuery).toHaveBeenCalledWith({ year: 2025 }, expect.anything())
     expect(mockUseGetProfitAndLossQuery).toHaveBeenCalledWith(
-      expect.anything(), expect.objectContaining({ skip: true }),
+      expect.anything(),
+      expect.objectContaining({ skip: true }),
     )
   })
 })
-

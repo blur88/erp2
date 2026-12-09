@@ -70,10 +70,7 @@ export function useBalanceSheetGroupsDraft(rows: BalanceSheetGroupRow[] | undefi
     [persisted],
   )
 
-  const remove = useCallback(
-    (accountId: string) => setAssignment(accountId, null),
-    [setAssignment],
-  )
+  const remove = useCallback((accountId: string) => setAssignment(accountId, null), [setAssignment])
 
   const accountsIn = useCallback(
     (group: BalanceSheetGroupName) =>
@@ -97,8 +94,7 @@ export function useBalanceSheetGroupsDraft(rows: BalanceSheetGroupRow[] | undefi
 
   /** The mutation body: the complete set, which may legitimately be empty. */
   const payload = useMemo(
-    () =>
-      Object.entries(current).map(([accountId, group]) => ({ accountId, group })),
+    () => Object.entries(current).map(([accountId, group]) => ({ accountId, group })),
     [current],
   )
 

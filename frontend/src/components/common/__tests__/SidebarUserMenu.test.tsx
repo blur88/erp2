@@ -63,7 +63,7 @@ const renderMenu = (props = {}, authOverrides = {}) => {
             <SidebarUserMenu collapsed={false} {...props} />
           </MemoryRouter>
         </Provider>
-      </ThemeProvider>
+      </ThemeProvider>,
     ),
   }
 }

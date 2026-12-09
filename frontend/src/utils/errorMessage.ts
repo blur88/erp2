@@ -1,21 +1,21 @@
 export const getErrorMessage = (error: unknown, fallback: string): string => {
-  const value = extractMessageValue(error);
+  const value = extractMessageValue(error)
 
   if (typeof value === 'string') {
-    const trimmed = value.trim();
-    return trimmed.length > 0 ? trimmed : fallback;
+    const trimmed = value.trim()
+    return trimmed.length > 0 ? trimmed : fallback
   }
 
   if (Array.isArray(value)) {
     const combined = value
       .map((item) => (typeof item === 'string' ? item.trim() : ''))
       .filter(Boolean)
-      .join(', ');
-    return combined.length > 0 ? combined : fallback;
+      .join(', ')
+    return combined.length > 0 ? combined : fallback
   }
 
-  return fallback;
-};
+  return fallback
+}
 
 /**
  * Resolve a user-facing message from an error thrown by an RTK Query mutation's
@@ -44,13 +44,13 @@ export const rtkErrorMessage = (error: unknown, fallback: string): string => {
 
 const extractMessageValue = (error: unknown): unknown => {
   if (!error || typeof error !== 'object') {
-    return error;
+    return error
   }
 
   const candidate = error as {
-    response?: { data?: { message?: unknown } };
-    message?: unknown;
-  };
+    response?: { data?: { message?: unknown } }
+    message?: unknown
+  }
 
-  return candidate.response?.data?.message ?? candidate.message ?? error;
-};
+  return candidate.response?.data?.message ?? candidate.message ?? error
+}

@@ -38,8 +38,10 @@ export default function SalesOrdersDialogs({
   const { currentData: paymentRecords = [], isFetching: paymentsFetching } =
     useGetSalesOrderPaymentsQuery(refundOrder ? refundOrder.id : skipToken)
 
-  const { data: paymentMethods = [], isLoading: methodsLoading } =
-    useGetActivePaymentMethodsQuery(undefined, { skip: !paymentOrder && !refundOrder })
+  const { data: paymentMethods = [], isLoading: methodsLoading } = useGetActivePaymentMethodsQuery(
+    undefined,
+    { skip: !paymentOrder && !refundOrder },
+  )
 
   // Per-method NET capacity for the refund preset: gross payments minus prior
   // refunds through the same method (refunds are negative rows on the same
@@ -55,7 +57,8 @@ export default function SalesOrdersDialogs({
     .map(([methodId, amount]) => ({ methodId, amount: fromScaledAmount(amount) }))
 
   const netPaidMinor = (paymentRecords ?? []).reduce(
-    (s, p: any) => s + (toScaledAmount(p.amount) ?? 0n), 0n,
+    (s, p: any) => s + (toScaledAmount(p.amount) ?? 0n),
+    0n,
   )
   const availableForRefund = fromScaledAmount(netPaidMinor > 0n ? netPaidMinor : 0n)
   const surplusMinor = netPaidMinor - (toScaledAmount(refundOrder?.totalAmount ?? '0') ?? 0n)

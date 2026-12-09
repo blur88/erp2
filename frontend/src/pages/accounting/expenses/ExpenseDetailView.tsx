@@ -120,7 +120,14 @@ export default function ExpenseDetailView({ expense }: { expense: Expense }) {
   )
 
   const handlePaySubmit = useCallback(
-    async (payments: { paymentMethodId: string; amount: string; paymentDate: string; reference?: string }[]) => {
+    async (
+      payments: {
+        paymentMethodId: string
+        amount: string
+        paymentDate: string
+        reference?: string
+      }[],
+    ) => {
       try {
         await payExpense({
           id: expense.id,
@@ -139,7 +146,9 @@ export default function ExpenseDetailView({ expense }: { expense: Expense }) {
   )
 
   const handleRefundSubmit = useCallback(
-    async (lines: { paymentMethodId: string; amount: string; reference?: string; date?: string }[]) => {
+    async (
+      lines: { paymentMethodId: string; amount: string; reference?: string; date?: string }[],
+    ) => {
       try {
         await refundExpense({
           id: expense.id,
@@ -209,10 +218,9 @@ export default function ExpenseDetailView({ expense }: { expense: Expense }) {
         setRefundDialogOpen(true)
         break
       case 'edit':
-        navigate(
-          forwardListQuery(`/accounting/expenses/${expense.id}/edit`),
-          { state: { expenseEditOrigin: 'detail' } },
-        )
+        navigate(forwardListQuery(`/accounting/expenses/${expense.id}/edit`), {
+          state: { expenseEditOrigin: 'detail' },
+        })
         break
       case 'cancel':
         setCancelDialogOpen(true)
@@ -290,7 +298,8 @@ export default function ExpenseDetailView({ expense }: { expense: Expense }) {
                 return next
               },
               { replace: true },
-            )}
+            )
+          }
           sx={{ minHeight: 36 }}
         >
           <Tab

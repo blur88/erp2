@@ -28,12 +28,16 @@ describe('PageHeader', () => {
   })
 
   it('renders primary action button when provided', () => {
-    renderWithTheme(<PageHeader title="T" primaryAction={{ label: 'Create Order', onClick: vi.fn() }} />)
+    renderWithTheme(
+      <PageHeader title="T" primaryAction={{ label: 'Create Order', onClick: vi.fn() }} />,
+    )
     expect(screen.getByRole('button', { name: 'Create Order' })).toBeInTheDocument()
   })
 
   it('renders secondary action button when provided', () => {
-    renderWithTheme(<PageHeader title="T" secondaryAction={{ label: 'View Deleted', onClick: vi.fn() }} />)
+    renderWithTheme(
+      <PageHeader title="T" secondaryAction={{ label: 'View Deleted', onClick: vi.fn() }} />,
+    )
     expect(screen.getByRole('button', { name: 'View Deleted' })).toBeInTheDocument()
   })
 
@@ -64,12 +68,22 @@ describe('PageHeader', () => {
   })
 
   it('renders disabled primary button correctly', () => {
-    renderWithTheme(<PageHeader title="T" primaryAction={{ label: 'Create Order', onClick: vi.fn(), disabled: true }} />)
+    renderWithTheme(
+      <PageHeader
+        title="T"
+        primaryAction={{ label: 'Create Order', onClick: vi.fn(), disabled: true }}
+      />,
+    )
     expect(screen.getByRole('button', { name: 'Create Order' })).toBeDisabled()
   })
 
   it('renders disabled secondary button correctly', () => {
-    renderWithTheme(<PageHeader title="T" secondaryAction={{ label: 'View Deleted', onClick: vi.fn(), disabled: true }} />)
+    renderWithTheme(
+      <PageHeader
+        title="T"
+        secondaryAction={{ label: 'View Deleted', onClick: vi.fn(), disabled: true }}
+      />,
+    )
     expect(screen.getByRole('button', { name: 'View Deleted' })).toBeDisabled()
   })
 
@@ -93,20 +107,26 @@ describe('PageHeader', () => {
   })
 
   it('renders only primary button when only primaryAction is provided', () => {
-    renderWithTheme(<PageHeader title="T" primaryAction={{ label: 'Create Order', onClick: vi.fn() }} />)
+    renderWithTheme(
+      <PageHeader title="T" primaryAction={{ label: 'Create Order', onClick: vi.fn() }} />,
+    )
     expect(screen.getAllByRole('button')).toHaveLength(1)
     expect(screen.getByRole('button', { name: 'Create Order' })).toBeInTheDocument()
   })
 
   it('renders only secondary button when only secondaryAction is provided', () => {
-    renderWithTheme(<PageHeader title="T" secondaryAction={{ label: 'View Deleted', onClick: vi.fn() }} />)
+    renderWithTheme(
+      <PageHeader title="T" secondaryAction={{ label: 'View Deleted', onClick: vi.fn() }} />,
+    )
     expect(screen.getAllByRole('button')).toHaveLength(1)
     expect(screen.getByRole('button', { name: 'View Deleted' })).toBeInTheDocument()
   })
 
   it('does not crash when button onClick is omitted', () => {
     renderWithTheme(<PageHeader title="T" primaryAction={{ label: 'Create Order' }} />)
-    expect(() => fireEvent.click(screen.getByRole('button', { name: 'Create Order' }))).not.toThrow()
+    expect(() =>
+      fireEvent.click(screen.getByRole('button', { name: 'Create Order' })),
+    ).not.toThrow()
   })
 
   it('shows divider by default', () => {
@@ -128,7 +148,7 @@ describe('PageHeader', () => {
     renderWithTheme(
       <PageHeader title="T">
         <span>extra content</span>
-      </PageHeader>
+      </PageHeader>,
     )
     expect(screen.getByText('extra content')).toBeInTheDocument()
   })
@@ -136,14 +156,14 @@ describe('PageHeader', () => {
   describe('slot rendering', () => {
     it('renders titleBadge when provided', () => {
       renderWithTheme(
-        <PageHeader title="T" titleBadge={<span data-testid="badge-content">Badge</span>} />
+        <PageHeader title="T" titleBadge={<span data-testid="badge-content">Badge</span>} />,
       )
       expect(screen.getByTestId('badge-content')).toBeInTheDocument()
     })
 
     it('renders toolbar when provided', () => {
       renderWithTheme(
-        <PageHeader title="T" toolbar={<span data-testid="toolbar-content">Toolbar</span>} />
+        <PageHeader title="T" toolbar={<span data-testid="toolbar-content">Toolbar</span>} />,
       )
       expect(screen.getByTestId('toolbar-content')).toBeInTheDocument()
     })
@@ -164,7 +184,7 @@ describe('PageHeader', () => {
           title="T"
           titleBadge={<span data-testid="badge-content">Badge</span>}
           toolbar={<span data-testid="toolbar-content">Toolbar</span>}
-        />
+        />,
       )
       const badge = screen.getByTestId('badge-content')
       const toolbar = screen.getByTestId('toolbar-content')
@@ -175,7 +195,7 @@ describe('PageHeader', () => {
       renderWithTheme(
         <PageHeader title="T" toolbar={<span data-testid="toolbar-content">Toolbar</span>}>
           <span data-testid="children-content">Children</span>
-        </PageHeader>
+        </PageHeader>,
       )
       const toolbar = screen.getByTestId('toolbar-content')
       const children = screen.getByTestId('children-content')
@@ -183,9 +203,7 @@ describe('PageHeader', () => {
     })
 
     it('accepts variant prop without error', () => {
-      expect(() =>
-        renderWithTheme(<PageHeader title="T" variant="report" />)
-      ).not.toThrow()
+      expect(() => renderWithTheme(<PageHeader title="T" variant="report" />)).not.toThrow()
     })
   })
 
@@ -196,9 +214,13 @@ describe('PageHeader', () => {
         subtitle="Subtitle"
         primaryAction={{ label: 'Primary', onClick: vi.fn() }}
         secondaryAction={{ label: 'Secondary', onClick: vi.fn() }}
-      />
+      />,
     )
-    expect(screen.getByText('A very long page title that should be allowed to shrink within the left column')).toBeInTheDocument()
+    expect(
+      screen.getByText(
+        'A very long page title that should be allowed to shrink within the left column',
+      ),
+    ).toBeInTheDocument()
     expect(screen.getByText('Primary')).toBeInTheDocument()
     expect(screen.getByText('Secondary')).toBeInTheDocument()
   })

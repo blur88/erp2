@@ -77,14 +77,13 @@ function TabPanel({ children, value, index }: TabPanelProps) {
 // The linked journal's own number (#1329). Missing metadata falls back to the
 // generic wording so the link stays reachable — never the raw id.
 function journalLinkText(
-  entry: { journalNo: string } | null | undefined, fallback: string,
+  entry: { journalNo: string } | null | undefined,
+  fallback: string,
 ): string {
   return entry?.journalNo || fallback
 }
 
-function Field({ label, value, testId }: {
-  label: string; value?: ReactNode; testId?: string
-}) {
+function Field({ label, value, testId }: { label: string; value?: ReactNode; testId?: string }) {
   return (
     <Box sx={{ mb: 1.5 }}>
       <Typography variant="caption" sx={{ color: 'text.secondary', display: 'block', mb: 0.25 }}>
@@ -104,7 +103,9 @@ function Field({ label, value, testId }: {
 
 export default function ProviderSettlementDetailView({
   settlement,
-}: { settlement: ProviderSettlement }) {
+}: {
+  settlement: ProviderSettlement
+}) {
   const navigate = useNavigate()
   const [searchParams, setSearchParams] = useSearchParams()
   // Only an exact '1' opens Payments; anything else (absent, garbage, out of
@@ -120,8 +121,9 @@ export default function ProviderSettlementDetailView({
   const pending = { post: isPosting, discard: isDiscarding, reverse: isReversing }
 
   // Same status-driven set as the list row menu, minus View — this IS the view.
-  const actionMetas = getProviderSettlementActionMetas(settlement.status)
-    .filter((m) => m.key !== 'view')
+  const actionMetas = getProviderSettlementActionMetas(settlement.status).filter(
+    (m) => m.key !== 'view',
+  )
   const postBlocked = isNotProviderClearingDraft(settlement)
 
   function handleAction(key: string) {
@@ -166,8 +168,9 @@ export default function ProviderSettlementDetailView({
           if (bo == null) return -1
           return ao.localeCompare(bo)
         }
-        return (a.salesOrderPayment?.paymentDate ?? '')
-          .localeCompare(b.salesOrderPayment?.paymentDate ?? '')
+        return (a.salesOrderPayment?.paymentDate ?? '').localeCompare(
+          b.salesOrderPayment?.paymentDate ?? '',
+        )
       }),
     [settlement.lines],
   )
@@ -175,11 +178,19 @@ export default function ProviderSettlementDetailView({
   // Deduplicated by LABEL, in line order: legacy lines without a joined payment
   // all render as the same "— · —".
   const blockedLabels = useMemo(
-    () => (isNotProviderClearingDraft(settlement)
-      ? [...new Set((settlement.lines ?? []).map((l) =>
-          `${l.salesOrderPayment?.salesOrder?.orderNumber ?? '—'} · ${
-            l.salesOrderPayment?.paymentMethod?.name ?? '—'}`))]
-      : []),
+    () =>
+      isNotProviderClearingDraft(settlement)
+        ? [
+            ...new Set(
+              (settlement.lines ?? []).map(
+                (l) =>
+                  `${l.salesOrderPayment?.salesOrder?.orderNumber ?? '—'} · ${
+                    l.salesOrderPayment?.paymentMethod?.name ?? '—'
+                  }`,
+              ),
+            ),
+          ]
+        : [],
     [settlement],
   )
 
@@ -193,7 +204,8 @@ export default function ProviderSettlementDetailView({
     {
       header: 'Date',
       width: '16%',
-      render: (l) => (l.salesOrderPayment?.paymentDate ? formatDate(l.salesOrderPayment.paymentDate) : '—'),
+      render: (l) =>
+        l.salesOrderPayment?.paymentDate ? formatDate(l.salesOrderPayment.paymentDate) : '—',
     },
     {
       header: 'Sales Order No',
@@ -202,13 +214,13 @@ export default function ProviderSettlementDetailView({
       // or empty number stays plain text rather than a link to a broken route.
       render: (l) => {
         const orderNumber = l.salesOrderPayment?.salesOrder?.orderNumber
-        return orderNumber
-          ? (
-              <Link component={RouterLink} to={`/sales/orders/${encodeURIComponent(orderNumber)}/view`}>
-                {orderNumber}
-              </Link>
-            )
-          : '—'
+        return orderNumber ? (
+          <Link component={RouterLink} to={`/sales/orders/${encodeURIComponent(orderNumber)}/view`}>
+            {orderNumber}
+          </Link>
+        ) : (
+          '—'
+        )
       },
     },
     {
@@ -216,7 +228,11 @@ export default function ProviderSettlementDetailView({
       width: '22%',
       render: (l) => l.salesOrderPayment?.paymentMethod?.name ?? '—',
     },
-    { header: 'Reference', width: '22%', render: (l) => l.salesOrderPayment?.referenceNumber ?? '—' },
+    {
+      header: 'Reference',
+      width: '22%',
+      render: (l) => l.salesOrderPayment?.referenceNumber ?? '—',
+    },
     {
       header: 'Amount',
       align: 'right',
@@ -267,16 +283,21 @@ export default function ProviderSettlementDetailView({
               <Tooltip key={key} title={NOT_PROVIDER_CLEARING_TOOLTIP}>
                 <span>{button}</span>
               </Tooltip>
-            ) : button
+            ) : (
+              button
+            )
           })}
         </Box>
       )}
 
       {blockedLabels.length > 0 && (
         <Alert severity="warning" data-testid="not-provider-clearing" sx={{ mx: 3, mb: 1.5 }}>
-          These payments were not recorded to a provider clearing account. Edit the draft to remove them, or discard it.
+          These payments were not recorded to a provider clearing account. Edit the draft to remove
+          them, or discard it.
           <Box component="ul" sx={{ m: 0, mt: 1, pl: 3 }}>
-            {blockedLabels.map((label) => <li key={label}>{label}</li>)}
+            {blockedLabels.map((label) => (
+              <li key={label}>{label}</li>
+            ))}
           </Box>
         </Alert>
       )}
@@ -293,7 +314,8 @@ export default function ProviderSettlementDetailView({
                 return next
               },
               { replace: true },
-            )}
+            )
+          }
           sx={{ minHeight: 36 }}
         >
           <Tab label="Overview" sx={{ minHeight: 36 }} />
@@ -306,7 +328,9 @@ export default function ProviderSettlementDetailView({
           <Grid size={{ xs: 12, md: 6 }} sx={{ display: 'flex' }}>
             <Card sx={{ flex: 1 }}>
               <CardContent>
-                <Typography variant="h6" gutterBottom>Settlement Information</Typography>
+                <Typography variant="h6" gutterBottom>
+                  Settlement Information
+                </Typography>
                 <Field
                   label="Date"
                   value={formatDate(settlement.settlementDate)}
@@ -320,7 +344,9 @@ export default function ProviderSettlementDetailView({
           <Grid size={{ xs: 12, md: 6 }} sx={{ display: 'flex' }}>
             <Card sx={{ flex: 1 }}>
               <CardContent>
-                <Typography variant="h6" gutterBottom>Accounting</Typography>
+                <Typography variant="h6" gutterBottom>
+                  Accounting
+                </Typography>
                 <Field
                   label="Provider Clearing Account"
                   value={account(settlement.clearingAccount)}
@@ -338,27 +364,27 @@ export default function ProviderSettlementDetailView({
                 {settlement.journalEntryId && (
                   <Field
                     label="Journal"
-                    value={(
+                    value={
                       <Link
                         component={RouterLink}
                         to={`/accounting/journal-entries/${settlement.journalEntryId}`}
                       >
                         {journalLinkText(settlement.journalEntry, 'Journal Entry')}
                       </Link>
-                    )}
+                    }
                   />
                 )}
                 {settlement.reversalJournalEntryId && (
                   <Field
                     label="Reversal"
-                    value={(
+                    value={
                       <Link
                         component={RouterLink}
                         to={`/accounting/journal-entries/${settlement.reversalJournalEntryId}`}
                       >
                         {journalLinkText(settlement.reversalJournalEntry, 'Reversing Entry')}
                       </Link>
-                    )}
+                    }
                   />
                 )}
               </CardContent>
@@ -374,10 +400,12 @@ export default function ProviderSettlementDetailView({
           getRowKey={(l) => l.id}
           emptyText="No payments in this settlement."
           isLoading={false}
-          footer={(
+          footer={
             <Box sx={{ display: 'flex', justifyContent: 'flex-end', mt: 2 }}>
               <Box sx={{ minWidth: 240, display: 'flex', justifyContent: 'space-between' }}>
-                <Typography variant="body2" sx={{ fontWeight: 600 }}>Settlement Amount</Typography>
+                <Typography variant="body2" sx={{ fontWeight: 600 }}>
+                  Settlement Amount
+                </Typography>
                 <Typography
                   variant="body2"
                   sx={{ fontWeight: 600 }}
@@ -387,7 +415,7 @@ export default function ProviderSettlementDetailView({
                 </Typography>
               </Box>
             </Box>
-          )}
+          }
         />
       </TabPanel>
 

@@ -59,7 +59,9 @@ interface RefundLine {
 interface RefundDialogProps {
   open: boolean
   onClose: () => void
-  onSubmit: (lines: { paymentMethodId: string; amount: string; reference?: string; date?: string }[]) => Promise<void>
+  onSubmit: (
+    lines: { paymentMethodId: string; amount: string; reference?: string; date?: string }[],
+  ) => Promise<void>
   methods: RefundMethodOption[]
   seedAllocations: RefundSeed[]
   availableForRefund: string
@@ -190,13 +192,15 @@ export default function RefundDialog({
         })),
       )
     } else {
-      setLines([{
-        id: newId(),
-        paymentMethodId: methods[0]?.id ?? '',
-        amount: seedTargetMinor > 0n ? toAmountInputValue(fromScaledAmount(seedTargetMinor)) : '',
-        reference: '',
-        date: defaultDate,
-      }])
+      setLines([
+        {
+          id: newId(),
+          paymentMethodId: methods[0]?.id ?? '',
+          amount: seedTargetMinor > 0n ? toAmountInputValue(fromScaledAmount(seedTargetMinor)) : '',
+          reference: '',
+          date: defaultDate,
+        },
+      ])
     }
   }, [open, seedAllocations, methods, lines.length, seedTargetMinor, showDateField, loading])
 
@@ -206,14 +210,17 @@ export default function RefundDialog({
   const remainingAfterRefundMinor = availableMinor - totalEnteredMinor
   const exceedsAvailable = totalEnteredMinor > availableMinor
 
-  const updateLine = useCallback((index: number, field: keyof RefundLine, value: string | number) => {
-    setUserHasEdited(true)
-    setLines((prev) => {
-      const updated = [...prev]
-      updated[index] = { ...updated[index], [field]: value }
-      return updated
-    })
-  }, [])
+  const updateLine = useCallback(
+    (index: number, field: keyof RefundLine, value: string | number) => {
+      setUserHasEdited(true)
+      setLines((prev) => {
+        const updated = [...prev]
+        updated[index] = { ...updated[index], [field]: value }
+        return updated
+      })
+    },
+    [],
+  )
 
   const addLine = useCallback(() => {
     setUserHasEdited(true)
@@ -223,7 +230,10 @@ export default function RefundDialog({
       {
         id: newId(),
         paymentMethodId: methods[0]?.id || '',
-        amount: remainingAfterRefundMinor > 0n ? toAmountInputValue(fromScaledAmount(remainingAfterRefundMinor)) : '',
+        amount:
+          remainingAfterRefundMinor > 0n
+            ? toAmountInputValue(fromScaledAmount(remainingAfterRefundMinor))
+            : '',
         reference: '',
         date: defaultDate,
       },
@@ -309,14 +319,18 @@ export default function RefundDialog({
         <>
           {hasSurplus && (
             <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 1 }}>
-              <Typography variant="body2" sx={{ fontWeight: 'bold' }}>Surplus over total</Typography>
+              <Typography variant="body2" sx={{ fontWeight: 'bold' }}>
+                Surplus over total
+              </Typography>
               <Typography variant="body2" sx={{ fontWeight: 'bold' }}>
                 {formatCurrency(fromScaledAmount(surplusMinor))}
               </Typography>
             </Box>
           )}
           <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 2 }}>
-            <Typography variant="body2" sx={{ fontWeight: 'bold' }}>Available for Refund</Typography>
+            <Typography variant="body2" sx={{ fontWeight: 'bold' }}>
+              Available for Refund
+            </Typography>
             <Typography variant="body2" sx={{ fontWeight: 'bold' }}>
               {formatCurrency(fromScaledAmount(availableMinor))}
             </Typography>
@@ -326,13 +340,17 @@ export default function RefundDialog({
       totals={
         <>
           <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 0.5 }}>
-            <Typography variant="body2" sx={{ fontWeight: 'bold' }}>Total Refund</Typography>
+            <Typography variant="body2" sx={{ fontWeight: 'bold' }}>
+              Total Refund
+            </Typography>
             <Typography variant="body2" sx={{ fontWeight: 'bold' }}>
               {formatCurrency(fromScaledAmount(totalEnteredMinor))}
             </Typography>
           </Box>
           <Box sx={{ display: 'flex', justifyContent: 'space-between' }}>
-            <Typography variant="body2" sx={{ color: 'text.secondary' }}>Remaining After Refund</Typography>
+            <Typography variant="body2" sx={{ color: 'text.secondary' }}>
+              Remaining After Refund
+            </Typography>
             <Typography variant="body2" color={exceedsAvailable ? 'error.main' : 'text.secondary'}>
               {exceedsAvailable
                 ? `${formatCurrency(fromScaledAmount(remainingAfterRefundMinor < 0n ? -remainingAfterRefundMinor : remainingAfterRefundMinor))} (exceeds available)`
@@ -345,20 +363,40 @@ export default function RefundDialog({
         <>
           {exceedsAvailable && (
             <Alert severity="error" sx={{ mt: 2 }}>
-              Total refund exceeds available for refund by {formatCurrency(fromScaledAmount(remainingAfterRefundMinor < 0n ? -remainingAfterRefundMinor : remainingAfterRefundMinor))}.
+              Total refund exceeds available for refund by{' '}
+              {formatCurrency(
+                fromScaledAmount(
+                  remainingAfterRefundMinor < 0n
+                    ? -remainingAfterRefundMinor
+                    : remainingAfterRefundMinor,
+                ),
+              )}
+              .
             </Alert>
           )}
-          {error && <Alert severity="error" sx={{ mt: 2 }}>{error}</Alert>}
+          {error && (
+            <Alert severity="error" sx={{ mt: 2 }}>
+              {error}
+            </Alert>
+          )}
         </>
       }
       actions={
         <>
-          <Button onClick={handleRequestClose} disabled={submitting}>Cancel</Button>
+          <Button onClick={handleRequestClose} disabled={submitting}>
+            Cancel
+          </Button>
           <Button
             variant="contained"
             color="error"
             onClick={handleSubmit}
-            disabled={submitting || loading || hasInvalidAmount || totalEnteredMinor <= 0n || exceedsAvailable}
+            disabled={
+              submitting ||
+              loading ||
+              hasInvalidAmount ||
+              totalEnteredMinor <= 0n ||
+              exceedsAvailable
+            }
             startIcon={submitting ? <CircularProgress size={16} /> : undefined}
           >
             {submitting ? 'Refunding...' : 'Refund'}
@@ -398,7 +436,9 @@ export default function RefundDialog({
               displayEmpty
               inputProps={{ 'aria-label': `Refund method, line ${index + 1}` }}
             >
-              <MenuItem value="" disabled>Method</MenuItem>
+              <MenuItem value="" disabled>
+                Method
+              </MenuItem>
               {methods.map((m) => (
                 <MenuItem key={m.id} value={m.id}>
                   {m.label}

@@ -12,14 +12,15 @@ describe('vite config in test mode', () => {
 
     process.env.VITEST = originalVitestEnv
 
-    const config = typeof viteConfig === 'function'
-      ? (viteConfig as any)({
-          command: 'serve',
-          mode: 'test',
-          isPreview: false,
-          isSsrBuild: false,
-        })
-      : viteConfig
+    const config =
+      typeof viteConfig === 'function'
+        ? (viteConfig as any)({
+            command: 'serve',
+            mode: 'test',
+            isPreview: false,
+            isSsrBuild: false,
+          })
+        : viteConfig
 
     expect(config.server).toMatchObject({
       host: '127.0.0.1',
@@ -36,14 +37,15 @@ describe('vite config in test mode', () => {
 
     process.env.VITEST = originalVitestEnv
 
-    const config = typeof viteConfig === 'function'
-      ? (viteConfig as any)({
-          command: 'serve',
-          mode: 'test',
-          isPreview: false,
-          isSsrBuild: false,
-        })
-      : viteConfig
+    const config =
+      typeof viteConfig === 'function'
+        ? (viteConfig as any)({
+            command: 'serve',
+            mode: 'test',
+            isPreview: false,
+            isSsrBuild: false,
+          })
+        : viteConfig
 
     expect(config.test?.maxWorkers).toBe(3)
     expect(config.test?.execArgv).toEqual(['--max-old-space-size=1536'])

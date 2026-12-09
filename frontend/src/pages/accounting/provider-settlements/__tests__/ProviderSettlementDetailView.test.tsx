@@ -25,8 +25,14 @@ const trigger = (fn: ReturnType<typeof vi.fn>) => (id: string) => ({ unwrap: () 
 
 vi.mock('@/store/api/accountingApi', () => ({
   usePostProviderSettlementMutation: () => [trigger(mockPost), { isLoading: pending.post }],
-  useDiscardProviderSettlementMutation: () => [trigger(mockDiscard), { isLoading: pending.discard }],
-  useReverseProviderSettlementMutation: () => [trigger(mockReverse), { isLoading: pending.reverse }],
+  useDiscardProviderSettlementMutation: () => [
+    trigger(mockDiscard),
+    { isLoading: pending.discard },
+  ],
+  useReverseProviderSettlementMutation: () => [
+    trigger(mockReverse),
+    { isLoading: pending.reverse },
+  ],
 }))
 
 vi.mock('@/hooks/useNotification', () => ({
@@ -34,31 +40,58 @@ vi.mock('@/hooks/useNotification', () => ({
 }))
 
 const base = {
-  id: 'ps-1', referenceNumber: 'PS-26-001', settlementDate: '2026-09-20',
-  providerPaymentMethod: { id: 'pm-1', name: 'Atome' }, providerReference: 'ATM-9911',
+  id: 'ps-1',
+  referenceNumber: 'PS-26-001',
+  settlementDate: '2026-09-20',
+  providerPaymentMethod: { id: 'pm-1', name: 'Atome' },
+  providerReference: 'ATM-9911',
   clearingAccount: { id: 'c1', code: '1240', name: 'Atome' },
   bankAccount: { id: 'b1', code: '1200', name: 'CIMB' },
-  settlementAmount: '98.0000', status: 'DRAFT',
-  journalEntryId: null, reversalJournalEntryId: null,
-  postedAt: null, postedBy: null, reversedAt: null, reversedBy: null,
-  lines: [{
-    id: 'l1', salesOrderPaymentId: 'pay-1', amount: '98.0000', releasedAt: null,
-    salesOrderPayment: {
-      id: 'pay-1', salesOrderId: 'so-1', paymentMethodId: 'pm-1', paymentDate: '2026-09-01',
-      referenceNumber: 'REF-pay-1', amount: '999.0000',
-      salesOrder: { id: 'so-1', orderNumber: 'SO-26-001' },
-      paymentMethod: { id: 'pm-1', name: 'Atome' },
+  settlementAmount: '98.0000',
+  status: 'DRAFT',
+  journalEntryId: null,
+  reversalJournalEntryId: null,
+  postedAt: null,
+  postedBy: null,
+  reversedAt: null,
+  reversedBy: null,
+  lines: [
+    {
+      id: 'l1',
+      salesOrderPaymentId: 'pay-1',
+      amount: '98.0000',
+      releasedAt: null,
+      salesOrderPayment: {
+        id: 'pay-1',
+        salesOrderId: 'so-1',
+        paymentMethodId: 'pm-1',
+        paymentDate: '2026-09-01',
+        referenceNumber: 'REF-pay-1',
+        amount: '999.0000',
+        salesOrder: { id: 'so-1', orderNumber: 'SO-26-001' },
+        paymentMethod: { id: 'pm-1', name: 'Atome' },
+      },
     },
-  }],
+  ],
 }
 
 const line = (
-  id: string, paymentId: string, amount: string, so: string, method: string,
+  id: string,
+  paymentId: string,
+  amount: string,
+  so: string,
+  method: string,
   released: string | null = null,
 ) => ({
-  id, salesOrderPaymentId: paymentId, amount, releasedAt: released,
+  id,
+  salesOrderPaymentId: paymentId,
+  amount,
+  releasedAt: released,
   salesOrderPayment: {
-    id: paymentId, salesOrderId: so, paymentMethodId: method, paymentDate: '2026-09-01',
+    id: paymentId,
+    salesOrderId: so,
+    paymentMethodId: method,
+    paymentDate: '2026-09-01',
     referenceNumber: `REF-${paymentId}`,
     // LIVE amount deliberately differs from the snapshot: the view must use the snapshot.
     amount: '999.0000',
@@ -95,9 +128,15 @@ const lineFor = (orderNumber: string, method: string) => {
   const salesOrderId = `so-${orderNumber}`
   const paymentMethodId = `pm-${method}`
   return {
-    id, salesOrderPaymentId: `pay-${lineSeq}`, amount: '10.0000', releasedAt: null,
+    id,
+    salesOrderPaymentId: `pay-${lineSeq}`,
+    amount: '10.0000',
+    releasedAt: null,
     salesOrderPayment: {
-      id: `pay-${lineSeq}`, salesOrderId, paymentMethodId, paymentDate: '2026-09-01',
+      id: `pay-${lineSeq}`,
+      salesOrderId,
+      paymentMethodId,
+      paymentDate: '2026-09-01',
       referenceNumber: `REF-${lineSeq}`,
       salesOrder: { id: salesOrderId, orderNumber },
       paymentMethod: { id: paymentMethodId, name: method },
@@ -108,28 +147,39 @@ const lineFor = (orderNumber: string, method: string) => {
 const legacyLine = () => {
   lineSeq += 1
   return {
-    id: `legacy-${lineSeq}`, salesOrderPaymentId: `legacy-pay-${lineSeq}`,
-    amount: '5.0000', releasedAt: null,
+    id: `legacy-${lineSeq}`,
+    salesOrderPaymentId: `legacy-pay-${lineSeq}`,
+    amount: '5.0000',
+    releasedAt: null,
   }
 }
 
 const draftWithLines = ({
   isProviderClearing,
   lines,
-}: { isProviderClearing: boolean; lines: any[] }) =>
-  ({
-    ...base,
-    status: 'DRAFT',
-    clearingAccount: { ...base.clearingAccount, isProviderClearing },
-    lines,
-  })
+}: {
+  isProviderClearing: boolean
+  lines: any[]
+}) => ({
+  ...base,
+  status: 'DRAFT',
+  clearingAccount: { ...base.clearingAccount, isProviderClearing },
+  lines,
+})
 
 describe('ProviderSettlementDetailView', () => {
   // formatDate reads 'dateFormat' from localStorage, which jsdom keeps across
   // tests; clear it so the one test that sets it cannot leak into the rest.
   beforeEach(() => {
     localStorage.clear()
-    for (const m of [mockNavigate, mockPost, mockDiscard, mockReverse, mockShowSuccess, mockShowError]) {
+    for (const m of [
+      mockNavigate,
+      mockPost,
+      mockDiscard,
+      mockReverse,
+      mockShowSuccess,
+      mockShowError,
+    ]) {
       m.mockReset()
     }
     mockPost.mockResolvedValue(undefined)
@@ -142,7 +192,9 @@ describe('ProviderSettlementDetailView', () => {
   describe('document actions', () => {
     const actionRow = () => screen.queryByTestId('settlement-actions')
     const actionLabels = () =>
-      within(actionRow()!).getAllByRole('button').map((b) => b.textContent)
+      within(actionRow()!)
+        .getAllByRole('button')
+        .map((b) => b.textContent)
     const dialog = () => screen.getByRole('dialog')
 
     it('offers Edit, Post and Discard on a draft', () => {
@@ -175,8 +227,9 @@ describe('ProviderSettlementDetailView', () => {
 
     it('makes Reverse contained on a posted settlement', () => {
       view({ status: 'POSTED', journalEntryId: 'je-1' } as any)
-      expect(within(actionRow()!).getByRole('button', { name: 'Reverse' }))
-        .toHaveClass('MuiButton-contained')
+      expect(within(actionRow()!).getByRole('button', { name: 'Reverse' })).toHaveClass(
+        'MuiButton-contained',
+      )
     })
 
     // #1325: Detail marks its origin so the form's Save/Cancel/Back return here,
@@ -192,7 +245,9 @@ describe('ProviderSettlementDetailView', () => {
     it('forwards only the list ticket to Edit, not page-owned params', async () => {
       // forwardListQuery reads the REAL url, which MemoryRouter does not touch.
       window.history.replaceState(
-        null, '', '/accounting/provider-settlements/ps-1/view?tab=1&listQuery=status%3DDRAFT',
+        null,
+        '',
+        '/accounting/provider-settlements/ps-1/view?tab=1&listQuery=status%3DDRAFT',
       )
       try {
         view()
@@ -213,7 +268,9 @@ describe('ProviderSettlementDetailView', () => {
         expect(post).toBeDisabled()
         // A disabled button swallows pointer events; the wrapper carries the hover.
         await userEvent.hover(post.parentElement!)
-        expect(await screen.findByRole('tooltip')).toHaveTextContent('Not a provider clearing account')
+        expect(await screen.findByRole('tooltip')).toHaveTextContent(
+          'Not a provider clearing account',
+        )
       })
 
       it('leaves Post enabled when the clearing account is flagged', () => {
@@ -246,7 +303,8 @@ describe('ProviderSettlementDetailView', () => {
         await userEvent.click(within(dialog()).getByRole('button', { name: label }))
         expect(mutation()).toHaveBeenCalledWith('ps-1')
         await waitFor(() =>
-          expect(mockShowSuccess).toHaveBeenCalledWith(`Settlement PS-26-001 ${done}`))
+          expect(mockShowSuccess).toHaveBeenCalledWith(`Settlement PS-26-001 ${done}`),
+        )
         expect(mockShowError).not.toHaveBeenCalled()
       })
 
@@ -271,28 +329,35 @@ describe('ProviderSettlementDetailView', () => {
       { label: 'Post', status: 'DRAFT', key: 'post' },
       { label: 'Discard', status: 'DRAFT', key: 'discard' },
       { label: 'Reverse', status: 'POSTED', key: 'reverse' },
-    ] as const)('disables confirming $label while its mutation is pending', async ({ label, status, key }) => {
-      pending[key] = true
-      view({ status, journalEntryId: status === 'POSTED' ? 'je-1' : null } as any)
-      await userEvent.click(within(actionRow()!).getByRole('button', { name: label }))
-      expect(within(dialog()).getByRole('button', { name: label })).toBeDisabled()
-    })
+    ] as const)(
+      'disables confirming $label while its mutation is pending',
+      async ({ label, status, key }) => {
+        pending[key] = true
+        view({ status, journalEntryId: status === 'POSTED' ? 'je-1' : null } as any)
+        await userEvent.click(within(actionRow()!).getByRole('button', { name: label }))
+        expect(within(dialog()).getByRole('button', { name: label })).toBeDisabled()
+      },
+    )
 
     it('returns to the list after a successful Discard', async () => {
       view()
       await userEvent.click(within(actionRow()!).getByRole('button', { name: 'Discard' }))
       await userEvent.click(within(dialog()).getByRole('button', { name: 'Discard' }))
       await waitFor(() =>
-        expect(mockNavigate).toHaveBeenCalledWith('/accounting/provider-settlements'))
+        expect(mockNavigate).toHaveBeenCalledWith('/accounting/provider-settlements'),
+      )
     })
 
-    it.each(['Post', 'Reverse'] as const)('stays on the detail page after a successful %s', async (label) => {
-      view(label === 'Reverse' ? { status: 'POSTED', journalEntryId: 'je-1' } as any : {})
-      await userEvent.click(within(actionRow()!).getByRole('button', { name: label }))
-      await userEvent.click(within(dialog()).getByRole('button', { name: label }))
-      await waitFor(() => expect(mockShowSuccess).toHaveBeenCalled())
-      expect(mockNavigate).not.toHaveBeenCalled()
-    })
+    it.each(['Post', 'Reverse'] as const)(
+      'stays on the detail page after a successful %s',
+      async (label) => {
+        view(label === 'Reverse' ? ({ status: 'POSTED', journalEntryId: 'je-1' } as any) : {})
+        await userEvent.click(within(actionRow()!).getByRole('button', { name: label }))
+        await userEvent.click(within(dialog()).getByRole('button', { name: label }))
+        await waitFor(() => expect(mockShowSuccess).toHaveBeenCalled())
+        expect(mockNavigate).not.toHaveBeenCalled()
+      },
+    )
   })
 
   // #1315: the shared Accounting detail header.
@@ -389,8 +454,11 @@ describe('ProviderSettlementDetailView', () => {
       view({}, '?tab=1')
       const table = screen.getByRole('table')
       expect(table.closest('.MuiPaper-outlined')).not.toBeNull()
-      expect(within(table).getAllByRole('columnheader').map((h) => h.textContent))
-        .toEqual(['Date', 'Sales Order No', 'Payment Method', 'Reference', 'Amount'])
+      expect(
+        within(table)
+          .getAllByRole('columnheader')
+          .map((h) => h.textContent),
+      ).toEqual(['Date', 'Sales Order No', 'Payment Method', 'Reference', 'Amount'])
       expect(within(table).queryByRole('button')).not.toBeInTheDocument()
       expect(screen.getByTestId('payments-settlement-amount')).toHaveTextContent('98.00')
       expect(table).not.toContainElement(screen.getByTestId('payments-settlement-amount'))
@@ -411,8 +479,10 @@ describe('ProviderSettlementDetailView', () => {
 
       it('encodes reserved characters in the order number', () => {
         view({ lines: [lineFor('SO/26 #7?', 'Atome')] } as any, '?tab=1')
-        expect(screen.getByRole('link', { name: 'SO/26 #7?' }))
-          .toHaveAttribute('href', '/sales/orders/SO%2F26%20%237%3F/view')
+        expect(screen.getByRole('link', { name: 'SO/26 #7?' })).toHaveAttribute(
+          'href',
+          '/sales/orders/SO%2F26%20%237%3F/view',
+        )
       })
 
       it('renders a plain "—" with no link when the payment has no joined order', () => {
@@ -477,12 +547,17 @@ describe('ProviderSettlementDetailView', () => {
     const JE1 = '6f1c2a4e-0000-4000-8000-000000000001'
     const JE2 = '6f1c2a4e-0000-4000-8000-000000000002'
     const posted = (over: Record<string, unknown> = {}) => ({
-      status: 'POSTED', journalEntryId: JE1,
-      journalEntry: { id: JE1, journalNo: 'JE-26-140' }, ...over,
+      status: 'POSTED',
+      journalEntryId: JE1,
+      journalEntry: { id: JE1, journalNo: 'JE-26-140' },
+      ...over,
     })
     const reversed = (over: Record<string, unknown> = {}) => ({
-      ...posted(), status: 'REVERSED', reversalJournalEntryId: JE2,
-      reversalJournalEntry: { id: JE2, journalNo: 'JE-26-141' }, ...over,
+      ...posted(),
+      status: 'REVERSED',
+      reversalJournalEntryId: JE2,
+      reversalJournalEntry: { id: JE2, journalNo: 'JE-26-141' },
+      ...over,
     })
 
     it('shows no Journal or Reversal field on a draft', () => {
@@ -504,8 +579,9 @@ describe('ProviderSettlementDetailView', () => {
 
     it('does not derive the journal number from the settlement number', () => {
       view({ ...posted(), referenceNumber: 'PS-26-007' } as any)
-      expect(within(fieldValue(section('Accounting'), 'Journal')).getByRole('link').textContent)
-        .toBe('JE-26-140')
+      expect(
+        within(fieldValue(section('Accounting'), 'Journal')).getByRole('link').textContent,
+      ).toBe('JE-26-140')
     })
 
     it('labels BOTH links with their own numbers and destinations once reversed', () => {
@@ -539,26 +615,32 @@ describe('ProviderSettlementDetailView', () => {
       expect(acct.textContent).not.toContain(JE1)
     })
 
-    it.each(missing)('falls back to "Reversing Entry" when the reversal relation is %s', (_, rel) => {
-      const s: Record<string, unknown> = reversed()
-      if (rel === undefined) delete s.reversalJournalEntry
-      else s.reversalJournalEntry = rel
-      view(s as any)
-      const acct = section('Accounting')
-      const link = within(fieldValue(acct, 'Reversal')).getByRole('link')
-      expect(link.textContent).toBe('Reversing Entry')
-      expect(link).toHaveAttribute('href', `/accounting/journal-entries/${JE2}`)
-      expect(acct.textContent).not.toContain(JE2)
-      // The original is unaffected by its sibling's missing metadata.
-      expect(within(fieldValue(acct, 'Journal')).getByRole('link').textContent).toBe('JE-26-140')
-    })
+    it.each(missing)(
+      'falls back to "Reversing Entry" when the reversal relation is %s',
+      (_, rel) => {
+        const s: Record<string, unknown> = reversed()
+        if (rel === undefined) delete s.reversalJournalEntry
+        else s.reversalJournalEntry = rel
+        view(s as any)
+        const acct = section('Accounting')
+        const link = within(fieldValue(acct, 'Reversal')).getByRole('link')
+        expect(link.textContent).toBe('Reversing Entry')
+        expect(link).toHaveAttribute('href', `/accounting/journal-entries/${JE2}`)
+        expect(acct.textContent).not.toContain(JE2)
+        // The original is unaffected by its sibling's missing metadata.
+        expect(within(fieldValue(acct, 'Journal')).getByRole('link').textContent).toBe('JE-26-140')
+      },
+    )
   })
 
   it('shows the not-provider-clearing banner on the Payments tab too', () => {
-    view({
-      status: 'DRAFT',
-      clearingAccount: { ...base.clearingAccount, isProviderClearing: false },
-    } as any, '?tab=1')
+    view(
+      {
+        status: 'DRAFT',
+        clearingAccount: { ...base.clearingAccount, isProviderClearing: false },
+      } as any,
+      '?tab=1',
+    )
     expect(screen.getByTestId('not-provider-clearing')).toBeInTheDocument()
   })
 
@@ -572,21 +654,27 @@ describe('ProviderSettlementDetailView', () => {
     view({}, '?tab=1')
     expect(screen.queryByText('pay-1')).not.toBeInTheDocument()
     const row = screen.getByText('REF-pay-1').closest('tr')!
-    expect(within(row).getAllByRole('cell').map((c) => c.textContent))
-      .toEqual(['01/09/2026', 'SO-26-001', 'Atome', 'REF-pay-1', 'RM 98.00'])
+    expect(
+      within(row)
+        .getAllByRole('cell')
+        .map((c) => c.textContent),
+    ).toEqual(['01/09/2026', 'SO-26-001', 'Atome', 'REF-pay-1', 'RM 98.00'])
   })
 
   it('shows one row per line with SNAPSHOT amounts, ordered by sales order then date', () => {
     const late = { ...line('l1', 'p1', '100.0000', 'so-8', 'pm-tt') }
     late.salesOrderPayment = { ...late.salesOrderPayment, paymentDate: '2026-09-05' }
-    view({
-      // Deliberately out of order: SO-26-009 first, SO-26-008's later payment first.
-      lines: [
-        line('l3', 'p2', '20.0000', 'so-9', 'pm-tt'),
-        late,
-        line('l2', 'r1', '-30.0000', 'so-8', 'pm-tt'),
-      ],
-    } as any, '?tab=1')
+    view(
+      {
+        // Deliberately out of order: SO-26-009 first, SO-26-008's later payment first.
+        lines: [
+          line('l3', 'p2', '20.0000', 'so-9', 'pm-tt'),
+          late,
+          line('l2', 'r1', '-30.0000', 'so-8', 'pm-tt'),
+        ],
+      } as any,
+      '?tab=1',
+    )
     const refs = screen.getAllByText(/^REF-/).map((el) => el.textContent)
     expect(refs).toEqual(['REF-r1', 'REF-p1', 'REF-p2'])
     // The live salesOrderPayment.amount (999.00) must never be shown.
@@ -597,12 +685,15 @@ describe('ProviderSettlementDetailView', () => {
 
   // Same colour rule as the sibling Payments tabs (ExpenseDetailPage.test.tsx:253).
   it('renders a negative line amount in red and a positive one in the default colour', () => {
-    view({
-      lines: [
-        line('l1', 'p1', '100.0000', 'so-8', 'pm-tt'),
-        line('l2', 'r1', '-30.0000', 'so-8', 'pm-tt'),
-      ],
-    } as any, '?tab=1')
+    view(
+      {
+        lines: [
+          line('l1', 'p1', '100.0000', 'so-8', 'pm-tt'),
+          line('l2', 'r1', '-30.0000', 'so-8', 'pm-tt'),
+        ],
+      } as any,
+      '?tab=1',
+    )
     expect(screen.getByTestId('line-amount-l2')).toHaveStyle({ color: 'rgb(211, 47, 47)' })
     expect(screen.getByTestId('line-amount-l1')).not.toHaveStyle({ color: 'rgb(211, 47, 47)' })
   })
@@ -610,8 +701,11 @@ describe('ProviderSettlementDetailView', () => {
   it('renders "—" for a legacy line with no joined payment', () => {
     view({ lines: [legacyLine()] } as any, '?tab=1')
     const row = screen.getByTestId(/^line-amount-legacy-/).closest('tr')!
-    expect(within(row).getAllByRole('cell').map((c) => c.textContent))
-      .toEqual(['—', '—', '—', '—', 'RM 5.00'])
+    expect(
+      within(row)
+        .getAllByRole('cell')
+        .map((c) => c.textContent),
+    ).toEqual(['—', '—', '—', '—', 'RM 5.00'])
   })
 
   // #1285, Review Focus #5: legacy lines with no joined payment each fall back
@@ -620,21 +714,31 @@ describe('ProviderSettlementDetailView', () => {
   it('shows the banner for a DRAFT with an unflagged clearing account, listing each order · method once', () => {
     render(
       <MemoryRouter>
-        <ProviderSettlementDetailView settlement={draftWithLines({
-          isProviderClearing: false,
-          lines: [
-            lineFor('SO-1', 'CIMB'), lineFor('SO-1', 'CIMB'), lineFor('SO-2', 'CIMB'),
-            legacyLine(), legacyLine(),
-          ],
-        }) as any} />
+        <ProviderSettlementDetailView
+          settlement={
+            draftWithLines({
+              isProviderClearing: false,
+              lines: [
+                lineFor('SO-1', 'CIMB'),
+                lineFor('SO-1', 'CIMB'),
+                lineFor('SO-2', 'CIMB'),
+                legacyLine(),
+                legacyLine(),
+              ],
+            }) as any
+          }
+        />
       </MemoryRouter>,
     )
     const banner = screen.getByTestId('not-provider-clearing')
     expect(banner).toHaveTextContent(
       'These payments were not recorded to a provider clearing account. Edit the draft to remove them, or discard it.',
     )
-    expect(within(banner).getAllByRole('listitem').map((li) => li.textContent))
-      .toEqual(['SO-1 · CIMB', 'SO-2 · CIMB', '— · —'])
+    expect(
+      within(banner)
+        .getAllByRole('listitem')
+        .map((li) => li.textContent),
+    ).toEqual(['SO-1 · CIMB', 'SO-2 · CIMB', '— · —'])
   })
 
   it.each(['POSTED', 'REVERSED'] as const)('no banner for a %s settlement', (status) => {

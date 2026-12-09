@@ -2,17 +2,27 @@ import { configureStore } from '@reduxjs/toolkit'
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { Provider } from 'react-redux'
-import { BrowserRouter, MemoryRouter, Route, Routes, useLocation  } from 'react-router-dom'
-import { beforeEach, describe, expect, it, vi  } from 'vitest'
+import { BrowserRouter, MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('@/store/api/inventoryApi', async () => {
-  const actual = await vi.importActual<typeof import('@/store/api/inventoryApi')>('@/store/api/inventoryApi')
+  const actual = await vi.importActual<typeof import('@/store/api/inventoryApi')>(
+    '@/store/api/inventoryApi',
+  )
   return {
     ...actual,
     useGetProductBySlugQuery: () => ({
       data: {
-        id: 'p1', slug: 'widget', name: 'Widget', barcode: 'B1', type: 'Stocked Product',
-        baseCost: 50, stockQuantity: 5, isActive: true, isOutOfStock: false, priceListItems: [],
+        id: 'p1',
+        slug: 'widget',
+        name: 'Widget',
+        barcode: 'B1',
+        type: 'Stocked Product',
+        baseCost: 50,
+        stockQuantity: 5,
+        isActive: true,
+        isOutOfStock: false,
+        priceListItems: [],
       },
       isLoading: false,
       isError: false,
@@ -96,7 +106,12 @@ describe('ProductViewPage', () => {
   it('returns to the list with the ticket decoded', async () => {
     function LocationProbe() {
       const location = useLocation()
-      return <span data-testid="back-search">{location.pathname}{location.search}</span>
+      return (
+        <span data-testid="back-search">
+          {location.pathname}
+          {location.search}
+        </span>
+      )
     }
 
     const store = configureStore({
@@ -127,7 +142,12 @@ describe('ProductViewPage', () => {
   it('returns to the bare list when there is no ticket', async () => {
     function LocationProbe() {
       const location = useLocation()
-      return <span data-testid="back-search">{location.pathname}{location.search}</span>
+      return (
+        <span data-testid="back-search">
+          {location.pathname}
+          {location.search}
+        </span>
+      )
     }
 
     const store = configureStore({

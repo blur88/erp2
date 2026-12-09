@@ -1,42 +1,42 @@
-import type { ReactNode } from 'react';
-import { default as DashboardIcon } from '@mui/icons-material/Dashboard';
-import { default as InventoryIcon } from '@mui/icons-material/Inventory';
-import { default as SalesIcon } from '@mui/icons-material/PointOfSale';
-import { default as PurchasingIcon } from '@mui/icons-material/Assignment';
-import { default as SettingsIcon } from '@mui/icons-material/Settings';
-import { default as CategoryIcon } from '@mui/icons-material/Category';
-import { default as ProductIcon } from '@mui/icons-material/ShoppingCart';
-import { default as CustomersIcon } from '@mui/icons-material/People';
-import { default as OrdersIcon } from '@mui/icons-material/Receipt';
-import { default as PaymentsIcon } from '@mui/icons-material/Payment';
-import { default as SuppliersIcon } from '@mui/icons-material/Business';
-import { default as CompanyIcon } from '@mui/icons-material/BusinessCenter';
-import { default as PurchaseOrderIcon } from '@mui/icons-material/Description';
-import { default as StockAdjustmentIcon } from '@mui/icons-material/SwapVert';
-import { default as SwapHorizIcon } from '@mui/icons-material/SwapHoriz';
-import { default as PriceCostingIcon } from '@mui/icons-material/PriceChange';
-import { default as AccountBalanceWalletIcon } from '@mui/icons-material/AccountBalanceWallet';
-import { default as AccountBalanceIcon } from '@mui/icons-material/AccountBalance';
-import { default as AccountTreeIcon } from '@mui/icons-material/AccountTree';
-import { default as ReceiptLongIcon } from '@mui/icons-material/ReceiptLong';
-import { default as MenuBookIcon } from '@mui/icons-material/MenuBook';
-import { default as BalanceIcon } from '@mui/icons-material/Balance';
-import { default as ChecklistIcon } from '@mui/icons-material/Checklist';
-import { default as AssessmentIcon } from '@mui/icons-material/Assessment';
-import { default as PrintIcon } from '@mui/icons-material/Print';
-import { default as DocumentNumberIcon } from '@mui/icons-material/FormatListNumbered';
-import { default as MemoryIcon } from '@mui/icons-material/Memory';
-import { default as BackupIcon } from '@mui/icons-material/Backup';
-import { default as AuditIcon } from '@mui/icons-material/ManageSearch';
-import { default as PeopleIcon } from '@mui/icons-material/People';
-import { default as SecurityIcon } from '@mui/icons-material/Security';
-import { default as LockIcon } from '@mui/icons-material/Lock';
-import { default as PriceTagIcon } from '@mui/icons-material/LocalOffer';
-import { default as RegionalIcon } from '@mui/icons-material/Language';
-import { default as StockLevelIcon } from '@mui/icons-material/WarningAmber';
-import type { AuthUser } from '../store/slices/authSlice';
+import type { ReactNode } from 'react'
+import { default as DashboardIcon } from '@mui/icons-material/Dashboard'
+import { default as InventoryIcon } from '@mui/icons-material/Inventory'
+import { default as SalesIcon } from '@mui/icons-material/PointOfSale'
+import { default as PurchasingIcon } from '@mui/icons-material/Assignment'
+import { default as SettingsIcon } from '@mui/icons-material/Settings'
+import { default as CategoryIcon } from '@mui/icons-material/Category'
+import { default as ProductIcon } from '@mui/icons-material/ShoppingCart'
+import { default as CustomersIcon } from '@mui/icons-material/People'
+import { default as OrdersIcon } from '@mui/icons-material/Receipt'
+import { default as PaymentsIcon } from '@mui/icons-material/Payment'
+import { default as SuppliersIcon } from '@mui/icons-material/Business'
+import { default as CompanyIcon } from '@mui/icons-material/BusinessCenter'
+import { default as PurchaseOrderIcon } from '@mui/icons-material/Description'
+import { default as StockAdjustmentIcon } from '@mui/icons-material/SwapVert'
+import { default as SwapHorizIcon } from '@mui/icons-material/SwapHoriz'
+import { default as PriceCostingIcon } from '@mui/icons-material/PriceChange'
+import { default as AccountBalanceWalletIcon } from '@mui/icons-material/AccountBalanceWallet'
+import { default as AccountBalanceIcon } from '@mui/icons-material/AccountBalance'
+import { default as AccountTreeIcon } from '@mui/icons-material/AccountTree'
+import { default as ReceiptLongIcon } from '@mui/icons-material/ReceiptLong'
+import { default as MenuBookIcon } from '@mui/icons-material/MenuBook'
+import { default as BalanceIcon } from '@mui/icons-material/Balance'
+import { default as ChecklistIcon } from '@mui/icons-material/Checklist'
+import { default as AssessmentIcon } from '@mui/icons-material/Assessment'
+import { default as PrintIcon } from '@mui/icons-material/Print'
+import { default as DocumentNumberIcon } from '@mui/icons-material/FormatListNumbered'
+import { default as MemoryIcon } from '@mui/icons-material/Memory'
+import { default as BackupIcon } from '@mui/icons-material/Backup'
+import { default as AuditIcon } from '@mui/icons-material/ManageSearch'
+import { default as PeopleIcon } from '@mui/icons-material/People'
+import { default as SecurityIcon } from '@mui/icons-material/Security'
+import { default as LockIcon } from '@mui/icons-material/Lock'
+import { default as PriceTagIcon } from '@mui/icons-material/LocalOffer'
+import { default as RegionalIcon } from '@mui/icons-material/Language'
+import { default as StockLevelIcon } from '@mui/icons-material/WarningAmber'
+import type { AuthUser } from '../store/slices/authSlice'
 
-export type Role = AuthUser['role'];
+export type Role = AuthUser['role']
 
 const ALL_ROLES: Role[] = [
   'admin',
@@ -44,41 +44,41 @@ const ALL_ROLES: Role[] = [
   'sales_staff',
   'inventory_staff',
   'procurement_staff',
-];
-const SALES_ROLES: Role[] = ['admin', 'manager', 'sales_staff'];
-const PROCUREMENT_ROLES: Role[] = ['admin', 'manager', 'procurement_staff'];
-const INVENTORY_ROLES: Role[] = ['admin', 'manager', 'inventory_staff'];
-const ADMIN_ONLY: Role[] = ['admin'];
+]
+const SALES_ROLES: Role[] = ['admin', 'manager', 'sales_staff']
+const PROCUREMENT_ROLES: Role[] = ['admin', 'manager', 'procurement_staff']
+const INVENTORY_ROLES: Role[] = ['admin', 'manager', 'inventory_staff']
+const ADMIN_ONLY: Role[] = ['admin']
 
 export interface MenuItem {
-  id: string;
-  title: string;
-  icon: ReactNode;
-  path?: string;
-  badge?: number | string;
-  group?: string;
-  children?: MenuItem[];
-  flyoutMode?: 'category-first';
-  roles?: Role[];
+  id: string
+  title: string
+  icon: ReactNode
+  path?: string
+  badge?: number | string
+  group?: string
+  children?: MenuItem[]
+  flyoutMode?: 'category-first'
+  roles?: Role[]
 }
 
 export interface MenuSection {
-  id: string;
-  title: string;
-  items: MenuItem[];
+  id: string
+  title: string
+  items: MenuItem[]
 }
 
 export function filterMenuItems(items: MenuItem[], role: Role): MenuItem[] {
   return items
     .map((item) => {
       if (item.children?.length) {
-        const children = filterMenuItems(item.children, role);
-        return children.length > 0 ? { ...item, children } : null;
+        const children = filterMenuItems(item.children, role)
+        return children.length > 0 ? { ...item, children } : null
       }
 
-      return item.roles?.includes(role) ? item : null;
+      return item.roles?.includes(role) ? item : null
     })
-    .filter((item): item is MenuItem => item !== null);
+    .filter((item): item is MenuItem => item !== null)
 }
 
 export function getFilteredMenuSections(sections: MenuSection[], role: Role): MenuSection[] {
@@ -87,7 +87,7 @@ export function getFilteredMenuSections(sections: MenuSection[], role: Role): Me
       ...section,
       items: filterMenuItems(section.items, role),
     }))
-    .filter((section) => section.items.length > 0);
+    .filter((section) => section.items.length > 0)
 }
 
 export const menuSections: MenuSection[] = [
@@ -415,4 +415,4 @@ export const menuSections: MenuSection[] = [
       },
     ],
   },
-];
+]

@@ -1,10 +1,5 @@
 import { useEffect, useState } from 'react'
-import {
-  Alert,
-  Box,
-  Stack,
-  Typography,
-} from '@mui/material'
+import { Alert, Box, Stack, Typography } from '@mui/material'
 import { useForm } from 'react-hook-form'
 import { yupResolver } from '@hookform/resolvers/yup'
 import * as yup from 'yup'
@@ -43,7 +38,9 @@ const schema = yup.object({
   inventoryAccountId: yup.string().required('Inventory account is required'),
   supplierDepositAccountId: yup.string().required('Supplier deposit account is required'),
   customerDepositAccountId: yup.string().required('Customer deposit account is required'),
-  openingBalanceEquityAccountId: yup.string().required('Opening balance equity account is required'),
+  openingBalanceEquityAccountId: yup
+    .string()
+    .required('Opening balance equity account is required'),
   ownerCapitalAccountId: yup.string().required('Owner capital account is required'),
   ownerDrawingsAccountId: yup.string().required('Owner drawings account is required'),
   salesRevenueAccountId: yup.string().required('Sales revenue account is required'),
@@ -75,8 +72,11 @@ export default function AccountingSettingsPage() {
   // Non-admins see the current mappings without a way to save them.
   const isAdmin = useAppSelector((state) => state.auth?.user?.role === 'admin')
 
-  const { data: settings, isLoading: settingsLoading, error: settingsError } =
-    useGetAccountingSettingsQuery()
+  const {
+    data: settings,
+    isLoading: settingsLoading,
+    error: settingsError,
+  } = useGetAccountingSettingsQuery()
 
   const {
     data: accountsResponse,
@@ -326,7 +326,11 @@ export default function AccountingSettingsPage() {
     const reasonFor = (name: string) => {
       const i = jobs.findIndex((j) => j.name === name)
       const r = results[i]
-      return r.status === 'rejected' ? String((r as PromiseRejectedResult).reason?.message ?? (r as PromiseRejectedResult).reason) : ''
+      return r.status === 'rejected'
+        ? String(
+            (r as PromiseRejectedResult).reason?.message ?? (r as PromiseRejectedResult).reason,
+          )
+        : ''
     }
 
     if (failed.some((j) => j.name === 'Form B mappings')) {
@@ -346,7 +350,7 @@ export default function AccountingSettingsPage() {
     // Mixed: name both halves, and say the failed drafts survive for retry.
     showError(
       `${succeeded.map((j) => j.name).join(' and ')} saved. ` +
-      `${failed.map((j) => j.name).join(' and ')} failed — your changes are still available to retry.`,
+        `${failed.map((j) => j.name).join(' and ')} failed — your changes are still available to retry.`,
     )
   }
 
@@ -411,7 +415,12 @@ export default function AccountingSettingsPage() {
           {loading ? (
             <ListSkeleton rows={8} columns={2} />
           ) : error ? null : (
-            <DefaultAccountsSection accounts={accounts} control={control} errors={errors} disabled={!isAdmin || isSaving} />
+            <DefaultAccountsSection
+              accounts={accounts}
+              control={control}
+              errors={errors}
+              disabled={!isAdmin || isSaving}
+            />
           )}
 
           {!isAdmin && !loading && !error && (
@@ -438,10 +447,22 @@ export default function AccountingSettingsPage() {
             />
           )}
 
-          <FormBMappingSection isAdmin={isAdmin} disabled={isSaving} draft={draft} saveError={mappingSaveError} />
+          <FormBMappingSection
+            isAdmin={isAdmin}
+            disabled={isSaving}
+            draft={draft}
+            saveError={mappingSaveError}
+          />
         </Stack>
       </Box>
-      {isAdmin && !loading && !error && <SettingsActionBar isDirty={isDirty} isSaving={isSaving} onCancel={handleCancel} onSave={handleSave} />}
+      {isAdmin && !loading && !error && (
+        <SettingsActionBar
+          isDirty={isDirty}
+          isSaving={isSaving}
+          onCancel={handleCancel}
+          onSave={handleSave}
+        />
+      )}
       {UnsavedChangesDialog}
     </Box>
   )

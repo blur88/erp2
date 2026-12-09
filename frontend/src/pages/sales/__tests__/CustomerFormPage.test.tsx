@@ -326,7 +326,9 @@ describe('CustomerFormPage - phone duplicate check', () => {
       await Promise.resolve()
     })
 
-    expect(screen.getByText(/phone already exists for customer: existing corp/i)).toBeInTheDocument()
+    expect(
+      screen.getByText(/phone already exists for customer: existing corp/i),
+    ).toBeInTheDocument()
     vi.useRealTimers()
   })
 

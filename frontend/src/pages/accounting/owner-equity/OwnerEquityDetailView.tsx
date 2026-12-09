@@ -1,14 +1,5 @@
 import { useCallback, useMemo, useState } from 'react'
-import {
-  Box,
-  Button,
-  Card,
-  CardContent,
-  Grid,
-  Tab,
-  Tabs,
-  Typography,
-} from '@mui/material'
+import { Box, Button, Card, CardContent, Grid, Tab, Tabs, Typography } from '@mui/material'
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 
 import ConfirmationDialog from '@/components/common/ConfirmationDialog'
@@ -78,7 +69,11 @@ function Field({ label, value }: { label: string; value?: React.ReactNode }) {
 const isMonetary = (doc: OwnerEquityDocument) =>
   doc.type === 'CAPITAL_INJECTION' || doc.type === 'CASH_DRAWING'
 
-export default function OwnerEquityDetailView({ document: doc }: { document: OwnerEquityDocument }) {
+export default function OwnerEquityDetailView({
+  document: doc,
+}: {
+  document: OwnerEquityDocument
+}) {
   const navigate = useNavigate()
   const location = useLocation()
   // The ticket carried from the list. Detail→Edit forwards ONLY this — never
@@ -146,12 +141,24 @@ export default function OwnerEquityDetailView({ document: doc }: { document: Own
 
   const settleTerminology = useMemo(() => {
     return doc.type === 'CAPITAL_INJECTION'
-      ? { noun: 'Receipt', verbPast: 'Received', submitLabel: 'Record Receipt', lineNoun: 'Receipt' }
+      ? {
+          noun: 'Receipt',
+          verbPast: 'Received',
+          submitLabel: 'Record Receipt',
+          lineNoun: 'Receipt',
+        }
       : { noun: 'Payment', verbPast: 'Paid', submitLabel: 'Record Payment', lineNoun: 'Payment' }
   }, [doc])
 
   const handleSettleSubmit = useCallback(
-    async (payments: { paymentMethodId: string; amount: string; paymentDate: string; reference?: string }[]) => {
+    async (
+      payments: {
+        paymentMethodId: string
+        amount: string
+        paymentDate: string
+        reference?: string
+      }[],
+    ) => {
       try {
         await settleOwnerEquity({
           referenceNumber: doc.referenceNumber,
@@ -175,7 +182,9 @@ export default function OwnerEquityDetailView({ document: doc }: { document: Own
   )
 
   const handleRefundSubmit = useCallback(
-    async (lines: { paymentMethodId: string; amount: string; reference?: string; date?: string }[]) => {
+    async (
+      lines: { paymentMethodId: string; amount: string; reference?: string; date?: string }[],
+    ) => {
       try {
         await refundOwnerEquity({
           referenceNumber: doc.referenceNumber,
@@ -238,10 +247,9 @@ export default function OwnerEquityDetailView({ document: doc }: { document: Own
         setRefundOpen(true)
         break
       case 'edit':
-        navigate(
-          forwardListQuery(`/accounting/owner-equity/${doc.referenceNumber}/edit`),
-          { state: { ownerEquityEditOrigin: 'detail' } },
-        )
+        navigate(forwardListQuery(`/accounting/owner-equity/${doc.referenceNumber}/edit`), {
+          state: { ownerEquityEditOrigin: 'detail' },
+        })
         break
       case 'complete':
         setCompleteOpen(true)
@@ -259,21 +267,25 @@ export default function OwnerEquityDetailView({ document: doc }: { document: Own
   }
 
   const handleCompleteConfirm = () =>
-    handleConfirm(() => completeOwnerEquity({ referenceNumber: doc.referenceNumber }).unwrap(), `${doc.referenceNumber} completed`).finally(
-      () => setCompleteOpen(false),
-    )
+    handleConfirm(
+      () => completeOwnerEquity({ referenceNumber: doc.referenceNumber }).unwrap(),
+      `${doc.referenceNumber} completed`,
+    ).finally(() => setCompleteOpen(false))
   const handleUncompleteConfirm = () =>
-    handleConfirm(() => uncompleteOwnerEquity({ referenceNumber: doc.referenceNumber }).unwrap(), `${doc.referenceNumber} uncompleted`).finally(
-      () => setUncompleteOpen(false),
-    )
+    handleConfirm(
+      () => uncompleteOwnerEquity({ referenceNumber: doc.referenceNumber }).unwrap(),
+      `${doc.referenceNumber} uncompleted`,
+    ).finally(() => setUncompleteOpen(false))
   const handleCancelConfirm = () =>
-    handleConfirm(() => cancelOwnerEquity({ referenceNumber: doc.referenceNumber }).unwrap(), `${doc.referenceNumber} cancelled`).finally(
-      () => setCancelOpen(false),
-    )
+    handleConfirm(
+      () => cancelOwnerEquity({ referenceNumber: doc.referenceNumber }).unwrap(),
+      `${doc.referenceNumber} cancelled`,
+    ).finally(() => setCancelOpen(false))
   const handleUncancelConfirm = () =>
-    handleConfirm(() => uncancelOwnerEquity({ referenceNumber: doc.referenceNumber }).unwrap(), `${doc.referenceNumber} uncancelled`).finally(
-      () => setUncancelOpen(false),
-    )
+    handleConfirm(
+      () => uncancelOwnerEquity({ referenceNumber: doc.referenceNumber }).unwrap(),
+      `${doc.referenceNumber} uncancelled`,
+    ).finally(() => setUncancelOpen(false))
 
   const settlementColumns: Column<OwnerEquitySettlement>[] = [
     { header: 'Date', width: '20%', render: (s) => formatDate(s.settlementDate) },
@@ -349,7 +361,8 @@ export default function OwnerEquityDetailView({ document: doc }: { document: Own
                 return next
               },
               { replace: true },
-            )}
+            )
+          }
           sx={{ minHeight: 36 }}
         >
           {tabs.map((t) => (
@@ -363,7 +376,9 @@ export default function OwnerEquityDetailView({ document: doc }: { document: Own
           <Grid size={{ xs: 12, md: 6 }} sx={{ display: 'flex' }}>
             <Card sx={{ flex: 1 }}>
               <CardContent>
-                <Typography variant="h6" gutterBottom>Equity Information</Typography>
+                <Typography variant="h6" gutterBottom>
+                  Equity Information
+                </Typography>
                 <Field label="Date" value={formatDate(doc.equityDate)} />
                 <Field label="Type" value={OWNER_EQUITY_TYPE_LABELS[doc.type]} />
                 <Field label="Description" value={doc.description} />
@@ -409,7 +424,9 @@ export default function OwnerEquityDetailView({ document: doc }: { document: Own
             <Grid size={{ xs: 12, md: 6 }} sx={{ display: 'flex' }}>
               <Card sx={{ flex: 1 }}>
                 <CardContent>
-                  <Typography variant="h6" gutterBottom>Stock Movement</Typography>
+                  <Typography variant="h6" gutterBottom>
+                    Stock Movement
+                  </Typography>
                   <Field label="Product" value={doc.product?.name ?? doc.productId ?? '—'} />
                   <Field label="Quantity" value={formatQuantity(doc.quantity)} />
                   <Field label="Unit Cost" value={formatCurrency(doc.unitCost)} />

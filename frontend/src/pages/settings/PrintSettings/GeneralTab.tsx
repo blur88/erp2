@@ -93,7 +93,12 @@ const GeneralTab: React.FC<GeneralTabProps> = ({ settings, onUpdate, onRefresh }
   const [uploadPrintLogo] = useUploadPrintLogoMutation()
   const { data: companySettings } = useGetCompanySettingsQuery()
 
-  const { control, handleSubmit, formState: { errors }, reset } = useForm<GeneralFormData>({
+  const {
+    control,
+    handleSubmit,
+    formState: { errors },
+    reset,
+  } = useForm<GeneralFormData>({
     resolver: yupResolver(schema) as any,
     defaultValues: {
       companyName: '',
@@ -301,7 +306,8 @@ const GeneralTab: React.FC<GeneralTabProps> = ({ settings, onUpdate, onRefresh }
             </Box>
 
             <Typography variant="caption" sx={{ color: 'text.secondary' }}>
-              Accepted formats: JPG, PNG, GIF, WEBP • Max size: 5MB • Rectangular preview auto-adjusts to image size
+              Accepted formats: JPG, PNG, GIF, WEBP • Max size: 5MB • Rectangular preview
+              auto-adjusts to image size
             </Typography>
           </Box>
         </Box>
@@ -345,8 +351,9 @@ const GeneralTab: React.FC<GeneralTabProps> = ({ settings, onUpdate, onRefresh }
           <Grid
             size={{
               xs: 12,
-              sm: 6
-            }}>
+              sm: 6,
+            }}
+          >
             <Controller
               name="city"
               control={control}
@@ -365,8 +372,9 @@ const GeneralTab: React.FC<GeneralTabProps> = ({ settings, onUpdate, onRefresh }
           <Grid
             size={{
               xs: 12,
-              sm: 6
-            }}>
+              sm: 6,
+            }}
+          >
             <Controller
               name="state"
               control={control}
@@ -385,8 +393,9 @@ const GeneralTab: React.FC<GeneralTabProps> = ({ settings, onUpdate, onRefresh }
           <Grid
             size={{
               xs: 12,
-              sm: 6
-            }}>
+              sm: 6,
+            }}
+          >
             <Controller
               name="postalCode"
               control={control}
@@ -405,8 +414,9 @@ const GeneralTab: React.FC<GeneralTabProps> = ({ settings, onUpdate, onRefresh }
           <Grid
             size={{
               xs: 12,
-              sm: 6
-            }}>
+              sm: 6,
+            }}
+          >
             <Controller
               name="country"
               control={control}
@@ -425,8 +435,9 @@ const GeneralTab: React.FC<GeneralTabProps> = ({ settings, onUpdate, onRefresh }
           <Grid
             size={{
               xs: 12,
-              sm: 6
-            }}>
+              sm: 6,
+            }}
+          >
             <Controller
               name="phone"
               control={control}
@@ -445,8 +456,9 @@ const GeneralTab: React.FC<GeneralTabProps> = ({ settings, onUpdate, onRefresh }
           <Grid
             size={{
               xs: 12,
-              sm: 6
-            }}>
+              sm: 6,
+            }}
+          >
             <Controller
               name="email"
               control={control}
@@ -512,8 +524,9 @@ const GeneralTab: React.FC<GeneralTabProps> = ({ settings, onUpdate, onRefresh }
           <Grid
             size={{
               xs: 12,
-              sm: 6
-            }}>
+              sm: 6,
+            }}
+          >
             <Controller
               name="salesPerPageFooter"
               control={control}
@@ -532,8 +545,9 @@ const GeneralTab: React.FC<GeneralTabProps> = ({ settings, onUpdate, onRefresh }
           <Grid
             size={{
               xs: 12,
-              sm: 6
-            }}>
+              sm: 6,
+            }}
+          >
             <Controller
               name="salesEndOfDocFooter"
               control={control}
@@ -559,8 +573,9 @@ const GeneralTab: React.FC<GeneralTabProps> = ({ settings, onUpdate, onRefresh }
           <Grid
             size={{
               xs: 12,
-              sm: 6
-            }}>
+              sm: 6,
+            }}
+          >
             <Controller
               name="purchasingPerPageFooter"
               control={control}
@@ -579,8 +594,9 @@ const GeneralTab: React.FC<GeneralTabProps> = ({ settings, onUpdate, onRefresh }
           <Grid
             size={{
               xs: 12,
-              sm: 6
-            }}>
+              sm: 6,
+            }}
+          >
             <Controller
               name="purchasingEndOfDocFooter"
               control={control}
@@ -606,8 +622,9 @@ const GeneralTab: React.FC<GeneralTabProps> = ({ settings, onUpdate, onRefresh }
           <Grid
             size={{
               xs: 12,
-              sm: 6
-            }}>
+              sm: 6,
+            }}
+          >
             <Controller
               name="inventoryPerPageFooter"
               control={control}
@@ -626,8 +643,9 @@ const GeneralTab: React.FC<GeneralTabProps> = ({ settings, onUpdate, onRefresh }
           <Grid
             size={{
               xs: 12,
-              sm: 6
-            }}>
+              sm: 6,
+            }}
+          >
             <Controller
               name="inventoryEndOfDocFooter"
               control={control}
@@ -653,8 +671,9 @@ const GeneralTab: React.FC<GeneralTabProps> = ({ settings, onUpdate, onRefresh }
           <Grid
             size={{
               xs: 12,
-              sm: 6
-            }}>
+              sm: 6,
+            }}
+          >
             <Controller
               name="reportPerPageFooter"
               control={control}
@@ -673,8 +692,9 @@ const GeneralTab: React.FC<GeneralTabProps> = ({ settings, onUpdate, onRefresh }
           <Grid
             size={{
               xs: 12,
-              sm: 6
-            }}>
+              sm: 6,
+            }}
+          >
             <Controller
               name="reportEndOfDocFooter"
               control={control}
@@ -705,7 +725,7 @@ const GeneralTab: React.FC<GeneralTabProps> = ({ settings, onUpdate, onRefresh }
         </Button>
       </Box>
     </Box>
-  );
+  )
 }
 
 export default GeneralTab

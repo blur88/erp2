@@ -5,10 +5,7 @@ import { describe, expect, it } from 'vitest'
 import ts from 'typescript'
 import { router } from '@/router'
 
-const SEARCH_SERVICE = resolve(
-  __dirname,
-  '../../../backend/src/modules/search/search.service.ts',
-)
+const SEARCH_SERVICE = resolve(__dirname, '../../../backend/src/modules/search/search.service.ts')
 
 /**
  * Extract the `route` values from the STATIC_PAGES array literal via the
@@ -34,12 +31,7 @@ const SEARCH_SERVICE = resolve(
  * result-building code.
  */
 function staticPageRoutes(source: string): string[] {
-  const sourceFile = ts.createSourceFile(
-    'search.service.ts',
-    source,
-    ts.ScriptTarget.Latest,
-    true,
-  )
+  const sourceFile = ts.createSourceFile('search.service.ts', source, ts.ScriptTarget.Latest, true)
 
   // Collect every binding rather than keeping the last one seen: a shadowing
   // declaration inside a helper would otherwise silently replace the
@@ -93,9 +85,7 @@ function staticPageRoutes(source: string): string[] {
 
   return declaration.initializer.elements.map((element, index) => {
     if (!ts.isObjectLiteralExpression(element)) {
-      throw new Error(
-        `STATIC_PAGES[${index}] is not an object literal: ${describe_(element)}`,
-      )
+      throw new Error(`STATIC_PAGES[${index}] is not an object literal: ${describe_(element)}`)
     }
 
     const routeValues = element.properties.flatMap((property) => {
@@ -109,18 +99,11 @@ function staticPageRoutes(source: string): string[] {
         return [value]
       }
       // Shorthand (`route`) and spreads cannot be resolved from this file alone.
-      if (
-        ts.isShorthandPropertyAssignment(property) &&
-        property.name.text === 'route'
-      ) {
-        throw new Error(
-          `STATIC_PAGES[${index}] uses shorthand for route: ${describe_(property)}`,
-        )
+      if (ts.isShorthandPropertyAssignment(property) && property.name.text === 'route') {
+        throw new Error(`STATIC_PAGES[${index}] uses shorthand for route: ${describe_(property)}`)
       }
       if (ts.isSpreadAssignment(property)) {
-        throw new Error(
-          `STATIC_PAGES[${index}] spreads into the entry: ${describe_(property)}`,
-        )
+        throw new Error(`STATIC_PAGES[${index}] spreads into the entry: ${describe_(property)}`)
       }
       return []
     })
@@ -147,10 +130,7 @@ function mountedRoutes(): string[] {
         : route.path
           ? `${base}/${route.path}`
           : base
-      return [
-        ...(route.path ? [path] : []),
-        ...(route.children ? walk(route.children, path) : []),
-      ]
+      return [...(route.path ? [path] : []), ...(route.children ? walk(route.children, path) : [])]
     })
   return walk(router.routes as any[])
 }
@@ -203,11 +183,7 @@ describe('staticPageRoutes extraction', () => {
       'const STATIC_PAGES = [{ route: `/a/${id}` }];',
       /has a non-static route: `\/a\/\$\{id\}`/,
     ],
-    [
-      'shorthand',
-      `const STATIC_PAGES = [{ route }];`,
-      /uses shorthand for route: route/,
-    ],
+    ['shorthand', `const STATIC_PAGES = [{ route }];`, /uses shorthand for route: route/],
     [
       'a spread element',
       `const STATIC_PAGES = [...OTHER_PAGES];`,

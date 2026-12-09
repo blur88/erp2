@@ -1,9 +1,9 @@
-import { render, screen } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
-import { describe, expect, it, vi } from 'vitest';
-import SalesOrderPrintDialog from '../SalesOrderPrintDialog';
+import { render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { describe, expect, it, vi } from 'vitest'
+import SalesOrderPrintDialog from '../SalesOrderPrintDialog'
 
-import type { SalesOrder } from '@/types';
+import type { SalesOrder } from '@/types'
 
 const mockPrintData = {
   logoUrl: '',
@@ -18,18 +18,18 @@ const mockPrintData = {
   website: '',
   salesPerPageFooter: '',
   salesEndOfDocFooter: '',
-};
+}
 
 vi.mock('@/store/api/printSettingsApi', () => ({
   useGetPrintSettingsQuery: vi.fn(() => ({
     data: mockPrintData,
     isLoading: false,
   })),
-}));
+}))
 
 vi.mock('@/hooks/useCurrency', () => ({
   useCurrency: vi.fn(() => ({ currency: 'RM' })),
-}));
+}))
 
 function makeSalesOrder(overrides: Partial<SalesOrder> = {}): SalesOrder {
   return {
@@ -43,7 +43,7 @@ function makeSalesOrder(overrides: Partial<SalesOrder> = {}): SalesOrder {
     createdAt: new Date('2026-06-01'),
     updatedAt: new Date('2026-06-01'),
     ...overrides,
-  } as SalesOrder;
+  } as SalesOrder
 }
 
 describe('SalesOrderPrintDialog', () => {
@@ -54,10 +54,10 @@ describe('SalesOrderPrintDialog', () => {
         salesOrder={makeSalesOrder({ status: 'DRAFT' })}
         onClose={() => {}}
       />,
-    );
-    const invoiceRadio = screen.getByRole('radio', { name: /Invoice/i });
-    expect(invoiceRadio).toBeDisabled();
-  });
+    )
+    const invoiceRadio = screen.getByRole('radio', { name: /Invoice/i })
+    expect(invoiceRadio).toBeDisabled()
+  })
 
   it('enables Invoice option when status is FULFILLED', () => {
     render(
@@ -66,10 +66,10 @@ describe('SalesOrderPrintDialog', () => {
         salesOrder={makeSalesOrder({ status: 'FULFILLED' })}
         onClose={() => {}}
       />,
-    );
-    const invoiceRadio = screen.getByRole('radio', { name: /Invoice/i });
-    expect(invoiceRadio).toBeEnabled();
-  });
+    )
+    const invoiceRadio = screen.getByRole('radio', { name: /Invoice/i })
+    expect(invoiceRadio).toBeEnabled()
+  })
 
   it('wraps the document template in a print-root container', () => {
     render(
@@ -78,15 +78,15 @@ describe('SalesOrderPrintDialog', () => {
         salesOrder={makeSalesOrder({ status: 'FULFILLED' })}
         onClose={() => {}}
       />,
-    );
-    const printRoot = screen.getByTestId('print-root');
-    expect(printRoot).toBeInTheDocument();
+    )
+    const printRoot = screen.getByTestId('print-root')
+    expect(printRoot).toBeInTheDocument()
     // Document title from BasePrintTemplate must be inside the print root.
-    expect(printRoot).toHaveTextContent(/SALES ORDER/i);
-  });
+    expect(printRoot).toHaveTextContent(/SALES ORDER/i)
+  })
 
   it('passes customer address fields to invoice print', async () => {
-    const user = userEvent.setup();
+    const user = userEvent.setup()
 
     render(
       <SalesOrderPrintDialog
@@ -114,13 +114,13 @@ describe('SalesOrderPrintDialog', () => {
         })}
         onClose={() => {}}
       />,
-    );
+    )
 
-    await user.click(screen.getByRole('radio', { name: /Invoice/i }));
+    await user.click(screen.getByRole('radio', { name: /Invoice/i }))
 
-    expect(screen.getByTestId('print-root')).toHaveTextContent('12 Jalan Test');
-    expect(screen.getByTestId('print-root')).toHaveTextContent(/50000, KL/);
-  });
+    expect(screen.getByTestId('print-root')).toHaveTextContent('12 Jalan Test')
+    expect(screen.getByTestId('print-root')).toHaveTextContent(/50000, KL/)
+  })
 
   it('disables Payment Receipt when no payment recorded', () => {
     render(
@@ -129,11 +129,11 @@ describe('SalesOrderPrintDialog', () => {
         salesOrder={makeSalesOrder({ paidAmount: '0.0000' })}
         onClose={() => {}}
       />,
-    );
+    )
 
-    const radio = screen.getByRole('radio', { name: /Payment Receipt/i });
-    expect(radio).toBeDisabled();
-  });
+    const radio = screen.getByRole('radio', { name: /Payment Receipt/i })
+    expect(radio).toBeDisabled()
+  })
 
   it('enables Payment Receipt when paidAmount > 0', () => {
     render(
@@ -142,14 +142,14 @@ describe('SalesOrderPrintDialog', () => {
         salesOrder={makeSalesOrder({ paidAmount: '50.0000' })}
         onClose={() => {}}
       />,
-    );
+    )
 
-    const radio = screen.getByRole('radio', { name: /Payment Receipt/i });
-    expect(radio).toBeEnabled();
-  });
+    const radio = screen.getByRole('radio', { name: /Payment Receipt/i })
+    expect(radio).toBeEnabled()
+  })
 
   it('renders Paid and Balance when Payment Receipt selected', async () => {
-    const user = userEvent.setup();
+    const user = userEvent.setup()
 
     render(
       <SalesOrderPrintDialog
@@ -162,18 +162,18 @@ describe('SalesOrderPrintDialog', () => {
         })}
         onClose={() => {}}
       />,
-    );
+    )
 
-    await user.click(screen.getByRole('radio', { name: /Payment Receipt/i }));
+    await user.click(screen.getByRole('radio', { name: /Payment Receipt/i }))
 
-    const printRoot = screen.getByTestId('print-root');
-    expect(printRoot).toHaveTextContent(/PAYMENT RECEIPT/i);
-    expect(printRoot).toHaveTextContent(/Paid:/i);
-    expect(printRoot).toHaveTextContent(/Balance:/i);
-  });
+    const printRoot = screen.getByTestId('print-root')
+    expect(printRoot).toHaveTextContent(/PAYMENT RECEIPT/i)
+    expect(printRoot).toHaveTextContent(/Paid:/i)
+    expect(printRoot).toHaveTextContent(/Balance:/i)
+  })
 
   it('shows negative balance on overpayment', async () => {
-    const user = userEvent.setup();
+    const user = userEvent.setup()
 
     render(
       <SalesOrderPrintDialog
@@ -200,10 +200,10 @@ describe('SalesOrderPrintDialog', () => {
         })}
         onClose={() => {}}
       />,
-    );
+    )
 
-    await user.click(screen.getByRole('radio', { name: /Payment Receipt/i }));
+    await user.click(screen.getByRole('radio', { name: /Payment Receipt/i }))
 
-    expect(screen.getByTestId('print-root')).toHaveTextContent(/-50\.00/);
-  });
-});
+    expect(screen.getByTestId('print-root')).toHaveTextContent(/-50\.00/)
+  })
+})

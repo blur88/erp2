@@ -37,9 +37,7 @@ export default function CustomerList({
       key: 'status',
       width: '12%',
       raw: true,
-      render: (customer) => (
-        <StatusChip status={customer.isActive ? 'active' : 'inactive'} />
-      ),
+      render: (customer) => <StatusChip status={customer.isActive ? 'active' : 'inactive'} />,
     },
     {
       key: 'actions',
@@ -50,11 +48,13 @@ export default function CustomerList({
           actions={[
             {
               label: 'View Customer',
-              onClick: () => navigate(withCurrentListQuery(`/sales/customers/${customer.slug}/view`)),
+              onClick: () =>
+                navigate(withCurrentListQuery(`/sales/customers/${customer.slug}/view`)),
             },
             {
               label: 'Edit Customer',
-              onClick: () => navigate(withCurrentListQuery(`/sales/customers/${customer.slug}/edit`)),
+              onClick: () =>
+                navigate(withCurrentListQuery(`/sales/customers/${customer.slug}/edit`)),
             },
             customer.isActive
               ? { label: 'Set as Inactive', onClick: () => onStatusToggle(customer) }
@@ -76,7 +76,9 @@ export default function CustomerList({
       headers={['Name', 'Phone', 'Type', 'Price List', 'Status', 'Actions']}
       selectedId={undefined}
       focusedIndex={-1}
-      onSelect={(customer) => navigate(withCurrentListQuery(`/sales/customers/${customer.slug}/view`))}
+      onSelect={(customer) =>
+        navigate(withCurrentListQuery(`/sales/customers/${customer.slug}/view`))
+      }
       listRef={{ current: null }}
       dataAttr="customer"
       paginationSlot={paginationSlot}

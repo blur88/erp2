@@ -84,7 +84,11 @@ export function DataTable<T>({
             }}
           >
             {columns.map((col, i) => (
-              <TableCell key={i} align={col.align} sx={col.width ? { width: col.width } : undefined}>
+              <TableCell
+                key={i}
+                align={col.align}
+                sx={col.width ? { width: col.width } : undefined}
+              >
                 {col.header}
               </TableCell>
             ))}

@@ -25,12 +25,7 @@ export function useFieldDuplicateCheck(
   checkFn: (value: string, excludeId?: string) => Promise<FieldDuplicateCheckResult>,
   options?: UseFieldDuplicateCheckOptions,
 ): UseFieldDuplicateCheckReturn {
-  const {
-    excludeId,
-    minLength = 2,
-    debounceMs = 500,
-    skipCheck = false,
-  } = options ?? {}
+  const { excludeId, minLength = 2, debounceMs = 500, skipCheck = false } = options ?? {}
 
   const [isChecking, setIsChecking] = useState(false)
   const [hasDuplicate, setHasDuplicate] = useState(false)

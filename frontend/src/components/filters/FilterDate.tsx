@@ -50,14 +50,7 @@ const isPlausibleYear = (isoDate: string): boolean =>
  * field mirrors every commit verbatim in local state, emits only plausible
  * dates upward, and follows `value` when it changes externally.
  */
-export function FilterDate({
-  field,
-  label,
-  value,
-  clearTo = null,
-  onChange,
-  onClear,
-}: Props) {
+export function FilterDate({ field, label, value, clearTo = null, onChange, onClear }: Props) {
   // A null filter value displays the consumer's fallback rather than blanking:
   // applied state stays null (the canonical bare-URL form) while the control
   // shows the date actually being queried.

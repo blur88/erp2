@@ -33,10 +33,7 @@ const DOC = {
 
 function routeApiByUrl() {
   vi.mocked(api).mockImplementation(async (config: any) => {
-    if (
-      typeof config.url === 'string' &&
-      config.url.includes('/accounting/owner-equity')
-    ) {
+    if (typeof config.url === 'string' && config.url.includes('/accounting/owner-equity')) {
       return { data: { data: DOC } }
     }
     return { data: { data: DOC } }

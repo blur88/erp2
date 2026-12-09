@@ -22,8 +22,7 @@ export const CONFIRM_COPY = {
   },
   discard: {
     title: 'Discard draft?',
-    message:
-      'This deletes the draft and releases its claimed payments. This cannot be undone.',
+    message: 'This deletes the draft and releases its claimed payments. This cannot be undone.',
     confirmText: 'Discard',
   },
   reverse: {

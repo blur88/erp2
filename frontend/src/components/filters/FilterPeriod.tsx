@@ -54,7 +54,9 @@ const datePickerSx = {
   '& .MuiPickersInputBase-sectionsContainer': { paddingTop: '4.5px', paddingBottom: '4.5px' },
   '& .MuiInputAdornment-root': { height: 32, maxHeight: 32 },
   '& .MuiInputAdornment-root .MuiIconButton-root': { padding: '4px' },
-  '& .MuiInputLabel-outlined:not(.MuiInputLabel-shrink)': { transform: 'translate(14px, 5px) scale(1)' },
+  '& .MuiInputLabel-outlined:not(.MuiInputLabel-shrink)': {
+    transform: 'translate(14px, 5px) scale(1)',
+  },
 }
 
 export function FilterPeriod({ value, customFrom, customTo, onChange }: FilterPeriodProps) {
@@ -110,7 +112,9 @@ export function FilterPeriod({ value, customFrom, customTo, onChange }: FilterPe
   return (
     <>
       <FormControl size="xs" sx={{ minWidth: 160 }}>
-        <InputLabel size="xs" shrink>Period</InputLabel>
+        <InputLabel size="xs" shrink>
+          Period
+        </InputLabel>
         <Select
           displayEmpty
           open={false}
@@ -146,21 +150,25 @@ export function FilterPeriod({ value, customFrom, customTo, onChange }: FilterPe
 
           {/* 'custom' is always the last item in the last PERIOD_GROUPS group — rendered below as a subheader + pickers */}
           {PERIOD_GROUPS.flatMap((group, groupIndex) => [
-            ...group.filter((key) => key !== 'custom').map((key) => (
-              <MenuItem
-                key={key}
-                selected={value === key}
-                onClick={() => handlePresetClick(key)}
-              >
-                {PERIOD_LABELS[key]}
-              </MenuItem>
-            )),
-            groupIndex < PERIOD_GROUPS.length - 1 ? <Divider key={`divider-${groupIndex}`} /> : null,
+            ...group
+              .filter((key) => key !== 'custom')
+              .map((key) => (
+                <MenuItem key={key} selected={value === key} onClick={() => handlePresetClick(key)}>
+                  {PERIOD_LABELS[key]}
+                </MenuItem>
+              )),
+            groupIndex < PERIOD_GROUPS.length - 1 ? (
+              <Divider key={`divider-${groupIndex}`} />
+            ) : null,
           ])}
 
           <ListSubheader sx={{ lineHeight: '32px' }}>Custom Range</ListSubheader>
 
-          <MenuItem disableRipple disableTouchRipple sx={{ cursor: 'default', '&:hover': { bgcolor: 'transparent' } }}>
+          <MenuItem
+            disableRipple
+            disableTouchRipple
+            sx={{ cursor: 'default', '&:hover': { bgcolor: 'transparent' } }}
+          >
             <Stack spacing={1.5} sx={{ width: '100%' }}>
               <DatePicker
                 label="From"

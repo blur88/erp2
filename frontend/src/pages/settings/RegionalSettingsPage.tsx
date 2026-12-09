@@ -108,16 +108,41 @@ const TIMEZONES = [
 ]
 
 const MONTHS_FULL = [
-  'January', 'February', 'March', 'April', 'May', 'June',
-  'July', 'August', 'September', 'October', 'November', 'December',
+  'January',
+  'February',
+  'March',
+  'April',
+  'May',
+  'June',
+  'July',
+  'August',
+  'September',
+  'October',
+  'November',
+  'December',
 ]
 const MONTHS_SHORT = [
-  'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
-  'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+  'Jan',
+  'Feb',
+  'Mar',
+  'Apr',
+  'May',
+  'Jun',
+  'Jul',
+  'Aug',
+  'Sep',
+  'Oct',
+  'Nov',
+  'Dec',
 ]
 
 /** Generate a live preview string based on current form values */
-const buildPreview = (dateFormat: string, timeFormat: string, numberFormat: string, currency: string): string => {
+const buildPreview = (
+  dateFormat: string,
+  timeFormat: string,
+  numberFormat: string,
+  currency: string,
+): string => {
   const now = new Date(2026, 1, 22, 14, 30) // Fixed example date: 22 Feb 2026, 14:30
 
   const day = String(now.getDate()).padStart(2, '0')
@@ -143,10 +168,20 @@ const RegionalSettingsPage: React.FC = () => {
   const { showSuccess, showError } = useNotification()
   const [submitting, setSubmitting] = useState(false)
 
-  const { data: settingsData, isLoading: loading, error: fetchError, refetch } = useGetRegionalSettingsQuery()
+  const {
+    data: settingsData,
+    isLoading: loading,
+    error: fetchError,
+    refetch,
+  } = useGetRegionalSettingsQuery()
   const [updateRegionalSettings] = useUpdateRegionalSettingsMutation()
 
-  const { control, handleSubmit, formState: { errors }, setValue } = useForm<RegionalFormData>({
+  const {
+    control,
+    handleSubmit,
+    formState: { errors },
+    setValue,
+  } = useForm<RegionalFormData>({
     resolver: yupResolver(schema) as any,
     defaultValues: {
       currency: 'MYR',
@@ -202,11 +237,15 @@ const RegionalSettingsPage: React.FC = () => {
     }
   }
 
-  const error = fetchError ? String((fetchError as any)?.message || 'Failed to load settings') : null
+  const error = fetchError
+    ? String((fetchError as any)?.message || 'Failed to load settings')
+    : null
 
   if (loading) {
     return (
-      <Box sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: '400px' }}>
+      <Box
+        sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: '400px' }}
+      >
         <CircularProgress />
       </Box>
     )
@@ -221,7 +260,10 @@ const RegionalSettingsPage: React.FC = () => {
 
   return (
     <GenericOverviewPage>
-      <PageHeader title="Regional Settings" subtitle="Configure locale, currency, date format, and timezone preferences" />
+      <PageHeader
+        title="Regional Settings"
+        subtitle="Configure locale, currency, date format, and timezone preferences"
+      />
       {error && (
         <Alert severity="error" sx={{ mb: 3 }}>
           {error}
@@ -230,10 +272,11 @@ const RegionalSettingsPage: React.FC = () => {
       <Paper sx={{ p: 4 }}>
         <form onSubmit={handleSubmit(onSubmit)}>
           <Grid container spacing={3}>
-
             {/* Currency */}
             <Grid size={12}>
-              <Typography variant="h6" sx={{ fontWeight: 600, mb: 2 }}>Currency</Typography>
+              <Typography variant="h6" sx={{ fontWeight: 600, mb: 2 }}>
+                Currency
+              </Typography>
             </Grid>
             <Grid size={{ xs: 12, md: 6 }}>
               <Controller
@@ -248,21 +291,29 @@ const RegionalSettingsPage: React.FC = () => {
                     size="small"
                     required
                     error={!!errors.currency}
-                    helperText={errors.currency?.message || 'Select the default currency for your business'}
+                    helperText={
+                      errors.currency?.message || 'Select the default currency for your business'
+                    }
                   >
-                    {CURRENCIES.map(opt => (
-                      <MenuItem key={opt.value} value={opt.value}>{opt.label}</MenuItem>
+                    {CURRENCIES.map((opt) => (
+                      <MenuItem key={opt.value} value={opt.value}>
+                        {opt.label}
+                      </MenuItem>
                     ))}
                   </TextField>
                 )}
               />
             </Grid>
 
-            <Grid size={12}><Divider sx={{ my: 1 }} /></Grid>
+            <Grid size={12}>
+              <Divider sx={{ my: 1 }} />
+            </Grid>
 
             {/* Date & Time Format */}
             <Grid size={12}>
-              <Typography variant="h6" sx={{ fontWeight: 600, mb: 2 }}>Date & Time Format</Typography>
+              <Typography variant="h6" sx={{ fontWeight: 600, mb: 2 }}>
+                Date & Time Format
+              </Typography>
             </Grid>
             <Grid size={{ xs: 12, md: 6 }}>
               <Controller
@@ -277,10 +328,14 @@ const RegionalSettingsPage: React.FC = () => {
                     size="small"
                     required
                     error={!!errors.dateFormat}
-                    helperText={errors.dateFormat?.message || 'How dates are displayed throughout the system'}
+                    helperText={
+                      errors.dateFormat?.message || 'How dates are displayed throughout the system'
+                    }
                   >
-                    {DATE_FORMATS.map(opt => (
-                      <MenuItem key={opt.value} value={opt.value}>{opt.label}</MenuItem>
+                    {DATE_FORMATS.map((opt) => (
+                      <MenuItem key={opt.value} value={opt.value}>
+                        {opt.label}
+                      </MenuItem>
                     ))}
                   </TextField>
                 )}
@@ -299,10 +354,14 @@ const RegionalSettingsPage: React.FC = () => {
                     size="small"
                     required
                     error={!!errors.timeFormat}
-                    helperText={errors.timeFormat?.message || 'How times are displayed throughout the system'}
+                    helperText={
+                      errors.timeFormat?.message || 'How times are displayed throughout the system'
+                    }
                   >
-                    {TIME_FORMATS.map(opt => (
-                      <MenuItem key={opt.value} value={opt.value}>{opt.label}</MenuItem>
+                    {TIME_FORMATS.map((opt) => (
+                      <MenuItem key={opt.value} value={opt.value}>
+                        {opt.label}
+                      </MenuItem>
                     ))}
                   </TextField>
                 )}
@@ -330,11 +389,15 @@ const RegionalSettingsPage: React.FC = () => {
               />
             </Grid>
 
-            <Grid size={12}><Divider sx={{ my: 1 }} /></Grid>
+            <Grid size={12}>
+              <Divider sx={{ my: 1 }} />
+            </Grid>
 
             {/* Number Format */}
             <Grid size={12}>
-              <Typography variant="h6" sx={{ fontWeight: 600, mb: 2 }}>Number Format</Typography>
+              <Typography variant="h6" sx={{ fontWeight: 600, mb: 2 }}>
+                Number Format
+              </Typography>
             </Grid>
             <Grid size={{ xs: 12, md: 6 }}>
               <Controller
@@ -349,21 +412,30 @@ const RegionalSettingsPage: React.FC = () => {
                     size="small"
                     required
                     error={!!errors.numberFormat}
-                    helperText={errors.numberFormat?.message || 'How numbers are displayed throughout the system'}
+                    helperText={
+                      errors.numberFormat?.message ||
+                      'How numbers are displayed throughout the system'
+                    }
                   >
-                    {NUMBER_FORMATS.map(opt => (
-                      <MenuItem key={opt.value} value={opt.value}>{opt.label}</MenuItem>
+                    {NUMBER_FORMATS.map((opt) => (
+                      <MenuItem key={opt.value} value={opt.value}>
+                        {opt.label}
+                      </MenuItem>
                     ))}
                   </TextField>
                 )}
               />
             </Grid>
 
-            <Grid size={12}><Divider sx={{ my: 1 }} /></Grid>
+            <Grid size={12}>
+              <Divider sx={{ my: 1 }} />
+            </Grid>
 
             {/* Timezone */}
             <Grid size={12}>
-              <Typography variant="h6" sx={{ fontWeight: 600, mb: 2 }}>Timezone</Typography>
+              <Typography variant="h6" sx={{ fontWeight: 600, mb: 2 }}>
+                Timezone
+              </Typography>
             </Grid>
             <Grid size={{ xs: 12, md: 6 }}>
               <Controller
@@ -378,29 +450,39 @@ const RegionalSettingsPage: React.FC = () => {
                     size="small"
                     required
                     error={!!errors.timezone}
-                    helperText={errors.timezone?.message || 'The timezone used for date-based reports and analytics'}
+                    helperText={
+                      errors.timezone?.message ||
+                      'The timezone used for date-based reports and analytics'
+                    }
                   >
-                    {TIMEZONES.map(opt => (
-                      <MenuItem key={opt.value} value={opt.value}>{opt.label}</MenuItem>
+                    {TIMEZONES.map((opt) => (
+                      <MenuItem key={opt.value} value={opt.value}>
+                        {opt.label}
+                      </MenuItem>
                     ))}
                   </TextField>
                 )}
               />
             </Grid>
 
-            <Grid size={12}><Divider sx={{ my: 1 }} /></Grid>
+            <Grid size={12}>
+              <Divider sx={{ my: 1 }} />
+            </Grid>
 
             {/* Live Preview */}
             <Grid size={12}>
-              <Typography variant="h6" sx={{ fontWeight: 600, mb: 1 }}>Preview</Typography>
+              <Typography variant="h6" sx={{ fontWeight: 600, mb: 1 }}>
+                Preview
+              </Typography>
               <Paper variant="outlined" sx={{ p: 2, bgcolor: 'action.hover' }}>
-                <Typography variant="body1">
-                  {preview}
-                </Typography>
+                <Typography variant="body1">{preview}</Typography>
               </Paper>
-              <Typography variant="caption" sx={{
-                color: "text.secondary"
-              }}>
+              <Typography
+                variant="caption"
+                sx={{
+                  color: 'text.secondary',
+                }}
+              >
                 This preview shows how dates, times, and numbers will appear across all pages.
               </Typography>
             </Grid>
@@ -427,12 +509,11 @@ const RegionalSettingsPage: React.FC = () => {
                 </Button>
               </Box>
             </Grid>
-
           </Grid>
         </form>
       </Paper>
     </GenericOverviewPage>
-  );
+  )
 }
 
 export default RegionalSettingsPage

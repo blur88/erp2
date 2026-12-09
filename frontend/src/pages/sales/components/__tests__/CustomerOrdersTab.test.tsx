@@ -61,17 +61,19 @@ describe('CustomerOrdersTab', () => {
   it('renders order rows', () => {
     mockGetSalesOrders.mockReturnValue({
       data: {
-        data: [{
-          id: 'o1',
-          orderNumber: 'SO-001',
-          orderDate: '2026-01-15',
-          isCompleted: true,
-          isFulfilled: false,
-          totalAmount: 1500,
-          customerId: 'c1',
-          createdAt: '2026-01-15',
-          updatedAt: '2026-01-15',
-        }],
+        data: [
+          {
+            id: 'o1',
+            orderNumber: 'SO-001',
+            orderDate: '2026-01-15',
+            isCompleted: true,
+            isFulfilled: false,
+            totalAmount: 1500,
+            customerId: 'c1',
+            createdAt: '2026-01-15',
+            updatedAt: '2026-01-15',
+          },
+        ],
         meta: { total: 1 },
       },
       isLoading: false,
@@ -85,17 +87,19 @@ describe('CustomerOrdersTab', () => {
     mockNavigate.mockClear()
     mockGetSalesOrders.mockReturnValue({
       data: {
-        data: [{
-          id: 'o1',
-          orderNumber: 'SO-001',
-          orderDate: '2026-01-15',
-          isCompleted: true,
-          isFulfilled: false,
-          totalAmount: 1500,
-          customerId: 'c1',
-          createdAt: '2026-01-15',
-          updatedAt: '2026-01-15',
-        }],
+        data: [
+          {
+            id: 'o1',
+            orderNumber: 'SO-001',
+            orderDate: '2026-01-15',
+            isCompleted: true,
+            isFulfilled: false,
+            totalAmount: 1500,
+            customerId: 'c1',
+            createdAt: '2026-01-15',
+            updatedAt: '2026-01-15',
+          },
+        ],
         meta: { total: 1 },
       },
       isLoading: false,
@@ -116,17 +120,19 @@ describe('CustomerOrdersTab', () => {
   it('renders the pagination footer with the total', () => {
     mockGetSalesOrders.mockReturnValue({
       data: {
-        data: [{
-          id: 'o1',
-          orderNumber: 'SO-001',
-          orderDate: '2026-01-15',
-          isCompleted: true,
-          isFulfilled: false,
-          totalAmount: 1500,
-          customerId: 'c1',
-          createdAt: '2026-01-15',
-          updatedAt: '2026-01-15',
-        }],
+        data: [
+          {
+            id: 'o1',
+            orderNumber: 'SO-001',
+            orderDate: '2026-01-15',
+            isCompleted: true,
+            isFulfilled: false,
+            totalAmount: 1500,
+            customerId: 'c1',
+            createdAt: '2026-01-15',
+            updatedAt: '2026-01-15',
+          },
+        ],
         meta: { total: 42 },
       },
       isLoading: false,

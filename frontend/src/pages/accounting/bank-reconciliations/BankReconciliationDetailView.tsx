@@ -82,8 +82,7 @@ export default function BankReconciliationDetailView({
   // Mutations
   const [completeReconciliation, { isLoading: isCompleting }] =
     useCompleteBankReconciliationMutation()
-  const [reopenReconciliation, { isLoading: isReopening }] =
-    useReopenBankReconciliationMutation()
+  const [reopenReconciliation, { isLoading: isReopening }] = useReopenBankReconciliationMutation()
   const [cancelReopenReconciliation, { isLoading: isCancellingReopen }] =
     useCancelReopenBankReconciliationMutation()
   const [discardReconciliation, { isLoading: isDiscarding }] =
@@ -129,13 +128,16 @@ export default function BankReconciliationDetailView({
   )
 
   // Lines query
-  const { data: linesPage, isLoading: linesLoading, isFetching: linesFetching } =
-    useGetBankReconciliationLinesQuery({
-      id: reconciliation.id,
-      role: activeRole,
-      page: currentPage,
-      limit: PAGE_SIZE,
-    })
+  const {
+    data: linesPage,
+    isLoading: linesLoading,
+    isFetching: linesFetching,
+  } = useGetBankReconciliationLinesQuery({
+    id: reconciliation.id,
+    role: activeRole,
+    page: currentPage,
+    limit: PAGE_SIZE,
+  })
 
   const lines = linesPage?.data ?? []
   const totalLines = linesPage?.meta?.total ?? 0
@@ -196,7 +198,9 @@ export default function BankReconciliationDetailView({
             {actions.includes('edit') && (
               <Button
                 variant="outlined"
-                onClick={() => navigate(`/accounting/bank-reconciliations/${reconciliation.id}/edit`)}
+                onClick={() =>
+                  navigate(`/accounting/bank-reconciliations/${reconciliation.id}/edit`)
+                }
                 disabled={isBusy}
               >
                 Edit

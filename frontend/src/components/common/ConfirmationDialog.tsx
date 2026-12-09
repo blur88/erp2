@@ -6,7 +6,7 @@ import {
   DialogActions,
   Typography,
   Box,
-  useTheme
+  useTheme,
 } from '@mui/material'
 import { default as WarningIcon } from '@mui/icons-material/Warning'
 import { default as ErrorIcon } from '@mui/icons-material/Error'
@@ -34,7 +34,7 @@ const ConfirmationDialog: React.FC<ConfirmationDialogProps> = ({
   onConfirm,
   onCancel,
   severity = 'warning',
-  loading = false
+  loading = false,
 }) => {
   const theme = useTheme()
 
@@ -59,18 +59,19 @@ const ConfirmationDialog: React.FC<ConfirmationDialogProps> = ({
         paper: {
           sx: {
             borderRadius: 2,
-            p: 1
-          }
-        }
+            p: 1,
+          },
+        },
       }}
     >
       <DialogTitle>
         <Box
           sx={{
-            display: "flex",
-            alignItems: "center",
-            gap: 2
-          }}>
+            display: 'flex',
+            alignItems: 'center',
+            gap: 2,
+          }}
+        >
           {getSeverityIcon()}
           <Typography variant="h6" component="div">
             {title}
@@ -78,18 +79,17 @@ const ConfirmationDialog: React.FC<ConfirmationDialogProps> = ({
         </Box>
       </DialogTitle>
       <DialogContent>
-        <Typography variant="body1" sx={{
-          color: "text.secondary"
-        }}>
+        <Typography
+          variant="body1"
+          sx={{
+            color: 'text.secondary',
+          }}
+        >
           {message}
         </Typography>
       </DialogContent>
       <DialogActions sx={{ p: 3, pt: 1 }}>
-        <AppButton
-          variant="secondary"
-          onClick={onCancel}
-          disabled={loading}
-        >
+        <AppButton variant="secondary" onClick={onCancel} disabled={loading}>
           {cancelText}
         </AppButton>
         <AppButton
@@ -102,7 +102,7 @@ const ConfirmationDialog: React.FC<ConfirmationDialogProps> = ({
         </AppButton>
       </DialogActions>
     </Dialog>
-  );
+  )
 }
 
 export default ConfirmationDialog

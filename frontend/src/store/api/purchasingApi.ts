@@ -1,11 +1,6 @@
 import { createApi } from '@reduxjs/toolkit/query/react'
 
-import type {
-  PaginatedResponse,
-  PurchaseOrder,
-  Supplier,
-  VendorPayment,
-} from '@/types'
+import type { PaginatedResponse, PurchaseOrder, Supplier, VendorPayment } from '@/types'
 
 import { axiosBaseQuery } from './baseQuery'
 import { normalizeSingle } from './normalizers'
@@ -31,7 +26,9 @@ function normalizeNamedCollection<T>(
   }
 
   const data = response[key] ?? response.data ?? []
-  const meta = { total: response.meta?.total ?? response.total ?? (Array.isArray(data) ? data.length : 0) }
+  const meta = {
+    total: response.meta?.total ?? response.total ?? (Array.isArray(data) ? data.length : 0),
+  }
 
   return {
     data: Array.isArray(data) ? data : [],
@@ -64,7 +61,7 @@ export const purchasingApiSlice = createApi({
     getSupplierBySlug: builder.query<Supplier, string>({
       query: (slug) => ({ url: `/purchasing/suppliers/slug/${slug}` }),
       transformResponse: normalizeSingle<Supplier>,
-      providesTags: (result) => result ? [{ type: 'Supplier', id: result.id }] : [],
+      providesTags: (result) => (result ? [{ type: 'Supplier', id: result.id }] : []),
     }),
     createSupplier: builder.mutation<Supplier, Partial<Supplier>>({
       query: (body) => ({ url: '/purchasing/suppliers', method: 'POST', data: body }),
@@ -109,11 +106,21 @@ export const purchasingApiSlice = createApi({
       query: (id) => ({ url: `/purchasing/suppliers/${id}/permanent`, method: 'DELETE' }),
       invalidatesTags: ['DeletedSupplier'],
     }),
-    bulkRestoreSuppliers: builder.mutation<{ restoredCount: number; failedIds: string[] }, string[]>({
-      query: (supplierIds) => ({ url: '/purchasing/suppliers/bulk-restore', method: 'POST', data: { supplierIds } }),
+    bulkRestoreSuppliers: builder.mutation<
+      { restoredCount: number; failedIds: string[] },
+      string[]
+    >({
+      query: (supplierIds) => ({
+        url: '/purchasing/suppliers/bulk-restore',
+        method: 'POST',
+        data: { supplierIds },
+      }),
       invalidatesTags: ['Supplier', 'DeletedSupplier', 'PurchaseOrder', 'VendorPayment'],
     }),
-    bulkPermanentDeleteSuppliers: builder.mutation<{ deletedCount: number; failedIds: string[] }, string[]>({
+    bulkPermanentDeleteSuppliers: builder.mutation<
+      { deletedCount: number; failedIds: string[] },
+      string[]
+    >({
       query: (supplierIds) => ({
         url: '/purchasing/suppliers/bulk-permanent-delete',
         method: 'POST',
@@ -121,16 +128,23 @@ export const purchasingApiSlice = createApi({
       }),
       invalidatesTags: ['DeletedSupplier'],
     }),
-    checkDuplicateCompanyName: builder.query<{ exists: boolean; message?: string }, { companyName: string; excludeId?: string }>({
+    checkDuplicateCompanyName: builder.query<
+      { exists: boolean; message?: string },
+      { companyName: string; excludeId?: string }
+    >({
       query: ({ companyName, excludeId }) => ({
         url: '/purchasing/suppliers/check-duplicate',
         params: { companyName, excludeId },
       }),
     }),
 
-    getPurchaseOrders: builder.query<PaginatedResponse<PurchaseOrder>, Record<string, unknown> | undefined>({
+    getPurchaseOrders: builder.query<
+      PaginatedResponse<PurchaseOrder>,
+      Record<string, unknown> | undefined
+    >({
       query: (params) => ({ url: '/purchasing/orders', params: params ?? {} }),
-      transformResponse: (response: any) => normalizeNamedCollection<PurchaseOrder>(response, 'orders'),
+      transformResponse: (response: any) =>
+        normalizeNamedCollection<PurchaseOrder>(response, 'orders'),
       providesTags: ['PurchaseOrder'],
     }),
     getPurchaseOrder: builder.query<PurchaseOrder, string>({
@@ -141,7 +155,7 @@ export const purchasingApiSlice = createApi({
     getPurchaseOrderByNumber: builder.query<PurchaseOrder, string>({
       query: (orderNumber) => ({ url: `/purchasing/orders/by-number/${orderNumber}` }),
       transformResponse: normalizeSingle<PurchaseOrder>,
-      providesTags: (result) => result ? [{ type: 'PurchaseOrder', id: result.id }] : [],
+      providesTags: (result) => (result ? [{ type: 'PurchaseOrder', id: result.id }] : []),
     }),
     getPurchaseOrderPayments: builder.query<VendorPayment[], string>({
       query: (id) => ({ url: `/purchasing/orders/${id}/payments` }),
@@ -160,7 +174,10 @@ export const purchasingApiSlice = createApi({
       transformResponse: normalizeSingle<PurchaseOrder>,
       invalidatesTags: ['PurchaseOrder'],
     }),
-    updatePurchaseOrder: builder.mutation<PurchaseOrder, { id: string; data: Partial<PurchaseOrder> }>({
+    updatePurchaseOrder: builder.mutation<
+      PurchaseOrder,
+      { id: string; data: Partial<PurchaseOrder> }
+    >({
       query: ({ id, data }) => ({ url: `/purchasing/orders/${id}`, method: 'PUT', data }),
       transformResponse: normalizeSingle<PurchaseOrder>,
       invalidatesTags: ['PurchaseOrder', 'VendorPayment'],
@@ -188,11 +205,21 @@ export const purchasingApiSlice = createApi({
       query: (id) => ({ url: `/purchasing/orders/${id}/permanent`, method: 'DELETE' }),
       invalidatesTags: ['DeletedPurchaseOrder'],
     }),
-    bulkRestorePurchaseOrders: builder.mutation<{ restoredCount: number; failedIds: string[] }, string[]>({
-      query: (orderIds) => ({ url: '/purchasing/orders/bulk-restore', method: 'POST', data: { orderIds } }),
+    bulkRestorePurchaseOrders: builder.mutation<
+      { restoredCount: number; failedIds: string[] },
+      string[]
+    >({
+      query: (orderIds) => ({
+        url: '/purchasing/orders/bulk-restore',
+        method: 'POST',
+        data: { orderIds },
+      }),
       invalidatesTags: ['PurchaseOrder', 'DeletedPurchaseOrder'],
     }),
-    bulkPermanentDeletePurchaseOrders: builder.mutation<{ deletedCount: number; failedIds: string[] }, string[]>({
+    bulkPermanentDeletePurchaseOrders: builder.mutation<
+      { deletedCount: number; failedIds: string[] },
+      string[]
+    >({
       query: (orderIds) => ({
         url: '/purchasing/orders/bulk-permanent-delete',
         method: 'POST',
@@ -201,20 +228,34 @@ export const purchasingApiSlice = createApi({
       invalidatesTags: ['DeletedPurchaseOrder'],
     }),
     receiveGoods: builder.mutation<PurchaseOrder, string>({
-      query: (purchaseOrderId) => ({ url: `/purchasing/orders/${purchaseOrderId}/receive`, method: 'POST' }),
+      query: (purchaseOrderId) => ({
+        url: `/purchasing/orders/${purchaseOrderId}/receive`,
+        method: 'POST',
+      }),
       transformResponse: normalizeSingle<PurchaseOrder>,
       invalidatesTags: ['PurchaseOrder'],
       onQueryStarted: invalidateAccountingReportsOnSuccess,
     }),
     returnGoods: builder.mutation<PurchaseOrder, string>({
-      query: (purchaseOrderId) => ({ url: `/purchasing/orders/${purchaseOrderId}/return`, method: 'POST' }),
+      query: (purchaseOrderId) => ({
+        url: `/purchasing/orders/${purchaseOrderId}/return`,
+        method: 'POST',
+      }),
       transformResponse: normalizeSingle<PurchaseOrder>,
       invalidatesTags: ['PurchaseOrder'],
       onQueryStarted: invalidateAccountingReportsOnSuccess,
     }),
     recordVendorPayments: builder.mutation<
       PurchaseOrder,
-      { purchaseOrderId: string; payments: { paymentMethodId: string; amount: string; paymentDate: string; reference?: string }[] }
+      {
+        purchaseOrderId: string
+        payments: {
+          paymentMethodId: string
+          amount: string
+          paymentDate: string
+          reference?: string
+        }[]
+      }
     >({
       query: ({ purchaseOrderId, payments }) => ({
         url: `/purchasing/orders/${purchaseOrderId}/payments`,
@@ -226,8 +267,12 @@ export const purchasingApiSlice = createApi({
       onQueryStarted: invalidateAccountingReportsOnSuccess,
     }),
     markPurchaseOrderAsUnpaid: builder.mutation<PurchaseOrder, string>({
-      query: (purchaseOrderId) => ({ url: `/purchasing/orders/${purchaseOrderId}/unpay`, method: 'POST' }),
-      transformResponse: (response: any) => normalizeSingle<PurchaseOrder>(response?.data ?? response),
+      query: (purchaseOrderId) => ({
+        url: `/purchasing/orders/${purchaseOrderId}/unpay`,
+        method: 'POST',
+      }),
+      transformResponse: (response: any) =>
+        normalizeSingle<PurchaseOrder>(response?.data ?? response),
       invalidatesTags: ['PurchaseOrder', 'VendorPayment'],
       onQueryStarted: invalidateAccountingReportsOnSuccess,
     }),
@@ -249,7 +294,6 @@ export const purchasingApiSlice = createApi({
       invalidatesTags: ['PurchaseOrder', 'VendorPayment'],
       onQueryStarted: invalidateAccountingReportsOnSuccess,
     }),
-
   }),
 })
 

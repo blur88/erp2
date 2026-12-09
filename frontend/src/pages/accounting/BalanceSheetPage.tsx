@@ -202,7 +202,8 @@ export default function BalanceSheetPage() {
   const report: BalanceSheetResponse | undefined = query.isFetching ? undefined : source
 
   const rowsBySection = useMemo(() => {
-    const groups: { section: keyof typeof SECTION_LABELS; rows: BalanceSheetResponse['rows'] }[] = []
+    const groups: { section: keyof typeof SECTION_LABELS; rows: BalanceSheetResponse['rows'] }[] =
+      []
     if (!report) return groups
     for (const row of report.rows) {
       const last = groups[groups.length - 1]
@@ -258,7 +259,11 @@ export default function BalanceSheetPage() {
           label: row.label,
           figures: useAmountColumn ? [row.amount, null] : [null, row.amount],
           blankFigures: useAmountColumn ? [false, true] : [true, false],
-          topBorderFigures: row.isTotal ? (useAmountColumn ? [true, false] : [false, true]) : [false, false],
+          topBorderFigures: row.isTotal
+            ? useAmountColumn
+              ? [true, false]
+              : [false, true]
+            : [false, false],
           // Section-closing totals, plus N33 (Investments) — the lone row of
           // the otherAssets section, which closes it by being all of it.
           //
@@ -375,7 +380,11 @@ export default function BalanceSheetPage() {
       {/* Statement owns its own scroller (spec §3.1); `minHeight: 0` is what
           lets it shrink so that scroller engages. */}
       <Box sx={{ flex: 1, minHeight: 0 }}>
-        <Statement rows={statementRows} figureHeads={statementFigureHeads()} label="Balance Sheet statement" />
+        <Statement
+          rows={statementRows}
+          figureHeads={statementFigureHeads()}
+          label="Balance Sheet statement"
+        />
       </Box>
 
       {report.findings.length > 0 && (
@@ -387,9 +396,7 @@ export default function BalanceSheetPage() {
             >
               <div>{finding.message}</div>
               {finding.accounts.length > 0 && (
-                <div>
-                  {finding.accounts.map((a) => `${a.code} ${a.name}`).join(', ')}
-                </div>
+                <div>{finding.accounts.map((a) => `${a.code} ${a.name}`).join(', ')}</div>
               )}
             </Alert>
           ))}

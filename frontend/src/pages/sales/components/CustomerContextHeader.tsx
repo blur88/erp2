@@ -66,7 +66,7 @@ const CustomerContextHeader: React.FC<CustomerContextHeaderProps> = ({
     <Paper sx={{ overflow: 'hidden' }}>
       <EntityContextHeaderBar
         title={`Customer Details - ${selectedCustomer.name}`}
-        actions={(
+        actions={
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
             <AppButton
               size="small"
@@ -87,7 +87,7 @@ const CustomerContextHeader: React.FC<CustomerContextHeaderProps> = ({
               Delete
             </AppButton>
           </Box>
-        )}
+        }
       />
 
       <Box sx={{ p: TABLE_STYLES.cell.padding.px }}>
@@ -140,7 +140,9 @@ const CustomerContextHeader: React.FC<CustomerContextHeaderProps> = ({
                   </TableRow>
                   <TableRow sx={{ backgroundColor: 'grey.50' }}>
                     <TableCell sx={labelCellSx}>Price List</TableCell>
-                    <TableCell sx={valueCellSx}>{selectedCustomer.priceList?.name || '—'}</TableCell>
+                    <TableCell sx={valueCellSx}>
+                      {selectedCustomer.priceList?.name || '—'}
+                    </TableCell>
                   </TableRow>
                 </TableBody>
               </Table>

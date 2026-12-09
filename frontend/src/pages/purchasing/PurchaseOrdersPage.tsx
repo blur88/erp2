@@ -50,7 +50,12 @@ const filterConfig: FilterBarConfig<PurchaseOrderFilters> = {
   fields: [
     { field: 'period', label: 'Period', type: 'period' },
     { field: 'supplierId', label: 'Supplier', type: 'supplier' },
-    { field: 'status', label: 'Order Status', type: 'select', options: PURCHASE_ORDER_STATUS_OPTIONS },
+    {
+      field: 'status',
+      label: 'Order Status',
+      type: 'select',
+      options: PURCHASE_ORDER_STATUS_OPTIONS,
+    },
     { field: 'paymentStatus', label: 'Payment Status', type: 'payment-status', valueCase: 'upper' },
   ],
   defaults: {
@@ -79,10 +84,11 @@ const PurchaseOrdersPage: React.FC = () => {
   const { showSuccess, showError } = useNotification()
   const searchInputRef = useRef<HTMLInputElement | null>(null)
 
-  const { sortBy, sortOrder, page, limit, setPage, setLimit, setSort, resetPage } =
-    useListUrlState({
+  const { sortBy, sortOrder, page, limit, setPage, setLimit, setSort, resetPage } = useListUrlState(
+    {
       sort: { fields: ['orderNumber'], defaultField: 'orderNumber', defaultOrder: 'desc' },
-    })
+    },
+  )
   const [printOrder, setPrintOrder] = useState<PurchaseOrder | null>(null)
   const [paymentOrder, setPaymentOrder] = useState<PurchaseOrder | null>(null)
   const [refundOrder, setRefundOrder] = useState<PurchaseOrder | null>(null)
@@ -105,18 +111,21 @@ const PurchaseOrdersPage: React.FC = () => {
     return { fromDate: range.from, toDate: range.to }
   }, [appliedFilters.period, weekStartsOn])
 
-  const queryParams = useMemo(() => ({
-    sortBy,
-    sortOrder: sortOrder.toUpperCase() as 'ASC' | 'DESC',
-    search: appliedFilters.search || undefined,
-    supplierId: appliedFilters.supplierId || undefined,
-    paymentStatus: appliedFilters.paymentStatus || undefined,
-    status: appliedFilters.status || undefined,
-    orderDateFrom: dateRange.fromDate,
-    orderDateTo: dateRange.toDate,
-    page,
-    limit,
-  }), [appliedFilters, dateRange, limit, page, sortBy, sortOrder])
+  const queryParams = useMemo(
+    () => ({
+      sortBy,
+      sortOrder: sortOrder.toUpperCase() as 'ASC' | 'DESC',
+      search: appliedFilters.search || undefined,
+      supplierId: appliedFilters.supplierId || undefined,
+      paymentStatus: appliedFilters.paymentStatus || undefined,
+      status: appliedFilters.status || undefined,
+      orderDateFrom: dateRange.fromDate,
+      orderDateTo: dateRange.toDate,
+      page,
+      limit,
+    }),
+    [appliedFilters, dateRange, limit, page, sortBy, sortOrder],
+  )
 
   const {
     data: purchaseOrdersResponse,
@@ -129,7 +138,7 @@ const PurchaseOrdersPage: React.FC = () => {
   const pagination = purchaseOrdersResponse?.meta
   const error =
     purchaseOrdersError && typeof purchaseOrdersError === 'object'
-      ? (getErrorMessage(purchaseOrdersError, 'Failed to fetch purchase orders'))
+      ? getErrorMessage(purchaseOrdersError, 'Failed to fetch purchase orders')
       : null
 
   const [receivePurchaseOrder, { isLoading: isReceiving }] = useReceiveGoodsMutation()
@@ -153,9 +162,7 @@ const PurchaseOrdersPage: React.FC = () => {
   // expose the previous order's cached payments. isFetching gates the dialog's
   // one-shot seeding until this document's records actually arrive.
   const { currentData: refundPaymentRecords = [], isFetching: paymentsFetching } =
-    useGetPurchaseOrderPaymentsQuery(
-    refundOrder ? refundOrder.id : skipToken,
-  )
+    useGetPurchaseOrderPaymentsQuery(refundOrder ? refundOrder.id : skipToken)
 
   // Gross payments grouped by method — seed weights only. Refund rows (negative)
   // are excluded; prior refunds reduce the aggregate cap instead (#1096).
@@ -163,7 +170,10 @@ const PurchaseOrdersPage: React.FC = () => {
     () => (refundOrder ? buildPoRefundSeed(refundPaymentRecords ?? []) : []),
     [refundOrder, refundPaymentRecords],
   )
-  const netPaidMinor = useMemo(() => poNetPaidMinor(refundPaymentRecords ?? []), [refundPaymentRecords])
+  const netPaidMinor = useMemo(
+    () => poNetPaidMinor(refundPaymentRecords ?? []),
+    [refundPaymentRecords],
+  )
   const availableForRefund = fromScaledAmount(netPaidMinor > 0n ? netPaidMinor : 0n)
   const surplusMinor = netPaidMinor - (toScaledAmount(refundOrder?.totalAmount ?? '0') ?? 0n)
   const seedTarget = fromScaledAmount(
@@ -184,23 +194,33 @@ const PurchaseOrdersPage: React.FC = () => {
     setConfirmAction(null)
   }, [])
 
-  const handleSubmitPayment = useCallback(async (
-    payments: { paymentMethodId: string; amount: string; paymentDate: string; reference?: string }[],
-  ) => {
-    if (!paymentOrder) return
+  const handleSubmitPayment = useCallback(
+    async (
+      payments: {
+        paymentMethodId: string
+        amount: string
+        paymentDate: string
+        reference?: string
+      }[],
+    ) => {
+      if (!paymentOrder) return
 
-    try {
-      await recordVendorPayments({
-        purchaseOrderId: paymentOrder.id,
-        payments,
-      }).unwrap()
-      showSuccess(`Payment recorded for ${paymentOrder.orderNumber}`)
-      setPaymentOrder(null)
-    } catch (error) {
-      showError(getErrorMessage(error, `Failed to record payment for ${paymentOrder.orderNumber}`))
-      throw error
-    }
-  }, [paymentOrder, recordVendorPayments, showError, showSuccess])
+      try {
+        await recordVendorPayments({
+          purchaseOrderId: paymentOrder.id,
+          payments,
+        }).unwrap()
+        showSuccess(`Payment recorded for ${paymentOrder.orderNumber}`)
+        setPaymentOrder(null)
+      } catch (error) {
+        showError(
+          getErrorMessage(error, `Failed to record payment for ${paymentOrder.orderNumber}`),
+        )
+        throw error
+      }
+    },
+    [paymentOrder, recordVendorPayments, showError, showSuccess],
+  )
 
   const handleConfirmAction = useCallback(async () => {
     if (!confirmOrder || !confirmAction) return
@@ -248,13 +268,16 @@ const PurchaseOrdersPage: React.FC = () => {
   const confirmConfig = useMemo(() => {
     if (!confirmOrder || !confirmAction) return null
 
-    const configs: Record<ConfirmAction, {
-      title: string
-      message: string
-      confirmText: string
-      severity?: 'warning' | 'error'
-      loading: boolean
-    }> = {
+    const configs: Record<
+      ConfirmAction,
+      {
+        title: string
+        message: string
+        confirmText: string
+        severity?: 'warning' | 'error'
+        loading: boolean
+      }
+    > = {
       receive: {
         title: 'Receive Purchase Order',
         message: `Receive this purchase order? (${confirmOrder.orderNumber})`,
@@ -285,42 +308,49 @@ const PurchaseOrdersPage: React.FC = () => {
     return configs[confirmAction]
   }, [confirmAction, confirmOrder, isCancelling, isUncancelling, isReceiving, isReturning])
 
-  const handleDuplicateOrder = useCallback(async (order: PurchaseOrder) => {
-    try {
-      const result = await duplicatePurchaseOrder(order.id).unwrap()
-      showSuccess(`Duplicate created: ${result.orderNumber}`)
-    } catch (error) {
-      showError(getErrorMessage(error, `Failed to duplicate ${order.orderNumber}`))
-    }
-  }, [duplicatePurchaseOrder, showError, showSuccess])
+  const handleDuplicateOrder = useCallback(
+    async (order: PurchaseOrder) => {
+      try {
+        const result = await duplicatePurchaseOrder(order.id).unwrap()
+        showSuccess(`Duplicate created: ${result.orderNumber}`)
+      } catch (error) {
+        showError(getErrorMessage(error, `Failed to duplicate ${order.orderNumber}`))
+      }
+    },
+    [duplicatePurchaseOrder, showError, showSuccess],
+  )
 
   const handleRefundOrder = useCallback((order: PurchaseOrder) => {
     setRefundOrder(order)
   }, [])
 
-  const handleSubmitRefund = useCallback(async (
-    lines: { paymentMethodId: string; amount: string; reference?: string }[],
-  ) => {
-    if (!refundOrder) return
-    try {
-      await recordPurchaseOrderRefunds({
-        id: refundOrder.id,
-        refunds: toPoRefundPayload(lines),
-      }).unwrap()
-      showSuccess(`Refund recorded for ${refundOrder.orderNumber}`)
-      setRefundOrder(null)
-    } catch (error) {
-      showError(getErrorMessage(error, `Failed to record refund for ${refundOrder.orderNumber}`))
-      throw error
-    }
-  }, [refundOrder, recordPurchaseOrderRefunds, showError, showSuccess])
+  const handleSubmitRefund = useCallback(
+    async (lines: { paymentMethodId: string; amount: string; reference?: string }[]) => {
+      if (!refundOrder) return
+      try {
+        await recordPurchaseOrderRefunds({
+          id: refundOrder.id,
+          refunds: toPoRefundPayload(lines),
+        }).unwrap()
+        showSuccess(`Refund recorded for ${refundOrder.orderNumber}`)
+        setRefundOrder(null)
+      } catch (error) {
+        showError(getErrorMessage(error, `Failed to record refund for ${refundOrder.orderNumber}`))
+        throw error
+      }
+    },
+    [refundOrder, recordPurchaseOrderRefunds, showError, showSuccess],
+  )
 
   return (
     <>
       <SimpleListPage
         title="Purchase Orders"
         subtitle="Track supplier orders, receipts, and payment status"
-        primaryAction={{ label: '+ New Purchase Order', onClick: () => navigate(withCurrentListQuery('/purchasing/orders/create')) }}
+        primaryAction={{
+          label: '+ New Purchase Order',
+          onClick: () => navigate(withCurrentListQuery('/purchasing/orders/create')),
+        }}
         filterConfig={filterConfig}
         draftFilters={draftFilters}
         handlers={handlers}
@@ -335,13 +365,17 @@ const PurchaseOrdersPage: React.FC = () => {
         isFetching={isFetching}
         error={error}
         onErrorClose={loadOrders}
-        tableSlot={(
+        tableSlot={
           <PurchaseOrderList
             orders={purchaseOrders}
             loading={isFetching}
             total={pagination?.total ?? 0}
-            onView={(order) => navigate(withCurrentListQuery(`/purchasing/orders/${order.orderNumber}/view`))}
-            onEdit={(order) => navigate(withCurrentListQuery(`/purchasing/orders/${order.orderNumber}/edit`))}
+            onView={(order) =>
+              navigate(withCurrentListQuery(`/purchasing/orders/${order.orderNumber}/view`))
+            }
+            onEdit={(order) =>
+              navigate(withCurrentListQuery(`/purchasing/orders/${order.orderNumber}/edit`))
+            }
             onPay={(order) => setPaymentOrder(order)}
             onReceive={(order) => openConfirm(order, 'receive')}
             onReturn={(order) => openConfirm(order, 'return')}
@@ -350,7 +384,7 @@ const PurchaseOrdersPage: React.FC = () => {
             onDuplicate={handleDuplicateOrder}
             onRefund={handleRefundOrder}
             onPrint={(order) => setPrintOrder(order)}
-            paginationSlot={(
+            paginationSlot={
               <PagePagination
                 total={pagination?.total ?? 0}
                 page={page}
@@ -359,10 +393,10 @@ const PurchaseOrdersPage: React.FC = () => {
                 onLimitChange={setLimit}
                 pageSizeOptions={PAGINATION.options}
               />
-            )}
+            }
           />
-        )}
-        dialogs={(
+        }
+        dialogs={
           <>
             {paymentOrder && (
               <PaymentDialog
@@ -413,7 +447,7 @@ const PurchaseOrdersPage: React.FC = () => {
               />
             )}
           </>
-        )}
+        }
       />
     </>
   )

@@ -20,10 +20,16 @@ interface CategoryListProps {
   flat?: boolean
 }
 
-function compareCategories(a: Category, b: Category, sortBy: string, order: 'asc' | 'desc'): number {
-  const v = sortBy === 'productCount'
-    ? (a.productCount ?? 0) - (b.productCount ?? 0)
-    : a.name.localeCompare(b.name)
+function compareCategories(
+  a: Category,
+  b: Category,
+  sortBy: string,
+  order: 'asc' | 'desc',
+): number {
+  const v =
+    sortBy === 'productCount'
+      ? (a.productCount ?? 0) - (b.productCount ?? 0)
+      : a.name.localeCompare(b.name)
   return order === 'asc' ? v : -v
 }
 
@@ -36,14 +42,24 @@ function flattenTree(cats: Category[], sortBy: string, order: 'asc' | 'desc'): C
   }
   const out: Category[] = []
   const walk = (parentId: string | null) => {
-    const kids = (byParent.get(parentId) ?? []).slice().sort((a, b) => compareCategories(a, b, sortBy, order))
-    for (const k of kids) { out.push(k); walk(k.id) }
+    const kids = (byParent.get(parentId) ?? [])
+      .slice()
+      .sort((a, b) => compareCategories(a, b, sortBy, order))
+    for (const k of kids) {
+      out.push(k)
+      walk(k.id)
+    }
   }
   walk(null)
   return out
 }
 
-export default function CategoryList({ categories, sortBy, sortOrder, flat = false }: CategoryListProps) {
+export default function CategoryList({
+  categories,
+  sortBy,
+  sortOrder,
+  flat = false,
+}: CategoryListProps) {
   const navigate = useNavigate()
   // Rendered by the categories list page, so location.search IS the list's query.
   const { search } = useLocation()
@@ -63,8 +79,8 @@ export default function CategoryList({ categories, sortBy, sortOrder, flat = fal
       showSuccess(nextEnabled ? `${target.name} reactivated` : `${target.name} set as inactive`)
       setPendingToggle(null)
     } catch (e: any) {
-      const msg = e?.data?.message
-        ?? `Failed to ${nextEnabled ? 'reactivate' : 'deactivate'} ${target.name}`
+      const msg =
+        e?.data?.message ?? `Failed to ${nextEnabled ? 'reactivate' : 'deactivate'} ${target.name}`
       showError(msg)
       setPendingToggle(null)
     }
@@ -108,9 +124,19 @@ export default function CategoryList({ categories, sortBy, sortOrder, flat = fal
       render: (c) => (
         <RowActionMenu
           actions={[
-            { label: 'View', onClick: () => navigate(withCurrentListQuery(`/inventory/categories/${c.slug}/view`)) },
-            { label: 'Edit', onClick: () => navigate(withCurrentListQuery(`/inventory/categories/${c.slug}/edit`)) },
-            { label: 'Add Subcategory', onClick: () => navigate(withCurrentListQuery(`/inventory/categories/create?parentId=${c.id}`)) },
+            {
+              label: 'View',
+              onClick: () => navigate(withCurrentListQuery(`/inventory/categories/${c.slug}/view`)),
+            },
+            {
+              label: 'Edit',
+              onClick: () => navigate(withCurrentListQuery(`/inventory/categories/${c.slug}/edit`)),
+            },
+            {
+              label: 'Add Subcategory',
+              onClick: () =>
+                navigate(withCurrentListQuery(`/inventory/categories/create?parentId=${c.id}`)),
+            },
             c.isEnabled
               ? { label: 'Set as Inactive', onClick: () => setPendingToggle(c) }
               : { label: 'Reactivate', onClick: () => setPendingToggle(c) },

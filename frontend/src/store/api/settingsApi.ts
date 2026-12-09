@@ -126,7 +126,10 @@ export const settingsApiSlice = createApi({
       transformResponse: normalizeSingle<DocumentNumberSettings>,
       providesTags: ['DocumentNumberSettings'],
     }),
-    updateDocumentNumberSettings: builder.mutation<DocumentNumberSettings, UpdateDocumentNumberSettingsDto>({
+    updateDocumentNumberSettings: builder.mutation<
+      DocumentNumberSettings,
+      UpdateDocumentNumberSettingsDto
+    >({
       query: (data) => ({ url: '/settings/document-numbers', method: 'PUT', data }),
       transformResponse: normalizeSingle<DocumentNumberSettings>,
       invalidatesTags: ['DocumentNumberSettings'],

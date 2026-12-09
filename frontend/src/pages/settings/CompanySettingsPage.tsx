@@ -75,12 +75,23 @@ const CompanySettingsPage: React.FC = () => {
   const [logoFile, setLogoFile] = useState<File | null>(null)
   const [submitting, setSubmitting] = useState(false)
 
-  const { data: settings, isLoading: loading, error: fetchError, refetch } = useGetCompanySettingsQuery()
+  const {
+    data: settings,
+    isLoading: loading,
+    error: fetchError,
+    refetch,
+  } = useGetCompanySettingsQuery()
   const [updateCompanySettings] = useUpdateCompanySettingsMutation()
   const [uploadLogo] = useUploadLogoMutation()
   const [deleteLogo] = useDeleteLogoMutation()
 
-  const { control, handleSubmit, formState: { errors }, reset, setValue } = useForm<CompanyFormData>({
+  const {
+    control,
+    handleSubmit,
+    formState: { errors },
+    reset,
+    setValue,
+  } = useForm<CompanyFormData>({
     resolver: yupResolver(schema) as any,
     defaultValues: {
       name: '',
@@ -124,7 +135,8 @@ const CompanySettingsPage: React.FC = () => {
   const handleLogoUpload = (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0]
     if (file) {
-      if (file.size > 5 * 1024 * 1024) { // 5MB limit
+      if (file.size > 5 * 1024 * 1024) {
+        // 5MB limit
         showError('Logo file size must be less than 5MB')
         return
       }
@@ -173,7 +185,8 @@ const CompanySettingsPage: React.FC = () => {
       // Reload settings to get updated data
       await refetch()
     } catch (error: any) {
-      const errorMessage = error.response?.data?.message || error.message || 'Failed to save company settings'
+      const errorMessage =
+        error.response?.data?.message || error.message || 'Failed to save company settings'
       showError(errorMessage)
     } finally {
       setSubmitting(false)
@@ -186,12 +199,16 @@ const CompanySettingsPage: React.FC = () => {
     setLogoFile(null)
   }
 
-  const error = fetchError ? ((fetchError as any)?.message || 'Failed to load company settings') : null
+  const error = fetchError
+    ? (fetchError as any)?.message || 'Failed to load company settings'
+    : null
 
   // Loading state
   if (loading) {
     return (
-      <Box sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: '400px' }}>
+      <Box
+        sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: '400px' }}
+      >
         <CircularProgress />
       </Box>
     )
@@ -200,7 +217,10 @@ const CompanySettingsPage: React.FC = () => {
   return (
     <GenericOverviewPage>
       {/* Page Header */}
-      <PageHeader title="Company Settings" subtitle="Configure your company profile and business information" />
+      <PageHeader
+        title="Company Settings"
+        subtitle="Configure your company profile and business information"
+      />
       {/* Error Alert */}
       {error && (
         <Alert severity="error" sx={{ mb: 3 }}>
@@ -260,11 +280,7 @@ const CompanySettingsPage: React.FC = () => {
                     onChange={handleLogoUpload}
                   />
                   <label htmlFor="logo-upload">
-                    <Button
-                      variant="outlined"
-                      component="span"
-                      startIcon={<UploadIcon />}
-                    >
+                    <Button variant="outlined" component="span" startIcon={<UploadIcon />}>
                       Upload Logo
                     </Button>
                   </label>
@@ -281,7 +297,8 @@ const CompanySettingsPage: React.FC = () => {
                 </Box>
 
                 <Typography variant="caption" sx={{ color: 'text.secondary' }}>
-                  Accepted formats: JPG, PNG, GIF, WEBP • Max size: 5MB • Rectangular preview auto-adjusts to image size
+                  Accepted formats: JPG, PNG, GIF, WEBP • Max size: 5MB • Rectangular preview
+                  auto-adjusts to image size
                 </Typography>
               </Box>
             </Grid>
@@ -379,8 +396,9 @@ const CompanySettingsPage: React.FC = () => {
             <Grid
               size={{
                 xs: 12,
-                md: 6
-              }}>
+                md: 6,
+              }}
+            >
               <Controller
                 name="city"
                 control={control}
@@ -403,8 +421,9 @@ const CompanySettingsPage: React.FC = () => {
             <Grid
               size={{
                 xs: 12,
-                md: 6
-              }}>
+                md: 6,
+              }}
+            >
               <Controller
                 name="state"
                 control={control}
@@ -426,8 +445,9 @@ const CompanySettingsPage: React.FC = () => {
             <Grid
               size={{
                 xs: 12,
-                md: 6
-              }}>
+                md: 6,
+              }}
+            >
               <Controller
                 name="postalCode"
                 control={control}
@@ -449,8 +469,9 @@ const CompanySettingsPage: React.FC = () => {
             <Grid
               size={{
                 xs: 12,
-                md: 6
-              }}>
+                md: 6,
+              }}
+            >
               <Controller
                 name="country"
                 control={control}
@@ -484,8 +505,9 @@ const CompanySettingsPage: React.FC = () => {
             <Grid
               size={{
                 xs: 12,
-                md: 6
-              }}>
+                md: 6,
+              }}
+            >
               <Controller
                 name="phone"
                 control={control}
@@ -507,8 +529,9 @@ const CompanySettingsPage: React.FC = () => {
             <Grid
               size={{
                 xs: 12,
-                md: 6
-              }}>
+                md: 6,
+              }}
+            >
               <Controller
                 name="email"
                 control={control}
@@ -572,7 +595,10 @@ const CompanySettingsPage: React.FC = () => {
                     multiline
                     rows={4}
                     error={!!errors.miscInfo}
-                    helperText={errors.miscInfo?.message || 'Tax ID, registration numbers, or other relevant information'}
+                    helperText={
+                      errors.miscInfo?.message ||
+                      'Tax ID, registration numbers, or other relevant information'
+                    }
                   />
                 )}
               />
@@ -604,7 +630,7 @@ const CompanySettingsPage: React.FC = () => {
         </form>
       </Paper>
     </GenericOverviewPage>
-  );
+  )
 }
 
 export default CompanySettingsPage

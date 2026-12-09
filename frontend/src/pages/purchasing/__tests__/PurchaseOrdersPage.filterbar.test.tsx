@@ -103,7 +103,11 @@ describe('PurchaseOrdersPage FilterBar integration', () => {
       expect.arrayContaining([
         expect.objectContaining({ field: 'supplierId', type: 'supplier' }),
         expect.objectContaining({ field: 'status', type: 'select' }),
-        expect.objectContaining({ field: 'paymentStatus', type: 'payment-status', valueCase: 'upper' }),
+        expect.objectContaining({
+          field: 'paymentStatus',
+          type: 'payment-status',
+          valueCase: 'upper',
+        }),
       ]),
     )
   })

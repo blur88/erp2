@@ -45,10 +45,20 @@ const InventoryCostingPage: React.FC = () => {
   const [savedCostingMethod, setSavedCostingMethod] = useState<string>('')
   const [currentCostingMethod, setCurrentCostingMethod] = useState<string>('')
 
-  const { data: settingsData, isLoading: loading, error: fetchError, refetch } = useGetRegionalSettingsQuery()
+  const {
+    data: settingsData,
+    isLoading: loading,
+    error: fetchError,
+    refetch,
+  } = useGetRegionalSettingsQuery()
   const [updateRegionalSettings] = useUpdateRegionalSettingsMutation()
 
-  const { control, handleSubmit, formState: { errors }, setValue } = useForm<InventoryCostingFormData>({
+  const {
+    control,
+    handleSubmit,
+    formState: { errors },
+    setValue,
+  } = useForm<InventoryCostingFormData>({
     resolver: yupResolver(schema) as any,
     defaultValues: {
       costingMethod: 'AVERAGE',
@@ -80,7 +90,7 @@ const InventoryCostingPage: React.FC = () => {
     refetch()
   }
 
-  const error = fetchError ? ((fetchError as any)?.message || 'Failed to load settings') : null
+  const error = fetchError ? (fetchError as any)?.message || 'Failed to load settings' : null
 
   const onSubmit = async (data: InventoryCostingFormData) => {
     try {
@@ -91,7 +101,8 @@ const InventoryCostingPage: React.FC = () => {
       showSuccess('Inventory costing settings saved successfully.')
       refetch()
     } catch (error: any) {
-      const errorMessage = error.response?.data?.message || error.message || 'Failed to save settings'
+      const errorMessage =
+        error.response?.data?.message || error.message || 'Failed to save settings'
       showError(errorMessage)
     } finally {
       setSubmitting(false)
@@ -105,25 +116,32 @@ const InventoryCostingPage: React.FC = () => {
   const handleRecalculateCosts = async () => {
     try {
       setRecalculating(true)
-      const result = await ApiService.post<{ updated: number; errors: number; costingMethod: string; results: any[] }>(
-        '/inventory/costing/recalculate'
-      )
+      const result = await ApiService.post<{
+        updated: number
+        errors: number
+        costingMethod: string
+        results: any[]
+      }>('/inventory/costing/recalculate')
 
       const data = result as any
       if (data.errors > 0) {
         showError(
-          `Recalculation completed with errors: ${data.updated} updated, ${data.errors} errors. Check console for details.`
+          `Recalculation completed with errors: ${data.updated} updated, ${data.errors} errors. Check console for details.`,
         )
-        console.error('Recalculation errors:', data.results.filter((r: any) => !r.success))
+        console.error(
+          'Recalculation errors:',
+          data.results.filter((r: any) => !r.success),
+        )
       } else {
         showSuccess(
-          `Successfully recalculated ${data.updated} product(s) using ${data.costingMethod} method`
+          `Successfully recalculated ${data.updated} product(s) using ${data.costingMethod} method`,
         )
       }
 
       console.log('Recalculation results:', result)
     } catch (error: any) {
-      const errorMessage = error.response?.data?.message || error.message || 'Failed to recalculate costs'
+      const errorMessage =
+        error.response?.data?.message || error.message || 'Failed to recalculate costs'
       showError(errorMessage)
       console.error('Recalculation error:', error)
     } finally {
@@ -133,7 +151,9 @@ const InventoryCostingPage: React.FC = () => {
 
   if (loading) {
     return (
-      <Box sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: '400px' }}>
+      <Box
+        sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: '400px' }}
+      >
         <CircularProgress />
       </Box>
     )
@@ -141,7 +161,10 @@ const InventoryCostingPage: React.FC = () => {
 
   return (
     <GenericOverviewPage>
-      <PageHeader title="Inventory Costing Settings" subtitle="Configure costing method and pricing rules for inventory valuation" />
+      <PageHeader
+        title="Inventory Costing Settings"
+        subtitle="Configure costing method and pricing rules for inventory valuation"
+      />
       {error && (
         <Alert severity="error" sx={{ mb: 3 }}>
           {error}
@@ -169,7 +192,9 @@ const InventoryCostingPage: React.FC = () => {
                     size="small"
                     required
                     error={!!errors.costingMethod}
-                    helperText={errors.costingMethod?.message || 'Select the method for inventory valuation'}
+                    helperText={
+                      errors.costingMethod?.message || 'Select the method for inventory valuation'
+                    }
                   >
                     {COSTING_METHODS.map((option) => (
                       <MenuItem key={option.value} value={option.value}>
@@ -182,7 +207,15 @@ const InventoryCostingPage: React.FC = () => {
             </Grid>
 
             <Grid size={12}>
-              <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 2, mt: 2 }}>
+              <Box
+                sx={{
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
+                  gap: 2,
+                  mt: 2,
+                }}
+              >
                 <Box>
                   {currentCostingMethod !== savedCostingMethod && (
                     <Alert severity="warning" sx={{ py: 0.5, px: 2 }}>
@@ -214,9 +247,17 @@ const InventoryCostingPage: React.FC = () => {
                   <Button
                     variant="contained"
                     color="secondary"
-                    startIcon={recalculating ? <CircularProgress size={20} color="inherit" /> : <CalculateIcon />}
+                    startIcon={
+                      recalculating ? (
+                        <CircularProgress size={20} color="inherit" />
+                      ) : (
+                        <CalculateIcon />
+                      )
+                    }
                     onClick={handleRecalculateCosts}
-                    disabled={recalculating || submitting || currentCostingMethod !== savedCostingMethod}
+                    disabled={
+                      recalculating || submitting || currentCostingMethod !== savedCostingMethod
+                    }
                     size="large"
                   >
                     {recalculating ? 'Recalculating...' : 'Recalculate Costs'}

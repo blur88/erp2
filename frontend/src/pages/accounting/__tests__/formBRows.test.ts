@@ -4,24 +4,38 @@ import { buildFormBTableRows, formatFormBAmount, periodLabel } from '../formBRow
 import type { FormBResponse } from '@/types'
 
 const row = (over: any = {}) => ({
-  line: 'N15', label: 'Loan Interest', formula: null, amount: '0.0000',
-  accounts: [], cohorts: null, ...over,
+  line: 'N15',
+  label: 'Loan Interest',
+  formula: null,
+  amount: '0.0000',
+  accounts: [],
+  cohorts: null,
+  ...over,
 })
 
 const data = (rows: any[]): FormBResponse => ({
-  year: 2025, formVersion: 2025, availableYears: [2025],
+  year: 2025,
+  formVersion: 2025,
+  availableYears: [2025],
   identity: {
     businessName: { value: 'Acme', source: 'companySettings' },
     registrationNumber: { value: '201901234567', source: 'companySettings' },
   },
   rows: rows as any,
   reconciliation: {
-    n7: '0.0000', accountingTotalCostOfSales: '0.0000',
-    inventoryAdjustments: '0.0000', ownerStockDrawings: '0.0000', residual: '0.0000',
+    n7: '0.0000',
+    accountingTotalCostOfSales: '0.0000',
+    inventoryAdjustments: '0.0000',
+    ownerStockDrawings: '0.0000',
+    residual: '0.0000',
   },
   findings: [],
-  readiness: { hasWarnings: false, hasIncomplete: false, hasIntegrity: false,
-    counts: { warning: 0, incomplete: 0, integrity: 0 } },
+  readiness: {
+    hasWarnings: false,
+    hasIncomplete: false,
+    hasIntegrity: false,
+    counts: { warning: 0, incomplete: 0, integrity: 0 },
+  },
 })
 
 describe('formatFormBAmount', () => {
@@ -64,8 +78,7 @@ describe('periodLabel', () => {
   })
   // A hardcoded 2025 would put a confident wrong year on the filed paper.
   it('names both when the year differs from the form version', () => {
-    expect(periodLabel(2024, 2025))
-      .toBe('Year of Assessment 2024 — presented using Form B YA 2025')
+    expect(periodLabel(2024, 2025)).toBe('Year of Assessment 2024 — presented using Form B YA 2025')
   })
 })
 
@@ -87,7 +100,10 @@ describe('buildFormBTableRows', () => {
     const lines = ['N3', 'N4', 'N9', 'N15'].map((l) => row({ line: l }))
     const built = buildFormBTableRows(data(lines))
     expect(built.filter((r) => r.kind === 'section').map((r) => r.label)).toEqual([
-      'Sales / Revenue', 'Cost of Sales', 'Other Income', 'Expenses',
+      'Sales / Revenue',
+      'Cost of Sales',
+      'Other Income',
+      'Expenses',
     ])
   })
 
@@ -109,23 +125,31 @@ describe('buildFormBTableRows', () => {
     // Includes a DERIVED line (N7 carries a formula) so the assertion covers
     // both row kinds; filtering on 'line' alone would silently skip subtotals.
     const all = [
-      row({ line: 'N3' }), row({ line: 'N4' }),
+      row({ line: 'N3' }),
+      row({ line: 'N4' }),
       row({ line: 'N7', formula: 'N4 + N5 - N6' }),
-      row({ line: 'N9' }), row({ line: 'N15' }), row({ line: 'N24' }),
+      row({ line: 'N9' }),
+      row({ line: 'N15' }),
+      row({ line: 'N24' }),
     ]
     const built = buildFormBTableRows(data(all))
     const statutory = (r: { kind: string }) => r.kind === 'line' || r.kind === 'total'
-    expect(built.filter(statutory).map((r) => r.line))
-      .toEqual(['N3', 'N4', 'N7', 'N9', 'N15', 'N24'])
+    expect(built.filter(statutory).map((r) => r.line)).toEqual([
+      'N3',
+      'N4',
+      'N7',
+      'N9',
+      'N15',
+      'N24',
+    ])
   })
 
   // Derived lines are subtotals and must be visually distinguishable from the
   // components above them.
   it('marks lines carrying a formula as totals', () => {
-    const built = buildFormBTableRows(data([
-      row({ line: 'N5' }),
-      row({ line: 'N7', formula: 'N4 + N5 - N6' }),
-    ]))
+    const built = buildFormBTableRows(
+      data([row({ line: 'N5' }), row({ line: 'N7', formula: 'N4 + N5 - N6' })]),
+    )
     expect(built.find((r) => r.line === 'N5')!.kind).toBe('line')
     expect(built.find((r) => r.line === 'N7')!.kind).toBe('total')
   })
@@ -136,10 +160,22 @@ describe('buildFormBTableRows', () => {
    * classification audit trail was removed.
    */
   it('emits only the statutory lines, never per-account rows', () => {
-    const contributor = { accountId: 'a1', code: '6990', name: 'Sundry',
-      isActive: true, category: null, assignment: 'fallback' as const, amount: '5.0000' }
-    const d = data([row({ line: 'N24', accounts: [contributor],
-      cohorts: { explicit: [], fallback: [contributor] } })])
+    const contributor = {
+      accountId: 'a1',
+      code: '6990',
+      name: 'Sundry',
+      isActive: true,
+      category: null,
+      assignment: 'fallback' as const,
+      amount: '5.0000',
+    }
+    const d = data([
+      row({
+        line: 'N24',
+        accounts: [contributor],
+        cohorts: { explicit: [], fallback: [contributor] },
+      }),
+    ])
     const built = buildFormBTableRows(d)
     // No row carries an accountId: per-account rows were the only rows that did.
     expect(built.some((r) => r.accountId !== undefined)).toBe(false)
@@ -149,10 +185,22 @@ describe('buildFormBTableRows', () => {
 
   // No drill-down affordance anywhere: the arrow is gone from every line.
   it('marks no line as expandable', () => {
-    const contributor = { accountId: 'a1', code: '6990', name: 'Sundry',
-      isActive: true, category: null, assignment: 'fallback' as const, amount: '5.0000' }
-    const d = data([row({ line: 'N24', accounts: [contributor],
-      cohorts: { explicit: [], fallback: [contributor] } })])
+    const contributor = {
+      accountId: 'a1',
+      code: '6990',
+      name: 'Sundry',
+      isActive: true,
+      category: null,
+      assignment: 'fallback' as const,
+      amount: '5.0000',
+    }
+    const d = data([
+      row({
+        line: 'N24',
+        accounts: [contributor],
+        cohorts: { explicit: [], fallback: [contributor] },
+      }),
+    ])
     const built = buildFormBTableRows(d)
     expect(built.some((r) => r.expandable)).toBe(false)
     expect(built.some((r) => r.expanded)).toBe(false)

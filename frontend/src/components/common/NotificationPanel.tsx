@@ -49,7 +49,9 @@ const getNotificationIcon = (type: Notification['type']) => {
   }
 }
 
-const getNotificationColor = (type: Notification['type']): 'default' | 'primary' | 'secondary' | 'error' | 'info' | 'success' | 'warning' => {
+const getNotificationColor = (
+  type: Notification['type'],
+): 'default' | 'primary' | 'secondary' | 'error' | 'info' | 'success' | 'warning' => {
   switch (type) {
     case 'success':
       return 'success'
@@ -62,17 +64,14 @@ const getNotificationColor = (type: Notification['type']): 'default' | 'primary'
   }
 }
 
-const NotificationPanel: React.FC<NotificationPanelProps> = ({
-  anchorEl,
-  onClose,
-}) => {
+const NotificationPanel: React.FC<NotificationPanelProps> = ({ anchorEl, onClose }) => {
   const { notifications } = useNotifications()
   const dispatch = useAppDispatch()
   const [copiedId, setCopiedId] = React.useState<string | null>(null)
   const copyTimeoutRef = React.useRef<ReturnType<typeof setTimeout> | null>(null)
   const popoverPaperRef = React.useRef<HTMLDivElement | null>(null)
 
-  const unreadNotifications = notifications.filter(n => !n.read)
+  const unreadNotifications = notifications.filter((n) => !n.read)
   const recentNotifications = notifications.slice(0, 10)
 
   const handleMarkAsRead = (notificationId: string, event: React.MouseEvent) => {
@@ -140,7 +139,15 @@ const NotificationPanel: React.FC<NotificationPanelProps> = ({
     >
       <Box sx={{ maxHeight: 500, overflow: 'auto' }}>
         {recentNotifications.length === 0 ? (
-          <Box sx={{ p: 4, display: 'flex', flexDirection: 'column', alignItems: 'center', textAlign: 'center' }}>
+          <Box
+            sx={{
+              p: 4,
+              display: 'flex',
+              flexDirection: 'column',
+              alignItems: 'center',
+              textAlign: 'center',
+            }}
+          >
             <Typography variant="body2" sx={{ color: 'text.secondary' }}>
               No notifications yet
             </Typography>
@@ -184,8 +191,13 @@ const NotificationPanel: React.FC<NotificationPanelProps> = ({
                         <Typography variant="body2" sx={{ color: 'text.secondary', mb: 0.5 }}>
                           {notification.message}
                         </Typography>
-                        <Typography variant="caption" sx={{ color: 'text.disabled', fontSize: '0.7rem' }}>
-                          {formatDistanceToNow(new Date(notification.timestamp), { addSuffix: true })}
+                        <Typography
+                          variant="caption"
+                          sx={{ color: 'text.disabled', fontSize: '0.7rem' }}
+                        >
+                          {formatDistanceToNow(new Date(notification.timestamp), {
+                            addSuffix: true,
+                          })}
                         </Typography>
                       </Box>
                     }
@@ -206,11 +218,19 @@ const NotificationPanel: React.FC<NotificationPanelProps> = ({
                       </IconButton>
                     </Tooltip>
                     {!notification.read && (
-                      <IconButton size="small" onClick={(e) => handleMarkAsRead(notification.id, e)} title="Mark as read">
+                      <IconButton
+                        size="small"
+                        onClick={(e) => handleMarkAsRead(notification.id, e)}
+                        title="Mark as read"
+                      >
                         <MarkReadIcon fontSize="small" />
                       </IconButton>
                     )}
-                    <IconButton size="small" onClick={(e) => handleRemoveNotification(notification.id, e)} title="Remove">
+                    <IconButton
+                      size="small"
+                      onClick={(e) => handleRemoveNotification(notification.id, e)}
+                      title="Remove"
+                    >
                       <DeleteIcon fontSize="small" />
                     </IconButton>
                   </Box>

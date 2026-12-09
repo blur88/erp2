@@ -141,7 +141,10 @@ const InventoryPage: React.FC = () => {
       datasets: [
         {
           data: [
-            Math.max((current?.metrics.totalProducts ?? 0) - (current?.metrics.outOfStockCount ?? 0), 0),
+            Math.max(
+              (current?.metrics.totalProducts ?? 0) - (current?.metrics.outOfStockCount ?? 0),
+              0,
+            ),
             current?.metrics.outOfStockCount ?? 0,
           ],
           backgroundColor: [theme.palette.success.main, theme.palette.error.main],
@@ -230,7 +233,10 @@ const InventoryPage: React.FC = () => {
       value: `${current?.metrics.stockMovementsOut ?? 0} units`,
       icon: ArrowDownwardIcon,
       color: 'warning',
-      delta: deltaPercent(current?.metrics.stockMovementsOut, comparison?.metrics.stockMovementsOut),
+      delta: deltaPercent(
+        current?.metrics.stockMovementsOut,
+        comparison?.metrics.stockMovementsOut,
+      ),
       deltaPositiveIsGood: false,
     },
   ]
@@ -251,7 +257,10 @@ const InventoryPage: React.FC = () => {
         variant="overview"
         title="Inventory Overview"
         subtitle="Monitor stock levels, track movements, and manage inventory health"
-        secondaryAction={{ label: 'Manage Categories', onClick: () => navigate('/inventory/categories') }}
+        secondaryAction={{
+          label: 'Manage Categories',
+          onClick: () => navigate('/inventory/categories'),
+        }}
         primaryAction={{ label: 'Add Product', onClick: () => navigate('/inventory/products') }}
         toolbar={
           <FilterBar
@@ -282,7 +291,14 @@ const InventoryPage: React.FC = () => {
             <Grid key={stat.title} size={{ xs: 12, sm: 6, lg: 3 }}>
               <Card>
                 <CardContent>
-                  <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 2 }}>
+                  <Box
+                    sx={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      mb: 2,
+                    }}
+                  >
                     <Box
                       sx={{
                         p: 1.5,
@@ -333,15 +349,15 @@ const InventoryPage: React.FC = () => {
                       </Box>
                     )}
                   </Box>
-                  <Typography
-                    variant="h4"
-                    sx={{ fontWeight: 700, mb: 0.5 }}
-                  >
+                  <Typography variant="h4" sx={{ fontWeight: 700, mb: 0.5 }}>
                     {stat.value}
                   </Typography>
-                  <Typography variant="body2" sx={{
-                    color: "text.secondary"
-                  }}>
+                  <Typography
+                    variant="body2"
+                    sx={{
+                      color: 'text.secondary',
+                    }}
+                  >
                     {stat.title}
                   </Typography>
                 </CardContent>
@@ -353,20 +369,27 @@ const InventoryPage: React.FC = () => {
         <Grid container spacing={3} sx={{ mb: 4 }}>
           <Grid size={{ xs: 12, lg: 6 }}>
             <Paper sx={{ p: 3, height: 400 }}>
-              <Typography
-                variant="tableHeader"
-                sx={{ fontWeight: 600, mb: 3 }}
-              >
+              <Typography variant="tableHeader" sx={{ fontWeight: 600, mb: 3 }}>
                 Stock Movement Trend
               </Typography>
               <Box sx={{ height: 300 }}>
                 {current?.periodData && current.periodData.length > 0 ? (
                   <Line data={movementTrendData} options={lineChartOptions} />
                 ) : (
-                  <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: '100%' }}>
-                    <Typography variant="body2" sx={{
-                      color: "text.secondary"
-                    }}>
+                  <Box
+                    sx={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      height: '100%',
+                    }}
+                  >
+                    <Typography
+                      variant="body2"
+                      sx={{
+                        color: 'text.secondary',
+                      }}
+                    >
                       No movement data for this period
                     </Typography>
                   </Box>
@@ -377,10 +400,7 @@ const InventoryPage: React.FC = () => {
 
           <Grid size={{ xs: 12, lg: 6 }}>
             <Paper sx={{ p: 3, height: 400 }}>
-              <Typography
-                variant="tableHeader"
-                sx={{ fontWeight: 600, mb: 3 }}
-              >
+              <Typography variant="tableHeader" sx={{ fontWeight: 600, mb: 3 }}>
                 Stock Health Status
               </Typography>
               <Box sx={{ height: 300 }}>
@@ -403,10 +423,7 @@ const InventoryPage: React.FC = () => {
                   alignItems: 'center',
                 }}
               >
-                <Typography
-                  variant="tableHeader"
-                  sx={{ fontWeight: 600 }}
-                >
+                <Typography variant="tableHeader" sx={{ fontWeight: 600 }}>
                   Recent Stock Movements
                 </Typography>
                 <Chip
@@ -459,25 +476,27 @@ const InventoryPage: React.FC = () => {
                           }}
                         >
                           <TableCell>
-                            <Typography
-                              variant="body2"
-                              sx={{ fontSize: '0.8rem' }}
-                            >
-                              {movement.movementDate ? format(new Date(movement.movementDate), 'MMM dd, yyyy') : 'N/A'}
+                            <Typography variant="body2" sx={{ fontSize: '0.8rem' }}>
+                              {movement.movementDate
+                                ? format(new Date(movement.movementDate), 'MMM dd, yyyy')
+                                : 'N/A'}
                             </Typography>
                           </TableCell>
                           <TableCell>
-                            <Typography
-                              variant="body2"
-                              sx={{ fontSize: '0.8rem' }}
-                            >
+                            <Typography variant="body2" sx={{ fontSize: '0.8rem' }}>
                               {movement.productName}
                             </Typography>
                           </TableCell>
                           <TableCell>
                             <Chip
                               label={movement.movementType.replace(/_/g, ' ')}
-                              color={movement.quantity > 0 ? 'success' : movement.quantity < 0 ? 'error' : 'default'}
+                              color={
+                                movement.quantity > 0
+                                  ? 'success'
+                                  : movement.quantity < 0
+                                    ? 'error'
+                                    : 'default'
+                              }
                               size="small"
                               variant="outlined"
                               sx={{
@@ -501,10 +520,7 @@ const InventoryPage: React.FC = () => {
                             </Typography>
                           </TableCell>
                           <TableCell>
-                            <Typography
-                              variant="body2"
-                              sx={{ fontSize: '0.8rem' }}
-                            >
+                            <Typography variant="body2" sx={{ fontSize: '0.8rem' }}>
                               {movement.referenceNumber}
                             </Typography>
                           </TableCell>
@@ -513,9 +529,12 @@ const InventoryPage: React.FC = () => {
                     ) : (
                       <TableRow>
                         <TableCell colSpan={5} align="center">
-                          <Typography variant="body2" sx={{
-                            color: "text.secondary"
-                          }}>
+                          <Typography
+                            variant="body2"
+                            sx={{
+                              color: 'text.secondary',
+                            }}
+                          >
                             No movements in this period
                           </Typography>
                         </TableCell>
@@ -529,10 +548,7 @@ const InventoryPage: React.FC = () => {
 
           <Grid size={{ xs: 12, lg: 4 }}>
             <Paper sx={{ p: 3 }}>
-              <Typography
-                variant="tableHeader"
-                sx={{ fontWeight: 600, mb: 3 }}
-              >
+              <Typography variant="tableHeader" sx={{ fontWeight: 600, mb: 3 }}>
                 Low Stock Alerts
               </Typography>
               <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
@@ -540,7 +556,12 @@ const InventoryPage: React.FC = () => {
                   lowStockAlerts.map((alert) => (
                     <Box
                       key={alert.productId}
-                      sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 2 }}
+                      sx={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        gap: 2,
+                      }}
                     >
                       <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, minWidth: 0 }}>
                         <Box
@@ -548,7 +569,8 @@ const InventoryPage: React.FC = () => {
                             width: 24,
                             height: 24,
                             borderRadius: '50%',
-                            bgcolor: alert.status === 'out_of_stock' ? 'error.main' : 'warning.main',
+                            bgcolor:
+                              alert.status === 'out_of_stock' ? 'error.main' : 'warning.main',
                             color: 'white',
                             display: 'flex',
                             alignItems: 'center',
@@ -563,16 +585,16 @@ const InventoryPage: React.FC = () => {
                           )}
                         </Box>
                         <Box sx={{ minWidth: 0 }}>
-                          <Typography
-                            variant="body2"
-                            sx={{ fontSize: '0.8rem' }}
-                            noWrap
-                          >
+                          <Typography variant="body2" sx={{ fontSize: '0.8rem' }} noWrap>
                             {alert.productName}
                           </Typography>
-                          <Typography variant="caption" noWrap sx={{
-                            color: "text.secondary"
-                          }}>
+                          <Typography
+                            variant="caption"
+                            noWrap
+                            sx={{
+                              color: 'text.secondary',
+                            }}
+                          >
                             {alert.categoryName} {alert.stockQuantity} units
                           </Typography>
                         </Box>
@@ -594,7 +616,7 @@ const InventoryPage: React.FC = () => {
                     variant="body2"
                     align="center"
                     sx={{
-                      color: "text.secondary"
+                      color: 'text.secondary',
                     }}
                   >
                     All products well stocked
@@ -606,7 +628,7 @@ const InventoryPage: React.FC = () => {
         </Grid>
       </Box>
     </GenericOverviewPage>
-  );
+  )
 }
 
 export default InventoryPage

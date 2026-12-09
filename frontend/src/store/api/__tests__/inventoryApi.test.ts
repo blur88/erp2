@@ -42,9 +42,7 @@ describe('getProducts params', () => {
         getDefaultMiddleware().concat(inventoryApiSlice.middleware),
     })
 
-    await store.dispatch(
-      inventoryApiSlice.endpoints.getProducts.initiate(undefined),
-    )
+    await store.dispatch(inventoryApiSlice.endpoints.getProducts.initiate(undefined))
 
     expect(api).toHaveBeenCalledTimes(1)
     const sentConfig = vi.mocked(api).mock.calls[0][0] as { params: Record<string, unknown> }

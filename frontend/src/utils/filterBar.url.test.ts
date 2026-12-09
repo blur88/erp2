@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest'
 
-import { STATUS_OPTIONS, PURCHASING_ACTIVITY_STATUS_OPTIONS, STOCK_ADJUSTMENT_STATUS_OPTIONS } from '@/constants/filterOptions'
+import {
+  STATUS_OPTIONS,
+  PURCHASING_ACTIVITY_STATUS_OPTIONS,
+  STOCK_ADJUSTMENT_STATUS_OPTIONS,
+} from '@/constants/filterOptions'
 import type { FilterBarConfig, PeriodValue } from '@/types/filterBar.types'
 import { getManagedParamKeys, parseFilters, serializeFilters } from '@/utils/filterBar.url'
 
@@ -11,9 +15,7 @@ interface TestFilters {
 
 const config: FilterBarConfig<TestFilters> = {
   search: { placeholder: 'Search...' },
-  fields: [
-    { field: 'status', label: 'Status', type: 'select', options: STATUS_OPTIONS },
-  ],
+  fields: [{ field: 'status', label: 'Status', type: 'select', options: STATUS_OPTIONS }],
   defaults: {
     search: '',
     status: null,
@@ -22,11 +24,7 @@ const config: FilterBarConfig<TestFilters> = {
 
 describe('serializeFilters', () => {
   it('omits default values', () => {
-    const params = serializeFilters(
-      { search: '', status: null },
-      config,
-      new URLSearchParams(),
-    )
+    const params = serializeFilters({ search: '', status: null }, config, new URLSearchParams())
     expect(params.toString()).toBe('')
   })
 
@@ -40,11 +38,7 @@ describe('serializeFilters', () => {
   })
 
   it('serializes status value', () => {
-    const params = serializeFilters(
-      { search: '', status: 'active' },
-      config,
-      new URLSearchParams(),
-    )
+    const params = serializeFilters({ search: '', status: 'active' }, config, new URLSearchParams())
     expect(params.get('status')).toBe('active')
   })
 
@@ -75,9 +69,7 @@ describe('parseFilters', () => {
 
 describe('getManagedParamKeys', () => {
   it('returns all managed keys', () => {
-    expect(getManagedParamKeys(config)).toEqual(
-      expect.arrayContaining(['search', 'status']),
-    )
+    expect(getManagedParamKeys(config)).toEqual(expect.arrayContaining(['search', 'status']))
   })
 })
 
@@ -86,9 +78,7 @@ interface PeriodFilters {
 }
 
 const periodConfig: FilterBarConfig<PeriodFilters> = {
-  fields: [
-    { field: 'period', label: 'Period', type: 'period' },
-  ],
+  fields: [{ field: 'period', label: 'Period', type: 'period' }],
   defaults: {
     period: { key: 'this_month', from: null, to: null },
   },
@@ -147,10 +137,7 @@ describe('serializeFilters — period field', () => {
 
 describe('parseFilters — period field', () => {
   it('parses a valid preset period key', () => {
-    const result = parseFilters(
-      new URLSearchParams('period=last_year'),
-      periodConfig,
-    )
+    const result = parseFilters(new URLSearchParams('period=last_year'), periodConfig)
     expect(result.period).toEqual({ key: 'last_year', from: null, to: null })
   })
 
@@ -163,10 +150,7 @@ describe('parseFilters — period field', () => {
   })
 
   it('falls back to default on invalid period key', () => {
-    const result = parseFilters(
-      new URLSearchParams('period=not_a_real_period'),
-      periodConfig,
-    )
+    const result = parseFilters(new URLSearchParams('period=not_a_real_period'), periodConfig)
     expect(result.period).toEqual({ key: 'this_month', from: null, to: null })
   })
 
@@ -190,9 +174,7 @@ interface NamespacedFilters {
 
 const namespacedConfig: FilterBarConfig<NamespacedFilters> = {
   search: { placeholder: 'Search...' },
-  fields: [
-    { field: 'status', label: 'Status', type: 'select', options: STATUS_OPTIONS },
-  ],
+  fields: [{ field: 'status', label: 'Status', type: 'select', options: STATUS_OPTIONS }],
   defaults: { search: '', status: null },
   namespace: 'orders',
 }
@@ -232,10 +214,7 @@ describe('parseFilters — namespace', () => {
   })
 
   it('does not read unprefixed params when namespace is set', () => {
-    const result = parseFilters(
-      new URLSearchParams('search=foo&status=active'),
-      namespacedConfig,
-    )
+    const result = parseFilters(new URLSearchParams('search=foo&status=active'), namespacedConfig)
     expect(result.search).toBe('')
     expect(result.status).toBeNull()
   })
@@ -249,7 +228,13 @@ interface PurchasingFilters {
 const purchasingConfig: FilterBarConfig<PurchasingFilters> = {
   fields: [
     { field: 'supplierId', label: 'Supplier', type: 'supplier', paramKey: 'supplier' },
-    { field: 'status', label: 'Order Status', type: 'select', options: PURCHASING_ACTIVITY_STATUS_OPTIONS, paramKey: 'status' },
+    {
+      field: 'status',
+      label: 'Order Status',
+      type: 'select',
+      options: PURCHASING_ACTIVITY_STATUS_OPTIONS,
+      paramKey: 'status',
+    },
   ],
   defaults: {
     supplierId: null,
@@ -290,10 +275,7 @@ describe('parseFilters — purchasing named types', () => {
   })
 
   it('rejects invalid purchasing-status value and falls back to null', () => {
-    const result = parseFilters(
-      new URLSearchParams('purchasing_status=shipped'),
-      purchasingConfig,
-    )
+    const result = parseFilters(new URLSearchParams('purchasing_status=shipped'), purchasingConfig)
     expect(result.status).toBeNull()
   })
 })
@@ -384,7 +366,12 @@ describe('parseFilters — stock-adjustment-status field', () => {
   const saConfig: FilterBarConfig<SaFilters> = {
     search: { placeholder: 'Search...' },
     fields: [
-      { field: 'status', label: 'Status', type: 'select', options: STOCK_ADJUSTMENT_STATUS_OPTIONS },
+      {
+        field: 'status',
+        label: 'Status',
+        type: 'select',
+        options: STOCK_ADJUSTMENT_STATUS_OPTIONS,
+      },
     ],
     defaults: { search: '', status: null },
   }

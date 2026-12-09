@@ -25,20 +25,30 @@ vi.mock('@/hooks/useNotification', () => ({
 }))
 
 const cats = [
-  { id: '1', name: 'Apparel', slug: 'apparel', level: 0, parentId: null, isEnabled: true, productCount: 3 },
-  { id: '2', name: "Men's", slug: 'mens', level: 1, parentId: '1', isEnabled: false, productCount: 1 },
+  {
+    id: '1',
+    name: 'Apparel',
+    slug: 'apparel',
+    level: 0,
+    parentId: null,
+    isEnabled: true,
+    productCount: 3,
+  },
+  {
+    id: '2',
+    name: "Men's",
+    slug: 'mens',
+    level: 1,
+    parentId: '1',
+    isEnabled: false,
+    productCount: 1,
+  },
 ] as any
 
 function renderList(props: Partial<React.ComponentProps<typeof CategoryList>> = {}) {
   return render(
     <MemoryRouter>
-      <CategoryList
-        categories={cats}
-        sortBy="name"
-        sortOrder="asc"
-        onSort={vi.fn()}
-        {...props}
-      />
+      <CategoryList categories={cats} sortBy="name" sortOrder="asc" onSort={vi.fn()} {...props} />
     </MemoryRouter>,
   )
 }
@@ -84,7 +94,9 @@ describe('CategoryList', () => {
   })
 
   it('shows an error toast when the backend rejects the toggle', async () => {
-    mockUnwrap.mockRejectedValue({ data: { message: 'Cannot deactivate: has active subcategories' } })
+    mockUnwrap.mockRejectedValue({
+      data: { message: 'Cannot deactivate: has active subcategories' },
+    })
     const user = userEvent.setup()
     renderList()
 

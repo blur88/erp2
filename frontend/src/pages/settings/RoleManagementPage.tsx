@@ -1,5 +1,14 @@
 import React from 'react'
-import { Box, Typography, Paper, List, ListItem, ListItemIcon, ListItemText, Chip } from '@mui/material'
+import {
+  Box,
+  Typography,
+  Paper,
+  List,
+  ListItem,
+  ListItemIcon,
+  ListItemText,
+  Chip,
+} from '@mui/material'
 import { default as AdminIcon } from '@mui/icons-material/SupervisorAccount'
 import { default as ManagerIcon } from '@mui/icons-material/Business'
 import { default as SalesIcon } from '@mui/icons-material/ShoppingCart'
@@ -103,88 +112,98 @@ const RoleManagementPage: React.FC = () => {
         <Typography variant="body2" sx={{ fontWeight: 600, mb: 0.5 }}>
           About Role-Based Access Control
         </Typography>
-        <Typography variant="body2" sx={{
-          color: "text.secondary"
-        }}>
-          Roles define what actions users can perform in the system. Each user is assigned exactly one role.
-          Admins can assign roles when creating or editing users in User Management.
+        <Typography
+          variant="body2"
+          sx={{
+            color: 'text.secondary',
+          }}
+        >
+          Roles define what actions users can perform in the system. Each user is assigned exactly
+          one role. Admins can assign roles when creating or editing users in User Management.
         </Typography>
       </Paper>
       {/* Roles Grid */}
       <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: '1fr 1fr' }, gap: 3 }}>
         {roles.map((role) => (
-          <Paper key={role.name}
-              sx={{
-                p: 3,
-                height: '100%',
-                display: 'flex',
-                flexDirection: 'column',
-                transition: 'box-shadow 0.3s',
-                '&:hover': {
-                  boxShadow: 4,
-                },
-              }}
-            >
-              {/* Role Header */}
-              <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, mb: 2 }}>
-                <Box sx={{ color: `${role.color}.main` }}>{role.icon}</Box>
-                <Box sx={{ flex: 1 }}>
-                  <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 0.5 }}>
-                    <Typography variant="h5" sx={{ fontWeight: 600 }}>
-                      {role.name}
-                    </Typography>
-                    <Chip
-                      label={role.name.replace(' ', '_').toLowerCase()}
-                      size="small"
-                      color={role.color}
-                    />
-                  </Box>
-                  <Typography variant="body2" sx={{
-                    color: "text.secondary"
-                  }}>
-                    {role.description}
-                  </Typography>
-                </Box>
-              </Box>
-
-              {/* Permissions List */}
+          <Paper
+            key={role.name}
+            sx={{
+              p: 3,
+              height: '100%',
+              display: 'flex',
+              flexDirection: 'column',
+              transition: 'box-shadow 0.3s',
+              '&:hover': {
+                boxShadow: 4,
+              },
+            }}
+          >
+            {/* Role Header */}
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, mb: 2 }}>
+              <Box sx={{ color: `${role.color}.main` }}>{role.icon}</Box>
               <Box sx={{ flex: 1 }}>
-                <Typography variant="subtitle2" sx={{ fontWeight: 600, mb: 1 }}>
-                  Permissions:
+                <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 0.5 }}>
+                  <Typography variant="h5" sx={{ fontWeight: 600 }}>
+                    {role.name}
+                  </Typography>
+                  <Chip
+                    label={role.name.replace(' ', '_').toLowerCase()}
+                    size="small"
+                    color={role.color}
+                  />
+                </Box>
+                <Typography
+                  variant="body2"
+                  sx={{
+                    color: 'text.secondary',
+                  }}
+                >
+                  {role.description}
                 </Typography>
-                <List dense>
-                  {role.permissions.map((permission, index) => (
-                    <ListItem key={index} sx={{ py: 0.5, px: 0 }}>
-                      <ListItemIcon sx={{ minWidth: 32 }}>
-                        <CheckIcon sx={{ fontSize: 18, color: `${role.color}.main` }} />
-                      </ListItemIcon>
-                      <ListItemText
-                        primary={permission.description}
-                        slotProps={{
-                          primary: {
-                            variant: 'body2',
-                            sx: { fontSize: '0.875rem' },
-                          },
-                        }}
-                      />
-                    </ListItem>
-                  ))}
-                </List>
               </Box>
-            </Paper>
+            </Box>
+
+            {/* Permissions List */}
+            <Box sx={{ flex: 1 }}>
+              <Typography variant="subtitle2" sx={{ fontWeight: 600, mb: 1 }}>
+                Permissions:
+              </Typography>
+              <List dense>
+                {role.permissions.map((permission, index) => (
+                  <ListItem key={index} sx={{ py: 0.5, px: 0 }}>
+                    <ListItemIcon sx={{ minWidth: 32 }}>
+                      <CheckIcon sx={{ fontSize: 18, color: `${role.color}.main` }} />
+                    </ListItemIcon>
+                    <ListItemText
+                      primary={permission.description}
+                      slotProps={{
+                        primary: {
+                          variant: 'body2',
+                          sx: { fontSize: '0.875rem' },
+                        },
+                      }}
+                    />
+                  </ListItem>
+                ))}
+              </List>
+            </Box>
+          </Paper>
         ))}
       </Box>
       {/* Bottom Note */}
       <Paper sx={{ p: 2, mt: 3, bgcolor: 'grey.50' }}>
-        <Typography variant="body2" sx={{
-          color: "text.secondary"
-        }}>
-          <strong>Note:</strong> To modify user roles or create new users, go to Settings → Users. Only
-          administrators can manage user accounts and assign roles.
+        <Typography
+          variant="body2"
+          sx={{
+            color: 'text.secondary',
+          }}
+        >
+          <strong>Note:</strong> To modify user roles or create new users, go to Settings → Users.
+          Only administrators can manage user accounts and assign roles.
         </Typography>
       </Paper>
     </GenericOverviewPage>
-  );
+  )
 }
 
 export default RoleManagementPage

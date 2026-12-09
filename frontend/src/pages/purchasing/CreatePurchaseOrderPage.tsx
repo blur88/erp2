@@ -45,7 +45,12 @@ import { toScaledAmount, quantizeToCents, formatMoney } from '@/utils/currency'
 import ShippingField from '@/components/transactions/ShippingField'
 import OrderLineItemRow from '@/components/transactions/OrderLineItemRow'
 import TransactionFormShell from '@/components/transactions/TransactionFormShell'
-import { formatCurrency, getCurrentDate, toDateInputValue, toMuiDatePickerFormat } from '@/utils/formatters'
+import {
+  formatCurrency,
+  getCurrentDate,
+  toDateInputValue,
+  toMuiDatePickerFormat,
+} from '@/utils/formatters'
 import { rtkErrorMessage } from '@/utils/errorMessage'
 import { currentListPath } from '@/utils/listQuery'
 
@@ -231,9 +236,7 @@ const CreatePurchaseOrderPage: React.FC = () => {
         unitPrice: item.unitPrice || item.unitCost || 0,
         discountType,
         discountValue:
-          discountType === 'percentage'
-            ? item.discountPercent || 0
-            : item.discountAmount || 0,
+          discountType === 'percentage' ? item.discountPercent || 0 : item.discountAmount || 0,
         discountPercent: item.discountPercent || 0,
         totalPrice: item.totalAmount || 0,
       }
@@ -241,9 +244,7 @@ const CreatePurchaseOrderPage: React.FC = () => {
 
     reset({
       supplierId: orderToLoad.supplierId || orderToLoad.supplier?.id || '',
-      orderDate: orderToLoad.orderDate
-        ? toDateInputValue(orderToLoad.orderDate)
-        : getCurrentDate(),
+      orderDate: orderToLoad.orderDate ? toDateInputValue(orderToLoad.orderDate) : getCurrentDate(),
       notes: orderToLoad.notes || '',
       shipping: orderToLoad.shippingAmount || 0,
       items: itemsToReset?.length ? itemsToReset : [emptyItem()],
@@ -269,9 +270,7 @@ const CreatePurchaseOrderPage: React.FC = () => {
           item.discountType === 'percentage'
             ? (priceMinor * discountValueMinor) / 1000000n
             : discountValueMinor
-        const totalMinor = quantizeToCents(
-          (qtyMinor * (priceMinor - unitDiscountMinor)) / 10000n,
-        )
+        const totalMinor = quantizeToCents((qtyMinor * (priceMinor - unitDiscountMinor)) / 10000n)
 
         const currentMinor = toScaledAmount(String(item.totalPrice ?? 0))
         if (currentMinor !== totalMinor) {
@@ -370,12 +369,24 @@ const CreatePurchaseOrderPage: React.FC = () => {
     <>
       <TransactionFormShell
         title={isEditMode ? 'Edit Purchase Order' : 'Create Purchase Order'}
-        subtitle={isEditMode ? 'Update order details, items, and pricing' : 'Fill in order details, add items, and set pricing'}
+        subtitle={
+          isEditMode
+            ? 'Update order details, items, and pricing'
+            : 'Fill in order details, add items, and set pricing'
+        }
         backAction={handleCancel}
         onSubmit={handleSubmit(onSubmit)}
         isSaving={loading}
         showLoadingSpinner={false}
-        submitLabel={loading ? (isEditMode ? 'Updating...' : 'Creating...') : isEditMode ? 'Update Order' : 'Create Order'}
+        submitLabel={
+          loading
+            ? isEditMode
+              ? 'Updating...'
+              : 'Creating...'
+            : isEditMode
+              ? 'Update Order'
+              : 'Create Order'
+        }
         onCancel={handleCancel}
       >
         <Grid size={12}>
@@ -627,5 +638,3 @@ const CreatePurchaseOrderPage: React.FC = () => {
 }
 
 export default CreatePurchaseOrderPage
-
-

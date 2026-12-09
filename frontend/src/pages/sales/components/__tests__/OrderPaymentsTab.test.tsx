@@ -84,7 +84,10 @@ describe('OrderPaymentsTab', () => {
   })
 
   it('renders summary row with Total Paid and Balance', () => {
-    mockGetSalesOrderPayments.mockReturnValue({ data: [makePayment({ amount: '150.0000' })], isLoading: false })
+    mockGetSalesOrderPayments.mockReturnValue({
+      data: [makePayment({ amount: '150.0000' })],
+      isLoading: false,
+    })
     renderTab('o1', '200.0000')
     expect(screen.getByText('Total Paid')).toBeInTheDocument()
     expect(screen.getByText('Balance')).toBeInTheDocument()

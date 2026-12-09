@@ -79,9 +79,12 @@ const IdleWarningDialog: React.FC<IdleWarningDialogProps> = ({
             <Typography variant="h6" sx={{ fontWeight: 600 }}>
               Session Timeout Warning
             </Typography>
-            <Typography variant="body2" sx={{
-              color: "text.secondary"
-            }}>
+            <Typography
+              variant="body2"
+              sx={{
+                color: 'text.secondary',
+              }}
+            >
               You've been inactive for a while
             </Typography>
           </Box>
@@ -117,9 +120,10 @@ const IdleWarningDialog: React.FC<IdleWarningDialogProps> = ({
           <Typography
             variant="body2"
             sx={{
-              color: "text.secondary",
-              mt: 1
-            }}>
+              color: 'text.secondary',
+              mt: 1,
+            }}
+          >
             minutes remaining
           </Typography>
         </Box>
@@ -150,11 +154,14 @@ const IdleWarningDialog: React.FC<IdleWarningDialogProps> = ({
               <Typography variant="body2" sx={{ fontWeight: 600, mb: 0.5 }}>
                 Want to keep working?
               </Typography>
-              <Typography variant="body2" sx={{
-                color: "text.secondary"
-              }}>
-                Click "Stay Logged In" below to continue your session, or simply interact with
-                the application (move your mouse, press any key).
+              <Typography
+                variant="body2"
+                sx={{
+                  color: 'text.secondary',
+                }}
+              >
+                Click "Stay Logged In" below to continue your session, or simply interact with the
+                application (move your mouse, press any key).
               </Typography>
             </Box>
           </Box>
@@ -181,7 +188,7 @@ const IdleWarningDialog: React.FC<IdleWarningDialogProps> = ({
         </Button>
       </DialogActions>
     </Dialog>
-  );
+  )
 }
 
 export default IdleWarningDialog

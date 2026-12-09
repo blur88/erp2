@@ -21,7 +21,10 @@ vi.mock('@/hooks/useNotification', () => ({
 
 vi.mock('@/store/api/accountingApi', async () => {
   const actual = await vi.importActual<typeof accountingApi>('@/store/api/accountingApi')
-  return { ...actual, useGetAccountTreeQuery: (...a: any[]) => (useGetAccountTreeQuery as any)(...a) }
+  return {
+    ...actual,
+    useGetAccountTreeQuery: (...a: any[]) => (useGetAccountTreeQuery as any)(...a),
+  }
 })
 
 function renderPage() {
@@ -106,24 +109,56 @@ describe('ChartOfAccountsPage filters', () => {
 describe('ChartOfAccountsPage rendered tree', () => {
   it('renders the filtered tree, not the unfiltered one, and keeps ancestors', async () => {
     const full = [
-      { id: 'a', code: '1000', name: 'Assets', type: 'Asset', isActive: true, balance: '0.0000', children: [] },
-      { id: 'c', code: '2000', name: 'Liabilities', type: 'Liability', isActive: true, balance: '0.0000', children: [] },
+      {
+        id: 'a',
+        code: '1000',
+        name: 'Assets',
+        type: 'Asset',
+        isActive: true,
+        balance: '0.0000',
+        children: [],
+      },
+      {
+        id: 'c',
+        code: '2000',
+        name: 'Liabilities',
+        type: 'Liability',
+        isActive: true,
+        balance: '0.0000',
+        children: [],
+      },
     ]
     const filtered = [
       {
-        id: 'c', code: '2000', name: 'Liabilities', type: 'Liability', isActive: false, balance: '0.0000',
+        id: 'c',
+        code: '2000',
+        name: 'Liabilities',
+        type: 'Liability',
+        isActive: false,
+        balance: '0.0000',
         children: [
-          { id: 'd', code: '2100', name: 'Payables', type: 'Liability', isActive: true, balance: '0.0000', children: [] },
+          {
+            id: 'd',
+            code: '2100',
+            name: 'Payables',
+            type: 'Liability',
+            isActive: true,
+            balance: '0.0000',
+            children: [],
+          },
         ],
       },
     ]
 
     treeSpy.mockClear()
-    useGetAccountTreeQuery.mockImplementation((args: any, opts?: { skip?: boolean }) => ({
-      data: opts?.skip === undefined ? full : (opts.skip ? [] : filtered),
-      isFetching: false,
-      error: undefined,
-    }) as any)
+    useGetAccountTreeQuery.mockImplementation(
+      (args: any, opts?: { skip?: boolean }) =>
+        ({
+          data: opts?.skip === undefined ? full : opts.skip ? [] : filtered,
+          isFetching: false,
+          error: undefined,
+        }) as any,
+    )
 
     renderPage()
     await userEvent.click(screen.getByRole('combobox', { name: /^status/i }))

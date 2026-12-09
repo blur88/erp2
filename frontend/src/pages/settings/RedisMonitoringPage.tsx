@@ -171,7 +171,11 @@ export default function RedisMonitoringPage() {
   return (
     <Box sx={{ p: 3 }} data-testid="redis-monitoring-page">
       <Stack spacing={3}>
-        <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2} sx={{ alignItems: { xs: 'stretch', sm: 'center' } }}>
+        <Stack
+          direction={{ xs: 'column', sm: 'row' }}
+          spacing={2}
+          sx={{ alignItems: { xs: 'stretch', sm: 'center' } }}
+        >
           <FormControl size="small" sx={{ minWidth: 180 }}>
             <InputLabel id="redis-range-label">Range</InputLabel>
             <Select
@@ -337,7 +341,9 @@ function InstanceStatsCard({ stats, isCurrent, configuration }: InstanceStatsCar
           Evicted keys:{' '}
           <span
             data-testid="evicted-keys"
-            data-severity={stats.evictedKeys.delta !== null && stats.evictedKeys.delta > 0 ? 'error' : 'success'}
+            data-severity={
+              stats.evictedKeys.delta !== null && stats.evictedKeys.delta > 0 ? 'error' : 'success'
+            }
           >
             {renderCounter(stats.evictedKeys.delta)}
           </span>

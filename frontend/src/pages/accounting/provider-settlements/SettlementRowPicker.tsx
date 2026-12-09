@@ -77,7 +77,12 @@ const visuallyHidden = {
 const COLUMN_COUNT = 4
 
 export default function SettlementRowPicker({
-  settlementDate, settlementId, selected, onChange, enteredAmount, attentionKeys = [],
+  settlementDate,
+  settlementId,
+  selected,
+  onChange,
+  enteredAmount,
+  attentionKeys = [],
 }: SettlementRowPickerProps) {
   const [page, setPage] = useState(1)
   const [limit, setLimit] = useState(25)
@@ -101,19 +106,28 @@ export default function SettlementRowPicker({
   // serve RTK's cached rows, hiding payments recorded in another tab or by
   // another user until a browser refresh (#1296). Same-tab sales payments are
   // covered by cross-slice tag invalidation instead.
-  const { data, isLoading, isError } = useGetEligibleSettlementRowsQuery({
-    settlementDate, ...(settlementId ? { settlementId } : {}),
-    search: debouncedSearch || undefined,
-    ...(methodFilter ? { paymentMethodId: methodFilter.id } : {}),
-    page, limit,
-  }, { refetchOnMountOrArgChange: true })
+  const { data, isLoading, isError } = useGetEligibleSettlementRowsQuery(
+    {
+      settlementDate,
+      ...(settlementId ? { settlementId } : {}),
+      search: debouncedSearch || undefined,
+      ...(methodFilter ? { paymentMethodId: methodFilter.id } : {}),
+      page,
+      limit,
+    },
+    { refetchOnMountOrArgChange: true },
+  )
 
   // The methods that have eligible rows for this date (and this draft) —
   // deliberately not narrowed by Search. Refetched on mount for the same reason
   // as the rows (#1296).
-  const { data: methodsData, isLoading: methodsLoading } = useGetEligibleSettlementMethodsQuery({
-    settlementDate, ...(settlementId ? { settlementId } : {}),
-  }, { refetchOnMountOrArgChange: true })
+  const { data: methodsData, isLoading: methodsLoading } = useGetEligibleSettlementMethodsQuery(
+    {
+      settlementDate,
+      ...(settlementId ? { settlementId } : {}),
+    },
+    { refetchOnMountOrArgChange: true },
+  )
   const methodOptions = useMemo(() => {
     const options = (methodsData ?? []).map((m) => ({
       value: m.id,
@@ -148,16 +162,25 @@ export default function SettlementRowPicker({
 
   function toggle(row: EligibleSettlementRow) {
     const key = groupKey(row)
-    onChange(selectedKeys.has(key)
-      ? selected.filter((s) => groupKey(s) !== key)
-      : [...selected, {
-          salesOrderId: row.salesOrderId, paymentMethodId: row.paymentMethodId,
-          paymentMethodName: row.paymentMethodName, orderNumber: row.orderNumber, netAmount: row.netAmount,
-        }])
+    onChange(
+      selectedKeys.has(key)
+        ? selected.filter((s) => groupKey(s) !== key)
+        : [
+            ...selected,
+            {
+              salesOrderId: row.salesOrderId,
+              paymentMethodId: row.paymentMethodId,
+              paymentMethodName: row.paymentMethodName,
+              orderNumber: row.orderNumber,
+              netAmount: row.netAmount,
+            },
+          ],
+    )
   }
 
   const { selectedMinor, enteredMinor, differenceMinor } = selectionTotals(selected, enteredAmount)
-  const money = (units: bigint | null) => (units === null ? '—' : formatCurrency(fromScaledAmount(units)))
+  const money = (units: bigint | null) =>
+    units === null ? '—' : formatCurrency(fromScaledAmount(units))
   const methods = methodsIn(selected)
   const rows = data?.data ?? []
   const total = data?.meta.total ?? 0
@@ -176,17 +199,20 @@ export default function SettlementRowPicker({
   )
   // Rows already on screen stay there while a refetch is in flight; only a
   // first load with nothing to show gets the spinner.
-  const body = isLoading && !data
-    ? stateRow(<CircularProgress size={28} />)
-    : isError
-      ? stateRow('Failed to load payments.')
-      : rows.length === 0
-        ? stateRow(methodFilter
-          ? 'No eligible payments match the current filters.'
-          : debouncedSearch
-            ? 'No payments match your search.'
-            : 'No eligible payments for this settlement date.')
-        : null
+  const body =
+    isLoading && !data
+      ? stateRow(<CircularProgress size={28} />)
+      : isError
+        ? stateRow('Failed to load payments.')
+        : rows.length === 0
+          ? stateRow(
+              methodFilter
+                ? 'No eligible payments match the current filters.'
+                : debouncedSearch
+                  ? 'No payments match your search.'
+                  : 'No eligible payments for this settlement date.',
+            )
+          : null
 
   return (
     <Box>
@@ -209,7 +235,12 @@ export default function SettlementRowPicker({
             input: {
               endAdornment: search ? (
                 <InputAdornment position="end">
-                  <IconButton size="small" onClick={clearSearch} edge="end" aria-label="Clear search">
+                  <IconButton
+                    size="small"
+                    onClick={clearSearch}
+                    edge="end"
+                    aria-label="Clear search"
+                  >
                     <ClearIcon fontSize="small" />
                   </IconButton>
                 </InputAdornment>
@@ -258,29 +289,38 @@ export default function SettlementRowPicker({
               </TableRow>
             </TableHead>
             <TableBody>
-              {body ?? rows.map((row) => {
-                const key = groupKey(row)
-                return (
-                  <TableRow key={key} hover>
-                    <TableCell padding="checkbox">
-                      <Checkbox
-                        size="small"
-                        checked={selectedKeys.has(key)}
-                        disabled={blocked.has(key)}
-                        onChange={() => toggle(row)}
-                        // MUI v9 removed Checkbox `inputProps`; slotProps.input is
-                        // the replacement, and it is what gives the input its name.
-                        slotProps={{ input: { 'aria-label': `${row.orderNumber} ${row.paymentMethodName} ${row.netAmount}` } }}
-                      />
-                    </TableCell>
-                    <TableCell>{row.orderNumber}</TableCell>
-                    <TableCell>{row.paymentMethodName}</TableCell>
-                    <TableCell align="right">
-                      <SignedAmount amount={row.netAmount} negativeLabel="Deduction" testId="net-amount" />
-                    </TableCell>
-                  </TableRow>
-                )
-              })}
+              {body ??
+                rows.map((row) => {
+                  const key = groupKey(row)
+                  return (
+                    <TableRow key={key} hover>
+                      <TableCell padding="checkbox">
+                        <Checkbox
+                          size="small"
+                          checked={selectedKeys.has(key)}
+                          disabled={blocked.has(key)}
+                          onChange={() => toggle(row)}
+                          // MUI v9 removed Checkbox `inputProps`; slotProps.input is
+                          // the replacement, and it is what gives the input its name.
+                          slotProps={{
+                            input: {
+                              'aria-label': `${row.orderNumber} ${row.paymentMethodName} ${row.netAmount}`,
+                            },
+                          }}
+                        />
+                      </TableCell>
+                      <TableCell>{row.orderNumber}</TableCell>
+                      <TableCell>{row.paymentMethodName}</TableCell>
+                      <TableCell align="right">
+                        <SignedAmount
+                          amount={row.netAmount}
+                          negativeLabel="Deduction"
+                          testId="net-amount"
+                        />
+                      </TableCell>
+                    </TableRow>
+                  )
+                })}
             </TableBody>
           </Table>
         </Box>
@@ -291,8 +331,10 @@ export default function SettlementRowPicker({
             // the footer cannot disagree with the rows actually returned (a server
             // clamp would otherwise show the wrong page count).
             total={total}
-            page={page} limit={data?.meta.limit ?? limit}
-            onPageChange={setPage} onLimitChange={setLimit}
+            page={page}
+            limit={data?.meta.limit ?? limit}
+            onPageChange={setPage}
+            onLimitChange={setLimit}
           />
         )}
       </TableCard>
@@ -307,7 +349,11 @@ export default function SettlementRowPicker({
       >
         <Total label="Selected" testId="selected-count" value={String(selected.length)} />
         <Total label="Selected Total" testId="selected-total" value={money(selectedMinor)} />
-        <Total label="Amount Received in Bank" testId="entered-amount" value={money(enteredMinor)} />
+        <Total
+          label="Amount Received in Bank"
+          testId="entered-amount"
+          value={money(enteredMinor)}
+        />
         <Total label="Difference" testId="difference" value={money(differenceMinor)} strong />
       </Stack>
     </Box>
@@ -320,13 +366,23 @@ export default function SettlementRowPicker({
  * must sit inside the same cell to keep the amount's row/column relationship.
  */
 function SignedAmount({
-  amount, negativeLabel, testId,
-}: { amount: string; negativeLabel: string; testId: string }) {
+  amount,
+  negativeLabel,
+  testId,
+}: {
+  amount: string
+  negativeLabel: string
+  testId: string
+}) {
   const units = toScaledAmount(amount)
   const negative = units !== null && units < 0n
   return (
     <>
-      {negative && <Box component="span" sx={visuallyHidden}>{negativeLabel}</Box>}
+      {negative && (
+        <Box component="span" sx={visuallyHidden}>
+          {negativeLabel}
+        </Box>
+      )}
       <Box
         component="span"
         data-testid={testId}
@@ -339,8 +395,16 @@ function SignedAmount({
 }
 
 function Total({
-  label, testId, value, strong = false,
-}: { label: string; testId: string; value: string; strong?: boolean }) {
+  label,
+  testId,
+  value,
+  strong = false,
+}: {
+  label: string
+  testId: string
+  value: string
+  strong?: boolean
+}) {
   return (
     <Box sx={{ textAlign: 'right' }}>
       <Typography variant="caption" color="text.secondary" component="div">

@@ -1,11 +1,5 @@
 import '@testing-library/jest-dom/vitest'
-import {
-  fireEvent,
-  render,
-  screen,
-  waitFor,
-  within,
-} from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { LocalizationProvider } from '@mui/x-date-pickers/LocalizationProvider'
 import { AdapterDateFns } from '@mui/x-date-pickers/AdapterDateFns'
@@ -14,63 +8,58 @@ import { configureStore } from '@reduxjs/toolkit'
 import { BrowserRouter, Routes, Route, createMemoryRouter, RouterProvider } from 'react-router-dom'
 import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest'
 
-const {
-  balancedData,
-  imbalancedData,
-  noZeroData,
-  withZeroData,
-  mockUseGetTrialBalanceQuery,
-} = vi.hoisted(() => {
-  const balanced = {
-    rows: [
-      { accountId: 'acc-1100', code: '1100', name: 'Cash', debit: '5000.0000', credit: '0.0000' },
-      {
-        accountId: 'acc-2100',
-        code: '2100',
-        name: 'Customer Deposit',
-        debit: '0.0000',
-        credit: '5000.0000',
-      },
-    ],
-    totalDebit: '5000.0000',
-    totalCredit: '5000.0000',
-    difference: '0.0000',
-    balanced: true,
-  }
+const { balancedData, imbalancedData, noZeroData, withZeroData, mockUseGetTrialBalanceQuery } =
+  vi.hoisted(() => {
+    const balanced = {
+      rows: [
+        { accountId: 'acc-1100', code: '1100', name: 'Cash', debit: '5000.0000', credit: '0.0000' },
+        {
+          accountId: 'acc-2100',
+          code: '2100',
+          name: 'Customer Deposit',
+          debit: '0.0000',
+          credit: '5000.0000',
+        },
+      ],
+      totalDebit: '5000.0000',
+      totalCredit: '5000.0000',
+      difference: '0.0000',
+      balanced: true,
+    }
 
-  const imbalanced = {
-    rows: [
-      { accountId: 'acc-1100', code: '1100', name: 'Cash', debit: '5000.0000', credit: '0.0000' },
-      {
-        accountId: 'acc-2100',
-        code: '2100',
-        name: 'Customer Deposit',
-        debit: '0.0000',
-        credit: '4000.0000',
-      },
-    ],
-    totalDebit: '5000.0000',
-    totalCredit: '4000.0000',
-    difference: '1000.0000',
-    balanced: false,
-  }
+    const imbalanced = {
+      rows: [
+        { accountId: 'acc-1100', code: '1100', name: 'Cash', debit: '5000.0000', credit: '0.0000' },
+        {
+          accountId: 'acc-2100',
+          code: '2100',
+          name: 'Customer Deposit',
+          debit: '0.0000',
+          credit: '4000.0000',
+        },
+      ],
+      totalDebit: '5000.0000',
+      totalCredit: '4000.0000',
+      difference: '1000.0000',
+      balanced: false,
+    }
 
-  const zeroAccount = {
-    accountId: 'acc-3000',
-    code: '3000',
-    name: 'Retained Earnings',
-    debit: '0.0000',
-    credit: '0.0000',
-  }
+    const zeroAccount = {
+      accountId: 'acc-3000',
+      code: '3000',
+      name: 'Retained Earnings',
+      debit: '0.0000',
+      credit: '0.0000',
+    }
 
-  return {
-    balancedData: balanced,
-    imbalancedData: imbalanced,
-    noZeroData: { ...balanced, rows: [...balanced.rows] },
-    withZeroData: { ...balanced, rows: [...balanced.rows, zeroAccount] },
-    mockUseGetTrialBalanceQuery: vi.fn(),
-  }
-})
+    return {
+      balancedData: balanced,
+      imbalancedData: imbalanced,
+      noZeroData: { ...balanced, rows: [...balanced.rows] },
+      withZeroData: { ...balanced, rows: [...balanced.rows, zeroAccount] },
+      mockUseGetTrialBalanceQuery: vi.fn(),
+    }
+  })
 
 vi.mock('@/store/api/accountingApi', () => ({
   useGetTrialBalanceQuery: mockUseGetTrialBalanceQuery,
@@ -299,7 +288,9 @@ describe('TrialBalancePage URL filters', () => {
 
   it('treats showZero=1 as false and removes it from the URL', async () => {
     renderPageWithHistory('/accounting/trial-balance?showZero=1')
-    const checkbox = screen.getByRole('checkbox', { name: /show zero-balance accounts/i }) as HTMLInputElement
+    const checkbox = screen.getByRole('checkbox', {
+      name: /show zero-balance accounts/i,
+    }) as HTMLInputElement
     expect(checkbox.checked).toBe(false)
     await waitFor(() => {
       expect(currentSearch().has('showZero')).toBe(false)
@@ -315,7 +306,9 @@ describe('TrialBalancePage URL filters', () => {
 
   it('checks the box and passes showZero from showZero=true', () => {
     renderPageWithHistory('/accounting/trial-balance?showZero=true')
-    const checkbox = screen.getByRole('checkbox', { name: /show zero-balance accounts/i }) as HTMLInputElement
+    const checkbox = screen.getByRole('checkbox', {
+      name: /show zero-balance accounts/i,
+    }) as HTMLInputElement
     expect(checkbox.checked).toBe(true)
     expect(mockUseGetTrialBalanceQuery.mock.calls.at(-1)![0]).toMatchObject({
       showZero: true,
@@ -504,7 +497,7 @@ describe('TrialBalancePage presentation', () => {
     expect(container.querySelectorAll('.MuiSkeleton-root').length).toBe(0)
   })
 
-  it('shows the previous date\'s totals nowhere when a new argument is in flight', () => {
+  it("shows the previous date's totals nowhere when a new argument is in flight", () => {
     mockUseGetTrialBalanceQuery.mockReturnValue({
       data: balancedData,
       currentData: undefined,

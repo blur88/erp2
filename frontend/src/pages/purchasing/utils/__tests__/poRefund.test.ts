@@ -4,7 +4,12 @@ import { buildPoRefundSeed, poNetPaidMinor, toPoRefundPayload } from '../poRefun
 describe('buildPoRefundSeed', () => {
   it('groups gross payments by method', () => {
     const seed = buildPoRefundSeed([
-      { id: 'p1', paymentMethodId: 'm1', paymentMethodEntity: { name: 'Cash' }, amount: '100.0000' },
+      {
+        id: 'p1',
+        paymentMethodId: 'm1',
+        paymentMethodEntity: { name: 'Cash' },
+        amount: '100.0000',
+      },
       { id: 'p3', paymentMethodId: 'm2', paymentMethodEntity: { name: 'Bank' }, amount: '50.0000' },
     ] as any)
 
@@ -83,21 +88,25 @@ describe('buildPoRefundSeed', () => {
 
 describe('poNetPaidMinor', () => {
   it('nets refunds against payments for the aggregate cap', () => {
-    expect(poNetPaidMinor([
-      { paymentMethodId: 'pm-1', amount: '100.0000' },
-      { paymentMethodId: 'pm-2', amount: '-25.5000' },
-    ] as any)).toBe(745000n)   // 74.5000 at scale 4
+    expect(
+      poNetPaidMinor([
+        { paymentMethodId: 'pm-1', amount: '100.0000' },
+        { paymentMethodId: 'pm-2', amount: '-25.5000' },
+      ] as any),
+    ).toBe(745000n) // 74.5000 at scale 4
   })
 })
 
 describe('toPoRefundPayload', () => {
   it('passes the method id and reference through (no vendorPaymentId/reason)', () => {
-    expect(toPoRefundPayload([{ paymentMethodId: 'm1', amount: '40.0000', reference: 'damaged' }]))
-      .toEqual([{ paymentMethodId: 'm1', amount: '40.0000', reference: 'damaged' }])
+    expect(
+      toPoRefundPayload([{ paymentMethodId: 'm1', amount: '40.0000', reference: 'damaged' }]),
+    ).toEqual([{ paymentMethodId: 'm1', amount: '40.0000', reference: 'damaged' }])
   })
 
   it('passes the refund amount through as a string', () => {
-    expect(toPoRefundPayload([{ paymentMethodId: 'pm-1', amount: '1000.0001', reference: 'r' }]))
-      .toEqual([{ paymentMethodId: 'pm-1', amount: '1000.0001', reference: 'r' }])
+    expect(
+      toPoRefundPayload([{ paymentMethodId: 'pm-1', amount: '1000.0001', reference: 'r' }]),
+    ).toEqual([{ paymentMethodId: 'pm-1', amount: '1000.0001', reference: 'r' }])
   })
 })

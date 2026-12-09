@@ -14,9 +14,7 @@ interface Filters {
 
 const config: FilterBarConfig<Filters> = {
   search: { placeholder: '', debounceMs: 0 },
-  fields: [
-    { field: 'status', label: 'Status', type: 'select', options: STATUS_OPTIONS },
-  ],
+  fields: [{ field: 'status', label: 'Status', type: 'select', options: STATUS_OPTIONS }],
   defaults: { search: '', status: null },
 }
 
@@ -34,7 +32,9 @@ describe('useFilterBar', () => {
   })
 
   it('restores filters from URL', () => {
-    const { result } = renderHook(() => useFilterBar(config), { wrapper: makeWrapper('/?search=gundam&status=active') })
+    const { result } = renderHook(() => useFilterBar(config), {
+      wrapper: makeWrapper('/?search=gundam&status=active'),
+    })
     expect(result.current.appliedFilters.search).toBe('gundam')
     expect(result.current.appliedFilters.status).toBe('active')
   })
@@ -116,7 +116,11 @@ describe('useFilterBar — period field', () => {
     const { result } = renderHook(() => useFilterBar(periodConfig), { wrapper: makeWrapper() })
 
     act(() => {
-      result.current.handlers.onQuickFilterChange('period', { key: 'last_week', from: null, to: null })
+      result.current.handlers.onQuickFilterChange('period', {
+        key: 'last_week',
+        from: null,
+        to: null,
+      })
     })
 
     expect(result.current.appliedFilters.period).toEqual({ key: 'last_week', from: null, to: null })
@@ -148,7 +152,11 @@ describe('useFilterBar — period field', () => {
     const { result } = renderHook(() => useFilterBar(periodConfig), { wrapper: makeWrapper() })
 
     act(() => {
-      result.current.handlers.onQuickFilterChange('period', { key: 'this_week', from: null, to: null })
+      result.current.handlers.onQuickFilterChange('period', {
+        key: 'this_week',
+        from: null,
+        to: null,
+      })
     })
 
     expect(result.current.hasActiveFilters).toBe(true)

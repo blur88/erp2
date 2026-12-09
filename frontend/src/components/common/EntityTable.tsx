@@ -191,16 +191,16 @@ const EntityRow = memo(function EntityRow<T extends { id: string }>({
     >
       {columns.map((column) => (
         <TableCell key={column.key} width={column.width} align={column.align}>
-          {column.raw
-            ? column.render(row)
-            : (
-                <Typography
-                  variant="body2"
-                  sx={{ fontWeight: 400, fontSize: '0.8rem', lineHeight: 1.2 }}
-                >
-                  {column.render(row)}
-                </Typography>
-              )}
+          {column.raw ? (
+            column.render(row)
+          ) : (
+            <Typography
+              variant="body2"
+              sx={{ fontWeight: 400, fontSize: '0.8rem', lineHeight: 1.2 }}
+            >
+              {column.render(row)}
+            </Typography>
+          )}
         </TableCell>
       ))}
     </TableRow>
@@ -232,11 +232,9 @@ function EntityTable<T extends { id: string }>({
   tableClassName,
 }: EntityTableProps<T>) {
   const emptyName = hasActiveFilters
-    ? emptyFilteredLabel ?? emptyLabel ?? label
-    : emptyLabel ?? label
-  const emptyMessage = hasActiveFilters
-    ? `No ${emptyName} match filters`
-    : `No ${emptyName} found`
+    ? (emptyFilteredLabel ?? emptyLabel ?? label)
+    : (emptyLabel ?? label)
+  const emptyMessage = hasActiveFilters ? `No ${emptyName} match filters` : `No ${emptyName} found`
 
   return (
     <Paper
@@ -278,7 +276,13 @@ function EntityTable<T extends { id: string }>({
       <Box
         ref={listRef}
         className="entity-table-frame"
-        sx={{ flex: 1, overflow: 'hidden', display: 'flex', flexDirection: 'column', borderRadius: 'inherit' }}
+        sx={{
+          flex: 1,
+          overflow: 'hidden',
+          display: 'flex',
+          flexDirection: 'column',
+          borderRadius: 'inherit',
+        }}
       >
         <TableContainer className="entity-table-scroller" sx={{ flex: 1, overflow: 'auto' }}>
           <Table
@@ -328,11 +332,7 @@ function EntityTable<T extends { id: string }>({
                     on the Table's `sx`. A row background would scroll away. */}
                 <TableRow>
                   {headers.map((header, i) => (
-                    <TableCell
-                      key={i}
-                      width={columns[i]?.width}
-                      align={columns[i]?.align}
-                    >
+                    <TableCell key={i} width={columns[i]?.width} align={columns[i]?.align}>
                       <Typography
                         variant="tableHeader"
                         sx={{
@@ -350,55 +350,51 @@ function EntityTable<T extends { id: string }>({
               </TableHead>
             )}
             <TableBody>
-              {loading && rows.length === 0
-                ? [...Array(10)].map((_, index) => (
-                    <TableRow key={`skeleton-${index}`}>
-                      {columns.map((column) => (
-                        <TableCell key={column.key} width={column.width} align={column.align}>
-                          <Skeleton height={40} />
-                        </TableCell>
-                      ))}
-                    </TableRow>
-                  ))
-                : rows.length === 0
-                  ? (
-                      <TableRow>
-                        <TableCell colSpan={columns.length}>
-                          <Typography
-                            variant="body2"
-                            sx={{ color: 'text.secondary', textAlign: 'center', py: 2 }}
-                          >
-                            {emptyMessage}
-                          </Typography>
-                        </TableCell>
-                      </TableRow>
-                    )
-                  : rows.map((row, index) => (
-                      <EntityRow
-                        key={row.id}
-                        row={row}
-                        index={index}
-                        columns={columns}
-                        selectedId={selectedId}
-                        focusedIndex={focusedIndex}
-                        onSelect={onSelect}
-                        dataAttr={dataAttr}
-                        isRowSelectable={isRowSelectable}
-                        selectableRowRole={selectableRowRole}
-                        getRowSx={getRowSx}
-                        getRowProps={getRowProps}
-                      />
+              {loading && rows.length === 0 ? (
+                [...Array(10)].map((_, index) => (
+                  <TableRow key={`skeleton-${index}`}>
+                    {columns.map((column) => (
+                      <TableCell key={column.key} width={column.width} align={column.align}>
+                        <Skeleton height={40} />
+                      </TableCell>
                     ))}
+                  </TableRow>
+                ))
+              ) : rows.length === 0 ? (
+                <TableRow>
+                  <TableCell colSpan={columns.length}>
+                    <Typography
+                      variant="body2"
+                      sx={{ color: 'text.secondary', textAlign: 'center', py: 2 }}
+                    >
+                      {emptyMessage}
+                    </Typography>
+                  </TableCell>
+                </TableRow>
+              ) : (
+                rows.map((row, index) => (
+                  <EntityRow
+                    key={row.id}
+                    row={row}
+                    index={index}
+                    columns={columns}
+                    selectedId={selectedId}
+                    focusedIndex={focusedIndex}
+                    onSelect={onSelect}
+                    dataAttr={dataAttr}
+                    isRowSelectable={isRowSelectable}
+                    selectableRowRole={selectableRowRole}
+                    getRowSx={getRowSx}
+                    getRowProps={getRowProps}
+                  />
+                ))
+              )}
             </TableBody>
             {tableFooter && rows.length > 0 && <TableFooter>{tableFooter}</TableFooter>}
           </Table>
         </TableContainer>
       </Box>
-      {paginationSlot && (
-        <Box>
-          {paginationSlot}
-        </Box>
-      )}
+      {paginationSlot && <Box>{paginationSlot}</Box>}
     </Paper>
   )
 }

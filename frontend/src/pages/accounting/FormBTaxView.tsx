@@ -69,8 +69,7 @@ const toStatementRow = (row: FormBTableRow): StatementRow => {
     // Section heads label a block; they carry no figure.
     figures:
       row.kind === 'section' ? [] : amountColumn ? [row.rawAmount, null] : [null, row.rawAmount],
-    blankFigures:
-      row.kind === 'section' ? undefined : amountColumn ? [false, true] : [true, false],
+    blankFigures: row.kind === 'section' ? undefined : amountColumn ? [false, true] : [true, false],
     topBorderFigures:
       row.kind === 'section'
         ? undefined
@@ -96,7 +95,13 @@ const toStatementRow = (row: FormBTableRow): StatementRow => {
  * than during the previous render". A test that mocks a settled query never
  * sees it, because it never renders the loading state at all.
  */
-export default function FormBTaxView({ data, year, isLoading, isError, onOpenLedger }: FormBTaxViewProps) {
+export default function FormBTaxView({
+  data,
+  year,
+  isLoading,
+  isError,
+  onOpenLedger,
+}: FormBTaxViewProps) {
   if (!data) {
     if (isLoading) {
       return (
@@ -117,9 +122,7 @@ export default function FormBTaxView({ data, year, isLoading, isError, onOpenLed
     return <Box data-testid="pl-tax-view" />
   }
 
-  return (
-    <FormBTaxViewBody data={data} year={year} onOpenLedger={onOpenLedger} />
-  )
+  return <FormBTaxViewBody data={data} year={year} onOpenLedger={onOpenLedger} />
 }
 
 interface FormBTaxViewBodyProps {
@@ -164,8 +167,11 @@ function FormBTaxViewBody({ data }: FormBTaxViewBodyProps) {
   const reconciliationUnexplained = recResidual !== null && recResidual !== 0
   const reconciliationIdentical =
     !reconciliationUnexplained &&
-    recN7 !== null && recCos !== null && recN7 === recCos &&
-    (recAdj ?? 0) === 0 && (recDraw ?? 0) === 0
+    recN7 !== null &&
+    recCos !== null &&
+    recN7 === recCos &&
+    (recAdj ?? 0) === 0 &&
+    (recDraw ?? 0) === 0
   const reconciliationDifferenceLabel =
     recN7 !== null && recCos !== null
       ? formatFormBAmount(String(recN7 - recCos))
@@ -235,37 +241,42 @@ function FormBTaxViewBody({ data }: FormBTaxViewBodyProps) {
         </Box>
       )}
 
-
-
       {/* Findings */}
       {data.findings.length > 0 && (
-        <Box data-testid="formb-findings" sx={{ mb: 2, display: 'flex', flexDirection: 'column', gap: 1 }}>
-          {(Object.entries(grouped) as Array<[keyof typeof grouped, typeof data.findings]>).map(([severity, list]) =>
-            list.map((finding, idx) => (
-              <Alert key={`${severity}-${finding.code}-${idx}`} severity={severityToAlert[severity]}>
-                <Box>
-                  <Typography variant="body2" sx={{ fontWeight: 600 }}>
-                    {finding.code}
-                  </Typography>
-                  <Typography variant="body2">{finding.message}</Typography>
-                  {finding.accounts.length > 0 && (
-                    <Box sx={{ mt: 0.5, pl: 2 }}>
-                      {finding.accounts.map((a) => (
-                        <Typography key={a.accountId} variant="caption" sx={{ display: 'block' }}>
-                          {a.code} {a.name}
-                          {a.reason ? ` (${a.reason})` : ''}
-                        </Typography>
-                      ))}
-                    </Box>
-                  )}
-                  {finding.settingKey && (
-                    <Typography variant="caption" sx={{ display: 'block', mt: 0.5 }}>
-                      Setting: {finding.settingKey}
+        <Box
+          data-testid="formb-findings"
+          sx={{ mb: 2, display: 'flex', flexDirection: 'column', gap: 1 }}
+        >
+          {(Object.entries(grouped) as Array<[keyof typeof grouped, typeof data.findings]>).map(
+            ([severity, list]) =>
+              list.map((finding, idx) => (
+                <Alert
+                  key={`${severity}-${finding.code}-${idx}`}
+                  severity={severityToAlert[severity]}
+                >
+                  <Box>
+                    <Typography variant="body2" sx={{ fontWeight: 600 }}>
+                      {finding.code}
                     </Typography>
-                  )}
-                </Box>
-              </Alert>
-            )),
+                    <Typography variant="body2">{finding.message}</Typography>
+                    {finding.accounts.length > 0 && (
+                      <Box sx={{ mt: 0.5, pl: 2 }}>
+                        {finding.accounts.map((a) => (
+                          <Typography key={a.accountId} variant="caption" sx={{ display: 'block' }}>
+                            {a.code} {a.name}
+                            {a.reason ? ` (${a.reason})` : ''}
+                          </Typography>
+                        ))}
+                      </Box>
+                    )}
+                    {finding.settingKey && (
+                      <Typography variant="caption" sx={{ display: 'block', mt: 0.5 }}>
+                        Setting: {finding.settingKey}
+                      </Typography>
+                    )}
+                  </Box>
+                </Alert>
+              )),
           )}
         </Box>
       )}
@@ -301,9 +312,14 @@ function FormBTaxViewBody({ data }: FormBTaxViewBodyProps) {
         <Box
           data-testid="formb-reconciliation"
           sx={{
-            mt: 2, p: 2, border: 1, borderRadius: 1,
+            mt: 2,
+            p: 2,
+            border: 1,
+            borderRadius: 1,
             borderColor: reconciliationUnexplained ? 'error.main' : 'divider',
-            display: 'flex', flexDirection: 'column', gap: 1,
+            display: 'flex',
+            flexDirection: 'column',
+            gap: 1,
           }}
         >
           <Box
@@ -312,12 +328,23 @@ function FormBTaxViewBody({ data }: FormBTaxViewBodyProps) {
             data-testid="formb-reconciliation-toggle"
             onClick={() => setReconciliationOpen((v) => !v)}
             sx={{
-              display: 'flex', alignItems: 'center', gap: 1, p: 0, border: 0,
-              background: 'none', cursor: 'pointer', textAlign: 'left',
-              font: 'inherit', color: 'inherit',
+              display: 'flex',
+              alignItems: 'center',
+              gap: 1,
+              p: 0,
+              border: 0,
+              background: 'none',
+              cursor: 'pointer',
+              textAlign: 'left',
+              font: 'inherit',
+              color: 'inherit',
             }}
           >
-            {reconciliationOpen ? <ExpandLessIcon fontSize="small" /> : <ExpandMoreIcon fontSize="small" />}
+            {reconciliationOpen ? (
+              <ExpandLessIcon fontSize="small" />
+            ) : (
+              <ExpandMoreIcon fontSize="small" />
+            )}
             <Typography variant="subtitle2" sx={{ fontWeight: 600 }}>
               Reconciliation
             </Typography>
@@ -334,38 +361,38 @@ function FormBTaxViewBody({ data }: FormBTaxViewBodyProps) {
           <Box
             sx={{ display: reconciliationOpen ? 'flex' : 'none', flexDirection: 'column', gap: 1 }}
           >
-          <Box sx={{ display: 'flex', justifyContent: 'space-between', gap: 2 }}>
-            <Typography variant="body2">N7 Cost of Sales</Typography>
-            <Typography variant="body2" sx={{ whiteSpace: 'nowrap' }}>
-              {formatFormBAmount(data.reconciliation.n7)}
-            </Typography>
-          </Box>
-          <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.5 }}>
             <Box sx={{ display: 'flex', justifyContent: 'space-between', gap: 2 }}>
-              <Typography variant="body2">(a) Accounting total cost of sales</Typography>
+              <Typography variant="body2">N7 Cost of Sales</Typography>
               <Typography variant="body2" sx={{ whiteSpace: 'nowrap' }}>
-                {formatFormBAmount(data.reconciliation.accountingTotalCostOfSales)}
+                {formatFormBAmount(data.reconciliation.n7)}
               </Typography>
             </Box>
-            <Box sx={{ display: 'flex', justifyContent: 'space-between', gap: 2, pl: 3 }}>
-              <Typography variant="body2">(b) of which: inventory adjustments</Typography>
+            <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.5 }}>
+              <Box sx={{ display: 'flex', justifyContent: 'space-between', gap: 2 }}>
+                <Typography variant="body2">(a) Accounting total cost of sales</Typography>
+                <Typography variant="body2" sx={{ whiteSpace: 'nowrap' }}>
+                  {formatFormBAmount(data.reconciliation.accountingTotalCostOfSales)}
+                </Typography>
+              </Box>
+              <Box sx={{ display: 'flex', justifyContent: 'space-between', gap: 2, pl: 3 }}>
+                <Typography variant="body2">(b) of which: inventory adjustments</Typography>
+                <Typography variant="body2" sx={{ whiteSpace: 'nowrap' }}>
+                  {formatFormBAmount(data.reconciliation.inventoryAdjustments)}
+                </Typography>
+              </Box>
+            </Box>
+            <Box sx={{ display: 'flex', justifyContent: 'space-between', gap: 2 }}>
+              <Typography variant="body2">(c) Owner stock drawings</Typography>
               <Typography variant="body2" sx={{ whiteSpace: 'nowrap' }}>
-                {formatFormBAmount(data.reconciliation.inventoryAdjustments)}
+                {formatFormBAmount(data.reconciliation.ownerStockDrawings)}
               </Typography>
             </Box>
-          </Box>
-          <Box sx={{ display: 'flex', justifyContent: 'space-between', gap: 2 }}>
-            <Typography variant="body2">(c) Owner stock drawings</Typography>
-            <Typography variant="body2" sx={{ whiteSpace: 'nowrap' }}>
-              {formatFormBAmount(data.reconciliation.ownerStockDrawings)}
-            </Typography>
-          </Box>
-          <Box sx={{ display: 'flex', justifyContent: 'space-between', gap: 2 }}>
-            <Typography variant="body2">Residual</Typography>
-            <Typography variant="body2" sx={{ whiteSpace: 'nowrap' }}>
-              {formatFormBAmount(data.reconciliation.residual)}
-            </Typography>
-          </Box>
+            <Box sx={{ display: 'flex', justifyContent: 'space-between', gap: 2 }}>
+              <Typography variant="body2">Residual</Typography>
+              <Typography variant="body2" sx={{ whiteSpace: 'nowrap' }}>
+                {formatFormBAmount(data.reconciliation.residual)}
+              </Typography>
+            </Box>
           </Box>
         </Box>
       )}

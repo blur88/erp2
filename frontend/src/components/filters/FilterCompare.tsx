@@ -17,13 +17,12 @@ export function FilterCompare({ value, onChange, periodValue }: Props) {
   const compareDisabled = periodValue?.key === 'today'
 
   return (
-    <Tooltip
-      title={compareDisabled ? 'Comparison is not available for Today' : ''}
-      placement="top"
-    >
+    <Tooltip title={compareDisabled ? 'Comparison is not available for Today' : ''} placement="top">
       <span>
         <FormControl size="xs" sx={{ minWidth: 210 }} disabled={compareDisabled}>
-          <InputLabel id={labelId} size="xs">Compare</InputLabel>
+          <InputLabel id={labelId} size="xs">
+            Compare
+          </InputLabel>
           <Select
             id={selectId}
             labelId={labelId}

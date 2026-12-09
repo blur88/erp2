@@ -25,7 +25,10 @@ const copyPriceListSchema = yup.object({
     .string()
     .required('Code is required')
     .max(50, 'Code must be less than 50 characters')
-    .matches(/^[a-zA-Z0-9_-]+$/, 'Code can only contain letters, numbers, underscores, and hyphens'),
+    .matches(
+      /^[a-zA-Z0-9_-]+$/,
+      'Code can only contain letters, numbers, underscores, and hyphens',
+    ),
   name: yup.string().required('Name is required').max(200, 'Name must be less than 200 characters'),
   description: yup
     .string()
@@ -59,7 +62,12 @@ interface PriceListCopyDialogProps {
   onSuccess: () => void
 }
 
-const PriceListCopyDialog: React.FC<PriceListCopyDialogProps> = ({ open, priceList, onClose, onSuccess }) => {
+const PriceListCopyDialog: React.FC<PriceListCopyDialogProps> = ({
+  open,
+  priceList,
+  onClose,
+  onSuccess,
+}) => {
   const { showError } = useNotification()
   const [copyPriceList] = useCopyPriceListMutation()
   const [submitting, setSubmitting] = React.useState(false)
@@ -92,9 +100,7 @@ const PriceListCopyDialog: React.FC<PriceListCopyDialogProps> = ({ open, priceLi
         code: `${priceList.code}_COPY`,
         name: `${priceList.name} (Copy)`,
         description: priceList.description || null,
-        effectiveFrom: priceList.effectiveFrom
-          ? toDateInputValue(priceList.effectiveFrom)
-          : null,
+        effectiveFrom: priceList.effectiveFrom ? toDateInputValue(priceList.effectiveFrom) : null,
         effectiveTo: priceList.effectiveTo ? toDateInputValue(priceList.effectiveTo) : null,
       })
     }
@@ -139,10 +145,12 @@ const PriceListCopyDialog: React.FC<PriceListCopyDialogProps> = ({ open, priceLi
           <Typography
             variant="body2"
             sx={{
-              color: "text.secondary",
-              mb: 3
-            }}>
-            Create a copy of "{priceList?.name}" with all its items. You can modify the details below.
+              color: 'text.secondary',
+              mb: 3,
+            }}
+          >
+            Create a copy of "{priceList?.name}" with all its items. You can modify the details
+            below.
           </Typography>
 
           <Grid container spacing={2}>
@@ -276,7 +284,7 @@ const PriceListCopyDialog: React.FC<PriceListCopyDialogProps> = ({ open, priceLi
         </DialogActions>
       </form>
     </Dialog>
-  );
+  )
 }
 
 export default PriceListCopyDialog

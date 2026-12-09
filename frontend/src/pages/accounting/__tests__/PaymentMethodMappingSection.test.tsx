@@ -89,11 +89,13 @@ function Harness({
   )
 }
 
-function renderSection(opts: {
-  sectionRows?: PaymentMethodMappingRow[]
-  sectionAccounts?: Account[]
-  disabled?: boolean
-} = {}) {
+function renderSection(
+  opts: {
+    sectionRows?: PaymentMethodMappingRow[]
+    sectionAccounts?: Account[]
+    disabled?: boolean
+  } = {},
+) {
   return render(<Harness {...opts} />)
 }
 

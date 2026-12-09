@@ -46,39 +46,45 @@ interface UseDuplicateCheckProps {
 export const useDuplicateCheck = (props?: UseDuplicateCheckProps): UseDuplicateCheckReturn => {
   const [checkDuplicateRequest] = useLazyCheckProductDuplicateQuery()
 
-  const nameCheckFn = useCallback(async (value: string, excludeId?: string) => {
-    const result = await checkDuplicateRequest({ name: value, excludeId }).unwrap()
+  const nameCheckFn = useCallback(
+    async (value: string, excludeId?: string) => {
+      const result = await checkDuplicateRequest({ name: value, excludeId }).unwrap()
 
-    if (result.nameExists && result.nameConflict) {
-      const conflict = result.nameConflict
+      if (result.nameExists && result.nameConflict) {
+        const conflict = result.nameConflict
 
-      return {
-        exists: true,
-        message: conflict.isDeleted
-          ? `Product with name '${conflict.name}' was previously deleted. Please choose a different name or restore the deleted product.`
-          : `Product with name '${conflict.name}' already exists`,
+        return {
+          exists: true,
+          message: conflict.isDeleted
+            ? `Product with name '${conflict.name}' was previously deleted. Please choose a different name or restore the deleted product.`
+            : `Product with name '${conflict.name}' already exists`,
+        }
       }
-    }
 
-    return { exists: false }
-  }, [checkDuplicateRequest])
+      return { exists: false }
+    },
+    [checkDuplicateRequest],
+  )
 
-  const barcodeCheckFn = useCallback(async (value: string, excludeId?: string) => {
-    const result = await checkDuplicateRequest({ barcode: value, excludeId }).unwrap()
+  const barcodeCheckFn = useCallback(
+    async (value: string, excludeId?: string) => {
+      const result = await checkDuplicateRequest({ barcode: value, excludeId }).unwrap()
 
-    if (result.barcodeExists && result.barcodeConflict) {
-      const conflict = result.barcodeConflict
+      if (result.barcodeExists && result.barcodeConflict) {
+        const conflict = result.barcodeConflict
 
-      return {
-        exists: true,
-        message: conflict.isDeleted
-          ? `Product with barcode '${conflict.barcode}' was previously deleted. Please choose a different barcode or restore the deleted product.`
-          : `Product with barcode '${conflict.barcode}' already exists`,
+        return {
+          exists: true,
+          message: conflict.isDeleted
+            ? `Product with barcode '${conflict.barcode}' was previously deleted. Please choose a different barcode or restore the deleted product.`
+            : `Product with barcode '${conflict.barcode}' already exists`,
+        }
       }
-    }
 
-    return { exists: false }
-  }, [checkDuplicateRequest])
+      return { exists: false }
+    },
+    [checkDuplicateRequest],
+  )
 
   const {
     isChecking: isCheckingName,
@@ -101,21 +107,24 @@ export const useDuplicateCheck = (props?: UseDuplicateCheckProps): UseDuplicateC
     skipCheck: !props?.barcode,
   })
 
-  const checkDuplicate = useCallback(async (params: {
-    name?: string
-    barcode?: string
-    excludeId?: string
-  }): Promise<DuplicateCheckResult | null> => {
-    if (!params.name && !params.barcode) {
-      return null
-    }
+  const checkDuplicate = useCallback(
+    async (params: {
+      name?: string
+      barcode?: string
+      excludeId?: string
+    }): Promise<DuplicateCheckResult | null> => {
+      if (!params.name && !params.barcode) {
+        return null
+      }
 
-    try {
-      return await checkDuplicateRequest(params).unwrap()
-    } catch {
-      return null
-    }
-  }, [checkDuplicateRequest])
+      try {
+        return await checkDuplicateRequest(params).unwrap()
+      } catch {
+        return null
+      }
+    },
+    [checkDuplicateRequest],
+  )
 
   return {
     checkDuplicate,

@@ -3,8 +3,17 @@ import { useNavigate } from 'react-router-dom'
 import PagePagination from '@/components/common/PagePagination'
 import { StatusChip } from '@/components/common/StatusChip'
 import { useListUrlState } from '@/hooks/useListUrlState'
-import { DataTable, type Column, bold, statusGroup, viewAction } from '@/components/common/DataTable'
-import { useGetProductOrderHistoryQuery, type ProductOrderHistoryItem } from '@/store/api/inventoryApi'
+import {
+  DataTable,
+  type Column,
+  bold,
+  statusGroup,
+  viewAction,
+} from '@/components/common/DataTable'
+import {
+  useGetProductOrderHistoryQuery,
+  type ProductOrderHistoryItem,
+} from '@/store/api/inventoryApi'
 import { formatCurrency } from '@/utils/currency'
 import { formatDate } from '@/utils/formatters'
 
@@ -70,8 +79,18 @@ export default function OrderHistoryTab({ productId }: OrderHistoryTabProps) {
     { header: 'Date', width: '12%', render: (o) => formatDate(o.date) },
     { header: 'Order Status', width: '16%', render: (o) => renderStatus(o) },
     { header: 'Quantity', align: 'right', width: '10%', render: (o) => Math.floor(o.quantity) },
-    { header: 'Sub-Total', align: 'right', width: '12%', render: (o) => bold(formatCurrency(o.subTotal)) },
-    { header: 'Action', align: 'right', width: '8%', render: (o) => viewAction(() => goToOrder(o)) },
+    {
+      header: 'Sub-Total',
+      align: 'right',
+      width: '12%',
+      render: (o) => bold(formatCurrency(o.subTotal)),
+    },
+    {
+      header: 'Action',
+      align: 'right',
+      width: '8%',
+      render: (o) => viewAction(() => goToOrder(o)),
+    },
   ]
 
   return (

@@ -3,7 +3,9 @@ import { describe, expect, it } from 'vitest'
 import { parseFilters, serializeFilters } from '@/utils/filterBar.url'
 import type { FilterBarConfig } from '@/types/filterBar.types'
 
-interface F { showZero: boolean }
+interface F {
+  showZero: boolean
+}
 
 const config: FilterBarConfig<F> = {
   fields: [{ field: 'showZero', label: 'Show zero', type: 'boolean' }],

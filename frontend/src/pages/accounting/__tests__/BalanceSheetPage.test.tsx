@@ -80,9 +80,7 @@ const responseWithContributors: BalanceSheetResponse = baseResponse({
     row.line === 'N37'
       ? {
           ...row,
-          accounts: [
-            { accountId: 'acc-cash', code: '1100', name: 'Cash', amount: '1000.0000' },
-          ],
+          accounts: [{ accountId: 'acc-cash', code: '1100', name: 'Cash', amount: '1000.0000' }],
         }
       : row,
   ),
@@ -94,7 +92,7 @@ beforeEach(() => {
 })
 
 describe('BalanceSheetPage — stale-data guards (regression)', () => {
-  it('does NOT render the previous year\'s figures when a year change fails', () => {
+  it("does NOT render the previous year's figures when a year change fails", () => {
     // currentData undefined (this year's query failed) while `data` still holds
     // last year's successful result. A `?? data` fallback renders 9,999.00
     // under the 2026 heading.
@@ -103,9 +101,7 @@ describe('BalanceSheetPage — stale-data guards (regression)', () => {
       staleData: baseResponse({ rows: buildRows({ N41: '9999.0000' }) }),
     })
     expect(screen.queryByText(/9,999\.00/)).not.toBeInTheDocument()
-    expect(
-      screen.getByText('Unable to load Balance Sheet. Please try again.'),
-    ).toBeInTheDocument()
+    expect(screen.getByText('Unable to load Balance Sheet. Please try again.')).toBeInTheDocument()
   })
 
   it('does NOT render a payload whose year disagrees with the requested year', () => {
@@ -297,7 +293,7 @@ describe('BalanceSheetPage', () => {
   })
 })
 
-describe("BalanceSheetPage — derived equity subtotals (#1212)", () => {
+describe('BalanceSheetPage — derived equity subtotals (#1212)', () => {
   /** A whole, balanced sheet: liabilities 30k, capital 70k, current account 0. */
   const balanced = baseResponse({
     rows: buildRows({ N41: '100000.0000', N45: '30000.0000', N46: '70000.0000', N50: '0.0000' }),
@@ -351,10 +347,15 @@ describe("BalanceSheetPage — derived equity subtotals (#1212)", () => {
           totalAssets: '100000.0000',
           totalLiabilitiesAndEquity: null,
           difference: null,
-          reasons: [{
-            code: 'PROFIT_INTEGRITY', scope: 'selectedYear', affectedLines: ['N48', 'N50'],
-            message: 'Selected-year profit could not be determined.', accounts: [],
-          }],
+          reasons: [
+            {
+              code: 'PROFIT_INTEGRITY',
+              scope: 'selectedYear',
+              affectedLines: ['N48', 'N50'],
+              message: 'Selected-year profit could not be determined.',
+              accounts: [],
+            },
+          ],
         },
       }),
     )
@@ -386,10 +387,15 @@ describe("BalanceSheetPage — derived equity subtotals (#1212)", () => {
           totalAssets: '100000.0000',
           totalLiabilitiesAndEquity: null,
           difference: null,
-          reasons: [{
-            code: 'PROFIT_INTEGRITY', scope: 'selectedYear', affectedLines: ['N48', 'N50'],
-            message: 'Selected-year profit could not be determined.', accounts: [],
-          }],
+          reasons: [
+            {
+              code: 'PROFIT_INTEGRITY',
+              scope: 'selectedYear',
+              affectedLines: ['N48', 'N50'],
+              message: 'Selected-year profit could not be determined.',
+              accounts: [],
+            },
+          ],
         },
       }),
     )
@@ -409,8 +415,8 @@ describe("BalanceSheetPage — derived equity subtotals (#1212)", () => {
     const order = Array.from(
       container.querySelectorAll(
         '[data-testid="bs-row-N49"],[data-testid="bs-row-N50"],' +
-        '[data-testid="bs-derived-owners-equity"],' +
-        '[data-testid="bs-derived-liabilities-and-equity"],[data-testid="bs-balance-check"]',
+          '[data-testid="bs-derived-owners-equity"],' +
+          '[data-testid="bs-derived-liabilities-and-equity"],[data-testid="bs-balance-check"]',
       ),
     ).map((el) => el.getAttribute('data-testid'))
     expect(order).toEqual([
@@ -558,9 +564,9 @@ describe('Balance Sheet column placement', () => {
   it('keeps the closing derived total in the Total column', () => {
     renderWithLabels()
     expect(columnOf('N41')).toBe('total')
-    const derived = within(
-      screen.getByTestId('bs-derived-liabilities-and-equity'),
-    ).getAllByRole('cell')
+    const derived = within(screen.getByTestId('bs-derived-liabilities-and-equity')).getAllByRole(
+      'cell',
+    )
     expect(derived[derived.length - 1].textContent?.trim()).not.toBe('')
     expect(derived[derived.length - 2].textContent?.trim()).toBe('')
   })

@@ -43,7 +43,9 @@ describe('KeyboardShortcutsPanel', () => {
 
   it('renders the footer note', () => {
     renderOpen()
-    expect(screen.getByText(/list navigation shortcuts apply on list and table pages only/i)).toBeInTheDocument()
+    expect(
+      screen.getByText(/list navigation shortcuts apply on list and table pages only/i),
+    ).toBeInTheDocument()
   })
 
   it('does not render content when anchorEl is null', () => {

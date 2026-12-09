@@ -25,7 +25,13 @@ describe('PurchaseOrderPaymentsTab', () => {
   it('renders status as a StatusChip (not raw text) and totals footer', () => {
     mockQuery.mockReturnValue({
       data: [
-        { id: 'pp1', paymentDate: '2026-01-01', referenceNumber: 'R1', status: 'completed', amount: '200.0000' },
+        {
+          id: 'pp1',
+          paymentDate: '2026-01-01',
+          referenceNumber: 'R1',
+          status: 'completed',
+          amount: '200.0000',
+        },
       ],
       isLoading: false,
       isError: false,
@@ -41,9 +47,7 @@ describe('PurchaseOrderPaymentsTab', () => {
 
   it('keeps the negative-amount data-testid and error.main color', () => {
     mockQuery.mockReturnValue({
-      data: [
-        { id: 'pp2', paymentDate: '2026-01-02', status: 'completed', amount: '-50.0000' },
-      ],
+      data: [{ id: 'pp2', paymentDate: '2026-01-02', status: 'completed', amount: '-50.0000' }],
       isLoading: false,
       isError: false,
     })

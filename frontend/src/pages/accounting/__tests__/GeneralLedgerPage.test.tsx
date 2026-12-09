@@ -8,137 +8,138 @@ import { configureStore } from '@reduxjs/toolkit'
 import { createMemoryRouter, RouterProvider } from 'react-router-dom'
 import { describe, expect, it, vi } from 'vitest'
 
-const { mockAccounts, mockGLData, mockSettlementGLData, mockAccountsQuery, mockGLQuery } = vi.hoisted(() => ({
-  mockAccounts: {
-    data: [
-      {
-        id: 'acct-1',
-        code: '1100',
-        name: 'Cash',
-        type: 'Asset' as const,
-        parentId: null,
-        description: null,
-        isActive: true,
-        createdBy: null,
-        isSystem: false,
-        isPostable: true,
-        openingBalance: '0.0000',
-        createdAt: '',
-        updatedAt: '',
-      },
-      {
-        id: 'acct-2',
-        code: '1200',
-        name: 'Bank Account',
-        type: 'Asset' as const,
-        parentId: null,
-        description: null,
-        isActive: true,
-        createdBy: null,
-        isSystem: false,
-        isPostable: true,
-        openingBalance: '1000.0000',
-        createdAt: '',
-        updatedAt: '',
-      },
-    ],
-    meta: { total: 2 },
-  },
-  mockGLData: {
-    account: { id: 'acct-1', code: '1100', name: 'Cash' },
-    openingBalance: '5000.0000',
-    movements: [
-      {
-        id: 'line-1',
-        date: '2026-07-01',
-        journalEntryId: 'je-1',
-        journalNo: 'JV-001',
-        description: 'Initial balance entry',
-        debit: '5000.0000',
-        credit: '0.0000',
-        balance: '10000.0000',
-        sourceType: 'OPENING_BALANCE' as const,
-        sourceDocumentId: null,
-        sourceRef: null,
-      },
-      {
-        id: 'line-2',
-        date: '2026-07-05',
-        journalEntryId: 'je-2',
-        journalNo: 'JV-002',
-        description: 'Sales revenue',
-        debit: '0.0000',
-        credit: '2000.0000',
-        balance: '8000.0000',
-        sourceType: 'SALES_ORDER' as const,
-        sourceDocumentId: 'so-1',
-        sourceRef: 'SO-001',
-      },
-    ],
-    totalDebit: '5000.0000',
-    totalCredit: '2000.0000',
-    closingBalance: '8000.0000',
-    pageOpeningBalance: '5000.0000',
-    pageTotals: { debit: '5000.0000', credit: '2000.0000' },
-    meta: { total: 2, page: 1, limit: 25 },
-  },
-  // #1340: a posted settlement, its reversal (same source document — the
-  // reversal entry copies the original's source metadata), and a settlement
-  // line whose document id is missing.
-  mockSettlementGLData: {
-    account: { id: 'acct-2', code: '1200', name: 'Bank Account' },
-    openingBalance: '1000.0000',
-    movements: [
-      {
-        id: 'ps-line-1',
-        date: '2026-10-02',
-        journalEntryId: 'je-154',
-        journalNo: 'JE-26-154',
-        description: 'Provider settlement',
-        debit: '200.0000',
-        credit: '0.0000',
-        balance: '1200.0000',
-        sourceType: 'PROVIDER_SETTLEMENT' as const,
-        sourceDocumentId: 'ps-uuid-10',
-        sourceRef: 'PS-26-010',
-      },
-      {
-        id: 'ps-line-2',
-        date: '2026-10-02',
-        journalEntryId: 'je-155',
-        journalNo: 'JE-26-155',
-        description: 'Reversal of JE-26-154',
-        debit: '0.0000',
-        credit: '200.0000',
-        balance: '1000.0000',
-        sourceType: 'PROVIDER_SETTLEMENT' as const,
-        sourceDocumentId: 'ps-uuid-10',
-        sourceRef: 'PS-26-010',
-      },
-      {
-        id: 'ps-line-3',
-        date: '2026-10-02',
-        journalEntryId: 'je-156',
-        journalNo: 'JE-26-156',
-        description: 'Settlement without document id',
-        debit: '50.0000',
-        credit: '0.0000',
-        balance: '1050.0000',
-        sourceType: 'PROVIDER_SETTLEMENT' as const,
-        sourceDocumentId: null,
-        sourceRef: 'PS-26-011',
-      },
-    ],
-    totalDebit: '250.0000',
-    totalCredit: '200.0000',
-    closingBalance: '1050.0000',
-    pageOpeningBalance: '1000.0000',
-    pageTotals: { debit: '250.0000', credit: '200.0000' },
-    meta: { total: 3, page: 1, limit: 25 },
-  },
-  mockAccountsQuery: vi.fn().mockReturnValue({ data: null, isFetching: false }),
-  mockGLQuery: vi.fn().mockReturnValue({ data: undefined, isFetching: false }),
-}))
+const { mockAccounts, mockGLData, mockSettlementGLData, mockAccountsQuery, mockGLQuery } =
+  vi.hoisted(() => ({
+    mockAccounts: {
+      data: [
+        {
+          id: 'acct-1',
+          code: '1100',
+          name: 'Cash',
+          type: 'Asset' as const,
+          parentId: null,
+          description: null,
+          isActive: true,
+          createdBy: null,
+          isSystem: false,
+          isPostable: true,
+          openingBalance: '0.0000',
+          createdAt: '',
+          updatedAt: '',
+        },
+        {
+          id: 'acct-2',
+          code: '1200',
+          name: 'Bank Account',
+          type: 'Asset' as const,
+          parentId: null,
+          description: null,
+          isActive: true,
+          createdBy: null,
+          isSystem: false,
+          isPostable: true,
+          openingBalance: '1000.0000',
+          createdAt: '',
+          updatedAt: '',
+        },
+      ],
+      meta: { total: 2 },
+    },
+    mockGLData: {
+      account: { id: 'acct-1', code: '1100', name: 'Cash' },
+      openingBalance: '5000.0000',
+      movements: [
+        {
+          id: 'line-1',
+          date: '2026-07-01',
+          journalEntryId: 'je-1',
+          journalNo: 'JV-001',
+          description: 'Initial balance entry',
+          debit: '5000.0000',
+          credit: '0.0000',
+          balance: '10000.0000',
+          sourceType: 'OPENING_BALANCE' as const,
+          sourceDocumentId: null,
+          sourceRef: null,
+        },
+        {
+          id: 'line-2',
+          date: '2026-07-05',
+          journalEntryId: 'je-2',
+          journalNo: 'JV-002',
+          description: 'Sales revenue',
+          debit: '0.0000',
+          credit: '2000.0000',
+          balance: '8000.0000',
+          sourceType: 'SALES_ORDER' as const,
+          sourceDocumentId: 'so-1',
+          sourceRef: 'SO-001',
+        },
+      ],
+      totalDebit: '5000.0000',
+      totalCredit: '2000.0000',
+      closingBalance: '8000.0000',
+      pageOpeningBalance: '5000.0000',
+      pageTotals: { debit: '5000.0000', credit: '2000.0000' },
+      meta: { total: 2, page: 1, limit: 25 },
+    },
+    // #1340: a posted settlement, its reversal (same source document — the
+    // reversal entry copies the original's source metadata), and a settlement
+    // line whose document id is missing.
+    mockSettlementGLData: {
+      account: { id: 'acct-2', code: '1200', name: 'Bank Account' },
+      openingBalance: '1000.0000',
+      movements: [
+        {
+          id: 'ps-line-1',
+          date: '2026-10-02',
+          journalEntryId: 'je-154',
+          journalNo: 'JE-26-154',
+          description: 'Provider settlement',
+          debit: '200.0000',
+          credit: '0.0000',
+          balance: '1200.0000',
+          sourceType: 'PROVIDER_SETTLEMENT' as const,
+          sourceDocumentId: 'ps-uuid-10',
+          sourceRef: 'PS-26-010',
+        },
+        {
+          id: 'ps-line-2',
+          date: '2026-10-02',
+          journalEntryId: 'je-155',
+          journalNo: 'JE-26-155',
+          description: 'Reversal of JE-26-154',
+          debit: '0.0000',
+          credit: '200.0000',
+          balance: '1000.0000',
+          sourceType: 'PROVIDER_SETTLEMENT' as const,
+          sourceDocumentId: 'ps-uuid-10',
+          sourceRef: 'PS-26-010',
+        },
+        {
+          id: 'ps-line-3',
+          date: '2026-10-02',
+          journalEntryId: 'je-156',
+          journalNo: 'JE-26-156',
+          description: 'Settlement without document id',
+          debit: '50.0000',
+          credit: '0.0000',
+          balance: '1050.0000',
+          sourceType: 'PROVIDER_SETTLEMENT' as const,
+          sourceDocumentId: null,
+          sourceRef: 'PS-26-011',
+        },
+      ],
+      totalDebit: '250.0000',
+      totalCredit: '200.0000',
+      closingBalance: '1050.0000',
+      pageOpeningBalance: '1000.0000',
+      pageTotals: { debit: '250.0000', credit: '200.0000' },
+      meta: { total: 3, page: 1, limit: 25 },
+    },
+    mockAccountsQuery: vi.fn().mockReturnValue({ data: null, isFetching: false }),
+    mockGLQuery: vi.fn().mockReturnValue({ data: undefined, isFetching: false }),
+  }))
 
 vi.mock('@/store/api/accountingApi', () => ({
   useGetAccountsQuery: mockAccountsQuery,
@@ -194,9 +195,7 @@ describe('GeneralLedgerPage', () => {
 
   it('shows empty state when no account is selected', () => {
     renderPage()
-    expect(
-      screen.getByText('Select an account to view ledger movements.'),
-    ).toBeInTheDocument()
+    expect(screen.getByText('Select an account to view ledger movements.')).toBeInTheDocument()
   })
 
   it('renders movements, opening balance, and closing balance when an account is selected', () => {
@@ -308,18 +307,14 @@ describe('GeneralLedgerPage', () => {
     const [params, options] = mockGLQuery.mock.calls.at(-1)!
     expect(params.accountId).toBe('')
     expect(options).toMatchObject({ skip: true })
-    expect(
-      screen.getByText('Select an account to view ledger movements.'),
-    ).toBeInTheDocument()
+    expect(screen.getByText('Select an account to view ledger movements.')).toBeInTheDocument()
   })
 
   it('clearing a filter deletes its key from the URL', async () => {
     mockAccountsQuery.mockReturnValue({ data: mockAccounts, isFetching: false })
     mockGLQuery.mockReturnValue({ data: mockGLData, isFetching: false })
 
-    const router = renderPage(
-      '/accounting/general-ledger?account=acct-1&sourceType=SALES_ORDER',
-    )
+    const router = renderPage('/accounting/general-ledger?account=acct-1&sourceType=SALES_ORDER')
 
     await act(async () => {
       fireEvent.mouseDown(screen.getByRole('combobox', { name: /source type/i }))
@@ -365,9 +360,7 @@ describe('GeneralLedgerPage', () => {
     const [params, options] = mockGLQuery.mock.calls.at(-1)!
     expect(params.accountId).toBe('')
     expect(options).toMatchObject({ skip: true })
-    expect(
-      screen.getByText('Select an account to view ledger movements.'),
-    ).toBeInTheDocument()
+    expect(screen.getByText('Select an account to view ledger movements.')).toBeInTheDocument()
     await waitFor(() => {
       expect(currentSearch().has('account')).toBe(false)
     })
@@ -484,9 +477,7 @@ describe('GeneralLedgerPage', () => {
     mockAccountsQuery.mockReturnValue({ data: mockAccounts, isFetching: false })
     mockGLQuery.mockReturnValue({ data: mockGLData, isFetching: false })
 
-    const router = renderPage(
-      '/accounting/general-ledger?account=acct-1&sourceType=SALES_ORDER',
-    )
+    const router = renderPage('/accounting/general-ledger?account=acct-1&sourceType=SALES_ORDER')
 
     await user.click(screen.getByRole('link', { name: 'SO-001' }))
     expect(screen.getByText('Sales Order Page')).toBeInTheDocument()
@@ -603,9 +594,7 @@ describe('GeneralLedgerPage', () => {
     await act(async () => {
       await router.navigate(-1)
     })
-    await waitFor(() =>
-      expect(router.state.location.pathname).toBe('/accounting/general-ledger'),
-    )
+    await waitFor(() => expect(router.state.location.pathname).toBe('/accounting/general-ledger'))
   })
 
   it('opens the journal entry when a NON-linkable Source cell is clicked', async () => {
@@ -638,9 +627,7 @@ describe('GeneralLedgerPage', () => {
 
     const user = userEvent.setup()
     await user.click(screen.getByRole('link', { name: /SO-001/ }))
-    await waitFor(() =>
-      expect(router.state.location.pathname).toBe('/sales/orders/SO-001/view'),
-    )
+    await waitFor(() => expect(router.state.location.pathname).toBe('/sales/orders/SO-001/view'))
     expect(router.state.location.pathname).not.toContain('journal-entries')
   })
 
@@ -677,9 +664,7 @@ describe('GeneralLedgerPage', () => {
       await act(async () => {
         await router.navigate(-1)
       })
-      await waitFor(() =>
-        expect(router.state.location.pathname).toBe('/accounting/general-ledger'),
-      )
+      await waitFor(() => expect(router.state.location.pathname).toBe('/accounting/general-ledger'))
     })
 
     it('opens the settlement from the Reversed entry row as well', async () => {
@@ -752,9 +737,7 @@ describe('GeneralLedgerPage', () => {
 
       await user.click(screen.getByLabelText('Source Type'))
       await user.click(await screen.findByRole('option', { name: 'Provider Settlement' }))
-      await waitFor(() =>
-        expect(currentSearch().get('sourceType')).toBe('PROVIDER_SETTLEMENT'),
-      )
+      await waitFor(() => expect(currentSearch().get('sourceType')).toBe('PROVIDER_SETTLEMENT'))
     })
   })
 })

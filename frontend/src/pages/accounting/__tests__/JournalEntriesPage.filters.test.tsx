@@ -33,8 +33,12 @@ vi.mock('@/store/api/accountingApi', async () => {
 
 function makeWrapper(initialEntry: string) {
   return ({ children }: { children: React.ReactNode }) =>
-    React.createElement(LocalizationProvider, { dateAdapter: AdapterDateFns },
-      React.createElement(Provider as any, { store },
+    React.createElement(
+      LocalizationProvider,
+      { dateAdapter: AdapterDateFns },
+      React.createElement(
+        Provider as any,
+        { store },
         React.createElement(MemoryRouter, { initialEntries: [initialEntry] }, children),
       ),
     )
@@ -49,7 +53,9 @@ function renderPage(initialEntry = '/accounting/journal-entries') {
   })
 }
 
-beforeEach(() => { listSpy.mockClear() })
+beforeEach(() => {
+  listSpy.mockClear()
+})
 
 afterEach(() => {
   // useListUrlState hydrates from the live window.location, which jsdom
@@ -89,33 +95,34 @@ describe('JournalEntriesPage filters', () => {
   // the backend has always accepted sourceType=EXPENSE (#1142).
   it('hydrates sourceType=EXPENSE from the URL', () => {
     renderPage('/accounting/journal-entries?sourceType=EXPENSE')
-    expect(listSpy).toHaveBeenLastCalledWith(
-      expect.objectContaining({ sourceType: 'EXPENSE' }),
-    )
+    expect(listSpy).toHaveBeenLastCalledWith(expect.objectContaining({ sourceType: 'EXPENSE' }))
   })
 
   it('passes status into the query', async () => {
     renderPage()
     await userEvent.click(screen.getByRole('combobox', { name: /status/i }))
     await userEvent.click(screen.getByRole('option', { name: 'Reversed' }))
-    expect(listSpy).toHaveBeenLastCalledWith(
-      expect.objectContaining({ status: 'Reversed' }),
-    )
+    expect(listSpy).toHaveBeenLastCalledWith(expect.objectContaining({ status: 'Reversed' }))
   })
 
   it('omits filters that are not set', () => {
     renderPage()
-    expect(listSpy).toHaveBeenLastCalledWith({ page: 1, limit: 25, sortBy: 'journalNo', sortOrder: 'DESC' })
+    expect(listSpy).toHaveBeenLastCalledWith({
+      page: 1,
+      limit: 25,
+      sortBy: 'journalNo',
+      sortOrder: 'DESC',
+    })
   })
 
   it('maps a debounced search into the query, trimmed', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
     renderPage()
     await userEvent.type(screen.getByPlaceholderText(/journal no/i), '  INV-1  ')
-    act(() => { vi.advanceTimersByTime(500) })
-    expect(listSpy).toHaveBeenLastCalledWith(
-      expect.objectContaining({ search: 'INV-1', page: 1 }),
-    )
+    act(() => {
+      vi.advanceTimersByTime(500)
+    })
+    expect(listSpy).toHaveBeenLastCalledWith(expect.objectContaining({ search: 'INV-1', page: 1 }))
     vi.useRealTimers()
   })
 
@@ -149,7 +156,12 @@ describe('JournalEntriesPage filters', () => {
     await userEvent.click(screen.getByRole('option', { name: 'Sales Order' }))
 
     await userEvent.click(screen.getByRole('button', { name: /reset/i }))
-    expect(listSpy).toHaveBeenLastCalledWith({ page: 1, limit: 25, sortBy: 'journalNo', sortOrder: 'DESC' })
+    expect(listSpy).toHaveBeenLastCalledWith({
+      page: 1,
+      limit: 25,
+      sortBy: 'journalNo',
+      sortOrder: 'DESC',
+    })
   })
 
   it('never requests new filters against a stale page', async () => {
@@ -193,9 +205,7 @@ describe('JournalEntriesPage filters', () => {
     expect(listSpy).toHaveBeenLastCalledWith(expect.objectContaining({ page: 2 }))
 
     await userEvent.click(screen.getByRole('button', { name: /^sort$/i }))
-    expect(listSpy).toHaveBeenLastCalledWith(
-      expect.objectContaining({ page: 1, sortOrder: 'ASC' }),
-    )
+    expect(listSpy).toHaveBeenLastCalledWith(expect.objectContaining({ page: 1, sortOrder: 'ASC' }))
   })
 
   it('keeps active filters applied when sorting', async () => {

@@ -123,15 +123,23 @@ describe('useProductSearch', () => {
     type Response = ReturnType<typeof makeResponse>
     let resolveFirst!: (value: Response) => void
     let resolveSecond!: (value: Response) => void
-    const first = new Promise<Response>((res) => { resolveFirst = res })
-    const second = new Promise<Response>((res) => { resolveSecond = res })
+    const first = new Promise<Response>((res) => {
+      resolveFirst = res
+    })
+    const second = new Promise<Response>((res) => {
+      resolveSecond = res
+    })
 
     mockGet.mockReturnValueOnce(first).mockReturnValueOnce(second)
 
     const { result } = renderHook(() => useProductSearch())
 
-    act(() => { void result.current.loadProducts('a') })
-    act(() => { void result.current.loadProducts('b') })
+    act(() => {
+      void result.current.loadProducts('a')
+    })
+    act(() => {
+      void result.current.loadProducts('b')
+    })
 
     await act(async () => {
       resolveSecond(makeResponse([makeProduct('2', 'Second')]))
@@ -163,14 +171,20 @@ describe('useProductSearch', () => {
   it('seedProducts invalidates older in-flight loadProducts responses', async () => {
     type Response = ReturnType<typeof makeResponse>
     let resolveRequest!: (value: Response) => void
-    const request = new Promise<Response>((res) => { resolveRequest = res })
+    const request = new Promise<Response>((res) => {
+      resolveRequest = res
+    })
 
     mockGet.mockReturnValueOnce(request)
 
     const { result } = renderHook(() => useProductSearch())
 
-    act(() => { void result.current.loadProducts() })
-    act(() => { result.current.seedProducts([makeProduct('9', 'Hydrated Product')]) })
+    act(() => {
+      void result.current.loadProducts()
+    })
+    act(() => {
+      result.current.seedProducts([makeProduct('9', 'Hydrated Product')])
+    })
 
     await act(async () => {
       resolveRequest(makeResponse([makeProduct('1', 'Alpha')]))

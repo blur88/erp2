@@ -27,18 +27,14 @@ test('flat-cache persists and reloads cyclic cache data through flatted', async 
     }).get('value')
     expect(restored.name).toBe('erp')
     expect(restored.self).toBe(restored)
-    expect(fromCache('flatted/package.json').version).toBe(
-      fromUI('flatted/package.json').version,
-    )
+    expect(fromCache('flatted/package.json').version).toBe(fromUI('flatted/package.json').version)
   } finally {
     await rm(directory, { recursive: true, force: true })
   }
 })
 
 test('Vitest HTML reporter serializes a real passing run through flatted', async () => {
-  const directory = await mkdtemp(
-    join(process.cwd(), 'node_modules/.html-reporter-'),
-  )
+  const directory = await mkdtemp(join(process.cwd(), 'node_modules/.html-reporter-'))
   try {
     await writeFile(
       join(directory, 'passing.test.js'),
@@ -62,9 +58,7 @@ test('Vitest HTML reporter serializes a real passing run through flatted', async
       { cwd: directory, timeout: 20000 },
     )
     const report = fromUI('flatted').parse(
-      gunzipSync(
-        await readFile(join(directory, 'report/ui/html.meta.json.gz')),
-      ).toString(),
+      gunzipSync(await readFile(join(directory, 'report/ui/html.meta.json.gz'))).toString(),
     )
     expect(report.unhandledErrors).toEqual([])
     expect(report.files).toHaveLength(1)

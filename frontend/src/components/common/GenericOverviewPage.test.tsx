@@ -9,7 +9,7 @@ describe('GenericOverviewPage', () => {
     render(
       <GenericOverviewPage>
         <div>Overview content</div>
-      </GenericOverviewPage>
+      </GenericOverviewPage>,
     )
 
     const container = screen.getByText('Overview content').parentElement

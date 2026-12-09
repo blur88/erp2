@@ -30,9 +30,19 @@ const {
   const mockGetBalanceSheetGroupsQuery = vi.fn()
 
   const asset = (id: string, code: string, name: string, type = 'Asset') => ({
-    id, code, name, type, parentId: null, description: null, isActive: true,
-    createdBy: null, isSystem: false, isPostable: true, openingBalance: '0.0000',
-    createdAt: '', updatedAt: '',
+    id,
+    code,
+    name,
+    type,
+    parentId: null,
+    description: null,
+    isActive: true,
+    createdBy: null,
+    isSystem: false,
+    isPostable: true,
+    openingBalance: '0.0000',
+    createdAt: '',
+    updatedAt: '',
   })
 
   const mockAccounts = {
@@ -81,9 +91,18 @@ const {
   )
 
   return {
-    mockAccounts, mockSettings, mockUpdateSettings, mockSetGroups, bsgState,
-    mockShowSuccess, mockShowError, mockDispatch, mockUpdateQueryData,
-    mockGetAccountingSettingsQuery, mockGetAccountsQuery, mockGetBalanceSheetGroupsQuery,
+    mockAccounts,
+    mockSettings,
+    mockUpdateSettings,
+    mockSetGroups,
+    bsgState,
+    mockShowSuccess,
+    mockShowError,
+    mockDispatch,
+    mockUpdateQueryData,
+    mockGetAccountingSettingsQuery,
+    mockGetAccountsQuery,
+    mockGetBalanceSheetGroupsQuery,
   }
 })
 
@@ -92,13 +111,27 @@ vi.mock('@/store/api/accountingApi', () => ({
   useGetAccountsQuery: mockGetAccountsQuery,
   useGetFormBMappingsQuery: vi.fn(() => ({ data: [], isLoading: false, isError: false })),
   useGetPaymentMethodMappingsQuery: vi.fn(() => ({
-    data: [], isLoading: false, isError: false, error: undefined,
+    data: [],
+    isLoading: false,
+    isError: false,
+    error: undefined,
   })),
   useGetBalanceSheetGroupsQuery: mockGetBalanceSheetGroupsQuery,
-  useUpdateAccountingSettingsMutation: vi.fn().mockReturnValue([mockUpdateSettings, { isLoading: false }]),
-  useUpdateFormBMappingMutation: vi.fn().mockReturnValue([vi.fn(() => ({ unwrap: () => Promise.resolve(undefined) })), { isLoading: false }]),
-  useBulkUpdateFormBMappingsMutation: vi.fn().mockReturnValue([vi.fn(() => ({ unwrap: () => Promise.resolve([]) })), { isLoading: false }]),
-  useBulkUpdatePaymentMethodMappingsMutation: vi.fn().mockReturnValue([vi.fn(() => ({ unwrap: () => Promise.resolve([]) })), { isLoading: false }]),
+  useUpdateAccountingSettingsMutation: vi
+    .fn()
+    .mockReturnValue([mockUpdateSettings, { isLoading: false }]),
+  useUpdateFormBMappingMutation: vi
+    .fn()
+    .mockReturnValue([
+      vi.fn(() => ({ unwrap: () => Promise.resolve(undefined) })),
+      { isLoading: false },
+    ]),
+  useBulkUpdateFormBMappingsMutation: vi
+    .fn()
+    .mockReturnValue([vi.fn(() => ({ unwrap: () => Promise.resolve([]) })), { isLoading: false }]),
+  useBulkUpdatePaymentMethodMappingsMutation: vi
+    .fn()
+    .mockReturnValue([vi.fn(() => ({ unwrap: () => Promise.resolve([]) })), { isLoading: false }]),
   useSetBalanceSheetGroupsMutation: vi.fn().mockReturnValue([mockSetGroups, { isLoading: false }]),
   accountingApi: { util: { updateQueryData: mockUpdateQueryData } },
 }))
@@ -142,10 +175,17 @@ beforeEach(() => {
       return { type: 'noop' }
     },
   )
-  mockGetAccountingSettingsQuery.mockReturnValue({ data: mockSettings, isLoading: false, error: undefined })
+  mockGetAccountingSettingsQuery.mockReturnValue({
+    data: mockSettings,
+    isLoading: false,
+    error: undefined,
+  })
   mockGetAccountsQuery.mockReturnValue({ data: mockAccounts, isLoading: false, error: undefined })
   mockGetBalanceSheetGroupsQuery.mockImplementation(() => ({
-    data: bsgState.rows, isLoading: false, isError: false, error: undefined,
+    data: bsgState.rows,
+    isLoading: false,
+    isError: false,
+    error: undefined,
   }))
 })
 
@@ -158,7 +198,10 @@ const stageGroupEdit = async (user: ReturnType<typeof userEvent.setup>) => {
 describe('AccountingSettingsPage — Balance Sheet grouping: loading', () => {
   it('renders the skeleton while the groups query is loading', () => {
     mockGetBalanceSheetGroupsQuery.mockReturnValue({
-      data: undefined, isLoading: true, isError: false, error: undefined,
+      data: undefined,
+      isLoading: true,
+      isError: false,
+      error: undefined,
     })
     renderPage()
     // The groups query participates in the page's shared loading gate, so the
@@ -168,7 +211,9 @@ describe('AccountingSettingsPage — Balance Sheet grouping: loading', () => {
 
   it('surfaces a groups load failure as the page error, not an empty section', () => {
     mockGetBalanceSheetGroupsQuery.mockReturnValue({
-      data: undefined, isLoading: false, isError: true,
+      data: undefined,
+      isLoading: false,
+      isError: true,
       error: { status: 500, data: 'Groups unavailable' },
     })
     renderPage()
@@ -218,8 +263,12 @@ describe('AccountingSettingsPage — Balance Sheet grouping: save', () => {
     const user = userEvent.setup()
     const serverRows = [
       {
-        accountId: 'maybank-1', group: 'BANK_BALANCE', accountCode: '1210',
-        accountName: 'Maybank', status: 'ok', invalidReason: null,
+        accountId: 'maybank-1',
+        group: 'BANK_BALANCE',
+        accountCode: '1210',
+        accountName: 'Maybank',
+        status: 'ok',
+        invalidReason: null,
       },
     ]
     mockSetGroups.mockImplementation(() => ({ unwrap: () => Promise.resolve(serverRows) }))
@@ -231,7 +280,9 @@ describe('AccountingSettingsPage — Balance Sheet grouping: save', () => {
 
     await waitFor(() =>
       expect(mockUpdateQueryData).toHaveBeenCalledWith(
-        'getBalanceSheetGroups', undefined, expect.any(Function),
+        'getBalanceSheetGroups',
+        undefined,
+        expect.any(Function),
       ),
     )
     expect(bsgState.rows).toEqual(serverRows)

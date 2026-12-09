@@ -80,9 +80,7 @@ export default function SalesOrderList(props: SalesOrderListProps) {
       key: 'status',
       width: '13%',
       raw: true,
-      render: (order) => (
-        <StatusChip status={order.status} />
-      ),
+      render: (order) => <StatusChip status={order.status} />,
     },
     {
       key: 'paymentStatus',

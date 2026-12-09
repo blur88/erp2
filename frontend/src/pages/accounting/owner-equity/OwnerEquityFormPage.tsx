@@ -82,10 +82,11 @@ const OwnerEquityFormPage: React.FC = () => {
 
   const equityNumberPreview = useDocumentNumberPreview('Owner Equity', !isEdit)
 
-  const { data: document, isLoading: loadingDocument, isError: documentLoadFailed } = useGetOwnerEquityQuery(
-    referenceNumber ?? '',
-    { skip: !isEdit },
-  )
+  const {
+    data: document,
+    isLoading: loadingDocument,
+    isError: documentLoadFailed,
+  } = useGetOwnerEquityQuery(referenceNumber ?? '', { skip: !isEdit })
   const [createEquity, { isLoading: isCreating }] = useCreateOwnerEquityMutation()
   const [updateEquity, { isLoading: isUpdating }] = useUpdateOwnerEquityMutation()
 
@@ -252,7 +253,10 @@ const OwnerEquityFormPage: React.FC = () => {
 
     try {
       if (isEdit && document?.referenceNumber) {
-        await updateEquity({ referenceNumber: document.referenceNumber, data: cleanedData }).unwrap()
+        await updateEquity({
+          referenceNumber: document.referenceNumber,
+          data: cleanedData,
+        }).unwrap()
         showSuccess('Owner equity document updated successfully')
         returnAfterEdit(document.referenceNumber)
       } else {
@@ -261,7 +265,9 @@ const OwnerEquityFormPage: React.FC = () => {
         returnAfterCreate(created?.id)
       }
     } catch (error: any) {
-      showError(rtkErrorMessage(error, `Failed to ${isEdit ? 'update' : 'create'} owner equity document`))
+      showError(
+        rtkErrorMessage(error, `Failed to ${isEdit ? 'update' : 'create'} owner equity document`),
+      )
     }
   }
 
@@ -307,7 +313,9 @@ const OwnerEquityFormPage: React.FC = () => {
           <Grid size={12}>
             <Card>
               <CardContent>
-                <Typography variant="h6" gutterBottom>Equity Information</Typography>
+                <Typography variant="h6" gutterBottom>
+                  Equity Information
+                </Typography>
                 <Grid container spacing={2}>
                   <Grid size={{ xs: 12, md: 4 }}>
                     <Controller
@@ -320,9 +328,7 @@ const OwnerEquityFormPage: React.FC = () => {
                           disabled={isSaving}
                           error={!!errors.type}
                         >
-                          <InputLabel id="type-label">
-                            Type
-                          </InputLabel>
+                          <InputLabel id="type-label">Type</InputLabel>
                           <Select
                             labelId="type-label"
                             id="type-select"
@@ -379,7 +385,9 @@ const OwnerEquityFormPage: React.FC = () => {
                   <Grid size={{ xs: 12, md: 4 }}>
                     <TextField
                       label="Equity No."
-                      value={isEdit ? (document?.referenceNumber ?? '') : (equityNumberPreview ?? '')}
+                      value={
+                        isEdit ? (document?.referenceNumber ?? '') : (equityNumberPreview ?? '')
+                      }
                       disabled
                       fullWidth
                       size="small"
@@ -413,7 +421,9 @@ const OwnerEquityFormPage: React.FC = () => {
             <Grid size={12}>
               <Card>
                 <CardContent>
-                  <Typography variant="h6" gutterBottom>Amount</Typography>
+                  <Typography variant="h6" gutterBottom>
+                    Amount
+                  </Typography>
                   <Grid container spacing={2}>
                     <Grid size={{ xs: 12, md: 6 }}>
                       <Controller
@@ -424,11 +434,10 @@ const OwnerEquityFormPage: React.FC = () => {
                             {...field}
                             value={field.value || ''}
                             onBlur={() => {
-                              setValue(
-                                'totalAmount',
-                                normalizeAmountInput(field.value ?? ''),
-                                { shouldValidate: true, shouldDirty: true },
-                              )
+                              setValue('totalAmount', normalizeAmountInput(field.value ?? ''), {
+                                shouldValidate: true,
+                                shouldDirty: true,
+                              })
                               field.onBlur()
                             }}
                             fullWidth
@@ -454,7 +463,9 @@ const OwnerEquityFormPage: React.FC = () => {
             <Grid size={12}>
               <Card>
                 <CardContent>
-                  <Typography variant="h6" gutterBottom>Stock Movement</Typography>
+                  <Typography variant="h6" gutterBottom>
+                    Stock Movement
+                  </Typography>
                   <Grid container spacing={2}>
                     <Grid size={{ xs: 12, md: 6 }}>
                       <Controller
@@ -464,7 +475,9 @@ const OwnerEquityFormPage: React.FC = () => {
                           <Autocomplete
                             options={products}
                             getOptionLabel={(option: any) => option?.name || ''}
-                            isOptionEqualToValue={(option: any, value: any) => option.id === value.id}
+                            isOptionEqualToValue={(option: any, value: any) =>
+                              option.id === value.id
+                            }
                             // The selectedProduct fallback covers a saved id that
                             // the current search results do not contain, but it
                             // must stay gated on field.value: RTK Query keeps the
@@ -558,7 +571,9 @@ const OwnerEquityFormPage: React.FC = () => {
           <Grid size={12}>
             <Card>
               <CardContent>
-                <Typography variant="h6" gutterBottom>Additional Information</Typography>
+                <Typography variant="h6" gutterBottom>
+                  Additional Information
+                </Typography>
                 <Controller
                   name="notes"
                   control={control}

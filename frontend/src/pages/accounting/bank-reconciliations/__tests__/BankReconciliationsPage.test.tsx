@@ -25,7 +25,10 @@ vi.mock('@/store/api/accountingApi', () => ({
   useGetBankReconciliationsQuery: (...args: unknown[]) => mockList(...args),
   useGetAccountsQuery: () => mockAccounts(),
   useDiscardBankReconciliationMutation: () => [trigger(mockDiscard), { isLoading: false }],
-  useCancelReopenBankReconciliationMutation: () => [trigger(mockCancelReopen), { isLoading: false }],
+  useCancelReopenBankReconciliationMutation: () => [
+    trigger(mockCancelReopen),
+    { isLoading: false },
+  ],
   useReopenBankReconciliationMutation: () => [trigger(mockReopen), { isLoading: false }],
 }))
 
@@ -78,7 +81,15 @@ function renderPage(rows: unknown[], initialEntries: string[] = ['/']) {
 
 describe('BankReconciliationsPage', () => {
   beforeEach(() => {
-    for (const m of [mockList, mockAccounts, mockDiscard, mockCancelReopen, mockReopen, mockShowSuccess, mockShowError]) {
+    for (const m of [
+      mockList,
+      mockAccounts,
+      mockDiscard,
+      mockCancelReopen,
+      mockReopen,
+      mockShowSuccess,
+      mockShowError,
+    ]) {
       m.mockReset()
     }
     for (const m of [mockDiscard, mockCancelReopen, mockReopen]) m.mockResolvedValue(undefined)
@@ -97,7 +108,14 @@ describe('BankReconciliationsPage', () => {
 
   it('renders the eight columns in order and the New Reconciliation action', () => {
     expect(HEADERS).toEqual([
-      'Reconciliation No', 'Bank Account', 'From', 'To', 'Closing Balance', 'Difference', 'Status', 'Actions',
+      'Reconciliation No',
+      'Bank Account',
+      'From',
+      'To',
+      'Closing Balance',
+      'Difference',
+      'Status',
+      'Actions',
     ])
     renderPage([row()])
     const headers = screen.getAllByRole('columnheader').map((h) => h.textContent)
@@ -171,21 +189,30 @@ describe('BankReconciliationsPage', () => {
     const dialog = screen.getByRole('dialog')
     expect(within(dialog).getByText(CONFIRM_COPY.discard.title)).toBeInTheDocument()
     expect(within(dialog).getByText(CONFIRM_COPY.discard.message)).toBeInTheDocument()
-    await userEvent.click(within(dialog).getByRole('button', { name: CONFIRM_COPY.discard.confirmText }))
+    await userEvent.click(
+      within(dialog).getByRole('button', { name: CONFIRM_COPY.discard.confirmText }),
+    )
     expect(mockDiscard).toHaveBeenCalledWith({ id: 'br-1', lockVersion: 3 })
     await waitFor(() => expect(mockShowSuccess).toHaveBeenCalled())
   })
 
   it('shows the server error text when an action is rejected', async () => {
-    mockDiscard.mockRejectedValue({ status: 409, data: 'This reconciliation was changed by someone else.' })
+    mockDiscard.mockRejectedValue({
+      status: 409,
+      data: 'This reconciliation was changed by someone else.',
+    })
     renderPage([row()])
     await userEvent.click(screen.getByRole('button', { name: /row actions/i }))
     await userEvent.click(screen.getByRole('menuitem', { name: 'Discard' }))
     await userEvent.click(
-      within(screen.getByRole('dialog')).getByRole('button', { name: CONFIRM_COPY.discard.confirmText }),
+      within(screen.getByRole('dialog')).getByRole('button', {
+        name: CONFIRM_COPY.discard.confirmText,
+      }),
     )
     await waitFor(() =>
-      expect(mockShowError).toHaveBeenCalledWith('This reconciliation was changed by someone else.'),
+      expect(mockShowError).toHaveBeenCalledWith(
+        'This reconciliation was changed by someone else.',
+      ),
     )
   })
 

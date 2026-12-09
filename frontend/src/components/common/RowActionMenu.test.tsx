@@ -33,9 +33,7 @@ describe('RowActionMenu', () => {
 
   it('renders disabled actions as non-interactive', () => {
     render(
-      <RowActionMenu
-        actions={[{ label: 'Disabled Action', onClick: vi.fn(), disabled: true }]}
-      />,
+      <RowActionMenu actions={[{ label: 'Disabled Action', onClick: vi.fn(), disabled: true }]} />,
     )
     fireEvent.click(screen.getByRole('button', { name: /row actions/i }))
     const item = screen.getByText('Disabled Action').closest('li')

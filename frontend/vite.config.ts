@@ -10,7 +10,7 @@ export default defineConfig(({ mode }) => {
     mode === 'test' ||
     process.env.NODE_ENV === 'test' ||
     process.env.VITEST != null ||
-    process.argv.some(arg => arg.includes('vitest'))
+    process.argv.some((arg) => arg.includes('vitest'))
 
   const baseLogger = createLogger()
   const vitestLogger = {

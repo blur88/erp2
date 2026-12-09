@@ -12,8 +12,7 @@ vi.mock('react-chartjs-2', () => ({
 
 const mockUseGetRedisMemoryDetailQuery = vi.fn()
 vi.mock('@/store/api/redisMonitoringApi', () => ({
-  useGetRedisMemoryDetailQuery: (...args: unknown[]) =>
-    mockUseGetRedisMemoryDetailQuery(...args),
+  useGetRedisMemoryDetailQuery: (...args: unknown[]) => mockUseGetRedisMemoryDetailQuery(...args),
 }))
 
 import RedisMonitoringPage, { toInstant } from '../RedisMonitoringPage'

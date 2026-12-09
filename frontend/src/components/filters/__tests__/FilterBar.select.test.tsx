@@ -6,7 +6,9 @@ import { MemoryRouter } from 'react-router-dom'
 import { FilterBar } from '@/components/filters/FilterBar'
 import type { FilterBarConfig } from '@/types/filterBar.types'
 
-interface TestFilters { status: string | null }
+interface TestFilters {
+  status: string | null
+}
 
 const config: FilterBarConfig<TestFilters> = {
   fields: [
@@ -142,10 +144,7 @@ describe('FilterBar select with async options', () => {
   })
 
   it('renders normally once options are ready', async () => {
-    renderBarWith(
-      { options: [{ value: 'active', label: 'Active' }], optionsReady: true },
-      'active',
-    )
+    renderBarWith({ options: [{ value: 'active', label: 'Active' }], optionsReady: true }, 'active')
     expect(screen.getByRole('combobox', { name: /status/i })).toHaveTextContent('Active')
   })
 })

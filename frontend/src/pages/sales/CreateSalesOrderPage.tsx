@@ -52,7 +52,12 @@ import { toScaledAmount, quantizeToCents, formatMoney } from '@/utils/currency'
 import ShippingField from '@/components/transactions/ShippingField'
 import OrderLineItemRow from '@/components/transactions/OrderLineItemRow'
 import TransactionFormShell from '@/components/transactions/TransactionFormShell'
-import { formatCurrency, getCurrentDate, toDateInputValue, toMuiDatePickerFormat } from '@/utils/formatters'
+import {
+  formatCurrency,
+  getCurrentDate,
+  toDateInputValue,
+  toMuiDatePickerFormat,
+} from '@/utils/formatters'
 import { rtkErrorMessage } from '@/utils/errorMessage'
 import { getStockOffenders } from '@/utils/stockStatus'
 import { currentListPath, forwardListQuery } from '@/utils/listQuery'
@@ -241,8 +246,7 @@ const CreateSalesOrderPage: React.FC = () => {
         } else {
           // SO fixed discount is a whole-LINE amount, capped at the line total.
           const lineMinor = (qtyMinor * priceMinor) / 10000n
-          const cappedDiscount =
-            discountValueMinor > lineMinor ? lineMinor : discountValueMinor
+          const cappedDiscount = discountValueMinor > lineMinor ? lineMinor : discountValueMinor
           totalMinor = quantizeToCents(lineMinor - cappedDiscount)
         }
 
@@ -304,10 +308,7 @@ const CreateSalesOrderPage: React.FC = () => {
           if (!editMeta || editMeta.disabled) {
             setLoadingOrder(false)
             showError(editMeta?.tooltip ?? 'Cannot edit this sales order')
-            navigate(
-              forwardListQuery(`/sales/orders/${orderNumber}/view`),
-              { replace: true },
-            )
+            navigate(forwardListQuery(`/sales/orders/${orderNumber}/view`), { replace: true })
             return
           }
 
@@ -326,27 +327,24 @@ const CreateSalesOrderPage: React.FC = () => {
     if (needsProducts && !products.length) return
     reset({
       customerId: orderToLoad.customerId || orderToLoad.customer?.id || '',
-      orderDate: orderToLoad.orderDate
-        ? toDateInputValue(orderToLoad.orderDate)
-        : getCurrentDate(),
+      orderDate: orderToLoad.orderDate ? toDateInputValue(orderToLoad.orderDate) : getCurrentDate(),
       notes: orderToLoad.notes || '',
       shipping: orderToLoad.shippingAmount || 0,
-      items:
-        orderToLoad.items?.map((item: any) => ({
-          productId: item.productId || item.product?.id || '',
-          product: item.product,
-          quantity: parseInt(item.quantity) || 1,
-          unitPrice: item.unitPrice || 0,
-          discountType: (item.discountType || 'percentage') as 'percentage' | 'amount',
-          discountValue:
-            item.discountType === 'percentage'
-              ? item.discountPercent || item.discountValue || 0
-              : item.discountAmount || item.discountValue || 0,
-          discountPercent: item.discountPercent || 0,
-          discountAmount: item.discountAmount || 0,
-          totalPrice: item.totalAmount || item.totalPrice || 0,
-          description: item.notes || item.description || '',
-        })) ?? [emptyItem()],
+      items: orderToLoad.items?.map((item: any) => ({
+        productId: item.productId || item.product?.id || '',
+        product: item.product,
+        quantity: parseInt(item.quantity) || 1,
+        unitPrice: item.unitPrice || 0,
+        discountType: (item.discountType || 'percentage') as 'percentage' | 'amount',
+        discountValue:
+          item.discountType === 'percentage'
+            ? item.discountPercent || item.discountValue || 0
+            : item.discountAmount || item.discountValue || 0,
+        discountPercent: item.discountPercent || 0,
+        discountAmount: item.discountAmount || 0,
+        totalPrice: item.totalAmount || item.totalPrice || 0,
+        description: item.notes || item.description || '',
+      })) ?? [emptyItem()],
     })
     const customer = customers.find(
       (c: any) => c.id === (orderToLoad.customerId || orderToLoad.customer?.id),
@@ -412,7 +410,10 @@ const CreateSalesOrderPage: React.FC = () => {
       }
 
       if (isEditMode && editingOrderId) {
-        const updated = await updateSalesOrder({ id: editingOrderId, data: payload as any }).unwrap()
+        const updated = await updateSalesOrder({
+          id: editingOrderId,
+          data: payload as any,
+        }).unwrap()
         patchSalesOrderCaches(dispatch, () => store.getState() as RootState, updated)
         dispatch(setSelectedOrder(updated))
         showSuccess('Sales order updated successfully')
@@ -424,9 +425,7 @@ const CreateSalesOrderPage: React.FC = () => {
         navigate(listPath)
       }
     } catch (err: any) {
-      showError(
-        rtkErrorMessage(err, `Failed to ${isEditMode ? 'update' : 'create'} sales order`),
-      )
+      showError(rtkErrorMessage(err, `Failed to ${isEditMode ? 'update' : 'create'} sales order`))
     }
   }
 
@@ -455,12 +454,24 @@ const CreateSalesOrderPage: React.FC = () => {
     <>
       <TransactionFormShell
         title={isEditMode ? 'Edit Sales Order' : 'New Sales Order'}
-        subtitle={isEditMode ? 'Update order details, items, and pricing' : 'Fill in the order details below'}
+        subtitle={
+          isEditMode
+            ? 'Update order details, items, and pricing'
+            : 'Fill in the order details below'
+        }
         backAction={handleCancel}
         onSubmit={handleSubmit(onSubmit)}
         isSaving={isSaving}
         showLoadingSpinner={false}
-        submitLabel={isSaving ? (isEditMode ? 'Updating...' : 'Creating...') : isEditMode ? 'Update Order' : 'Create Order'}
+        submitLabel={
+          isSaving
+            ? isEditMode
+              ? 'Updating...'
+              : 'Creating...'
+            : isEditMode
+              ? 'Update Order'
+              : 'Create Order'
+        }
         onCancel={handleCancel}
       >
         <Grid size={12}>
@@ -733,5 +744,3 @@ const CreateSalesOrderPage: React.FC = () => {
 }
 
 export default CreateSalesOrderPage
-
-

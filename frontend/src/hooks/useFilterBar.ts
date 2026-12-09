@@ -4,9 +4,7 @@ import { useLocation } from 'react-router-dom'
 import type { FilterBarConfig, FilterBarHandlers, PeriodValue } from '@/types/filterBar.types'
 import { parseFilters, serializeFilters } from '@/utils/filterBar.url'
 
-function getDefaults<TFilters extends object>(
-  config: FilterBarConfig<TFilters>,
-): TFilters {
+function getDefaults<TFilters extends object>(config: FilterBarConfig<TFilters>): TFilters {
   const defaults: Record<string, unknown> = {}
 
   if (config.search) defaults.search = ''
@@ -31,8 +29,7 @@ function getDefaults<TFilters extends object>(
       defaults[key] = null
     } else if (field.type === 'boolean') {
       defaults[key] = false
-    }
-    else if (field.type === 'period') {
+    } else if (field.type === 'period') {
       defaults[key] = { key: null, from: null, to: null } satisfies PeriodValue
     }
   }
@@ -69,7 +66,9 @@ export function useFilterBar<TFilters extends object>(
   const [appliedFilters, setAppliedFilters] = useState<TFilters>(initialFilters)
   const [draftFilters, setDraftFilters] = useState<TFilters>(initialFilters)
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null)
-  const searchDraftRef = useRef<string>(((initialFilters as Record<string, unknown>).search as string | undefined) ?? '')
+  const searchDraftRef = useRef<string>(
+    ((initialFilters as Record<string, unknown>).search as string | undefined) ?? '',
+  )
   const onApplyRef = useRef(options?.onApply)
   onApplyRef.current = options?.onApply
 
@@ -80,9 +79,7 @@ export function useFilterBar<TFilters extends object>(
     const currentSearch = currentParams.toString()
 
     if (nextSearch !== currentSearch) {
-      const nextUrl = nextSearch
-        ? `${location.pathname}?${nextSearch}`
-        : location.pathname
+      const nextUrl = nextSearch ? `${location.pathname}?${nextSearch}` : location.pathname
       // Preserve history state — React Router 7 keeps its own bookkeeping
       // (key/usr/idx) there, and passing null destroys it on every filter change.
       window.history.replaceState(window.history.state, '', nextUrl)
@@ -153,25 +150,28 @@ export function useFilterBar<TFilters extends object>(
     }
   }, [])
 
-  const onSearchChange = useCallback((value: string) => {
-    searchDraftRef.current = value
-    setDraftFilters((prev) => ({ ...prev, search: value }))
+  const onSearchChange = useCallback(
+    (value: string) => {
+      searchDraftRef.current = value
+      setDraftFilters((prev) => ({ ...prev, search: value }))
 
-    if (debounceRef.current) {
-      clearTimeout(debounceRef.current)
-    }
+      if (debounceRef.current) {
+        clearTimeout(debounceRef.current)
+      }
 
-    if (value === '') {
-      setAppliedFilters((prev) => ({ ...prev, search: '' }))
-      onApplyRef.current?.()
-      return
-    }
+      if (value === '') {
+        setAppliedFilters((prev) => ({ ...prev, search: '' }))
+        onApplyRef.current?.()
+        return
+      }
 
-    debounceRef.current = setTimeout(() => {
-      setAppliedFilters((prev) => ({ ...prev, search: value }))
-      onApplyRef.current?.()
-    }, debounceMs)
-  }, [debounceMs])
+      debounceRef.current = setTimeout(() => {
+        setAppliedFilters((prev) => ({ ...prev, search: value }))
+        onApplyRef.current?.()
+      }, debounceMs)
+    },
+    [debounceMs],
+  )
 
   const onSearchCommit = useCallback(() => {
     if (debounceRef.current) {
@@ -191,15 +191,18 @@ export function useFilterBar<TFilters extends object>(
     onApplyRef.current?.()
   }, [])
 
-  const onClearField = useCallback((field: keyof TFilters) => {
-    const nextValue = (defaults as Record<string, unknown>)[String(field)]
-    setDraftFilters((prev) => ({ ...prev, [field]: nextValue }))
-    setAppliedFilters((prev) => ({ ...prev, [field]: nextValue }))
-    onApplyRef.current?.()
-    if (field === 'search') {
-      searchDraftRef.current = String(nextValue ?? '')
-    }
-  }, [defaults])
+  const onClearField = useCallback(
+    (field: keyof TFilters) => {
+      const nextValue = (defaults as Record<string, unknown>)[String(field)]
+      setDraftFilters((prev) => ({ ...prev, [field]: nextValue }))
+      setAppliedFilters((prev) => ({ ...prev, [field]: nextValue }))
+      onApplyRef.current?.()
+      if (field === 'search') {
+        searchDraftRef.current = String(nextValue ?? '')
+      }
+    },
+    [defaults],
+  )
 
   const onClearAll = useCallback(() => {
     if (debounceRef.current) {

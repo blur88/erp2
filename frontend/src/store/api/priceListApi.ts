@@ -36,7 +36,10 @@ export const priceListApiSlice = createApi({
   tagTypes: ['PriceList', 'PriceListItem'],
   endpoints: (builder) => ({
     getPriceLists: builder.query<PaginatedResponse<PriceList>, QueryParams | undefined>({
-      query: (params) => ({ url: '/price-lists', params: (params ?? {}) as Record<string, unknown> }),
+      query: (params) => ({
+        url: '/price-lists',
+        params: (params ?? {}) as Record<string, unknown>,
+      }),
       transformResponse: normalizePaginated<PriceList>,
       providesTags: ['PriceList'],
     }),
@@ -66,28 +69,43 @@ export const priceListApiSlice = createApi({
     }),
     getEffectivePriceLists: builder.query<PriceList[], void>({
       query: () => ({ url: '/price-lists/effective' }),
-      transformResponse: (response: any) => (Array.isArray(response) ? response : response?.data ?? []),
+      transformResponse: (response: any) =>
+        Array.isArray(response) ? response : (response?.data ?? []),
       providesTags: ['PriceList'],
     }),
     getPriceListItems: builder.query<PriceListItem[], string>({
       query: (priceListId) => ({ url: `/price-lists/${priceListId}/items` }),
-      transformResponse: (response: any) => (Array.isArray(response) ? response : response?.data ?? []),
+      transformResponse: (response: any) =>
+        Array.isArray(response) ? response : (response?.data ?? []),
       providesTags: (_result, _error, priceListId) => [{ type: 'PriceListItem', id: priceListId }],
     }),
     getProductPriceListItems: builder.query<PriceListItem[], string>({
       query: (productId) => ({ url: `/price-lists/product/${productId}/items` }),
-      transformResponse: (response: any) => (Array.isArray(response) ? response : response?.data ?? []),
-      providesTags: (_result, _error, productId) => [{ type: 'PriceListItem', id: `product-${productId}` }],
+      transformResponse: (response: any) =>
+        Array.isArray(response) ? response : (response?.data ?? []),
+      providesTags: (_result, _error, productId) => [
+        { type: 'PriceListItem', id: `product-${productId}` },
+      ],
     }),
     bulkUpdatePrices: builder.mutation<
       { updated: number; created: number; failed: number; items: PriceListItem[] },
       { priceListId: string; items: BulkUpdatePriceDto[] }
     >({
-      query: ({ priceListId, items }) => ({ url: `/price-lists/${priceListId}/items/bulk`, method: 'POST', data: { items } }),
-      invalidatesTags: (_result, _error, { priceListId }) => [{ type: 'PriceListItem', id: priceListId }],
+      query: ({ priceListId, items }) => ({
+        url: `/price-lists/${priceListId}/items/bulk`,
+        method: 'POST',
+        data: { items },
+      }),
+      invalidatesTags: (_result, _error, { priceListId }) => [
+        { type: 'PriceListItem', id: priceListId },
+      ],
     }),
     copyPriceList: builder.mutation<PriceList, { priceListId: string; data: CopyPriceListDto }>({
-      query: ({ priceListId, data }) => ({ url: `/price-lists/${priceListId}/copy`, method: 'POST', data }),
+      query: ({ priceListId, data }) => ({
+        url: `/price-lists/${priceListId}/copy`,
+        method: 'POST',
+        data,
+      }),
       transformResponse: normalizeSingle<PriceList>,
       invalidatesTags: ['PriceList'],
     }),
@@ -95,8 +113,14 @@ export const priceListApiSlice = createApi({
       { updated: number; items: PriceListItem[] },
       { priceListId: string; data: PercentageAdjustmentDto }
     >({
-      query: ({ priceListId, data }) => ({ url: `/price-lists/${priceListId}/adjust`, method: 'POST', data }),
-      invalidatesTags: (_result, _error, { priceListId }) => [{ type: 'PriceListItem', id: priceListId }],
+      query: ({ priceListId, data }) => ({
+        url: `/price-lists/${priceListId}/adjust`,
+        method: 'POST',
+        data,
+      }),
+      invalidatesTags: (_result, _error, { priceListId }) => [
+        { type: 'PriceListItem', id: priceListId },
+      ],
     }),
   }),
 })

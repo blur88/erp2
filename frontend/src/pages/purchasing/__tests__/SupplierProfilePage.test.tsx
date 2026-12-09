@@ -2,8 +2,8 @@ import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { configureStore } from '@reduxjs/toolkit'
 import { Provider } from 'react-redux'
-import { BrowserRouter, MemoryRouter, Route, Routes, useLocation  } from 'react-router-dom'
-import { beforeEach, describe, expect, it, vi  } from 'vitest'
+import { BrowserRouter, MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { Supplier } from '@/types'
 
@@ -105,7 +105,11 @@ describe('SupplierProfilePage', () => {
     }
 
     const store = configureStore({ reducer: { purchasing: (state = {}) => state } })
-    window.history.replaceState(null, '', '/purchasing/suppliers/globex-supply/view?tab=0&probe=keepme')
+    window.history.replaceState(
+      null,
+      '',
+      '/purchasing/suppliers/globex-supply/view?tab=0&probe=keepme',
+    )
     render(
       <Provider store={store}>
         <BrowserRouter>

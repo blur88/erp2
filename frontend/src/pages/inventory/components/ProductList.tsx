@@ -62,8 +62,14 @@ export default function ProductList({
       render: (p) => (
         <RowActionMenu
           actions={[
-            { label: 'View Product', onClick: () => navigate(withCurrentListQuery(`/inventory/products/${p.slug}/view`)) },
-            { label: 'Edit Product', onClick: () => navigate(withCurrentListQuery(`/inventory/products/${p.slug}/edit`)) },
+            {
+              label: 'View Product',
+              onClick: () => navigate(withCurrentListQuery(`/inventory/products/${p.slug}/view`)),
+            },
+            {
+              label: 'Edit Product',
+              onClick: () => navigate(withCurrentListQuery(`/inventory/products/${p.slug}/edit`)),
+            },
             p.isActive
               ? { label: 'Set as Inactive', onClick: () => onStatusToggle(p) }
               : { label: 'Reactivate', onClick: () => onStatusToggle(p) },

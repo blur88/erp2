@@ -7,7 +7,10 @@ import SimpleListPage from '@/components/common/SimpleListPage'
 import { useFilterBar } from '@/hooks/useFilterBar'
 import { useListUrlState } from '@/hooks/useListUrlState'
 import { withCurrentListQuery } from '@/utils/listQuery'
-import { useCompleteStockAdjustmentMutation, useGetStockAdjustmentsQuery } from '@/store/api/inventoryApi'
+import {
+  useCompleteStockAdjustmentMutation,
+  useGetStockAdjustmentsQuery,
+} from '@/store/api/inventoryApi'
 import { PAGINATION } from '@/constants/tableStyles'
 import { STOCK_ADJUSTMENT_STATUS_OPTIONS } from '@/constants/filterOptions'
 import type { FilterBarConfig, PeriodValue } from '@/types/filterBar.types'
@@ -32,21 +35,29 @@ const filterConfig: FilterBarConfig<StockAdjustmentFilters> = {
     { field: 'status', label: 'Status', type: 'select', options: STOCK_ADJUSTMENT_STATUS_OPTIONS },
     { field: 'categoryId', label: 'Category', type: 'category' },
   ],
-  defaults: { search: '', period: { key: null, from: null, to: null }, status: null, categoryId: null },
+  defaults: {
+    search: '',
+    period: { key: null, from: null, to: null },
+    status: null,
+    categoryId: null,
+  },
 }
 
 // Backend stock errors embed quantities like "1.0000" / "1.5000". Trim
 // trailing-zero decimals for readability in the toast: 1.0000 → 1, 1.5000 → 1.5.
 const tidyDecimals = (message: string): string =>
-  message.replace(/(\d+)\.(\d*?)0+(?=\D|$)/g, (_, intPart, frac) => (frac ? `${intPart}.${frac}` : intPart))
+  message.replace(/(\d+)\.(\d*?)0+(?=\D|$)/g, (_, intPart, frac) =>
+    frac ? `${intPart}.${frac}` : intPart,
+  )
 
 export default function StockAdjustmentsPage() {
   const navigate = useNavigate()
   const location = useLocation()
-  const { sortBy, sortOrder, page, limit, setPage, setLimit, setSort, resetPage } =
-    useListUrlState({
+  const { sortBy, sortOrder, page, limit, setPage, setLimit, setSort, resetPage } = useListUrlState(
+    {
       sort: { fields: ['adjustmentDate'], defaultField: 'adjustmentDate', defaultOrder: 'desc' },
-    })
+    },
+  )
   const [completeTarget, setCompleteTarget] = useState<string | null>(null)
   const [revertTarget, setRevertTarget] = useState<string | null>(null)
 
@@ -71,17 +82,24 @@ export default function StockAdjustmentsPage() {
     return { fromDate: range.from, toDate: range.to }
   }, [appliedFilters.period, weekStartsOn])
 
-  const queryParams = useMemo(() => ({
-    search: appliedFilters.search || undefined,
-    status: appliedFilters.status ?? undefined,
-    categoryId: appliedFilters.categoryId ?? undefined,
-    fromDate: dateRange.fromDate,
-    toDate: dateRange.toDate,
-    sortBy,
-    sortOrder: sortOrder.toUpperCase(),
-  }), [appliedFilters, dateRange, sortBy, sortOrder])
+  const queryParams = useMemo(
+    () => ({
+      search: appliedFilters.search || undefined,
+      status: appliedFilters.status ?? undefined,
+      categoryId: appliedFilters.categoryId ?? undefined,
+      fromDate: dateRange.fromDate,
+      toDate: dateRange.toDate,
+      sortBy,
+      sortOrder: sortOrder.toUpperCase(),
+    }),
+    [appliedFilters, dateRange, sortBy, sortOrder],
+  )
 
-  const { data: response, isFetching, error } = useGetStockAdjustmentsQuery(queryParams as Record<string, unknown>)
+  const {
+    data: response,
+    isFetching,
+    error,
+  } = useGetStockAdjustmentsQuery(queryParams as Record<string, unknown>)
   const allRows = response?.data ?? []
   const total = allRows.length
   const pageRows = allRows.slice((page - 1) * limit, page * limit)
@@ -111,7 +129,10 @@ export default function StockAdjustmentsPage() {
     <SimpleListPage
       title="Stock Adjustments"
       subtitle="View and manage stock adjustment history"
-      primaryAction={{ label: '+ New Adjustment', onClick: () => navigate(withCurrentListQuery('/inventory/stock-adjustments/create')) }}
+      primaryAction={{
+        label: '+ New Adjustment',
+        onClick: () => navigate(withCurrentListQuery('/inventory/stock-adjustments/create')),
+      }}
       filterConfig={filterConfig}
       draftFilters={draftFilters}
       handlers={handlers}
@@ -120,14 +141,14 @@ export default function StockAdjustmentsPage() {
       sort={{ field: 'adjustmentDate', sortBy, sortOrder, onSort: setSort }}
       isFetching={isFetching}
       error={error ? 'Failed to load stock adjustments.' : null}
-      tableSlot={(
+      tableSlot={
         <Box sx={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0 }}>
           <StockAdjustmentList
             rows={pageRows}
             total={total}
             loading={isFetching}
             hasActiveFilters={hasActiveFilters}
-            paginationSlot={(
+            paginationSlot={
               <PagePagination
                 total={total}
                 page={page}
@@ -136,13 +157,13 @@ export default function StockAdjustmentsPage() {
                 onLimitChange={setLimit}
                 pageSizeOptions={PAGINATION.options}
               />
-            )}
+            }
             onComplete={(a) => setCompleteTarget(a.id)}
             onRevert={(a) => setRevertTarget(a.id)}
           />
         </Box>
-      )}
-      dialogs={(
+      }
+      dialogs={
         <StockAdjustmentsDialogs
           completeConfirmOpen={!!completeTarget}
           adjustmentToCompleteName={completeTargetRow?.adjustmentNumber ?? ''}
@@ -153,7 +174,7 @@ export default function StockAdjustmentsPage() {
           onConfirmRevert={handleConfirmRevert}
           onCancelRevert={() => setRevertTarget(null)}
         />
-      )}
+      }
     />
   )
 }

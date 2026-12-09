@@ -136,7 +136,7 @@ export default function ChartOfAccountsPage() {
       sort={{ field: 'code', sortBy, sortOrder, onSort: setSort }}
       isFetching={isFetching}
       error={error}
-      tableSlot={(
+      tableSlot={
         <Box sx={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0 }}>
           <AccountList
             tree={tree}
@@ -148,17 +148,19 @@ export default function ChartOfAccountsPage() {
             isAdmin={canWrite}
           />
         </Box>
-      )}
-      dialogs={canWrite ? (
-        <AccountFormDialog
-          open={dialogOpen}
-          account={editingAccount}
-          parent={parentForNew}
-          tree={fullTree}
-          onClose={handleDialogClose}
-          onSuccess={handleDialogSuccess}
-        />
-      ) : undefined}
+      }
+      dialogs={
+        canWrite ? (
+          <AccountFormDialog
+            open={dialogOpen}
+            account={editingAccount}
+            parent={parentForNew}
+            tree={fullTree}
+            onClose={handleDialogClose}
+            onSuccess={handleDialogSuccess}
+          />
+        ) : undefined
+      }
     />
   )
 }

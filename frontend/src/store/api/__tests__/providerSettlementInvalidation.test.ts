@@ -32,8 +32,8 @@ const DETAIL_URL = '/accounting/provider-settlements/ps-1'
 function countGets(url: string): number {
   return vi
     .mocked(api)
-    .mock.calls.filter(([config]: any[]) =>
-      config.url === url && (config.method ?? 'GET').toUpperCase() === 'GET',
+    .mock.calls.filter(
+      ([config]: any[]) => config.url === url && (config.method ?? 'GET').toUpperCase() === 'GET',
     ).length
 }
 
@@ -47,18 +47,26 @@ afterEach(() => {
 // the 'ProviderSettlement' tag.
 describe('ProviderSettlement invalidation', () => {
   it.each([
-    ['a draft edit', (s: any) => s.dispatch(
-      accountingApiSlice.endpoints.updateProviderSettlement.initiate({
-        id: 'ps-1',
-        body: { rows: [], bankAccountId: 'b' },
-      } as any),
-    )],
-    ['an account flag change', (s: any) => s.dispatch(
-      accountingApiSlice.endpoints.updateAccount.initiate({
-        id: 'acc-1',
-        data: { isProviderClearing: false },
-      }),
-    )],
+    [
+      'a draft edit',
+      (s: any) =>
+        s.dispatch(
+          accountingApiSlice.endpoints.updateProviderSettlement.initiate({
+            id: 'ps-1',
+            body: { rows: [], bankAccountId: 'b' },
+          } as any),
+        ),
+    ],
+    [
+      'an account flag change',
+      (s: any) =>
+        s.dispatch(
+          accountingApiSlice.endpoints.updateAccount.initiate({
+            id: 'acc-1',
+            data: { isProviderClearing: false },
+          }),
+        ),
+    ],
   ])('re-fetches the settlement list and detail after %s', async (_n, mutate) => {
     routeApiByUrl()
     const store = configureStore({

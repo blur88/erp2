@@ -71,10 +71,7 @@ describe('Statement structure', () => {
     expect(screen.getByTestId('row-s')).toHaveTextContent('REVENUE')
   })
   it('supports two figure columns without a second code path', () => {
-    renderStatement(
-      [row({ id: 'a', figures: ['10.0000', '20.0000'] })],
-      ['Debit', 'Credit'],
-    )
+    renderStatement([row({ id: 'a', figures: ['10.0000', '20.0000'] })], ['Debit', 'Credit'])
     expect(screen.getByTestId('row-a-fig0')).toHaveTextContent('10.00')
     expect(screen.getByTestId('row-a-fig1')).toHaveTextContent('20.00')
   })
@@ -90,7 +87,8 @@ describe('Statement structure', () => {
     )
     const span = (tr: Element) =>
       [...tr.querySelectorAll('td, th')].reduce(
-        (n, cell) => n + (Number(cell.getAttribute('colSpan') ?? cell.getAttribute('colspan')) || 1),
+        (n, cell) =>
+          n + (Number(cell.getAttribute('colSpan') ?? cell.getAttribute('colspan')) || 1),
         0,
       )
     const rows = [...container.querySelectorAll('tbody tr')]
@@ -371,7 +369,13 @@ describe('Statement body typography', () => {
     const { container } = renderThemed([
       row({ id: 'a', code: '4000' }),
       row({ id: 't', kind: 'subtotal', label: 'Total', figures: ['300.0000'], testId: 'row-t' }),
-      row({ id: 'n', kind: 'bottomLine', label: 'Net Profit', figures: ['900.0000'], testId: 'row-n' }),
+      row({
+        id: 'n',
+        kind: 'bottomLine',
+        label: 'Net Profit',
+        figures: ['900.0000'],
+        testId: 'row-n',
+      }),
     ])
 
     const figures = [...container.querySelectorAll('tbody tr td:nth-child(n+3)')]
@@ -383,8 +387,22 @@ describe('Statement body typography', () => {
 
   it('uses the generic body typography and bold section headings', () => {
     const { container } = renderThemed([
-      row({ id: 't', kind: 'subtotal', code: '4999', label: 'Total Revenue', figures: ['300.0000'], testId: 'row-t' }),
-      row({ id: 'n', kind: 'bottomLine', code: '9999', label: 'Net Profit', figures: ['900.0000'], testId: 'row-n' }),
+      row({
+        id: 't',
+        kind: 'subtotal',
+        code: '4999',
+        label: 'Total Revenue',
+        figures: ['300.0000'],
+        testId: 'row-t',
+      }),
+      row({
+        id: 'n',
+        kind: 'bottomLine',
+        code: '9999',
+        label: 'Net Profit',
+        figures: ['900.0000'],
+        testId: 'row-n',
+      }),
       row({ id: 's', kind: 'section', label: 'REVENUE', figures: [], testId: 'row-s' }),
     ])
 
@@ -401,16 +419,26 @@ describe('Statement body typography', () => {
 
   it('does not apply row-kind-specific body styling', () => {
     const { container } = renderThemed([
-      row({ id: 't', kind: 'subtotal', label: 'Total Revenue', figures: ['300.0000'], testId: 'row-t' }),
-      row({ id: 'n', kind: 'bottomLine', label: 'Net Profit', figures: ['900.0000'], testId: 'row-n' }),
+      row({
+        id: 't',
+        kind: 'subtotal',
+        label: 'Total Revenue',
+        figures: ['300.0000'],
+        testId: 'row-t',
+      }),
+      row({
+        id: 'n',
+        kind: 'bottomLine',
+        label: 'Net Profit',
+        figures: ['900.0000'],
+        testId: 'row-n',
+      }),
       row({ id: 's', kind: 'section', label: 'REVENUE', figures: [], testId: 'row-s' }),
     ])
 
     expect(container.querySelectorAll('.stmt-row, [class*="stmt-row--"]')).toHaveLength(0)
   })
-
 })
-
 
 describe('Statement dark theme', () => {
   it('uses the dark-theme header background on every column header cell', () => {
@@ -446,13 +474,30 @@ describe('Statement figure rules', () => {
       // distinguished from a subtotal by anything: weight is 700 on both and
       // every figure shares one font size. Deliberate, not a regression — see
       // StatementFigure's cellSx comment.
-      renderThemed([
-        row({ id: 't', kind: 'subtotal', figures: [amount, null], blankFigures: [false, true], topBorderFigures: [true, false] }),
-        row({ id: 'n', kind: 'bottomLine', figures: [null, amount], blankFigures: [true, false], topBorderFigures: [false, true] }),
-      ], ['Amount', 'Total'])
+      renderThemed(
+        [
+          row({
+            id: 't',
+            kind: 'subtotal',
+            figures: [amount, null],
+            blankFigures: [false, true],
+            topBorderFigures: [true, false],
+          }),
+          row({
+            id: 'n',
+            kind: 'bottomLine',
+            figures: [null, amount],
+            blankFigures: [true, false],
+            topBorderFigures: [false, true],
+          }),
+        ],
+        ['Amount', 'Total'],
+      )
 
       const expected = {
-        borderTop: '1px solid rgb(255, 255, 255)', fontWeight: '700', fontSize: '12.8px',
+        borderTop: '1px solid rgb(255, 255, 255)',
+        fontWeight: '700',
+        fontSize: '12.8px',
       }
       expect(screen.getByTestId('row-t-fig0')).toHaveStyle(expected)
       expect(screen.getByTestId('row-n-fig1')).toHaveStyle(expected)

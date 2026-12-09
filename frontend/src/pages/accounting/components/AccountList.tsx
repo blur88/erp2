@@ -53,10 +53,7 @@ function compareCodes(a: string, b: string): number {
   return a < b ? -1 : a > b ? 1 : 0
 }
 
-function sortSiblings(
-  nodes: AccountTreeNode[],
-  sortOrder: 'asc' | 'desc',
-): AccountTreeNode[] {
+function sortSiblings(nodes: AccountTreeNode[], sortOrder: 'asc' | 'desc'): AccountTreeNode[] {
   const dir = sortOrder === 'desc' ? -1 : 1
   return [...nodes]
     .sort((a, b) => dir * compareCodes(a.code, b.code))
@@ -93,10 +90,7 @@ export default function AccountList({
   const [updateAccount, { isLoading: updating }] = useUpdateAccountMutation()
   const [pendingDeactivate, setPendingDeactivate] = useState<AccountTreeNode | null>(null)
 
-  const rows = useMemo(
-    () => flattenTree(sortSiblings(tree, sortOrder)),
-    [tree, sortOrder],
-  )
+  const rows = useMemo(() => flattenTree(sortSiblings(tree, sortOrder)), [tree, sortOrder])
 
   const confirmDeactivate = async () => {
     if (!pendingDeactivate) return
@@ -132,9 +126,7 @@ export default function AccountList({
           {row.account.isProviderClearing && (
             <Chip size="small" label="Provider clearing" sx={{ ml: 1 }} />
           )}
-          {row.account.isBankAccount && (
-            <Chip size="small" label="Bank" sx={{ ml: 1 }} />
-          )}
+          {row.account.isBankAccount && <Chip size="small" label="Bank" sx={{ ml: 1 }} />}
         </Box>
       ),
     },

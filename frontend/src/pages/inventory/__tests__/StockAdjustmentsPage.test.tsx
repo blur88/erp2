@@ -3,18 +3,27 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, expect, it, vi } from 'vitest'
 
-const { completeSpy, unwrapMock, showSuccessSpy, showErrorSpy, getAdjustmentsSpy } = vi.hoisted(() => ({
-  completeSpy: vi.fn(),
-  unwrapMock: vi.fn(),
-  showSuccessSpy: vi.fn(),
-  showErrorSpy: vi.fn(),
-  getAdjustmentsSpy: vi.fn(),
-}))
+const { completeSpy, unwrapMock, showSuccessSpy, showErrorSpy, getAdjustmentsSpy } = vi.hoisted(
+  () => ({
+    completeSpy: vi.fn(),
+    unwrapMock: vi.fn(),
+    showSuccessSpy: vi.fn(),
+    showErrorSpy: vi.fn(),
+    getAdjustmentsSpy: vi.fn(),
+  }),
+)
 
 vi.mock('@/store/api/inventoryApi', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/store/api/inventoryApi')>()
   const mockRows = [
-    { id: 'a1', adjustmentNumber: 'SA-000001', adjustmentDate: '2026-06-29', status: 'draft', itemCount: 2, totalValue: 100 },
+    {
+      id: 'a1',
+      adjustmentNumber: 'SA-000001',
+      adjustmentDate: '2026-06-29',
+      status: 'draft',
+      itemCount: 2,
+      totalValue: 100,
+    },
   ]
   return {
     ...actual,
@@ -26,7 +35,10 @@ vi.mock('@/store/api/inventoryApi', async (importOriginal) => {
     useCompleteStockAdjustmentMutation: () => [completeSpy, {}],
     // The item-count popover (StockAdjustmentItemsPopover) uses this lazy query;
     // stub it so the unwrapped page render doesn't require a Redux <Provider>.
-    useLazyGetStockAdjustmentQuery: () => [vi.fn(), { data: undefined, isFetching: false, isError: false, isUninitialized: true }],
+    useLazyGetStockAdjustmentQuery: () => [
+      vi.fn(),
+      { data: undefined, isFetching: false, isError: false, isUninitialized: true },
+    ],
   }
 })
 
@@ -42,7 +54,11 @@ vi.mock('@/hooks/useNotification', () => ({
 import StockAdjustmentsPage from '../StockAdjustmentsPage'
 
 function renderPage() {
-  return render(<MemoryRouter><StockAdjustmentsPage /></MemoryRouter>)
+  return render(
+    <MemoryRouter>
+      <StockAdjustmentsPage />
+    </MemoryRouter>,
+  )
 }
 
 async function openCompleteDialog(user: ReturnType<typeof userEvent.setup>) {
@@ -74,12 +90,16 @@ it('completes a draft adjustment and shows a success toast', async () => {
 
   await waitFor(() => expect(completeSpy).toHaveBeenCalledWith('a1'))
   expect(showSuccessSpy).toHaveBeenCalledWith('Stock adjustment SA-000001 completed')
-  await waitFor(() => expect(screen.queryByText('Complete Stock Adjustment?')).not.toBeInTheDocument())
+  await waitFor(() =>
+    expect(screen.queryByText('Complete Stock Adjustment?')).not.toBeInTheDocument(),
+  )
 })
 
 it('surfaces backend error and keeps the dialog open when completion fails', async () => {
   const user = userEvent.setup()
-  unwrapMock.mockRejectedValue({ data: { message: 'Insufficient stock. Available: 1.0000, Requested: 15' } })
+  unwrapMock.mockRejectedValue({
+    data: { message: 'Insufficient stock. Available: 1.0000, Requested: 15' },
+  })
   renderPage()
   await openCompleteDialog(user)
   await clickConfirm(user)
@@ -92,7 +112,9 @@ it('surfaces backend error and keeps the dialog open when completion fails', asy
 
 it('keeps non-zero fractional digits when tidying the error message', async () => {
   const user = userEvent.setup()
-  unwrapMock.mockRejectedValue({ data: { message: 'Insufficient stock. Available: 1.5000, Requested: 15' } })
+  unwrapMock.mockRejectedValue({
+    data: { message: 'Insufficient stock. Available: 1.5000, Requested: 15' },
+  })
   renderPage()
   await openCompleteDialog(user)
   await clickConfirm(user)

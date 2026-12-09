@@ -37,7 +37,12 @@ const StockLevelSettingsPage: React.FC = () => {
   const { showSuccess, showError } = useNotification()
   const [submitting, setSubmitting] = React.useState(false)
 
-  const { data: settingsData, isLoading: loading, error: fetchError, refetch } = useGetRegionalSettingsQuery()
+  const {
+    data: settingsData,
+    isLoading: loading,
+    error: fetchError,
+    refetch,
+  } = useGetRegionalSettingsQuery()
   const [updateRegionalSettings] = useUpdateRegionalSettingsMutation()
 
   const {
@@ -58,7 +63,7 @@ const StockLevelSettingsPage: React.FC = () => {
     }
   }, [settingsData, setValue])
 
-  const error = fetchError ? ((fetchError as any)?.message || 'Failed to load settings') : null
+  const error = fetchError ? (fetchError as any)?.message || 'Failed to load settings' : null
 
   const onSubmit = async (data: StockLevelFormData) => {
     try {
@@ -67,7 +72,8 @@ const StockLevelSettingsPage: React.FC = () => {
       showSuccess('Stock level settings saved successfully.')
       refetch()
     } catch (error: any) {
-      const errorMessage = error.response?.data?.message || error.message || 'Failed to save settings'
+      const errorMessage =
+        error.response?.data?.message || error.message || 'Failed to save settings'
       showError(errorMessage)
     } finally {
       setSubmitting(false)
@@ -80,7 +86,9 @@ const StockLevelSettingsPage: React.FC = () => {
 
   if (loading) {
     return (
-      <Box sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: '400px' }}>
+      <Box
+        sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: '400px' }}
+      >
         <CircularProgress />
       </Box>
     )

@@ -1,7 +1,14 @@
 import '@testing-library/jest-dom/vitest'
 import type { ReactElement } from 'react'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { act, fireEvent, render as rtlRender, screen, waitFor, within } from '@testing-library/react'
+import {
+  act,
+  fireEvent,
+  render as rtlRender,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { BrowserRouter, MemoryRouter } from 'react-router-dom'
 import { LocalizationProvider } from '@mui/x-date-pickers/LocalizationProvider'
@@ -119,7 +126,7 @@ describe('CreatePurchaseOrderPage', { timeout: 60000 }, () => {
     render(
       <BrowserRouter>
         <CreatePurchaseOrderPage />
-      </BrowserRouter>
+      </BrowserRouter>,
     )
 
     expect(screen.getByRole('heading', { name: 'Create Purchase Order' })).toBeInTheDocument()
@@ -140,7 +147,7 @@ describe('CreatePurchaseOrderPage', { timeout: 60000 }, () => {
     render(
       <BrowserRouter>
         <CreatePurchaseOrderPage />
-      </BrowserRouter>
+      </BrowserRouter>,
     )
 
     expect(await screen.findByRole('heading', { name: 'Edit Purchase Order' })).toBeInTheDocument()
@@ -208,7 +215,7 @@ describe('CreatePurchaseOrderPage', { timeout: 60000 }, () => {
     render(
       <BrowserRouter>
         <CreatePurchaseOrderPage />
-      </BrowserRouter>
+      </BrowserRouter>,
     )
 
     const productInput = screen.getByPlaceholderText('Search by name or barcode...')
@@ -221,7 +228,12 @@ describe('CreatePurchaseOrderPage', { timeout: 60000 }, () => {
 
     await waitFor(() => {
       expect(mockGet).toHaveBeenCalledWith('/inventory/products', {
-        params: { sortBy: 'name', sortOrder: 'ASC', search: replacementSearchTerm, isActive: 'true' },
+        params: {
+          sortBy: 'name',
+          sortOrder: 'ASC',
+          search: replacementSearchTerm,
+          isActive: 'true',
+        },
       })
     })
 
@@ -236,7 +248,7 @@ describe('CreatePurchaseOrderPage', { timeout: 60000 }, () => {
     render(
       <BrowserRouter>
         <CreatePurchaseOrderPage />
-      </BrowserRouter>
+      </BrowserRouter>,
     )
 
     const [firstProductInput] = screen.getAllByPlaceholderText('Search by name or barcode...')
@@ -259,7 +271,12 @@ describe('CreatePurchaseOrderPage', { timeout: 60000 }, () => {
 
     await waitFor(() => {
       expect(mockGet).toHaveBeenCalledWith('/inventory/products', {
-        params: { sortBy: 'name', sortOrder: 'ASC', search: replacementSearchTerm, isActive: 'true' },
+        params: {
+          sortBy: 'name',
+          sortOrder: 'ASC',
+          search: replacementSearchTerm,
+          isActive: 'true',
+        },
       })
     })
 
@@ -293,14 +310,16 @@ describe('CreatePurchaseOrderPage', { timeout: 60000 }, () => {
     render(
       <BrowserRouter>
         <CreatePurchaseOrderPage />
-      </BrowserRouter>
+      </BrowserRouter>,
     )
 
     await waitFor(() => {
       expect(mockFetchPurchaseOrder).toHaveBeenCalledWith('PO-1')
     })
 
-    const [firstProductInput] = await screen.findAllByPlaceholderText('Search by name or barcode...')
+    const [firstProductInput] = await screen.findAllByPlaceholderText(
+      'Search by name or barcode...',
+    )
 
     await waitFor(() => {
       expect(firstProductInput).toHaveValue('Hydrated Product')
@@ -316,7 +335,12 @@ describe('CreatePurchaseOrderPage', { timeout: 60000 }, () => {
 
     await waitFor(() => {
       expect(mockGet).toHaveBeenCalledWith('/inventory/products', {
-        params: { sortBy: 'name', sortOrder: 'ASC', search: replacementSearchTerm, isActive: 'true' },
+        params: {
+          sortBy: 'name',
+          sortOrder: 'ASC',
+          search: replacementSearchTerm,
+          isActive: 'true',
+        },
       })
     })
 
@@ -340,7 +364,7 @@ describe('CreatePurchaseOrderPage', { timeout: 60000 }, () => {
     render(
       <BrowserRouter>
         <CreatePurchaseOrderPage />
-      </BrowserRouter>
+      </BrowserRouter>,
     )
 
     const productInput = screen.getByPlaceholderText('Search by name or barcode...')
@@ -356,7 +380,12 @@ describe('CreatePurchaseOrderPage', { timeout: 60000 }, () => {
 
     await waitFor(() => {
       expect(mockGet).toHaveBeenCalledWith('/inventory/products', {
-        params: { sortBy: 'name', sortOrder: 'ASC', search: replacementSearchTerm, isActive: 'true' },
+        params: {
+          sortBy: 'name',
+          sortOrder: 'ASC',
+          search: replacementSearchTerm,
+          isActive: 'true',
+        },
       })
     })
 
@@ -390,7 +419,7 @@ describe('CreatePurchaseOrderPage', { timeout: 60000 }, () => {
     render(
       <BrowserRouter>
         <CreatePurchaseOrderPage />
-      </BrowserRouter>
+      </BrowserRouter>,
     )
 
     const supplierInput = screen.getByLabelText(/supplier/i)
@@ -492,7 +521,7 @@ describe('CreatePurchaseOrderPage', { timeout: 60000 }, () => {
     render(
       <BrowserRouter>
         <CreatePurchaseOrderPage />
-      </BrowserRouter>
+      </BrowserRouter>,
     )
 
     const productInput = screen.getByPlaceholderText('Search by name or barcode...')

@@ -47,7 +47,12 @@ const {
     createdAt: '2026-06-30T00:00:00Z',
     lines: [
       { accountCode: '1100', accountName: 'Cash', debit: '5000.0000', credit: '0.0000' },
-      { accountCode: '3100', accountName: 'Opening Balance Equity', debit: '0.0000', credit: '5000.0000' },
+      {
+        accountCode: '3100',
+        accountName: 'Opening Balance Equity',
+        debit: '0.0000',
+        credit: '5000.0000',
+      },
     ],
     totalDebit: '5000.0000',
     totalCredit: '5000.0000',

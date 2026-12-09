@@ -28,5 +28,9 @@ export function poNetPaidMinor(payments: VendorPayment[]): bigint {
 export function toPoRefundPayload(
   lines: { paymentMethodId: string; amount: string; reference?: string }[],
 ): { paymentMethodId: string; amount: string; reference?: string }[] {
-  return lines.map((l) => ({ paymentMethodId: l.paymentMethodId, amount: l.amount, reference: l.reference }))
+  return lines.map((l) => ({
+    paymentMethodId: l.paymentMethodId,
+    amount: l.amount,
+    reference: l.reference,
+  }))
 }

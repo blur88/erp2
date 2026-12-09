@@ -3,9 +3,7 @@ import { resolve } from 'node:path'
 
 import { describe, expect, it } from 'vitest'
 
-const filesToKeepFlat = [
-  'src/pages/inventory/CategoriesPage.tsx',
-]
+const filesToKeepFlat = ['src/pages/inventory/CategoriesPage.tsx']
 
 describe('filter sections use flat wrappers', () => {
   it.each(filesToKeepFlat)('does not use the legacy Paper wrapper in %s', (relativePath) => {

@@ -3,9 +3,7 @@ import { buildSourceLink } from './source-link'
 
 describe('buildSourceLink', () => {
   it('links SALES_ORDER by sourceRef (orderNumber), not the UUID', () => {
-    expect(buildSourceLink('SALES_ORDER', 'uuid-123', 'SO-0007')).toBe(
-      '/sales/orders/SO-0007/view',
-    )
+    expect(buildSourceLink('SALES_ORDER', 'uuid-123', 'SO-0007')).toBe('/sales/orders/SO-0007/view')
   })
 
   it('links PURCHASE_ORDER by sourceRef (orderNumber)', () => {
@@ -39,9 +37,7 @@ describe('buildSourceLink', () => {
   // Regression guard: SO/PO must NOT depend on sourceDocumentId. Prevents
   // reintroducing a blanket `if (!sourceDocumentId) return null`.
   it('links SALES_ORDER when sourceRef exists but sourceDocumentId is null', () => {
-    expect(buildSourceLink('SALES_ORDER', null, 'SO-0007')).toBe(
-      '/sales/orders/SO-0007/view',
-    )
+    expect(buildSourceLink('SALES_ORDER', null, 'SO-0007')).toBe('/sales/orders/SO-0007/view')
   })
 
   it('links EXPENSE by sourceDocumentId (UUID)', () => {

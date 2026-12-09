@@ -57,13 +57,7 @@ export default function TransactionLineDialogShell({
   const titleId = useId()
 
   return (
-    <Dialog
-      open={open}
-      onClose={onRequestClose}
-      maxWidth="md"
-      fullWidth
-      aria-labelledby={titleId}
-    >
+    <Dialog open={open} onClose={onRequestClose} maxWidth="md" fullWidth aria-labelledby={titleId}>
       <DialogTitle id={titleId}>{title}</DialogTitle>
       <DialogContent>
         {loading ? (

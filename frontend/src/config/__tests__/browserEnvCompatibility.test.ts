@@ -16,6 +16,8 @@ describe('browser env compatibility', () => {
   })
 
   it('avoids process.env in PurchaseOrdersPage', () => {
-    expect(readFrontendFile('src/pages/purchasing/PurchaseOrdersPage.tsx')).not.toMatch(/process\.env/)
+    expect(readFrontendFile('src/pages/purchasing/PurchaseOrdersPage.tsx')).not.toMatch(
+      /process\.env/,
+    )
   })
 })

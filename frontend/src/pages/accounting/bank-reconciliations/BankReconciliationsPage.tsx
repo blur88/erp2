@@ -48,7 +48,14 @@ const ACTION_LABEL: Record<Exclude<BankReconciliationActionKey, 'complete'>, str
 }
 
 export const HEADERS = [
-  'Reconciliation No', 'Bank Account', 'From', 'To', 'Closing Balance', 'Difference', 'Status', 'Actions',
+  'Reconciliation No',
+  'Bank Account',
+  'From',
+  'To',
+  'Closing Balance',
+  'Difference',
+  'Status',
+  'Actions',
 ]
 
 function getFilterConfig(
@@ -60,13 +67,19 @@ function getFilterConfig(
     search: { placeholder: 'Search by reconciliation no, bank account...' },
     fields: [
       {
-        field: 'bankAccountId', label: 'Bank Account', type: 'select',
-        options: bankOptions, optionsReady: ready, optionsLoading: loading,
+        field: 'bankAccountId',
+        label: 'Bank Account',
+        type: 'select',
+        options: bankOptions,
+        optionsReady: ready,
+        optionsLoading: loading,
         emptyLabel: 'All bank accounts',
       },
       { field: 'period', label: 'Period', type: 'period' },
       {
-        field: 'status', label: 'Status', type: 'select',
+        field: 'status',
+        label: 'Status',
+        type: 'select',
         options: [
           { value: 'DRAFT', label: 'Draft' },
           { value: 'COMPLETED', label: 'Completed' },
@@ -107,14 +120,16 @@ export default function BankReconciliationsPage() {
     [bankOptions, accountsLoading],
   )
 
-  const { appliedFilters, draftFilters, handlers, hasActiveFilters } =
-    useFilterBar(filterConfig, { onApply: resetPage })
+  const { appliedFilters, draftFilters, handlers, hasActiveFilters } = useFilterBar(filterConfig, {
+    onApply: resetPage,
+  })
 
   const weekStartsOn = getStartOfWeek()
   const dateRange = useMemo(() => {
     const period = appliedFilters.period
     if (!period || period.key === null) return { from: undefined, to: undefined }
-    if (period.key === 'custom') return { from: period.from ?? undefined, to: period.to ?? undefined }
+    if (period.key === 'custom')
+      return { from: period.from ?? undefined, to: period.to ?? undefined }
     const range = getPeriodDateRange(period.key, weekStartsOn)
     return { from: range.from, to: range.to }
   }, [appliedFilters.period, weekStartsOn])
@@ -145,7 +160,10 @@ export default function BankReconciliationsPage() {
   const [discard] = useDiscardBankReconciliationMutation()
   const [reopen] = useReopenBankReconciliationMutation()
   const [cancelReopen] = useCancelReopenBankReconciliationMutation()
-  const [confirm, setConfirm] = useState<{ action: ConfirmedAction; row: BankReconciliationDto } | null>(null)
+  const [confirm, setConfirm] = useState<{
+    action: ConfirmedAction
+    row: BankReconciliationDto
+  } | null>(null)
 
   const handleView = useCallback(
     (row: BankReconciliationDto) =>
@@ -174,7 +192,12 @@ export default function BankReconciliationsPage() {
       if (action === 'cancelReopen') await cancelReopen(arg).unwrap()
       showSuccess(`${row.reconciliationNo}: ${DONE_LABEL[action]}`)
     } catch (err) {
-      showError(reconciliationErrorMessage(err, `Failed to ${CONFIRM_COPY[action].title.replace(/\?$/, '').toLowerCase()}`))
+      showError(
+        reconciliationErrorMessage(
+          err,
+          `Failed to ${CONFIRM_COPY[action].title.replace(/\?$/, '').toLowerCase()}`,
+        ),
+      )
     } finally {
       setConfirm(null)
     }
@@ -186,15 +209,20 @@ export default function BankReconciliationsPage() {
     { key: 'periodFrom', render: (r) => formatDate(r.periodFrom) },
     { key: 'periodTo', render: (r) => formatDate(r.periodTo) },
     {
-      key: 'closingBalance', align: 'right',
-      render: (r) => <span data-testid="closing-balance">{formatCurrency(r.summary.closingBalance)}</span>,
+      key: 'closingBalance',
+      align: 'right',
+      render: (r) => (
+        <span data-testid="closing-balance">{formatCurrency(r.summary.closingBalance)}</span>
+      ),
     },
     {
-      key: 'difference', align: 'right',
+      key: 'difference',
+      align: 'right',
       render: (r) => <span data-testid="difference">{formatCurrency(r.summary.difference)}</span>,
     },
     {
-      key: 'status', raw: true,
+      key: 'status',
+      raw: true,
       render: (r) => (
         <Box component="span" sx={{ display: 'inline-flex', gap: 1 }}>
           <Chip
@@ -207,7 +235,8 @@ export default function BankReconciliationsPage() {
       ),
     },
     {
-      key: 'actions', raw: true,
+      key: 'actions',
+      raw: true,
       render: (r) => (
         <RowActionMenu
           actions={availableActions(r)

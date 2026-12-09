@@ -1,24 +1,12 @@
 import React, { useRef, useState } from 'react'
-import {
-  Avatar,
-  Box,
-  Divider,
-  ListItemIcon,
-  Menu,
-  MenuItem,
-  Typography,
-} from '@mui/material'
+import { Avatar, Box, Divider, ListItemIcon, Menu, MenuItem, Typography } from '@mui/material'
 import { alpha, useTheme } from '@mui/material/styles'
 import { default as LogoutIcon } from '@mui/icons-material/Logout'
 import { default as SettingsIcon } from '@mui/icons-material/Settings'
 import { useSelector } from 'react-redux'
 import { useNavigate } from 'react-router-dom'
 import { useAppDispatch } from '@/hooks/useRedux'
-import {
-  logout,
-  selectCurrentUser,
-  selectRefreshToken,
-} from '@/store/slices/authSlice'
+import { logout, selectCurrentUser, selectRefreshToken } from '@/store/slices/authSlice'
 import { persistor } from '@/store'
 
 interface SidebarUserMenuProps {
@@ -38,7 +26,9 @@ const SidebarUserMenu: React.FC<SidebarUserMenuProps> = ({ collapsed }) => {
 
   const { username, firstName, lastName } = user
   const initials = (
-    (firstName?.[0] ?? '') + (lastName?.[0] ?? '') || username?.[0] || 'U'
+    (firstName?.[0] ?? '') + (lastName?.[0] ?? '') ||
+    username?.[0] ||
+    'U'
   ).toUpperCase()
   const version = typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : '0.0.0'
 
@@ -196,7 +186,9 @@ const SidebarUserMenu: React.FC<SidebarUserMenuProps> = ({ collapsed }) => {
         transformOrigin={{ vertical: 'bottom', horizontal: 'right' }}
       >
         <Box sx={{ px: 2, py: 1, cursor: 'default', userSelect: 'none' }}>
-          <Typography sx={{ color: theme.palette.text.primary, fontSize: '0.8rem', fontWeight: 500 }}>
+          <Typography
+            sx={{ color: theme.palette.text.primary, fontSize: '0.8rem', fontWeight: 500 }}
+          >
             {username}
           </Typography>
         </Box>
@@ -236,7 +228,14 @@ const SidebarUserMenu: React.FC<SidebarUserMenuProps> = ({ collapsed }) => {
         <Divider sx={{ borderColor: theme.palette.divider }} />
 
         <Box sx={{ px: 2, py: 1, mt: '4px' }}>
-          <Typography sx={{ color: theme.palette.text.secondary, fontSize: '0.65rem', opacity: 0.7, letterSpacing: '0.02em' }}>
+          <Typography
+            sx={{
+              color: theme.palette.text.secondary,
+              fontSize: '0.65rem',
+              opacity: 0.7,
+              letterSpacing: '0.02em',
+            }}
+          >
             v{version}
           </Typography>
         </Box>

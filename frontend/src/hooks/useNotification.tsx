@@ -12,12 +12,7 @@ import {
 import { copyToClipboard } from '@/utils/clipboard'
 
 interface NotificationContextType {
-  showNotification: (
-    message: string,
-    type?: AlertColor,
-    title?: string,
-    duration?: number
-  ) => void
+  showNotification: (message: string, type?: AlertColor, title?: string, duration?: number) => void
   showSuccess: (message: string, title?: string) => void
   showError: (message: string, title?: string) => void
   showWarning: (message: string, title?: string) => void
@@ -44,18 +39,15 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({ 
   const snackbarRef = React.useRef<HTMLDivElement>(null)
 
   const showNotification = useCallback(
-    (
-      message: string,
-      type: AlertColor = 'info',
-      title?: string,
-      duration: number = 5000
-    ) => {
+    (message: string, type: AlertColor = 'info', title?: string, duration: number = 5000) => {
       // Add to global notifications store
-      dispatch(addNotification({
-        type,
-        title: title || type.charAt(0).toUpperCase() + type.slice(1),
-        message,
-      }))
+      dispatch(
+        addNotification({
+          type,
+          title: title || type.charAt(0).toUpperCase() + type.slice(1),
+          message,
+        }),
+      )
 
       // Show snackbar
       setSnackbar({
@@ -69,46 +61,46 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({ 
       // Auto-hide snackbar
       if (duration > 0) {
         setTimeout(() => {
-          setSnackbar(prev => ({ ...prev, open: false }))
+          setSnackbar((prev) => ({ ...prev, open: false }))
         }, duration)
       }
     },
-    [dispatch]
+    [dispatch],
   )
 
   const showSuccess = useCallback(
     (message: string, title?: string) => {
       showNotification(message, 'success', title || 'Success')
     },
-    [showNotification]
+    [showNotification],
   )
 
   const showError = useCallback(
     (message: string, title?: string) => {
       showNotification(message, 'error', title || 'Error', 7000)
     },
-    [showNotification]
+    [showNotification],
   )
 
   const showWarning = useCallback(
     (message: string, title?: string) => {
       showNotification(message, 'warning', title || 'Warning')
     },
-    [showNotification]
+    [showNotification],
   )
 
   const showInfo = useCallback(
     (message: string, title?: string) => {
       showNotification(message, 'info', title || 'Info')
     },
-    [showNotification]
+    [showNotification],
   )
 
   const handleClose = (event?: React.SyntheticEvent | Event, reason?: string) => {
     if (reason === 'clickaway') {
       return
     }
-    setSnackbar(prev => ({ ...prev, open: false }))
+    setSnackbar((prev) => ({ ...prev, open: false }))
   }
 
   const handleCopy = async () => {
@@ -132,7 +124,7 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({ 
   return (
     <NotificationContext.Provider value={value}>
       {children}
-      
+
       {/* Global Snackbar for immediate notifications */}
       <Snackbar
         open={snackbar.open}
@@ -170,9 +162,7 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({ 
             maxWidth: 500,
           }}
         >
-          {snackbar.title && (
-            <strong>{snackbar.title}: </strong>
-          )}
+          {snackbar.title && <strong>{snackbar.title}: </strong>}
           {snackbar.message}
         </Alert>
       </Snackbar>
@@ -193,9 +183,12 @@ export const useNotifications = () => {
   const notifications = useAppSelector(selectNotifications)
   const dispatch = useAppDispatch()
 
-  const removeNotif = useCallback((id: string) => {
-    dispatch(removeNotification(id))
-  }, [dispatch])
+  const removeNotif = useCallback(
+    (id: string) => {
+      dispatch(removeNotification(id))
+    },
+    [dispatch],
+  )
 
   return {
     notifications,

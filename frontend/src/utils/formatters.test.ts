@@ -2,7 +2,16 @@
 
 import { describe, expect, it } from 'vitest'
 
-import { formatDate, formatDateTime, formatQuantity, formatSalesPeriodLabel, formatWholeQuantity, isValidIsoDate, toDateInputValue, toMuiDatePickerFormat } from './formatters'
+import {
+  formatDate,
+  formatDateTime,
+  formatQuantity,
+  formatSalesPeriodLabel,
+  formatWholeQuantity,
+  isValidIsoDate,
+  toDateInputValue,
+  toMuiDatePickerFormat,
+} from './formatters'
 
 describe('formatWholeQuantity', () => {
   it('removes decimal places from numeric quantities', () => {

@@ -20,8 +20,16 @@ import { useTheme } from '@mui/material/styles'
 import { useForm, Controller } from 'react-hook-form'
 import { yupResolver } from '@hookform/resolvers/yup'
 import * as yup from 'yup'
-import { useGetPriceListsQuery, useBulkUpdatePricesMutation, priceListApiSlice } from '@/store/api/priceListApi'
-import { useCreateProductMutation, useLazyGetProductBySlugQuery, useUpdateProductMutation } from '@/store/api/inventoryApi'
+import {
+  useGetPriceListsQuery,
+  useBulkUpdatePricesMutation,
+  priceListApiSlice,
+} from '@/store/api/priceListApi'
+import {
+  useCreateProductMutation,
+  useLazyGetProductBySlugQuery,
+  useUpdateProductMutation,
+} from '@/store/api/inventoryApi'
 import { useDispatch } from 'react-redux'
 import { useNotification } from '@/hooks/useNotification'
 import { AppButton } from '@/components/common/AppButton'
@@ -106,8 +114,18 @@ const PriceListPriceField: React.FC<{
           type="text"
           slotProps={{
             input: {
-              startAdornment: <span style={{ marginRight: '4px', fontSize: '0.75rem', color: theme.palette.text.secondary }}>{currency}</span>
-            }
+              startAdornment: (
+                <span
+                  style={{
+                    marginRight: '4px',
+                    fontSize: '0.75rem',
+                    color: theme.palette.text.secondary,
+                  }}
+                >
+                  {currency}
+                </span>
+              ),
+            },
           }}
           sx={{
             '& .MuiInputBase-input': {
@@ -117,13 +135,15 @@ const PriceListPriceField: React.FC<{
         />
         {value > 0 && baseCost > 0 && (
           <Box sx={{ mt: 0.5, display: 'flex', alignItems: 'center', gap: 0.5 }}>
-            <Typography variant="caption" sx={{ color: 'text.secondary' }}>Margin:</Typography>
+            <Typography variant="caption" sx={{ color: 'text.secondary' }}>
+              Margin:
+            </Typography>
             <MarginChip price={value} cost={baseCost} />
           </Box>
         )}
       </Box>
     </Grid>
-  );
+  )
 }
 
 interface ProductFormData {
@@ -144,17 +164,38 @@ interface PriceListPrice {
 }
 
 const productSchema = yup.object({
-  name: yup.string().required('Product name is required').min(2, 'Name must be at least 2 characters'),
+  name: yup
+    .string()
+    .required('Product name is required')
+    .min(2, 'Name must be at least 2 characters'),
   description: yup.string(),
   barcode: yup.string().optional(),
   type: yup.string().required('Product type is required'),
-  categoryId: yup.string().required('Category is required').test(
-    'not-main-category',
-    'Please select a valid category',
-    (value) => value !== 'main'
-  ),
-  baseCost: yup.number().transform((value, originalValue) => originalValue === '' || originalValue === null || originalValue === undefined ? undefined : value).min(0, 'Base cost must be 0 or greater').nullable().optional(),
-  stockQuantity: yup.number().transform((value, originalValue) => originalValue === '' || originalValue === null || originalValue === undefined ? undefined : value).integer('Stock must be a whole number').min(0, 'Stock must be 0 or greater').nullable().optional(),
+  categoryId: yup
+    .string()
+    .required('Category is required')
+    .test('not-main-category', 'Please select a valid category', (value) => value !== 'main'),
+  baseCost: yup
+    .number()
+    .transform((value, originalValue) =>
+      originalValue === '' || originalValue === null || originalValue === undefined
+        ? undefined
+        : value,
+    )
+    .min(0, 'Base cost must be 0 or greater')
+    .nullable()
+    .optional(),
+  stockQuantity: yup
+    .number()
+    .transform((value, originalValue) =>
+      originalValue === '' || originalValue === null || originalValue === undefined
+        ? undefined
+        : value,
+    )
+    .integer('Stock must be a whole number')
+    .min(0, 'Stock must be 0 or greater')
+    .nullable()
+    .optional(),
   notes: yup.string(),
   isActive: yup.boolean(),
 })
@@ -174,7 +215,9 @@ const CreateProductPage: React.FC = () => {
   const [priceListPrices, setPriceListPrices] = useState<Record<string, number>>({})
   const [editingProductId, setEditingProductId] = useState<string | null>(null)
 
-  const { data: priceListsData, isLoading: loadingPriceLists } = useGetPriceListsQuery({ isActive: true })
+  const { data: priceListsData, isLoading: loadingPriceLists } = useGetPriceListsQuery({
+    isActive: true,
+  })
   const priceLists = priceListsData?.data ?? []
   const [bulkUpdatePrices] = useBulkUpdatePricesMutation()
   const [updateProduct] = useUpdateProductMutation()
@@ -187,7 +230,14 @@ const CreateProductPage: React.FC = () => {
 
   const [pendingType, setPendingType] = useState<'Stocked Product' | 'Service' | null>(null)
 
-  const { control, handleSubmit, watch, reset, setValue, formState: { errors, isDirty, isSubmitting } } = useForm<ProductFormData>({
+  const {
+    control,
+    handleSubmit,
+    watch,
+    reset,
+    setValue,
+    formState: { errors, isDirty, isSubmitting },
+  } = useForm<ProductFormData>({
     resolver: yupResolver(productSchema) as any,
     defaultValues: {
       name: '',
@@ -215,16 +265,16 @@ const CreateProductPage: React.FC = () => {
     hasNameDuplicate,
     hasBarcodeDuplicate,
     hasCheckedName,
-    hasCheckedBarcode
+    hasCheckedBarcode,
   } = useDuplicateCheck({
     name: watchedName,
     barcode: watchedBarcode,
-    excludeId: isEditMode ? editingProductId ?? undefined : undefined,
+    excludeId: isEditMode ? (editingProductId ?? undefined) : undefined,
   })
 
   // Update price for a specific price list
   const updatePriceListPrice = (priceListId: string, price: number) => {
-    setPriceListPrices(prev => ({ ...prev, [priceListId]: price }))
+    setPriceListPrices((prev) => ({ ...prev, [priceListId]: price }))
   }
 
   useEffect(() => {
@@ -290,7 +340,12 @@ const CreateProductPage: React.FC = () => {
         type: data.type,
         categoryId: data.categoryId,
         baseCost: data.baseCost !== undefined && data.baseCost !== null ? Number(data.baseCost) : 0,
-        stockQuantity: data.type === 'Stocked Product' ? (data.stockQuantity !== undefined && data.stockQuantity !== null ? Number(data.stockQuantity) : 0) : 0,
+        stockQuantity:
+          data.type === 'Stocked Product'
+            ? data.stockQuantity !== undefined && data.stockQuantity !== null
+              ? Number(data.stockQuantity)
+              : 0
+            : 0,
         notes: data.notes || '',
         isActive: data.isActive,
       }
@@ -313,11 +368,13 @@ const CreateProductPage: React.FC = () => {
             try {
               await bulkUpdatePrices({
                 priceListId,
-                items: [{
-                  productId,
-                  price,
-                  costBasis: data.baseCost || 0
-                }]
+                items: [
+                  {
+                    productId,
+                    price,
+                    costBasis: data.baseCost || 0,
+                  },
+                ],
               })
             } catch (error) {
               console.error(`Failed to update prices for price list ${priceListId}:`, error)
@@ -327,7 +384,11 @@ const CreateProductPage: React.FC = () => {
         // In edit mode, invalidate the product-specific PriceListItem cache so
         // the product view (ProductOverviewTab) shows the updated prices immediately
         if (isEditMode) {
-          dispatch(priceListApiSlice.util.invalidateTags([{ type: 'PriceListItem', id: `product-${productId}` }]))
+          dispatch(
+            priceListApiSlice.util.invalidateTags([
+              { type: 'PriceListItem', id: `product-${productId}` },
+            ]),
+          )
         }
       }
 
@@ -357,12 +418,11 @@ const CreateProductPage: React.FC = () => {
     if (value === '' || value === null || value === undefined) return ''
     const num = typeof value === 'string' ? parseInt(value) : Math.floor(value)
     if (isNaN(num)) return ''
-    return num.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+    return num.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ',')
   }
 
   const currentStockQuantity = Number(watch('stockQuantity') ?? 0)
-  const isBlockedConversion =
-    pendingType === 'Service' && currentStockQuantity > 0
+  const isBlockedConversion = pendingType === 'Service' && currentStockQuantity > 0
 
   return (
     <>
@@ -370,7 +430,11 @@ const CreateProductPage: React.FC = () => {
       <PageHeader
         variant="workflow"
         title={isEditMode ? 'Edit Product' : 'Create Product'}
-        subtitle={isEditMode ? 'Update product details, pricing, and inventory settings' : 'Add a new product with details, pricing, and inventory settings'}
+        subtitle={
+          isEditMode
+            ? 'Update product details, pricing, and inventory settings'
+            : 'Add a new product with details, pricing, and inventory settings'
+        }
         backAction={() => navigate(listPath)}
       />
       {isFetchingProduct ? (
@@ -379,268 +443,202 @@ const CreateProductPage: React.FC = () => {
         </Box>
       ) : (
         <>
-        <form onSubmit={handleSubmit(onSubmit)}>
-          {error && (
-            <Alert severity="error" sx={{ mb: 3 }}>
-              {error}
-            </Alert>
-          )}
+          <form onSubmit={handleSubmit(onSubmit)}>
+            {error && (
+              <Alert severity="error" sx={{ mb: 3 }}>
+                {error}
+              </Alert>
+            )}
 
-          <Grid container spacing={3}>
-            {/* LEFT COLUMN: Product Information + Pricing */}
-            <Grid size={{ xs: 12, md: 6 }} sx={{ display: 'flex', flexDirection: 'column' }}>
-              <Card>
-                <CardContent>
-                  <Typography variant="h6" gutterBottom>Product Information</Typography>
-                  <Grid container spacing={2}>
-                    <Grid size={12}>
-                      <Controller
-                        name="name"
-                        control={control}
-                        render={({ field }) => (
-                          <TextField
-                            {...field}
-                            label="Product Name"
-                            error={!!errors.name || hasNameDuplicate}
-                            helperText={
-                              errors.name?.message ||
-                              (hasNameDuplicate ? nameError :
-                                (watchedName && watchedName.trim().length >= 2 && hasCheckedName && !hasNameDuplicate ?
-                                  '✓ Name is available' : ''))
-                            }
-                            required
-                            fullWidth
-                            size="small"
-                            sx={{
-                              '& .MuiFormHelperText-root': {
-                                color: hasNameDuplicate ? 'error.main' :
-                                  (watchedName && watchedName.trim().length >= 2 && hasCheckedName && !hasNameDuplicate ?
-                                    'success.main' : undefined)
-                              }
-                            }}
-                          />
-                        )}
-                      />
-                    </Grid>
-
-                    <Grid size={12}>
-                      <Controller
-                        name="description"
-                        control={control}
-                        render={({ field }) => (
-                          <TextField
-                            {...field}
-                            label="Description"
-                            multiline
-                            rows={3}
-                            fullWidth
-                            size="small"
-                          />
-                        )}
-                      />
-                    </Grid>
-
-                    <Grid
-                      size={{
-                        xs: 12,
-                        md: 6
-                      }}>
-                      <Controller
-                        name="barcode"
-                        control={control}
-                        render={({ field }) => (
-                          <TextField
-                            {...field}
-                            label="Barcode"
-                            error={hasBarcodeDuplicate}
-                            helperText={
-                              hasBarcodeDuplicate ? barcodeError :
-                                (watchedBarcode && watchedBarcode.trim().length >= 1 && hasCheckedBarcode && !hasBarcodeDuplicate ?
-                                  '✓ Barcode is available' : '')
-                            }
-                            fullWidth
-                            size="small"
-                            sx={{
-                              '& .MuiFormHelperText-root': {
-                                color: hasBarcodeDuplicate ? 'error.main' :
-                                  (watchedBarcode && watchedBarcode.trim().length >= 1 && hasCheckedBarcode && !hasBarcodeDuplicate ?
-                                    'success.main' : undefined)
-                              }
-                            }}
-                          />
-                        )}
-                      />
-                    </Grid>
-
-                    <Grid
-                      size={{
-                        xs: 12,
-                        md: 6
-                      }}>
-                      <Controller
-                        name="type"
-                        control={control}
-                        render={({ field }) => (
-                          <TextField
-                            {...field}
-                            select
-                            label="Product Type"
-                            error={!!errors.type}
-                            helperText={errors.type?.message}
-                            required
-                            fullWidth
-                            size="small"
-                            onChange={(e) => {
-                              const next = e.target.value as 'Stocked Product' | 'Service'
-                              if (isEditMode && next !== field.value) {
-                                setPendingType(next)
-                              } else {
-                                field.onChange(next)
-                              }
-                            }}
-                          >
-                            <MenuItem value="Stocked Product">Stocked Product</MenuItem>
-                            <MenuItem value="Service">Service</MenuItem>
-                          </TextField>
-                        )}
-                      />
-                    </Grid>
-
-                    <Grid size={12}>
-                      <Controller
-                        name="categoryId"
-                        control={control}
-                        render={({ field }) => (
-                          <CategorySelector
-                            value={selectedCategory}
-                            onChange={(category) => {
-                              setSelectedCategory(category)
-                              field.onChange(category?.id || '')
-                            }}
-                            error={!!errors.categoryId}
-                            helperText={errors.categoryId?.message}
-                            size="small"
-                          />
-                        )}
-                      />
-                    </Grid>
-                  </Grid>
-                </CardContent>
-              </Card>
-
-              {/* Pricing Card */}
-              <Card sx={{ mt: 3 }}>
-                <CardContent>
-                  <Typography variant="h6" gutterBottom>Pricing</Typography>
-                  <Grid container spacing={2}>
-                    <Grid
-                      size={{
-                        xs: 12,
-                        md: 6
-                      }}>
-                      <Controller
-                        name="baseCost"
-                        control={control}
-                        render={({ field }) => {
-                          const [displayValue, setDisplayValue] = useState(formatNum(field.value))
-                          const [isFocused, setIsFocused] = useState(false)
-
-                          React.useEffect(() => {
-                            if (!isFocused) {
-                              setDisplayValue(formatNum(field.value))
-                            }
-                          }, [field.value, isFocused])
-
-                          return (
+            <Grid container spacing={3}>
+              {/* LEFT COLUMN: Product Information + Pricing */}
+              <Grid size={{ xs: 12, md: 6 }} sx={{ display: 'flex', flexDirection: 'column' }}>
+                <Card>
+                  <CardContent>
+                    <Typography variant="h6" gutterBottom>
+                      Product Information
+                    </Typography>
+                    <Grid container spacing={2}>
+                      <Grid size={12}>
+                        <Controller
+                          name="name"
+                          control={control}
+                          render={({ field }) => (
                             <TextField
-                              value={displayValue}
-                              onChange={(e) => {
-                                const value = e.target.value.replace(/[^0-9.]/g, '')
-                                setDisplayValue(value)
-                                field.onChange(parseFormattedNumber(value))
-                              }}
-                              onFocus={() => {
-                                setIsFocused(true)
-                                setDisplayValue(field.value?.toString() || '')
-                              }}
-                              onBlur={() => {
-                                setIsFocused(false)
-                                setDisplayValue(formatNum(field.value))
-                              }}
-                              label="Base Cost"
-                              error={!!errors.baseCost}
-                              helperText={errors.baseCost?.message}
+                              {...field}
+                              label="Product Name"
+                              error={!!errors.name || hasNameDuplicate}
+                              helperText={
+                                errors.name?.message ||
+                                (hasNameDuplicate
+                                  ? nameError
+                                  : watchedName &&
+                                      watchedName.trim().length >= 2 &&
+                                      hasCheckedName &&
+                                      !hasNameDuplicate
+                                    ? '✓ Name is available'
+                                    : '')
+                              }
+                              required
                               fullWidth
                               size="small"
-                              slotProps={{
-                                input: {
-                                  startAdornment: <span style={{ marginRight: '4px', fontSize: '0.75rem', color: theme.palette.text.secondary }}>{currency}</span>
-                                }
-                              }}
                               sx={{
-                                '& .MuiInputBase-input': {
-                                  textAlign: 'right',
+                                '& .MuiFormHelperText-root': {
+                                  color: hasNameDuplicate
+                                    ? 'error.main'
+                                    : watchedName &&
+                                        watchedName.trim().length >= 2 &&
+                                        hasCheckedName &&
+                                        !hasNameDuplicate
+                                      ? 'success.main'
+                                      : undefined,
                                 },
                               }}
                             />
-                          );
-                        }}
-                      />
-                    </Grid>
-
-                    {/* Price List Fields */}
-                    {loadingPriceLists ? (
-                      <Grid size={12}>
-                        <Typography variant="body2" sx={{
-                          color: "text.secondary"
-                        }}>Loading price lists...</Typography>
-                      </Grid>
-                    ) : priceLists.length > 0 ? (
-                      priceLists.map((priceList) => (
-                        <PriceListPriceField
-                          key={priceList.id}
-                          priceList={priceList}
-                          currency={currency}
-                          value={priceListPrices[priceList.id] || 0}
-                          baseCost={watchedBaseCost || 0}
-                          onChange={(price) => updatePriceListPrice(priceList.id, price)}
+                          )}
                         />
-                      ))
-                    ) : (
-                      <Grid size={12}>
-                        <Alert severity="info">
-                          No price lists configured. Go to Settings → Price Lists to create price lists for different customer segments.
-                        </Alert>
                       </Grid>
-                    )}
-                  </Grid>
-                </CardContent>
-              </Card>
-            </Grid>
 
-            {/* RIGHT COLUMN: Stock (conditional) + Notes */}
-            <Grid size={{ xs: 12, md: 6 }} sx={{ display: 'flex', flexDirection: 'column' }}>
-              {/* Stock Card - Only for Stocked Products */}
-              {watchedType === 'Stocked Product' && (
-                <Card>
+                      <Grid size={12}>
+                        <Controller
+                          name="description"
+                          control={control}
+                          render={({ field }) => (
+                            <TextField
+                              {...field}
+                              label="Description"
+                              multiline
+                              rows={3}
+                              fullWidth
+                              size="small"
+                            />
+                          )}
+                        />
+                      </Grid>
+
+                      <Grid
+                        size={{
+                          xs: 12,
+                          md: 6,
+                        }}
+                      >
+                        <Controller
+                          name="barcode"
+                          control={control}
+                          render={({ field }) => (
+                            <TextField
+                              {...field}
+                              label="Barcode"
+                              error={hasBarcodeDuplicate}
+                              helperText={
+                                hasBarcodeDuplicate
+                                  ? barcodeError
+                                  : watchedBarcode &&
+                                      watchedBarcode.trim().length >= 1 &&
+                                      hasCheckedBarcode &&
+                                      !hasBarcodeDuplicate
+                                    ? '✓ Barcode is available'
+                                    : ''
+                              }
+                              fullWidth
+                              size="small"
+                              sx={{
+                                '& .MuiFormHelperText-root': {
+                                  color: hasBarcodeDuplicate
+                                    ? 'error.main'
+                                    : watchedBarcode &&
+                                        watchedBarcode.trim().length >= 1 &&
+                                        hasCheckedBarcode &&
+                                        !hasBarcodeDuplicate
+                                      ? 'success.main'
+                                      : undefined,
+                                },
+                              }}
+                            />
+                          )}
+                        />
+                      </Grid>
+
+                      <Grid
+                        size={{
+                          xs: 12,
+                          md: 6,
+                        }}
+                      >
+                        <Controller
+                          name="type"
+                          control={control}
+                          render={({ field }) => (
+                            <TextField
+                              {...field}
+                              select
+                              label="Product Type"
+                              error={!!errors.type}
+                              helperText={errors.type?.message}
+                              required
+                              fullWidth
+                              size="small"
+                              onChange={(e) => {
+                                const next = e.target.value as 'Stocked Product' | 'Service'
+                                if (isEditMode && next !== field.value) {
+                                  setPendingType(next)
+                                } else {
+                                  field.onChange(next)
+                                }
+                              }}
+                            >
+                              <MenuItem value="Stocked Product">Stocked Product</MenuItem>
+                              <MenuItem value="Service">Service</MenuItem>
+                            </TextField>
+                          )}
+                        />
+                      </Grid>
+
+                      <Grid size={12}>
+                        <Controller
+                          name="categoryId"
+                          control={control}
+                          render={({ field }) => (
+                            <CategorySelector
+                              value={selectedCategory}
+                              onChange={(category) => {
+                                setSelectedCategory(category)
+                                field.onChange(category?.id || '')
+                              }}
+                              error={!!errors.categoryId}
+                              helperText={errors.categoryId?.message}
+                              size="small"
+                            />
+                          )}
+                        />
+                      </Grid>
+                    </Grid>
+                  </CardContent>
+                </Card>
+
+                {/* Pricing Card */}
+                <Card sx={{ mt: 3 }}>
                   <CardContent>
-                    <Typography variant="h6" gutterBottom>Stock Information</Typography>
+                    <Typography variant="h6" gutterBottom>
+                      Pricing
+                    </Typography>
                     <Grid container spacing={2}>
                       <Grid
                         size={{
                           xs: 12,
-                          md: 6
-                        }}>
+                          md: 6,
+                        }}
+                      >
                         <Controller
-                          name="stockQuantity"
+                          name="baseCost"
                           control={control}
                           render={({ field }) => {
-                            const [displayValue, setDisplayValue] = useState(formatQuantity(field.value))
+                            const [displayValue, setDisplayValue] = useState(formatNum(field.value))
                             const [isFocused, setIsFocused] = useState(false)
 
                             React.useEffect(() => {
                               if (!isFocused) {
-                                setDisplayValue(formatQuantity(field.value))
+                                setDisplayValue(formatNum(field.value))
                               }
                             }, [field.value, isFocused])
 
@@ -648,28 +646,37 @@ const CreateProductPage: React.FC = () => {
                               <TextField
                                 value={displayValue}
                                 onChange={(e) => {
-                                  const value = e.target.value.replace(/[^0-9]/g, '')
+                                  const value = e.target.value.replace(/[^0-9.]/g, '')
                                   setDisplayValue(value)
-                                  field.onChange(value === '' ? undefined : parseInt(value))
+                                  field.onChange(parseFormattedNumber(value))
                                 }}
                                 onFocus={() => {
                                   setIsFocused(true)
-                                  setDisplayValue(field.value !== undefined && field.value !== null ? field.value.toString() : '')
+                                  setDisplayValue(field.value?.toString() || '')
                                 }}
                                 onBlur={() => {
                                   setIsFocused(false)
-                                  setDisplayValue(formatQuantity(field.value))
+                                  setDisplayValue(formatNum(field.value))
                                 }}
-                                label="Current Stock"
-                                error={!!errors.stockQuantity}
-                                helperText={errors.stockQuantity?.message}
+                                label="Base Cost"
+                                error={!!errors.baseCost}
+                                helperText={errors.baseCost?.message}
                                 fullWidth
                                 size="small"
-                                disabled={isEditMode}
                                 slotProps={{
                                   input: {
-                                    readOnly: isEditMode,
-                                  }
+                                    startAdornment: (
+                                      <span
+                                        style={{
+                                          marginRight: '4px',
+                                          fontSize: '0.75rem',
+                                          color: theme.palette.text.secondary,
+                                        }}
+                                      >
+                                        {currency}
+                                      </span>
+                                    ),
+                                  },
                                 }}
                                 sx={{
                                   '& .MuiInputBase-input': {
@@ -677,117 +684,248 @@ const CreateProductPage: React.FC = () => {
                                   },
                                 }}
                               />
-                            );
+                            )
                           }}
                         />
-                        {isEditMode && (
-                          <Typography
-                            variant="caption"
-                            sx={{
-                              color: "text.secondary",
-                              mt: 0.5,
-                              display: 'block'
-                            }}>
-                            Stock quantity cannot be edited directly. Use stock movements instead.
-                          </Typography>
-                        )}
                       </Grid>
+
+                      {/* Price List Fields */}
+                      {loadingPriceLists ? (
+                        <Grid size={12}>
+                          <Typography
+                            variant="body2"
+                            sx={{
+                              color: 'text.secondary',
+                            }}
+                          >
+                            Loading price lists...
+                          </Typography>
+                        </Grid>
+                      ) : priceLists.length > 0 ? (
+                        priceLists.map((priceList) => (
+                          <PriceListPriceField
+                            key={priceList.id}
+                            priceList={priceList}
+                            currency={currency}
+                            value={priceListPrices[priceList.id] || 0}
+                            baseCost={watchedBaseCost || 0}
+                            onChange={(price) => updatePriceListPrice(priceList.id, price)}
+                          />
+                        ))
+                      ) : (
+                        <Grid size={12}>
+                          <Alert severity="info">
+                            No price lists configured. Go to Settings → Price Lists to create price
+                            lists for different customer segments.
+                          </Alert>
+                        </Grid>
+                      )}
                     </Grid>
                   </CardContent>
                 </Card>
-              )}
+              </Grid>
 
-              {/* Notes — flex-stretched to fill the right column */}
-              <Card
-                sx={{
-                  mt: watchedType === 'Stocked Product' ? 3 : 0,
-                  display: 'flex',
-                  flexDirection: 'column',
-                  flexGrow: 1,
-                }}
-              >
-                <CardContent sx={{ display: 'flex', flexDirection: 'column', height: '100%', boxSizing: 'border-box' }}>
-                  <Typography variant="h6" gutterBottom>Notes</Typography>
-                  <Box sx={{ flexGrow: 1, display: 'flex', flexDirection: 'column', mt: 1 }}>
-                    <Controller
-                      name="notes"
-                      control={control}
-                      render={({ field }) => (
-                        <TextField
-                          {...field}
-                          value={field.value || ''}
-                          label="Notes"
-                          multiline
-                          minRows={4}
-                          fullWidth
-                          size="small"
-                          sx={{
-                            flexGrow: 1,
-                            '& .MuiInputBase-root': { height: '100%', alignItems: 'flex-start' },
-                            '& .MuiInputBase-input': {
-                              height: '100% !important',
-                              overflow: 'auto !important',
-                            },
+              {/* RIGHT COLUMN: Stock (conditional) + Notes */}
+              <Grid size={{ xs: 12, md: 6 }} sx={{ display: 'flex', flexDirection: 'column' }}>
+                {/* Stock Card - Only for Stocked Products */}
+                {watchedType === 'Stocked Product' && (
+                  <Card>
+                    <CardContent>
+                      <Typography variant="h6" gutterBottom>
+                        Stock Information
+                      </Typography>
+                      <Grid container spacing={2}>
+                        <Grid
+                          size={{
+                            xs: 12,
+                            md: 6,
                           }}
-                        />
-                      )}
-                    />
-                  </Box>
-                </CardContent>
-              </Card>
-            </Grid>
-            <Grid size={12}>
-              <Box sx={{ display: 'flex', gap: 2, justifyContent: 'flex-end', mt: 2 }}>
-                <AppButton variant="secondary" onClick={handleCancel} disabled={loading}>Cancel</AppButton>
-                <AppButton
-                  variant="primary"
-                  type="submit"
-                  disabled={loading || hasNameDuplicate || hasBarcodeDuplicate}
-                >
-                  {loading ? (isEditMode ? 'Updating...' : 'Creating...') : (isEditMode ? 'Update Product' : 'Create Product')}
-                </AppButton>
-              </Box>
-            </Grid>
-          </Grid>
-        </form>
-        {UnsavedChangesDialog}
+                        >
+                          <Controller
+                            name="stockQuantity"
+                            control={control}
+                            render={({ field }) => {
+                              const [displayValue, setDisplayValue] = useState(
+                                formatQuantity(field.value),
+                              )
+                              const [isFocused, setIsFocused] = useState(false)
 
-        <Dialog open={pendingType != null} onClose={() => setPendingType(null)}>
-          <DialogTitle>Change product type?</DialogTitle>
-          <DialogContent>
-            <DialogContentText>
-              {isBlockedConversion
-                ? 'Reduce stock to 0 via a Stock Adjustment before converting to a Service'
-                : pendingType === 'Service'
-                ? 'Switching to Service will stop stock tracking. Existing stock data for this product will no longer be used.'
-                : 'Switching to Stocked Product will start stock tracking at 0. You must set quantity afterward via Stock Adjustments.'}
-            </DialogContentText>
-          </DialogContent>
-          <DialogActions>
-            {isBlockedConversion ? (
-              <AppButton variant="primary" onClick={() => setPendingType(null)}>Close</AppButton>
-            ) : (
-              <>
-                <AppButton variant="secondary" onClick={() => setPendingType(null)}>Cancel</AppButton>
-                <AppButton
-                  variant="primary"
-                  onClick={() => {
-                    if (pendingType) {
-                      setValue('type', pendingType, { shouldDirty: true })
-                    }
-                    setPendingType(null)
+                              React.useEffect(() => {
+                                if (!isFocused) {
+                                  setDisplayValue(formatQuantity(field.value))
+                                }
+                              }, [field.value, isFocused])
+
+                              return (
+                                <TextField
+                                  value={displayValue}
+                                  onChange={(e) => {
+                                    const value = e.target.value.replace(/[^0-9]/g, '')
+                                    setDisplayValue(value)
+                                    field.onChange(value === '' ? undefined : parseInt(value))
+                                  }}
+                                  onFocus={() => {
+                                    setIsFocused(true)
+                                    setDisplayValue(
+                                      field.value !== undefined && field.value !== null
+                                        ? field.value.toString()
+                                        : '',
+                                    )
+                                  }}
+                                  onBlur={() => {
+                                    setIsFocused(false)
+                                    setDisplayValue(formatQuantity(field.value))
+                                  }}
+                                  label="Current Stock"
+                                  error={!!errors.stockQuantity}
+                                  helperText={errors.stockQuantity?.message}
+                                  fullWidth
+                                  size="small"
+                                  disabled={isEditMode}
+                                  slotProps={{
+                                    input: {
+                                      readOnly: isEditMode,
+                                    },
+                                  }}
+                                  sx={{
+                                    '& .MuiInputBase-input': {
+                                      textAlign: 'right',
+                                    },
+                                  }}
+                                />
+                              )
+                            }}
+                          />
+                          {isEditMode && (
+                            <Typography
+                              variant="caption"
+                              sx={{
+                                color: 'text.secondary',
+                                mt: 0.5,
+                                display: 'block',
+                              }}
+                            >
+                              Stock quantity cannot be edited directly. Use stock movements instead.
+                            </Typography>
+                          )}
+                        </Grid>
+                      </Grid>
+                    </CardContent>
+                  </Card>
+                )}
+
+                {/* Notes — flex-stretched to fill the right column */}
+                <Card
+                  sx={{
+                    mt: watchedType === 'Stocked Product' ? 3 : 0,
+                    display: 'flex',
+                    flexDirection: 'column',
+                    flexGrow: 1,
                   }}
                 >
-                  Confirm
+                  <CardContent
+                    sx={{
+                      display: 'flex',
+                      flexDirection: 'column',
+                      height: '100%',
+                      boxSizing: 'border-box',
+                    }}
+                  >
+                    <Typography variant="h6" gutterBottom>
+                      Notes
+                    </Typography>
+                    <Box sx={{ flexGrow: 1, display: 'flex', flexDirection: 'column', mt: 1 }}>
+                      <Controller
+                        name="notes"
+                        control={control}
+                        render={({ field }) => (
+                          <TextField
+                            {...field}
+                            value={field.value || ''}
+                            label="Notes"
+                            multiline
+                            minRows={4}
+                            fullWidth
+                            size="small"
+                            sx={{
+                              flexGrow: 1,
+                              '& .MuiInputBase-root': { height: '100%', alignItems: 'flex-start' },
+                              '& .MuiInputBase-input': {
+                                height: '100% !important',
+                                overflow: 'auto !important',
+                              },
+                            }}
+                          />
+                        )}
+                      />
+                    </Box>
+                  </CardContent>
+                </Card>
+              </Grid>
+              <Grid size={12}>
+                <Box sx={{ display: 'flex', gap: 2, justifyContent: 'flex-end', mt: 2 }}>
+                  <AppButton variant="secondary" onClick={handleCancel} disabled={loading}>
+                    Cancel
+                  </AppButton>
+                  <AppButton
+                    variant="primary"
+                    type="submit"
+                    disabled={loading || hasNameDuplicate || hasBarcodeDuplicate}
+                  >
+                    {loading
+                      ? isEditMode
+                        ? 'Updating...'
+                        : 'Creating...'
+                      : isEditMode
+                        ? 'Update Product'
+                        : 'Create Product'}
+                  </AppButton>
+                </Box>
+              </Grid>
+            </Grid>
+          </form>
+          {UnsavedChangesDialog}
+
+          <Dialog open={pendingType != null} onClose={() => setPendingType(null)}>
+            <DialogTitle>Change product type?</DialogTitle>
+            <DialogContent>
+              <DialogContentText>
+                {isBlockedConversion
+                  ? 'Reduce stock to 0 via a Stock Adjustment before converting to a Service'
+                  : pendingType === 'Service'
+                    ? 'Switching to Service will stop stock tracking. Existing stock data for this product will no longer be used.'
+                    : 'Switching to Stocked Product will start stock tracking at 0. You must set quantity afterward via Stock Adjustments.'}
+              </DialogContentText>
+            </DialogContent>
+            <DialogActions>
+              {isBlockedConversion ? (
+                <AppButton variant="primary" onClick={() => setPendingType(null)}>
+                  Close
                 </AppButton>
-              </>
-            )}
-          </DialogActions>
-        </Dialog>
+              ) : (
+                <>
+                  <AppButton variant="secondary" onClick={() => setPendingType(null)}>
+                    Cancel
+                  </AppButton>
+                  <AppButton
+                    variant="primary"
+                    onClick={() => {
+                      if (pendingType) {
+                        setValue('type', pendingType, { shouldDirty: true })
+                      }
+                      setPendingType(null)
+                    }}
+                  >
+                    Confirm
+                  </AppButton>
+                </>
+              )}
+            </DialogActions>
+          </Dialog>
         </>
       )}
     </>
-  );
+  )
 }
 
 export default CreateProductPage

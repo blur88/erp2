@@ -12,7 +12,8 @@ export interface BaseQueryArgs {
   headers?: Record<string, string>
 }
 
-export const axiosBaseQuery = (): BaseQueryFn<BaseQueryArgs, unknown, { status?: number; data: string }> =>
+export const axiosBaseQuery =
+  (): BaseQueryFn<BaseQueryArgs, unknown, { status?: number; data: string }> =>
   async ({ url, method = 'GET', data, body, params, headers }) => {
     try {
       const config: AxiosRequestConfig = { url, method, data: data ?? body, params, headers }

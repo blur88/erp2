@@ -23,13 +23,13 @@ export const formatCurrency = (
     maximumFractionDigits?: number
     showSymbol?: boolean
     currency?: string // Optional override currency
-  } = {}
+  } = {},
 ): string => {
   const {
     minimumFractionDigits = 2,
     maximumFractionDigits = 2,
     showSymbol = true,
-    currency
+    currency,
   } = options
 
   // Get currency symbol (use override or cached value)
@@ -93,9 +93,7 @@ export const formatCurrency = (
 const CANONICAL_NUMBER = /^[+-]?\d+(\.\d+)?$/
 const MIN_FRACTION_DIGITS = 2
 
-export const toAmountInputValue = (
-  value: string | number | null | undefined
-): string => {
+export const toAmountInputValue = (value: string | number | null | undefined): string => {
   if (value === null || value === undefined) return ''
 
   const raw = String(value)
@@ -150,9 +148,7 @@ const AMOUNT_SCALE = 4
 const AMOUNT_DIVISOR = 10n ** BigInt(AMOUNT_SCALE)
 const CANONICAL_AMOUNT = /^[+-]?\d+(\.\d+)?$/
 
-export const toScaledAmount = (
-  value: string | null | undefined
-): bigint | null => {
+export const toScaledAmount = (value: string | null | undefined): bigint | null => {
   if (value === null || value === undefined) return null
 
   // The signature is string-only on purpose — a number here has already lost
@@ -172,8 +168,7 @@ export const toScaledAmount = (
   if (fractionPart.length > AMOUNT_SCALE) return null
 
   const units =
-    BigInt(integerPart) * AMOUNT_DIVISOR +
-    BigInt(fractionPart.padEnd(AMOUNT_SCALE, '0'))
+    BigInt(integerPart) * AMOUNT_DIVISOR + BigInt(fractionPart.padEnd(AMOUNT_SCALE, '0'))
 
   return negative ? -units : units
 }
@@ -182,9 +177,7 @@ export const fromScaledAmount = (units: bigint): string => {
   const negative = units < 0n
   const absolute = negative ? -units : units
   const integerPart = absolute / AMOUNT_DIVISOR
-  const fractionPart = (absolute % AMOUNT_DIVISOR)
-    .toString()
-    .padStart(AMOUNT_SCALE, '0')
+  const fractionPart = (absolute % AMOUNT_DIVISOR).toString().padStart(AMOUNT_SCALE, '0')
 
   return `${negative ? '-' : ''}${integerPart}.${fractionPart}`
 }
@@ -197,9 +190,7 @@ export const fromScaledAmount = (units: bigint): string => {
  * so callers must treat "invalid" as its own state and block submission instead
  * of silently under-totalling.
  */
-export const sumScaledAmounts = (
-  values: (string | null | undefined)[]
-): bigint | null => {
+export const sumScaledAmounts = (values: (string | null | undefined)[]): bigint | null => {
   let total = 0n
 
   for (const value of values) {
@@ -241,7 +232,7 @@ export const sumScaledAmounts = (
  */
 export const allocateByLargestRemainder = (
   weightsMinor: bigint[],
-  targetMinor: bigint
+  targetMinor: bigint,
 ): bigint[] => {
   const weightTotal = weightsMinor.reduce((sum, w) => sum + w, 0n)
   if (weightTotal <= 0n || targetMinor === 0n) return weightsMinor.map(() => 0n)
@@ -254,13 +245,13 @@ export const allocateByLargestRemainder = (
   // Silently truncating an over-capacity target hid a caller bug. Reject it.
   if (absTarget > weightTotal) {
     throw new Error(
-      `allocateByLargestRemainder: target ${absTarget} exceeds total capacity ${weightTotal}`
+      `allocateByLargestRemainder: target ${absTarget} exceeds total capacity ${weightTotal}`,
     )
   }
 
   const floored = weightsMinor.map((weight) => (weight * absTarget) / weightTotal)
   const remainders = weightsMinor.map(
-    (weight, index) => weight * absTarget - floored[index] * weightTotal
+    (weight, index) => weight * absTarget - floored[index] * weightTotal,
   )
 
   let leftover = absTarget - floored.reduce((sum, share) => sum + share, 0n)
@@ -296,9 +287,9 @@ const formatCurrencyInput = (amount: number | string | null | undefined): string
  * Formats currency with no decimals for display (e.g., large numbers)
  */
 const formatCurrencyWhole = (amount: number | string | null | undefined): string => {
-  return formatCurrency(amount, { 
-    minimumFractionDigits: 0, 
-    maximumFractionDigits: 0 
+  return formatCurrency(amount, {
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 0,
   })
 }
 
@@ -326,10 +317,7 @@ export const formatMoney = (minor: bigint): string => {
 }
 
 /** Uncapped proportional spread; residual to the last line. See backend docs. */
-export const allocate = (
-  targetMinor: bigint,
-  weightsMinor: readonly bigint[]
-): bigint[] => {
+export const allocate = (targetMinor: bigint, weightsMinor: readonly bigint[]): bigint[] => {
   for (const w of weightsMinor) {
     if (w < 0n) throw new Error(`allocate: negative weight is not allowed: ${w}`)
   }
@@ -352,7 +340,7 @@ export const allocate = (
 /** Cent-level second pass; see backend/src/common/utils/money.ts. */
 export const reconcileToCents = (
   sharesMinor: readonly bigint[],
-  targetCentsMinor: bigint
+  targetCentsMinor: bigint,
 ): bigint[] => {
   const target = quantizeToCents(targetCentsMinor)
   const rounded = sharesMinor.map((s) => quantizeToCents(s))
@@ -360,8 +348,7 @@ export const reconcileToCents = (
 
   for (let i = rounded.length - 1; i >= 0 && drift !== 0n; i -= 1) {
     const adjusted = rounded[i] - drift
-    const sameSign =
-      (adjusted >= 0n && rounded[i] >= 0n) || (adjusted <= 0n && rounded[i] <= 0n)
+    const sameSign = (adjusted >= 0n && rounded[i] >= 0n) || (adjusted <= 0n && rounded[i] <= 0n)
     if (sameSign) {
       rounded[i] = adjusted
       drift = 0n
@@ -369,9 +356,7 @@ export const reconcileToCents = (
   }
 
   if (drift !== 0n) {
-    throw new Error(
-      `reconcileToCents: could not absorb drift of ${drift} without flipping a sign`
-    )
+    throw new Error(`reconcileToCents: could not absorb drift of ${drift} without flipping a sign`)
   }
 
   return rounded

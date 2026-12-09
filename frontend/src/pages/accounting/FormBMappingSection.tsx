@@ -1,13 +1,4 @@
-import {
-  Alert,
-  Box,
-  Button,
-  Link,
-  MenuItem,
-  Select,
-  Stack,
-  Typography,
-} from '@mui/material'
+import { Alert, Box, Button, Link, MenuItem, Select, Stack, Typography } from '@mui/material'
 import { Link as RouterLink } from 'react-router-dom'
 
 import EntityTable from '@/components/common/EntityTable'
@@ -20,12 +11,7 @@ import type { FormBMappingRow, FormBCategory } from '@/types'
 import SettingsTableFrame from './SettingsTableFrame'
 import type { useFormBMappingDraft } from './useFormBMappingDraft'
 
-import {
-  FALLBACK_LINE,
-  categoryOptionFor,
-  optionsForType,
-  reasonText,
-} from './formBMappingMeta'
+import { FALLBACK_LINE, categoryOptionFor, optionsForType, reasonText } from './formBMappingMeta'
 
 const UNMAPPED = '__unmapped__'
 
@@ -107,7 +93,11 @@ function MappingControl({
       disabled={!!disabled}
       onChange={(e) => {
         const next = e.target.value as string
-        draft.setMapping(row.accountId, next === UNMAPPED ? null : (next as FormBCategory), row.category)
+        draft.setMapping(
+          row.accountId,
+          next === UNMAPPED ? null : (next as FormBCategory),
+          row.category,
+        )
       }}
       sx={{ minWidth: 240 }}
       inputProps={{ 'aria-label': `Form B category for ${row.code} ${row.name}` }}
@@ -200,17 +190,16 @@ export default function FormBMappingSection({
   const intro = (
     <Stack spacing={1} sx={{ mb: 2 }}>
       <Typography variant="body2" color="text.secondary">
-        These mappings decide which Form B statutory line each Chart of Accounts
-        account contributes to. They feed the Profit &amp; Loss lines{' '}
-        <strong>N3–N27</strong>; the lines you can assign directly are{' '}
-        <strong>N9–N13</strong> (income) and <strong>N15–N24</strong> (expenses).
-        The remaining lines in that span are computed from those, from inventory,
-        or entered when filing.
+        These mappings decide which Form B statutory line each Chart of Accounts account contributes
+        to. They feed the Profit &amp; Loss lines <strong>N3–N27</strong>; the lines you can assign
+        directly are <strong>N9–N13</strong> (income) and <strong>N15–N24</strong> (expenses). The
+        remaining lines in that span are computed from those, from inventory, or entered when
+        filing.
       </Typography>
       <Typography variant="body2" color="text.secondary">
-        Balance Sheet lines <strong>N28–N50</strong> are not configured here.
-        Cost of Sales accounts are excluded on purpose — they already reach Form B
-        through <strong>N7</strong>, so mapping them again would count them twice.
+        Balance Sheet lines <strong>N28–N50</strong> are not configured here. Cost of Sales accounts
+        are excluded on purpose — they already reach Form B through <strong>N7</strong>, so mapping
+        them again would count them twice.
       </Typography>
       <Typography variant="body2" color="text.secondary" data-testid="formb-identity-note">
         The business name and registration number printed on Form B come from{' '}
@@ -318,12 +307,7 @@ export default function FormBMappingSection({
       width: 280,
       raw: true,
       render: (row) => (
-        <MappingControl
-          row={row}
-          isAdmin={isAdmin}
-          disabled={disabled}
-          draft={draft}
-        />
+        <MappingControl row={row} isAdmin={isAdmin} disabled={disabled} draft={draft} />
       ),
     },
   ]
@@ -341,8 +325,7 @@ export default function FormBMappingSection({
 
         {!isAdmin && (
           <Alert severity="info" data-testid="formb-mapping-readonly">
-            Form B mappings are read-only for your role. Only an administrator can
-            change them.
+            Form B mappings are read-only for your role. Only an administrator can change them.
           </Alert>
         )}
 

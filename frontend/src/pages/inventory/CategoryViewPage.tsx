@@ -1,5 +1,15 @@
 import type { ReactNode } from 'react'
-import { Box, Card, CardContent, CircularProgress, Grid, Link, Tab, Tabs, Typography } from '@mui/material'
+import {
+  Box,
+  Card,
+  CardContent,
+  CircularProgress,
+  Grid,
+  Link,
+  Tab,
+  Tabs,
+  Typography,
+} from '@mui/material'
 import InfoIcon from '@mui/icons-material/Info'
 import Inventory2Icon from '@mui/icons-material/Inventory2'
 import { skipToken } from '@reduxjs/toolkit/query'
@@ -24,7 +34,12 @@ function TabPanel({ children, value, index }: TabPanelProps) {
   return (
     <Box
       role="tabpanel"
-      sx={{ flex: 1, overflow: 'auto', display: value === index ? 'flex' : 'none', flexDirection: 'column' }}
+      sx={{
+        flex: 1,
+        overflow: 'auto',
+        display: value === index ? 'flex' : 'none',
+        flexDirection: 'column',
+      }}
     >
       {value === index && <Box sx={{ p: TABLE_STYLES.cell.padding.px, flex: 1 }}>{children}</Box>}
     </Box>
@@ -95,11 +110,22 @@ export default function CategoryViewPage() {
                 return next
               },
               { replace: true },
-            )}
+            )
+          }
           sx={{ minHeight: 36 }}
         >
-          <Tab icon={<InfoIcon sx={{ fontSize: 16 }} />} iconPosition="start" label="Overview" sx={{ minHeight: 36 }} />
-          <Tab icon={<Inventory2Icon sx={{ fontSize: 16 }} />} iconPosition="start" label="Products" sx={{ minHeight: 36 }} />
+          <Tab
+            icon={<InfoIcon sx={{ fontSize: 16 }} />}
+            iconPosition="start"
+            label="Overview"
+            sx={{ minHeight: 36 }}
+          />
+          <Tab
+            icon={<Inventory2Icon sx={{ fontSize: 16 }} />}
+            iconPosition="start"
+            label="Products"
+            sx={{ minHeight: 36 }}
+          />
         </Tabs>
       </Box>
 
@@ -108,9 +134,14 @@ export default function CategoryViewPage() {
           <Grid size={{ xs: 12, md: 6 }} sx={{ display: 'flex', flexDirection: 'column' }}>
             <Card sx={{ flex: 1 }}>
               <CardContent>
-                <Typography variant="h6" gutterBottom>Hierarchy</Typography>
+                <Typography variant="h6" gutterBottom>
+                  Hierarchy
+                </Typography>
                 <Field label="Full Path" value={category.fullPath} />
-                <Field label="Level" value={category.level === 0 ? 'Root' : `Level ${category.level}`} />
+                <Field
+                  label="Level"
+                  value={category.level === 0 ? 'Root' : `Level ${category.level}`}
+                />
                 {category.parent && (
                   <Field
                     label="Parent"
@@ -118,7 +149,9 @@ export default function CategoryViewPage() {
                       <Link
                         component="button"
                         variant="body2"
-                        onClick={() => navigate(`/inventory/categories/${category.parent!.slug}/view`)}
+                        onClick={() =>
+                          navigate(`/inventory/categories/${category.parent!.slug}/view`)
+                        }
                         sx={{ textAlign: 'left' }}
                       >
                         {category.parent.name}
@@ -133,7 +166,9 @@ export default function CategoryViewPage() {
           <Grid size={{ xs: 12, md: 6 }} sx={{ display: 'flex', flexDirection: 'column' }}>
             <Card sx={{ flex: 1 }}>
               <CardContent>
-                <Typography variant="h6" gutterBottom>Details</Typography>
+                <Typography variant="h6" gutterBottom>
+                  Details
+                </Typography>
                 <Field label="Description" value={category.description} />
                 <Field
                   label="Product Count"
@@ -146,7 +181,9 @@ export default function CategoryViewPage() {
           <Grid size={{ xs: 12, md: 6 }} sx={{ display: 'flex', flexDirection: 'column' }}>
             <Card sx={{ flex: 1 }}>
               <CardContent>
-                <Typography variant="h6" gutterBottom>Metadata</Typography>
+                <Typography variant="h6" gutterBottom>
+                  Metadata
+                </Typography>
                 <Field label="Created" value={formatDate(category.createdAt)} />
                 <Field label="Updated" value={formatDate(category.updatedAt)} />
               </CardContent>

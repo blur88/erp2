@@ -42,15 +42,11 @@ describe('InventoryPage filters', () => {
     vi.clearAllMocks()
     mockUseGetSuppliersQuery.mockReturnValue({
       data: {
-        data: [
-          { id: '550e8400-e29b-41d4-a716-446655440001', companyName: 'Acme Supplies' },
-        ],
+        data: [{ id: '550e8400-e29b-41d4-a716-446655440001', companyName: 'Acme Supplies' }],
       },
     })
     mockUseGetCategoriesQuery.mockReturnValue({
-      data: [
-        { id: '550e8400-e29b-41d4-a716-446655440010', name: 'Electronics' },
-      ],
+      data: [{ id: '550e8400-e29b-41d4-a716-446655440010', name: 'Electronics' }],
     })
     mockUseInventoryAnalytics.mockReturnValue({
       data: {

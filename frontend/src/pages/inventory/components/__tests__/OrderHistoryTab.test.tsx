@@ -41,7 +41,11 @@ function makeOrder(overrides: Partial<ProductOrderHistoryItem>): Partial<Product
 }
 
 function setRows(rows: Partial<ProductOrderHistoryItem>[]) {
-  queryState = { data: { data: rows, meta: { total: rows.length } }, isLoading: false, isError: false }
+  queryState = {
+    data: { data: rows, meta: { total: rows.length } },
+    isLoading: false,
+    isError: false,
+  }
 }
 
 function renderTab() {

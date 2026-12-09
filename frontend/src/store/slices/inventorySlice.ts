@@ -28,16 +28,16 @@ const inventorySlice = createSlice({
     setSelectedCategory: (state, action: PayloadAction<Category | null>) => {
       state.selectedCategory = action.payload
     },
-    setCategoryFilters: (state, action: PayloadAction<Partial<InventoryState['filters']['categories']>>) => {
+    setCategoryFilters: (
+      state,
+      action: PayloadAction<Partial<InventoryState['filters']['categories']>>,
+    ) => {
       state.filters.categories = { ...state.filters.categories, ...action.payload }
     },
   },
 })
 
-export const {
-  setSelectedCategory,
-  setCategoryFilters,
-} = inventorySlice.actions
+export const { setSelectedCategory, setCategoryFilters } = inventorySlice.actions
 
 export const selectSelectedCategory = (state: RootState) => state.inventory.selectedCategory
 export default inventorySlice.reducer

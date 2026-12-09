@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState } from 'react'
 import {
   Box,
   Grid,
@@ -13,14 +13,14 @@ import {
   DialogTitle,
   DialogContent,
   DialogActions,
-} from '@mui/material';
-import { default as PreviewIcon } from '@mui/icons-material/Visibility';
-import { default as DocumentIcon } from '@mui/icons-material/Description';
-import TemplatePreview from './TemplatePreview';
+} from '@mui/material'
+import { default as PreviewIcon } from '@mui/icons-material/Visibility'
+import { default as DocumentIcon } from '@mui/icons-material/Description'
+import TemplatePreview from './TemplatePreview'
 
 interface TemplatesTabProps {
-  settings: any;
-  onUpdate: (settings: any) => void;
+  settings: any
+  onUpdate: (settings: any) => void
 }
 
 const templates = [
@@ -54,26 +54,26 @@ const templates = [
     description: 'Standard template for vendor payments',
     icon: <DocumentIcon sx={{ fontSize: 40, color: 'error.main' }} />,
   },
-];
+]
 
 const TemplatesTab: React.FC<TemplatesTabProps> = ({ settings, onUpdate }) => {
-  const [previewOpen, setPreviewOpen] = useState(false);
-  const [selectedTemplate, setSelectedTemplate] = useState<any>(null);
+  const [previewOpen, setPreviewOpen] = useState(false)
+  const [selectedTemplate, setSelectedTemplate] = useState<any>(null)
 
   const handlePreview = (template: any) => {
-    const templateKey = `${template.id}Template`;
-    const templateData = settings?.[templateKey] || {};
+    const templateKey = `${template.id}Template`
+    const templateData = settings?.[templateKey] || {}
     setSelectedTemplate({
       ...template,
       config: templateData,
-    });
-    setPreviewOpen(true);
-  };
+    })
+    setPreviewOpen(true)
+  }
 
   const handleClosePreview = () => {
-    setPreviewOpen(false);
-    setSelectedTemplate(null);
-  };
+    setPreviewOpen(false)
+    setSelectedTemplate(null)
+  }
 
   return (
     <Box sx={{ px: 3 }}>
@@ -166,7 +166,7 @@ const TemplatesTab: React.FC<TemplatesTabProps> = ({ settings, onUpdate }) => {
         </DialogActions>
       </Dialog>
     </Box>
-  );
-};
+  )
+}
 
-export default TemplatesTab;
+export default TemplatesTab

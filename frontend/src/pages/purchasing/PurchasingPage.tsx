@@ -76,9 +76,21 @@ export const purchasingFilterConfig: FilterBarConfig<PurchasingDashboardFilters>
     { field: 'period', label: 'Period', type: 'period' },
     { field: 'compareWith', label: 'Compare', type: 'compare' },
     { field: 'supplierId', label: 'Supplier', type: 'supplier', paramKey: 'supplier' },
-    { field: 'status', label: 'Order Status', type: 'select', options: PURCHASING_ACTIVITY_STATUS_OPTIONS, paramKey: 'status' },
+    {
+      field: 'status',
+      label: 'Order Status',
+      type: 'select',
+      options: PURCHASING_ACTIVITY_STATUS_OPTIONS,
+      paramKey: 'status',
+    },
     // Analytics endpoint: purchasing-analytics.dto.ts declares a lowercase union.
-    { field: 'paymentStatus', label: 'Payment Status', type: 'payment-status', paramKey: 'payment', valueCase: 'lower' },
+    {
+      field: 'paymentStatus',
+      label: 'Payment Status',
+      type: 'payment-status',
+      paramKey: 'payment',
+      valueCase: 'lower',
+    },
   ],
   defaults: {
     period: { key: null, from: null, to: null },
@@ -93,7 +105,8 @@ const PurchasingPage: React.FC = () => {
   const theme = useTheme()
   const navigate = useNavigate()
 
-  const { appliedFilters, draftFilters, handlers, hasActiveFilters } = useFilterBar(purchasingFilterConfig)
+  const { appliedFilters, draftFilters, handlers, hasActiveFilters } =
+    useFilterBar(purchasingFilterConfig)
   const resolvedApiParams = resolveApiParams(appliedFilters)
 
   const { data, isLoading, isFetching, error } = usePurchasingAnalytics(resolvedApiParams)
@@ -192,7 +205,10 @@ const PurchasingPage: React.FC = () => {
         variant="overview"
         title="Purchasing Overview"
         subtitle="Monitor purchasing activities and manage supplier relationships"
-        primaryAction={{ label: 'Create Purchase Order', onClick: () => navigate('/purchasing/orders/create') }}
+        primaryAction={{
+          label: 'Create Purchase Order',
+          onClick: () => navigate('/purchasing/orders/create'),
+        }}
         toolbar={
           <FilterBar
             config={purchasingFilterConfig}
@@ -225,7 +241,14 @@ const PurchasingPage: React.FC = () => {
               <Grid key={index} size={{ xs: 12, sm: 6, lg: 3 }}>
                 <Card>
                   <CardContent>
-                    <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 2 }}>
+                    <Box
+                      sx={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        mb: 2,
+                      }}
+                    >
                       <Box
                         sx={{
                           p: 1.5,
@@ -254,26 +277,27 @@ const PurchasingPage: React.FC = () => {
                               fontSize: '0.7rem',
                             }}
                           >
-                            {delta > 0 ? '+' : ''}{delta.toFixed(1)}%
+                            {delta > 0 ? '+' : ''}
+                            {delta.toFixed(1)}%
                           </Typography>
                         </Box>
                       )}
                     </Box>
-                    <Typography
-                      variant="h4"
-                      sx={{ fontWeight: 700, mb: 0.5 }}
-                    >
+                    <Typography variant="h4" sx={{ fontWeight: 700, mb: 0.5 }}>
                       {isLoading ? '—' : stat.value}
                     </Typography>
-                    <Typography variant="body2" sx={{
-                      color: "text.secondary"
-                    }}>
+                    <Typography
+                      variant="body2"
+                      sx={{
+                        color: 'text.secondary',
+                      }}
+                    >
                       {stat.title}
                     </Typography>
                   </CardContent>
                 </Card>
               </Grid>
-            );
+            )
           })}
         </Grid>
 
@@ -281,10 +305,7 @@ const PurchasingPage: React.FC = () => {
         <Grid container spacing={3} sx={{ mb: 4 }}>
           <Grid size={{ xs: 12, lg: 8 }}>
             <Paper sx={{ p: 3, height: 400 }}>
-              <Typography
-                variant="tableHeader"
-                sx={{ fontWeight: 600, mb: 3 }}
-              >
+              <Typography variant="tableHeader" sx={{ fontWeight: 600, mb: 3 }}>
                 Purchasing Trend
               </Typography>
               <Box sx={{ height: 300 }}>
@@ -295,17 +316,21 @@ const PurchasingPage: React.FC = () => {
 
           <Grid size={{ xs: 12, lg: 4 }}>
             <Paper sx={{ p: 3 }}>
-              <Typography
-                variant="tableHeader"
-                sx={{ fontWeight: 600, mb: 3 }}
-              >
+              <Typography variant="tableHeader" sx={{ fontWeight: 600, mb: 3 }}>
                 Top Suppliers
               </Typography>
               <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
                 {topSuppliers.length > 0 ? (
                   topSuppliers.map((supplier, index) => (
                     <Box key={supplier.supplierId}>
-                      <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 1 }}>
+                      <Box
+                        sx={{
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'space-between',
+                          mb: 1,
+                        }}
+                      >
                         <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
                           <Typography
                             variant="h6"
@@ -313,7 +338,12 @@ const PurchasingPage: React.FC = () => {
                               width: 24,
                               height: 24,
                               borderRadius: '50%',
-                              bgcolor: index === 0 ? 'warning.main' : index === 1 ? 'secondary.main' : 'grey.400',
+                              bgcolor:
+                                index === 0
+                                  ? 'warning.main'
+                                  : index === 1
+                                    ? 'secondary.main'
+                                    : 'grey.400',
                               color: 'white',
                               display: 'flex',
                               alignItems: 'center',
@@ -325,22 +355,25 @@ const PurchasingPage: React.FC = () => {
                             {index + 1}
                           </Typography>
                           <Box>
-                            <Typography
-                              variant="body2"
-                              sx={{ fontSize: '0.8rem' }}
-                            >
+                            <Typography variant="body2" sx={{ fontSize: '0.8rem' }}>
                               {supplier.supplierName}
                             </Typography>
-                            <Typography variant="caption" sx={{
-                              color: "text.secondary"
-                            }}>
+                            <Typography
+                              variant="caption"
+                              sx={{
+                                color: 'text.secondary',
+                              }}
+                            >
                               {supplier.orderCount} orders
                             </Typography>
                           </Box>
                         </Box>
-                        <Typography variant="body2" sx={{
-                          color: "warning.main"
-                        }}>
+                        <Typography
+                          variant="body2"
+                          sx={{
+                            color: 'warning.main',
+                          }}
+                        >
                           {formatCurrency(supplier.totalSpent)}
                         </Typography>
                       </Box>
@@ -351,7 +384,7 @@ const PurchasingPage: React.FC = () => {
                     variant="body2"
                     align="center"
                     sx={{
-                      color: "text.secondary"
+                      color: 'text.secondary',
                     }}
                   >
                     No supplier data available
@@ -367,10 +400,7 @@ const PurchasingPage: React.FC = () => {
           <Grid size={12}>
             <Paper sx={{ overflow: 'hidden' }}>
               <Box sx={{ p: 3, borderBottom: 1, borderColor: 'divider' }}>
-                <Typography
-                  variant="tableHeader"
-                  sx={{ fontWeight: 600 }}
-                >
+                <Typography variant="tableHeader" sx={{ fontWeight: 600 }}>
                   Recent Purchase Orders
                 </Typography>
               </Box>
@@ -417,29 +447,22 @@ const PurchasingPage: React.FC = () => {
                             },
                             height: TABLE_STYLES.row.height,
                           }}
-                          onClick={() => navigate(`/purchasing/orders?poNumber=${order.orderNumber}`)}
+                          onClick={() =>
+                            navigate(`/purchasing/orders?poNumber=${order.orderNumber}`)
+                          }
                         >
                           <TableCell>
-                            <Typography
-                              variant="body2"
-                              sx={{ fontSize: '0.8rem' }}
-                            >
+                            <Typography variant="body2" sx={{ fontSize: '0.8rem' }}>
                               {order.orderNumber}
                             </Typography>
                           </TableCell>
                           <TableCell>
-                            <Typography
-                              variant="body2"
-                              sx={{ fontSize: '0.8rem' }}
-                            >
+                            <Typography variant="body2" sx={{ fontSize: '0.8rem' }}>
                               {order.supplierName}
                             </Typography>
                           </TableCell>
                           <TableCell>
-                            <Typography
-                              variant="body2"
-                              sx={{ fontSize: '0.8rem' }}
-                            >
+                            <Typography variant="body2" sx={{ fontSize: '0.8rem' }}>
                               {formatDate(order.orderDate)}
                             </Typography>
                           </TableCell>
@@ -447,9 +470,10 @@ const PurchasingPage: React.FC = () => {
                             <Typography
                               variant="body2"
                               sx={{
-                                color: "warning.main",
-                                fontSize: '0.8rem'
-                              }}>
+                                color: 'warning.main',
+                                fontSize: '0.8rem',
+                              }}
+                            >
                               {formatCurrency(order.totalAmount)}
                             </Typography>
                           </TableCell>
@@ -465,9 +489,12 @@ const PurchasingPage: React.FC = () => {
                     ) : (
                       <TableRow>
                         <TableCell colSpan={5} align="center">
-                          <Typography variant="body2" sx={{
-                            color: "text.secondary"
-                          }}>
+                          <Typography
+                            variant="body2"
+                            sx={{
+                              color: 'text.secondary',
+                            }}
+                          >
                             No recent purchase orders
                           </Typography>
                         </TableCell>
@@ -481,7 +508,7 @@ const PurchasingPage: React.FC = () => {
         </Grid>
       </Box>
     </GenericOverviewPage>
-  );
+  )
 }
 
 export default PurchasingPage

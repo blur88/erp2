@@ -69,7 +69,15 @@ describe('SupplierPaymentsTab', () => {
   it('renders the footer total', () => {
     mockQuery.mockReturnValue({
       data: {
-        data: [{ id: 'vp1', paymentDate: '2026-01-01', amount: 250, paymentMethodEntity: { id: 'm1', name: 'Bank', isActive: true }, purchaseOrder: { orderNumber: 'PO-26-001' } }],
+        data: [
+          {
+            id: 'vp1',
+            paymentDate: '2026-01-01',
+            amount: 250,
+            paymentMethodEntity: { id: 'm1', name: 'Bank', isActive: true },
+            purchaseOrder: { orderNumber: 'PO-26-001' },
+          },
+        ],
         meta: { total: 55 },
       },
       isLoading: false,

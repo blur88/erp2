@@ -5,12 +5,20 @@ import PageSection from './PageSection'
 
 describe('PageSection', () => {
   it('renders the label', () => {
-    render(<PageSection label="Customer list"><div>content</div></PageSection>)
+    render(
+      <PageSection label="Customer list">
+        <div>content</div>
+      </PageSection>,
+    )
     expect(screen.getByText('Customer list')).toBeInTheDocument()
   })
 
   it('renders children', () => {
-    render(<PageSection label="Test"><div data-testid="child">content</div></PageSection>)
+    render(
+      <PageSection label="Test">
+        <div data-testid="child">content</div>
+      </PageSection>,
+    )
     expect(screen.getByTestId('child')).toBeInTheDocument()
   })
 
@@ -25,14 +33,18 @@ describe('PageSection', () => {
 
   it('does not render meta area when meta is not provided', () => {
     const { container } = render(
-      <PageSection label="Customer list"><div>content</div></PageSection>,
+      <PageSection label="Customer list">
+        <div>content</div>
+      </PageSection>,
     )
     expect(container.querySelector('[data-testid="page-section-meta"]')).not.toBeInTheDocument()
   })
 
   it('does not stretch or scroll by default so cards can stack', () => {
     const { container } = render(
-      <PageSection label="Payment"><div data-testid="child">content</div></PageSection>,
+      <PageSection label="Payment">
+        <div data-testid="child">content</div>
+      </PageSection>,
     )
     const paper = container.querySelector('.MuiPaper-root') as HTMLElement
     const body = screen.getByTestId('child').parentElement as HTMLElement
@@ -43,7 +55,9 @@ describe('PageSection', () => {
 
   it('stretches and scrolls when fill is set', () => {
     const { container } = render(
-      <PageSection label="Payment" fill><div data-testid="child">content</div></PageSection>,
+      <PageSection label="Payment" fill>
+        <div data-testid="child">content</div>
+      </PageSection>,
     )
     const paper = container.querySelector('.MuiPaper-root') as HTMLElement
     const body = screen.getByTestId('child').parentElement as HTMLElement

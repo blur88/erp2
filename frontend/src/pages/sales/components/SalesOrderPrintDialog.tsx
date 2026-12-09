@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState } from 'react'
 import {
   Box,
   Button,
@@ -12,42 +12,42 @@ import {
   Radio,
   RadioGroup,
   Tooltip,
-} from '@mui/material';
-import { default as PrintIcon } from '@mui/icons-material/Print';
-import { default as CloseIcon } from '@mui/icons-material/Close';
+} from '@mui/material'
+import { default as PrintIcon } from '@mui/icons-material/Print'
+import { default as CloseIcon } from '@mui/icons-material/Close'
 
-import BasePrintTemplate from '@/components/print/BasePrintTemplate';
-import InvoicePrint from '@/components/print/InvoicePrint';
-import { useGetPrintSettingsQuery } from '@/store/api/printSettingsApi';
-import { useCurrency } from '@/hooks/useCurrency';
-import { formatDate } from '@/utils/formatters';
-import { toScaledAmount, fromScaledAmount, formatCurrency, formatMoney } from '@/utils/currency';
-import type { SalesOrder } from '@/types';
+import BasePrintTemplate from '@/components/print/BasePrintTemplate'
+import InvoicePrint from '@/components/print/InvoicePrint'
+import { useGetPrintSettingsQuery } from '@/store/api/printSettingsApi'
+import { useCurrency } from '@/hooks/useCurrency'
+import { formatDate } from '@/utils/formatters'
+import { toScaledAmount, fromScaledAmount, formatCurrency, formatMoney } from '@/utils/currency'
+import type { SalesOrder } from '@/types'
 
 interface SalesOrderPrintDialogProps {
-  open: boolean;
-  salesOrder: SalesOrder;
-  onClose: () => void;
+  open: boolean
+  salesOrder: SalesOrder
+  onClose: () => void
 }
 
 function mapPrintItems(items: any[], currency: string) {
   return (items || []).map((item: any) => {
-    const quantity = item.quantity || 0;
-    const unitPrice = item.unitPrice || 0;
-    const lineSubtotal = quantity * unitPrice;
+    const quantity = item.quantity || 0
+    const unitPrice = item.unitPrice || 0
+    const lineSubtotal = quantity * unitPrice
 
-    let amount = item.totalAmount || lineSubtotal;
-    let discountValue = 0;
-    let discountDisplay = '-';
+    let amount = item.totalAmount || lineSubtotal
+    let discountValue = 0
+    let discountDisplay = '-'
 
     if (item.discountType === 'percentage' && item.discountPercent) {
-      discountValue = item.discountAmount || (lineSubtotal * item.discountPercent) / 100;
-      amount = lineSubtotal - discountValue;
-      discountDisplay = `${Number(item.discountPercent).toFixed(2)}%`;
+      discountValue = item.discountAmount || (lineSubtotal * item.discountPercent) / 100
+      amount = lineSubtotal - discountValue
+      discountDisplay = `${Number(item.discountPercent).toFixed(2)}%`
     } else if (item.discountType === 'amount' && item.discountAmount) {
-      discountValue = item.discountAmount;
-      amount = lineSubtotal - discountValue;
-      discountDisplay = formatCurrency(discountValue, { currency });
+      discountValue = item.discountAmount
+      amount = lineSubtotal - discountValue
+      discountDisplay = formatCurrency(discountValue, { currency })
     }
 
     return {
@@ -57,8 +57,8 @@ function mapPrintItems(items: any[], currency: string) {
       discount: discountValue,
       discountDisplay,
       amount: Number(amount),
-    };
-  });
+    }
+  })
 }
 
 const SalesOrderPrintDialog: React.FC<SalesOrderPrintDialogProps> = ({
@@ -68,32 +68,32 @@ const SalesOrderPrintDialog: React.FC<SalesOrderPrintDialogProps> = ({
 }) => {
   const [printType, setPrintType] = useState<'sales_order' | 'invoice' | 'payment_receipt'>(
     'sales_order',
-  );
-  const { currency } = useCurrency();
-  const { data: printSettings, isLoading } = useGetPrintSettingsQuery();
+  )
+  const { currency } = useCurrency()
+  const { data: printSettings, isLoading } = useGetPrintSettingsQuery()
 
-  const isFulfilled = salesOrder.status === 'FULFILLED';
-  const paidMinor = toScaledAmount(salesOrder.paidAmount) ?? 0n;
-  const totalMinor = toScaledAmount(salesOrder.totalAmount) ?? 0n;
-  const balanceMinor = totalMinor - paidMinor;
+  const isFulfilled = salesOrder.status === 'FULFILLED'
+  const paidMinor = toScaledAmount(salesOrder.paidAmount) ?? 0n
+  const totalMinor = toScaledAmount(salesOrder.totalAmount) ?? 0n
+  const balanceMinor = totalMinor - paidMinor
   // Display/print values are quantized to cents in the kernel (#1241); the
   // legacy InvoicePrint prop shape still expects numbers.
-  const paidValue = Number(formatMoney(paidMinor));
-  const invoiceTotal = Number(formatMoney(totalMinor));
+  const paidValue = Number(formatMoney(paidMinor))
+  const invoiceTotal = Number(formatMoney(totalMinor))
 
   const handlePrint = () => {
-    window.print();
-  };
+    window.print()
+  }
 
   const renderSalesOrderContent = () => {
-    const items = mapPrintItems(salesOrder.items || [], currency);
+    const items = mapPrintItems(salesOrder.items || [], currency)
 
-    const subtotal = items.reduce((sum, item) => sum + item.amount, 0);
+    const subtotal = items.reduce((sum, item) => sum + item.amount, 0)
     const totals = {
       subtotal,
       shipping: salesOrder.shippingAmount || 0,
       total: subtotal + (salesOrder.shippingAmount || 0),
-    };
+    }
 
     const recipient = {
       name: salesOrder.customer?.name || 'Unknown Customer',
@@ -107,7 +107,7 @@ const SalesOrderPrintDialog: React.FC<SalesOrderPrintDialogProps> = ({
         salesOrder.customer?.shippingPostalCode || salesOrder.customer?.billingPostalCode || '',
       country: salesOrder.customer?.shippingCountry || salesOrder.customer?.billingCountry || '',
       phone: salesOrder.customer?.phone || '',
-    };
+    }
 
     return (
       <BasePrintTemplate
@@ -125,15 +125,15 @@ const SalesOrderPrintDialog: React.FC<SalesOrderPrintDialogProps> = ({
         showPricing={true}
         currency={currency}
       />
-    );
-  };
+    )
+  }
 
   const renderPaymentReceiptContent = () => {
-    const items = mapPrintItems(salesOrder.items || [], currency);
-    const subtotal = items.reduce((sum, item) => sum + item.amount, 0);
-    const shipping = salesOrder.shippingAmount || 0;
-    const total = subtotal + shipping;
-    const payments = salesOrder.payments || [];
+    const items = mapPrintItems(salesOrder.items || [], currency)
+    const subtotal = items.reduce((sum, item) => sum + item.amount, 0)
+    const shipping = salesOrder.shippingAmount || 0
+    const total = subtotal + shipping
+    const payments = salesOrder.payments || []
     const latestPaymentDate =
       payments.length > 0
         ? payments.reduce(
@@ -141,7 +141,7 @@ const SalesOrderPrintDialog: React.FC<SalesOrderPrintDialogProps> = ({
               new Date(payment.paymentDate) > new Date(latest) ? payment.paymentDate : latest,
             payments[0].paymentDate,
           )
-        : salesOrder.orderDate || new Date();
+        : salesOrder.orderDate || new Date()
 
     const totals = {
       subtotal,
@@ -149,7 +149,7 @@ const SalesOrderPrintDialog: React.FC<SalesOrderPrintDialogProps> = ({
       total,
       paid: fromScaledAmount(paidMinor),
       balance: fromScaledAmount(balanceMinor),
-    };
+    }
 
     const recipient = {
       name: salesOrder.customer?.name || 'Unknown Customer',
@@ -163,7 +163,7 @@ const SalesOrderPrintDialog: React.FC<SalesOrderPrintDialogProps> = ({
         salesOrder.customer?.shippingPostalCode || salesOrder.customer?.billingPostalCode || '',
       country: salesOrder.customer?.shippingCountry || salesOrder.customer?.billingCountry || '',
       phone: salesOrder.customer?.phone || '',
-    };
+    }
 
     return (
       <BasePrintTemplate
@@ -181,8 +181,8 @@ const SalesOrderPrintDialog: React.FC<SalesOrderPrintDialogProps> = ({
         showPricing={true}
         currency={currency}
       />
-    );
-  };
+    )
+  }
 
   const renderInvoiceContent = () => {
     const items = mapPrintItems(salesOrder.items || [], currency).map((item) => {
@@ -193,8 +193,8 @@ const SalesOrderPrintDialog: React.FC<SalesOrderPrintDialogProps> = ({
         discount: item.discount,
         discountDisplay: item.discountDisplay,
         total: item.amount,
-      };
-    });
+      }
+    })
 
     return (
       <InvoicePrint
@@ -213,9 +213,7 @@ const SalesOrderPrintDialog: React.FC<SalesOrderPrintDialogProps> = ({
           customerState:
             salesOrder.customer?.shippingState || salesOrder.customer?.billingState || '',
           customerPostalCode:
-            salesOrder.customer?.shippingPostalCode ||
-            salesOrder.customer?.billingPostalCode ||
-            '',
+            salesOrder.customer?.shippingPostalCode || salesOrder.customer?.billingPostalCode || '',
           customerCountry:
             salesOrder.customer?.shippingCountry || salesOrder.customer?.billingCountry || '',
           customerPhone: salesOrder.customer?.phone || '',
@@ -223,8 +221,8 @@ const SalesOrderPrintDialog: React.FC<SalesOrderPrintDialogProps> = ({
         }}
         paidTotal={paidValue}
       />
-    );
-  };
+    )
+  }
 
   return (
     <Dialog open={open} onClose={onClose} maxWidth="md" fullWidth>
@@ -290,7 +288,7 @@ const SalesOrderPrintDialog: React.FC<SalesOrderPrintDialogProps> = ({
         </Button>
       </DialogActions>
     </Dialog>
-  );
-};
+  )
+}
 
-export default SalesOrderPrintDialog;
+export default SalesOrderPrintDialog

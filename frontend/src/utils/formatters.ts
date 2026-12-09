@@ -21,12 +21,32 @@ const applyDateFormat = (dateObj: Date, fmt: string): string => {
   const month = String(dateObj.getMonth() + 1).padStart(2, '0')
   const year = String(dateObj.getFullYear())
   const MONTHS_FULL = [
-    'January', 'February', 'March', 'April', 'May', 'June',
-    'July', 'August', 'September', 'October', 'November', 'December',
+    'January',
+    'February',
+    'March',
+    'April',
+    'May',
+    'June',
+    'July',
+    'August',
+    'September',
+    'October',
+    'November',
+    'December',
   ]
   const MONTHS_SHORT = [
-    'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
-    'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+    'Jan',
+    'Feb',
+    'Mar',
+    'Apr',
+    'May',
+    'Jun',
+    'Jul',
+    'Aug',
+    'Sep',
+    'Oct',
+    'Nov',
+    'Dec',
   ]
   const monthFull = MONTHS_FULL[dateObj.getMonth()]
   const monthShort = MONTHS_SHORT[dateObj.getMonth()]
@@ -61,13 +81,11 @@ const getMonthYearFormat = (fmt: string): string => {
     .replace(/\s{2,}/g, ' ')
     .trim()
 
-  return withoutDay.replace(/^[\s/.,-]+|[\s/.,-]+$/g, '') || 'MM/YYYY';
+  return withoutDay.replace(/^[\s/.,-]+|[\s/.,-]+$/g, '') || 'MM/YYYY'
 }
 
 export const toMuiDatePickerFormat = (fmt: string): string =>
-  fmt
-    .replace(/YYYY/g, 'yyyy')
-    .replace(/DD/g, 'dd')
+  fmt.replace(/YYYY/g, 'yyyy').replace(/DD/g, 'dd')
 
 export const formatSalesPeriodLabel = (
   period: string,
@@ -232,9 +250,9 @@ export const getCurrentDate = (): string => {
     day: '2-digit',
   }
   const parts = new Intl.DateTimeFormat('en-CA', options).formatToParts(now)
-  const year = parts.find(p => p.type === 'year')?.value
-  const month = parts.find(p => p.type === 'month')?.value
-  const day = parts.find(p => p.type === 'day')?.value
+  const year = parts.find((p) => p.type === 'year')?.value
+  const month = parts.find((p) => p.type === 'month')?.value
+  const day = parts.find((p) => p.type === 'day')?.value
   return `${year}-${month}-${day}`
 }
 
@@ -247,9 +265,7 @@ export const isValidIsoDate = (value: string): boolean => {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false
   const [y, m, d] = value.split('-').map(Number)
   const dt = new Date(Date.UTC(y, m - 1, d))
-  return (
-    dt.getUTCFullYear() === y && dt.getUTCMonth() === m - 1 && dt.getUTCDate() === d
-  )
+  return dt.getUTCFullYear() === y && dt.getUTCMonth() === m - 1 && dt.getUTCDate() === d
 }
 
 /**
@@ -260,9 +276,7 @@ export const isValidIsoDate = (value: string): boolean => {
  * (legacy rows written as UTC midnight) is reduced to its UTC calendar date.
  * Do not use this for genuine instants — see getCurrentDate for "today".
  */
-export const toDateInputValue = (
-  date: Date | string | null | undefined,
-): string => {
+export const toDateInputValue = (date: Date | string | null | undefined): string => {
   if (date === null || date === undefined || date === '') {
     return ''
   }
@@ -292,8 +306,8 @@ const getDateDaysAgo = (days: number): string => {
     day: '2-digit',
   }
   const parts = new Intl.DateTimeFormat('en-CA', options).formatToParts(date)
-  const year = parts.find(p => p.type === 'year')?.value
-  const month = parts.find(p => p.type === 'month')?.value
-  const day = parts.find(p => p.type === 'day')?.value
+  const year = parts.find((p) => p.type === 'year')?.value
+  const month = parts.find((p) => p.type === 'month')?.value
+  const day = parts.find((p) => p.type === 'day')?.value
   return `${year}-${month}-${day}`
 }

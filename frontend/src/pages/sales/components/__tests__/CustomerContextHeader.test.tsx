@@ -24,11 +24,7 @@ const baseCustomer = {
 describe('CustomerContextHeader', () => {
   it('renders a two-column customer summary layout', () => {
     render(
-      <CustomerContextHeader
-        selectedCustomer={baseCustomer}
-        onEdit={vi.fn()}
-        onDelete={vi.fn()}
-      />,
+      <CustomerContextHeader selectedCustomer={baseCustomer} onEdit={vi.fn()} onDelete={vi.fn()} />,
     )
 
     expect(screen.getByText('Customer Details - Acme Supplies')).toBeInTheDocument()
@@ -65,7 +61,7 @@ describe('CustomerContextHeader', () => {
 
     // Price List row label is present and its value is —
     const rows = screen.getAllByRole('row')
-    const priceListRow = rows.find(r => r.textContent?.includes('Price List'))
+    const priceListRow = rows.find((r) => r.textContent?.includes('Price List'))
     expect(priceListRow).toBeTruthy()
     expect(priceListRow!.textContent).toContain('—')
   })
@@ -73,26 +69,26 @@ describe('CustomerContextHeader', () => {
   it('shows — for missing first and last purchase dates', () => {
     render(
       <CustomerContextHeader
-        selectedCustomer={{ ...baseCustomer, firstPurchaseDate: undefined, lastPurchaseDate: undefined }}
+        selectedCustomer={{
+          ...baseCustomer,
+          firstPurchaseDate: undefined,
+          lastPurchaseDate: undefined,
+        }}
         onEdit={vi.fn()}
         onDelete={vi.fn()}
       />,
     )
 
     const rows = screen.getAllByRole('row')
-    const firstRow = rows.find(r => r.textContent?.includes('First Purchase'))
-    const lastRow = rows.find(r => r.textContent?.includes('Last Purchase'))
+    const firstRow = rows.find((r) => r.textContent?.includes('First Purchase'))
+    const lastRow = rows.find((r) => r.textContent?.includes('Last Purchase'))
     expect(firstRow!.textContent).toContain('—')
     expect(lastRow!.textContent).toContain('—')
   })
 
   it('renders labeled edit and delete action buttons', () => {
     render(
-      <CustomerContextHeader
-        selectedCustomer={baseCustomer}
-        onEdit={vi.fn()}
-        onDelete={vi.fn()}
-      />,
+      <CustomerContextHeader selectedCustomer={baseCustomer} onEdit={vi.fn()} onDelete={vi.fn()} />,
     )
 
     expect(screen.getByText('Edit')).toBeInTheDocument()

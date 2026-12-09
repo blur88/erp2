@@ -107,12 +107,26 @@ export function useEntityWorkspace<T extends { id: string }>(
       })
     })()
 
-    if (!selectedEntity && focusedIndex === -1 && !hasAutoSelected.current && !pendingStateHighlight) {
+    if (
+      !selectedEntity &&
+      focusedIndex === -1 &&
+      !hasAutoSelected.current &&
+      !pendingStateHighlight
+    ) {
       hasAutoSelected.current = true
       setFocusedIndex(0)
       selectEntity(entities[0])
     }
-  }, [entities, focusedIndex, isLoading, location.state, locationStateHighlightKey, locationStateHighlightKeys, selectedEntity, selectEntity])
+  }, [
+    entities,
+    focusedIndex,
+    isLoading,
+    location.state,
+    locationStateHighlightKey,
+    locationStateHighlightKeys,
+    selectedEntity,
+    selectEntity,
+  ])
 
   useEffect(() => {
     if (focusedIndex < 0 || !listRef.current) {
@@ -174,25 +188,37 @@ export function useEntityWorkspace<T extends { id: string }>(
       window.history.replaceState(null, '', window.location.pathname + window.location.search)
       return
     }
-  }, [entities, location.state, locationStateHighlightKey, locationStateHighlightKeys, selectEntity])
+  }, [
+    entities,
+    location.state,
+    locationStateHighlightKey,
+    locationStateHighlightKeys,
+    selectEntity,
+  ])
 
-  const selectAtIndex = useCallback((index: number) => {
-    const entity = entities[index]
+  const selectAtIndex = useCallback(
+    (index: number) => {
+      const entity = entities[index]
 
-    if (!entity) {
-      return
-    }
+      if (!entity) {
+        return
+      }
 
-    setFocusedIndex(index)
-    selectEntity(entity)
-  }, [entities, selectEntity])
+      setFocusedIndex(index)
+      selectEntity(entity)
+    },
+    [entities, selectEntity],
+  )
 
-  const handleSelect = useCallback((entity: T) => {
-    const index = entities.findIndex((candidate) => candidate.id === entity.id)
+  const handleSelect = useCallback(
+    (entity: T) => {
+      const index = entities.findIndex((candidate) => candidate.id === entity.id)
 
-    setFocusedIndex(index)
-    selectEntity(entity)
-  }, [entities, selectEntity])
+      setFocusedIndex(index)
+      selectEntity(entity)
+    },
+    [entities, selectEntity],
+  )
 
   const handleNavigateUp = useCallback(() => {
     if (focusedIndex > 0) {

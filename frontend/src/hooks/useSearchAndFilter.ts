@@ -23,7 +23,8 @@ export const useKeyboardShortcuts = (callbacks: {
     const handleKeyDown = (event: KeyboardEvent) => {
       // Don't trigger shortcuts when user is typing in inputs, except for specific navigation keys
       const target = event.target as HTMLElement
-      const isInInput = target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable
+      const isInInput =
+        target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable
 
       if (isInInput) {
         // Allow certain shortcuts even in inputs

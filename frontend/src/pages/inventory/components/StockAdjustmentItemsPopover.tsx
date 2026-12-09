@@ -46,11 +46,7 @@ export default function StockAdjustmentItemsPopover({ adjustment }: Props) {
   return (
     <Box sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.5 }}>
       <span>{label}</span>
-      <IconButton
-        size="small"
-        aria-label="Show products"
-        onClick={handleOpen}
-      >
+      <IconButton size="small" aria-label="Show products" onClick={handleOpen}>
         <InfoOutlinedIcon fontSize="small" />
       </IconButton>
       <Popover
@@ -73,7 +69,9 @@ export default function StockAdjustmentItemsPopover({ adjustment }: Props) {
               <Typography variant="body2" color="error">
                 Failed to load products.
               </Typography>
-              <Button size="small" onClick={handleRetry}>Retry</Button>
+              <Button size="small" onClick={handleRetry}>
+                Retry
+              </Button>
             </Stack>
           )}
           {!isLoading && !isError && (
@@ -97,7 +95,8 @@ export default function StockAdjustmentItemsPopover({ adjustment }: Props) {
                         fontWeight: 600,
                       }}
                     >
-                      {item.difference > 0 ? '+' : ''}{formatNumber(item.difference)}
+                      {item.difference > 0 ? '+' : ''}
+                      {formatNumber(item.difference)}
                     </Typography>
                   </Box>
                 ))}

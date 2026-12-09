@@ -41,9 +41,7 @@ vi.mock('react-router-dom', async (importOriginal) => {
 })
 
 vi.mock('../components/CustomerList', () => ({
-  default: ({ paginationSlot }: any) => (
-    <div data-testid="customer-list">{paginationSlot}</div>
-  ),
+  default: ({ paginationSlot }: any) => <div data-testid="customer-list">{paginationSlot}</div>,
 }))
 
 function makeStore() {
@@ -52,8 +50,7 @@ function makeStore() {
       sales: salesReducer,
       [salesApiSlice.reducerPath]: salesApiSlice.reducer,
     },
-    middleware: (getDefaultMiddleware) =>
-      getDefaultMiddleware().concat(salesApiSlice.middleware),
+    middleware: (getDefaultMiddleware) => getDefaultMiddleware().concat(salesApiSlice.middleware),
   })
 }
 

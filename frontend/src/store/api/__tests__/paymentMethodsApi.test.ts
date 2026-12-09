@@ -9,7 +9,9 @@ describe('paymentMethodsApiSlice', () => {
   it('exports query hooks', () => {
     expect(typeof paymentMethodsApiSlice.endpoints.getPaymentMethods).toBe('object')
     expect(typeof paymentMethodsApiSlice.endpoints.getActivePaymentMethods).toBe('object')
-    expect(typeof paymentMethodsApiSlice.endpoints.getActivePaymentMethodsForPurchases).toBe('object')
+    expect(typeof paymentMethodsApiSlice.endpoints.getActivePaymentMethodsForPurchases).toBe(
+      'object',
+    )
     expect(typeof paymentMethodsApiSlice.endpoints.getDeletedPaymentMethods).toBe('object')
   })
 

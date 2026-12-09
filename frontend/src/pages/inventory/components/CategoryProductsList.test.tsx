@@ -20,11 +20,13 @@ vi.mock('@/store/api/settingsApi', () => ({
   useGetRegionalSettingsQuery: mockUseGetRegionalSettingsQuery,
 }))
 
-const makeProduct = (overrides: Partial<{
-  id: string
-  name: string
-  stockQuantity: number
-}> = {}) => ({
+const makeProduct = (
+  overrides: Partial<{
+    id: string
+    name: string
+    stockQuantity: number
+  }> = {},
+) => ({
   id: 'prod-1',
   name: 'Widget',
   stockQuantity: 50,
@@ -46,13 +48,21 @@ describe('CategoryProductsList', () => {
   })
 
   it('shows error message when fetch fails', () => {
-    mockUseGetCategoryProductsQuery.mockReturnValue({ data: undefined, isLoading: false, isError: true })
+    mockUseGetCategoryProductsQuery.mockReturnValue({
+      data: undefined,
+      isLoading: false,
+      isError: true,
+    })
     renderList()
     expect(screen.getByText('Failed to load products.')).toBeInTheDocument()
   })
 
   it('shows the category-specific empty state when category has no products', () => {
-    mockUseGetCategoryProductsQuery.mockReturnValue({ data: { data: [] }, isLoading: false, isError: false })
+    mockUseGetCategoryProductsQuery.mockReturnValue({
+      data: { data: [] },
+      isLoading: false,
+      isError: false,
+    })
     renderList()
     expect(screen.getByText('No products in this category.')).toBeInTheDocument()
   })

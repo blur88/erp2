@@ -39,7 +39,8 @@ export default function InvalidEntriesPanel({
                 sx={{ display: 'flex', alignItems: 'center', gap: 1.5, my: 0.5 }}
               >
                 <Typography variant="body2">
-                  {line.journalNo} ({formatDate(line.entryDate)}) — {line.description || 'No description'}
+                  {line.journalNo} ({formatDate(line.entryDate)}) —{' '}
+                  {line.description || 'No description'}
                 </Typography>
                 <Button
                   size="small"
@@ -69,7 +70,8 @@ export default function InvalidEntriesPanel({
                 sx={{ display: 'flex', alignItems: 'center', gap: 1.5, my: 0.5 }}
               >
                 <Typography variant="body2">
-                  {line.journalNo} ({formatDate(line.entryDate)}) — {line.description || 'No description'}
+                  {line.journalNo} ({formatDate(line.entryDate)}) —{' '}
+                  {line.description || 'No description'}
                 </Typography>
                 <Button
                   size="small"

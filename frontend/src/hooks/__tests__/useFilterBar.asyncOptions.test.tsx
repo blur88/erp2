@@ -6,21 +6,18 @@ import { describe, expect, it, vi } from 'vitest'
 import { useFilterBar } from '@/hooks/useFilterBar'
 import type { FilterBarConfig, FilterOption } from '@/types/filterBar.types'
 
-interface F { accountId: string | null }
+interface F {
+  accountId: string | null
+}
 
 const OPTIONS: FilterOption[] = [
   { value: 'acct-office', label: '5100 Office' },
   { value: 'acct-rent', label: '5200 Rent' },
 ]
 
-function makeConfig(
-  options: FilterOption[],
-  optionsReady: boolean,
-): FilterBarConfig<F> {
+function makeConfig(options: FilterOption[], optionsReady: boolean): FilterBarConfig<F> {
   return {
-    fields: [
-      { field: 'accountId', label: 'Account', type: 'select', options, optionsReady },
-    ],
+    fields: [{ field: 'accountId', label: 'Account', type: 'select', options, optionsReady }],
     defaults: { accountId: null },
   }
 }
@@ -41,13 +38,10 @@ describe('useFilterBar with async select options', () => {
   })
 
   it('keeps the value once options resolve and contain it', async () => {
-    const { result, rerender } = renderHook(
-      ({ config }) => useFilterBar(config),
-      {
-        wrapper: makeWrapper('/?accountId=acct-office'),
-        initialProps: { config: makeConfig([], false) },
-      },
-    )
+    const { result, rerender } = renderHook(({ config }) => useFilterBar(config), {
+      wrapper: makeWrapper('/?accountId=acct-office'),
+      initialProps: { config: makeConfig([], false) },
+    })
 
     rerender({ config: makeConfig(OPTIONS, true) })
 
@@ -58,13 +52,10 @@ describe('useFilterBar with async select options', () => {
   })
 
   it('clears the value once options resolve without it', async () => {
-    const { result, rerender } = renderHook(
-      ({ config }) => useFilterBar(config),
-      {
-        wrapper: makeWrapper('/?accountId=acct-cogs'),
-        initialProps: { config: makeConfig([], false) },
-      },
-    )
+    const { result, rerender } = renderHook(({ config }) => useFilterBar(config), {
+      wrapper: makeWrapper('/?accountId=acct-cogs'),
+      initialProps: { config: makeConfig([], false) },
+    })
     expect(result.current.appliedFilters.accountId).toBe('acct-cogs')
 
     rerender({ config: makeConfig(OPTIONS, true) })
@@ -76,13 +67,10 @@ describe('useFilterBar with async select options', () => {
   })
 
   it('clears the value when the authoritative option set is empty', async () => {
-    const { result, rerender } = renderHook(
-      ({ config }) => useFilterBar(config),
-      {
-        wrapper: makeWrapper('/?accountId=acct-office'),
-        initialProps: { config: makeConfig([], false) },
-      },
-    )
+    const { result, rerender } = renderHook(({ config }) => useFilterBar(config), {
+      wrapper: makeWrapper('/?accountId=acct-office'),
+      initialProps: { config: makeConfig([], false) },
+    })
     expect(result.current.appliedFilters.accountId).toBe('acct-office')
 
     rerender({ config: makeConfig([], true) })
@@ -93,13 +81,10 @@ describe('useFilterBar with async select options', () => {
   })
 
   it('retains the value while not authoritative, then validates after a successful retry', async () => {
-    const { result, rerender } = renderHook(
-      ({ config }) => useFilterBar(config),
-      {
-        wrapper: makeWrapper('/?accountId=acct-office'),
-        initialProps: { config: makeConfig([], false) },
-      },
-    )
+    const { result, rerender } = renderHook(({ config }) => useFilterBar(config), {
+      wrapper: makeWrapper('/?accountId=acct-office'),
+      initialProps: { config: makeConfig([], false) },
+    })
 
     // Errored retry: still not authoritative, still empty. The value must survive.
     rerender({ config: makeConfig([], false) })
@@ -115,13 +100,10 @@ describe('useFilterBar with async select options', () => {
   })
 
   it('clears a value that becomes ineligible mid-session', async () => {
-    const { result, rerender } = renderHook(
-      ({ config }) => useFilterBar(config),
-      {
-        wrapper: makeWrapper('/?accountId=acct-rent'),
-        initialProps: { config: makeConfig(OPTIONS, true) },
-      },
-    )
+    const { result, rerender } = renderHook(({ config }) => useFilterBar(config), {
+      wrapper: makeWrapper('/?accountId=acct-rent'),
+      initialProps: { config: makeConfig(OPTIONS, true) },
+    })
     expect(result.current.appliedFilters.accountId).toBe('acct-rent')
 
     // acct-rent stops being eligible (deactivated, or repointed as COGS).
@@ -134,13 +116,10 @@ describe('useFilterBar with async select options', () => {
 
   it('fires onApply exactly once when revalidation clears a filter', async () => {
     const onApply = vi.fn()
-    const { rerender } = renderHook(
-      ({ config }) => useFilterBar(config, { onApply }),
-      {
-        wrapper: makeWrapper('/?accountId=acct-gone'),
-        initialProps: { config: makeConfig([], false) },
-      },
-    )
+    const { rerender } = renderHook(({ config }) => useFilterBar(config, { onApply }), {
+      wrapper: makeWrapper('/?accountId=acct-gone'),
+      initialProps: { config: makeConfig([], false) },
+    })
 
     // Nothing judged yet, so nothing applied.
     expect(onApply).not.toHaveBeenCalled()
@@ -161,13 +140,10 @@ describe('useFilterBar with async select options', () => {
 
   it('does not fire onApply when a ready option set contains the value', async () => {
     const onApply = vi.fn()
-    const { result, rerender } = renderHook(
-      ({ config }) => useFilterBar(config, { onApply }),
-      {
-        wrapper: makeWrapper('/?accountId=acct-office'),
-        initialProps: { config: makeConfig([], false) },
-      },
-    )
+    const { result, rerender } = renderHook(({ config }) => useFilterBar(config, { onApply }), {
+      wrapper: makeWrapper('/?accountId=acct-office'),
+      initialProps: { config: makeConfig([], false) },
+    })
 
     rerender({ config: makeConfig(OPTIONS, true) })
 
@@ -178,13 +154,10 @@ describe('useFilterBar with async select options', () => {
   })
 
   it('leaves a null value alone when options resolve', async () => {
-    const { result, rerender } = renderHook(
-      ({ config }) => useFilterBar(config),
-      {
-        wrapper: makeWrapper('/'),
-        initialProps: { config: makeConfig([], false) },
-      },
-    )
+    const { result, rerender } = renderHook(({ config }) => useFilterBar(config), {
+      wrapper: makeWrapper('/'),
+      initialProps: { config: makeConfig([], false) },
+    })
 
     rerender({ config: makeConfig(OPTIONS, true) })
 

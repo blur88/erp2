@@ -36,19 +36,24 @@ vi.mock('@/store/api/accountingApi', () => ({
 
 function row(over: Partial<any> = {}) {
   return {
-    id: 'ps-1', referenceNumber: 'PS-26-001', settlementDate: '2026-09-20',
+    id: 'ps-1',
+    referenceNumber: 'PS-26-001',
+    settlementDate: '2026-09-20',
     providerPaymentMethod: { id: 'pm-1', name: 'Atome' },
     providerReference: 'ATM-9911',
     clearingAccount: { id: 'c1', code: '1240', name: 'Atome' },
     bankAccount: { id: 'b1', code: '1200', name: 'CIMB' },
-    settlementAmount: '98.0000', status: 'DRAFT', ...over,
+    settlementAmount: '98.0000',
+    status: 'DRAFT',
+    ...over,
   }
 }
 
 function renderPage(rows: any[]) {
   mockList.mockReturnValue({
     data: { data: rows, meta: { total: rows.length, page: 1, limit: 25 } },
-    isLoading: false, isError: false,
+    isLoading: false,
+    isError: false,
   })
   return render(
     <MemoryRouter>
@@ -80,9 +85,15 @@ describe('ProviderSettlementsPage', () => {
     // header text and the column order are two separate declarations that can
     // drift apart. Assert the constant, which is what the component is given.
     expect(HEADERS).toEqual([
-      'Settlement No', 'Date', 'Provider', 'Provider Reference',
-      'Provider Clearing Account', 'Bank Account', 'Settlement Amount',
-      'Status', 'Actions',
+      'Settlement No',
+      'Date',
+      'Provider',
+      'Provider Reference',
+      'Provider Clearing Account',
+      'Bank Account',
+      'Settlement Amount',
+      'Status',
+      'Actions',
     ])
   })
 
@@ -162,50 +173,88 @@ describe('ProviderSettlementsPage', () => {
   // The expected strings are LITERALS, not DONE_LABEL — an expectation read
   // from the map under test shares its source with the actual and cannot fail.
   it.each([
-    { label: 'Post', status: 'DRAFT', mutation: () => mockPost, message: 'Settlement PS-26-001 posted' },
-    { label: 'Discard', status: 'DRAFT', mutation: () => mockDiscard, message: 'Settlement PS-26-001 discarded' },
-    { label: 'Reverse', status: 'POSTED', mutation: () => mockReverse, message: 'Settlement PS-26-001 reversed' },
-  ] as const)('reports "$message" after a confirmed $label', async ({ label, status, mutation, message }) => {
-    renderPage([row({ status })])
-    await userEvent.click(screen.getByRole('button', { name: /actions/i }))
-    await userEvent.click(screen.getByRole('menuitem', { name: label }))
-    await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: label }))
-    expect(mutation()).toHaveBeenCalledWith('ps-1')
-    await waitFor(() => expect(mockShowSuccess).toHaveBeenCalledWith(message))
-    expect(mockShowError).not.toHaveBeenCalled()
-  })
+    {
+      label: 'Post',
+      status: 'DRAFT',
+      mutation: () => mockPost,
+      message: 'Settlement PS-26-001 posted',
+    },
+    {
+      label: 'Discard',
+      status: 'DRAFT',
+      mutation: () => mockDiscard,
+      message: 'Settlement PS-26-001 discarded',
+    },
+    {
+      label: 'Reverse',
+      status: 'POSTED',
+      mutation: () => mockReverse,
+      message: 'Settlement PS-26-001 reversed',
+    },
+  ] as const)(
+    'reports "$message" after a confirmed $label',
+    async ({ label, status, mutation, message }) => {
+      renderPage([row({ status })])
+      await userEvent.click(screen.getByRole('button', { name: /actions/i }))
+      await userEvent.click(screen.getByRole('menuitem', { name: label }))
+      await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: label }))
+      expect(mutation()).toHaveBeenCalledWith('ps-1')
+      await waitFor(() => expect(mockShowSuccess).toHaveBeenCalledWith(message))
+      expect(mockShowError).not.toHaveBeenCalled()
+    },
+  )
 
   // #1285: a DRAFT whose stored clearing account is unflagged cannot be
   // posted; the list disables Post (with its reason) and warns on the row.
   it('disables Post with its reason for a DRAFT whose clearing account is not flagged, and shows the warning chip', async () => {
-    renderPage([row({
-      status: 'DRAFT',
-      clearingAccount: { id: 'c', code: '1200', name: 'CIMB', isProviderClearing: false },
-    })])
+    renderPage([
+      row({
+        status: 'DRAFT',
+        clearingAccount: { id: 'c', code: '1200', name: 'CIMB', isProviderClearing: false },
+      }),
+    ])
     expect(await screen.findByText('Not provider clearing')).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: /row actions/i }))
     expect(screen.getByRole('menuitem', { name: 'Post' })).toHaveAttribute('aria-disabled', 'true')
-    expect(screen.getByRole('menuitem', { name: 'Edit' })).not.toHaveAttribute('aria-disabled', 'true')
-    expect(screen.getByRole('menuitem', { name: 'View' })).not.toHaveAttribute('aria-disabled', 'true')
-    expect(screen.getByRole('menuitem', { name: 'Discard' })).not.toHaveAttribute('aria-disabled', 'true')
-    expect(document.querySelector('[data-tooltip="Not a provider clearing account"]')).not.toBeNull()
+    expect(screen.getByRole('menuitem', { name: 'Edit' })).not.toHaveAttribute(
+      'aria-disabled',
+      'true',
+    )
+    expect(screen.getByRole('menuitem', { name: 'View' })).not.toHaveAttribute(
+      'aria-disabled',
+      'true',
+    )
+    expect(screen.getByRole('menuitem', { name: 'Discard' })).not.toHaveAttribute(
+      'aria-disabled',
+      'true',
+    )
+    expect(
+      document.querySelector('[data-tooltip="Not a provider clearing account"]'),
+    ).not.toBeNull()
   })
 
   it('keeps Post enabled for a flagged DRAFT, and shows no warning on a POSTED row with an unflagged account', async () => {
-    const first = renderPage([row({
-      status: 'DRAFT',
-      clearingAccount: { id: 'c', code: '1200', name: 'CIMB', isProviderClearing: true },
-    })])
+    const first = renderPage([
+      row({
+        status: 'DRAFT',
+        clearingAccount: { id: 'c', code: '1200', name: 'CIMB', isProviderClearing: true },
+      }),
+    ])
     expect(screen.queryByText('Not provider clearing')).not.toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: /row actions/i }))
-    expect(screen.getByRole('menuitem', { name: 'Post' })).not.toHaveAttribute('aria-disabled', 'true')
+    expect(screen.getByRole('menuitem', { name: 'Post' })).not.toHaveAttribute(
+      'aria-disabled',
+      'true',
+    )
     first.unmount()
 
-    renderPage([row({
-      id: 'ps-2',
-      status: 'POSTED',
-      clearingAccount: { id: 'c', code: '1200', name: 'CIMB', isProviderClearing: false },
-    })])
+    renderPage([
+      row({
+        id: 'ps-2',
+        status: 'POSTED',
+        clearingAccount: { id: 'c', code: '1200', name: 'CIMB', isProviderClearing: false },
+      }),
+    ])
     expect(screen.queryByText('Not provider clearing')).not.toBeInTheDocument()
   })
 
@@ -220,13 +269,16 @@ describe('ProviderSettlementsPage', () => {
     )
     const list = (isProviderClearing: boolean) => ({
       data: {
-        data: [row({
-          status: 'DRAFT',
-          clearingAccount: { id: 'c', code: '1200', name: 'CIMB', isProviderClearing },
-        })],
+        data: [
+          row({
+            status: 'DRAFT',
+            clearingAccount: { id: 'c', code: '1200', name: 'CIMB', isProviderClearing },
+          }),
+        ],
         meta: { total: 1, page: 1, limit: 25 },
       },
-      isLoading: false, isError: false,
+      isLoading: false,
+      isError: false,
     })
 
     mockList.mockReturnValue(list(false))
@@ -242,11 +294,12 @@ describe('ProviderSettlementsPage', () => {
 
     mockList.mockReturnValue(list(true))
     rerender(page())
-    await waitFor(() =>
-      expect(screen.queryByText('Not provider clearing')).not.toBeInTheDocument(),
-    )
+    await waitFor(() => expect(screen.queryByText('Not provider clearing')).not.toBeInTheDocument())
     await userEvent.click(screen.getByRole('button', { name: /row actions/i }))
-    expect(screen.getByRole('menuitem', { name: 'Post' })).not.toHaveAttribute('aria-disabled', 'true')
+    expect(screen.getByRole('menuitem', { name: 'Post' })).not.toHaveAttribute(
+      'aria-disabled',
+      'true',
+    )
   })
 
   // #1289: the options are the methods that OWN a settlement, served by the
@@ -266,7 +319,11 @@ describe('ProviderSettlementsPage', () => {
     await userEvent.click(screen.getByLabelText('Provider'))
     const options = screen.getAllByRole('option').map((o) => o.textContent)
     expect(options).toEqual([
-      'All providers', 'Shopee', 'Atome (inactive)', 'TikTok (deleted)', 'Grab (deleted)',
+      'All providers',
+      'Shopee',
+      'Atome (inactive)',
+      'TikTok (deleted)',
+      'Grab (deleted)',
     ])
 
     await userEvent.click(screen.getByRole('option', { name: 'Atome (inactive)' }))
@@ -288,9 +345,7 @@ describe('ProviderSettlementsPage', () => {
     // One argument: the component calls useGetProviderSettlementsQuery(params)
     // with no options object. Asserting a second arg fails on the real call.
     await waitFor(() => {
-      expect(mockList).toHaveBeenLastCalledWith(
-        expect.objectContaining({ status: 'POSTED' }),
-      )
+      expect(mockList).toHaveBeenLastCalledWith(expect.objectContaining({ status: 'POSTED' }))
     })
   })
 
@@ -305,7 +360,8 @@ describe('ProviderSettlementsPage', () => {
     function renderRoutes(rows: any[]) {
       mockList.mockReturnValue({
         data: { data: rows, meta: { total: rows.length, page: 1, limit: 25 } },
-        isLoading: false, isError: false,
+        isLoading: false,
+        isError: false,
       })
       // Seed the REAL url too: the listQuery helpers read window.location.search,
       // which the memory router does not touch.
@@ -363,7 +419,8 @@ describe('ProviderSettlementsPage', () => {
     function renderWithState(rows: any[], state: unknown, search = '') {
       mockList.mockReturnValue({
         data: { data: rows, meta: { total: rows.length, page: 1, limit: 25 } },
-        isLoading: false, isError: false,
+        isLoading: false,
+        isError: false,
       })
       const router = createMemoryRouter(
         [{ path: '/accounting/provider-settlements', element: <ProviderSettlementsPage /> }],
@@ -374,14 +431,17 @@ describe('ProviderSettlementsPage', () => {
     }
 
     it('highlights the row named by incoming location state, and only that row', async () => {
-      renderWithState(
-        [row(), row({ id: 'ps-2', referenceNumber: 'PS-26-002' })],
-        { highlightProviderSettlementId: 'ps-2' },
-      )
-      await waitFor(() => {
-        expect(screen.getByText('PS-26-002').closest('tr')).toHaveStyle({ backgroundColor: HIGHLIGHT })
+      renderWithState([row(), row({ id: 'ps-2', referenceNumber: 'PS-26-002' })], {
+        highlightProviderSettlementId: 'ps-2',
       })
-      expect(screen.getByText('PS-26-001').closest('tr')).not.toHaveStyle({ backgroundColor: HIGHLIGHT })
+      await waitFor(() => {
+        expect(screen.getByText('PS-26-002').closest('tr')).toHaveStyle({
+          backgroundColor: HIGHLIGHT,
+        })
+      })
+      expect(screen.getByText('PS-26-001').closest('tr')).not.toHaveStyle({
+        backgroundColor: HIGHLIGHT,
+      })
     })
 
     it('clears the history state but keeps the query string', async () => {
@@ -389,12 +449,16 @@ describe('ProviderSettlementsPage', () => {
       await waitFor(() => expect(router.state.location.state).toBeNull())
       expect(router.state.location.search).toBe('?x=1')
       // Still highlighted after the state is gone: it lives in local state.
-      expect(screen.getByText('PS-26-001').closest('tr')).toHaveStyle({ backgroundColor: HIGHLIGHT })
+      expect(screen.getByText('PS-26-001').closest('tr')).toHaveStyle({
+        backgroundColor: HIGHLIGHT,
+      })
     })
 
     it('highlights nothing when no state arrives', () => {
       renderWithState([row()], null)
-      expect(screen.getByText('PS-26-001').closest('tr')).not.toHaveStyle({ backgroundColor: HIGHLIGHT })
+      expect(screen.getByText('PS-26-001').closest('tr')).not.toHaveStyle({
+        backgroundColor: HIGHLIGHT,
+      })
     })
   })
 })

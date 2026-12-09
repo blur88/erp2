@@ -21,8 +21,12 @@ vi.mock('@/services/api', () => ({
  * No mutation runs in this test, so tag invalidation cannot be what passes it.
  */
 const ATOME_ROW = {
-  salesOrderId: 'so-1', orderNumber: 'SO-26-001', paymentMethodId: 'pm-atome', paymentMethodName: 'Atome',
-  netAmount: '100.0000', payments: [],
+  salesOrderId: 'so-1',
+  orderNumber: 'SO-26-001',
+  paymentMethodId: 'pm-atome',
+  paymentMethodName: 'Atome',
+  netAmount: '100.0000',
+  payments: [],
 }
 
 // The picker's own arguments on first open: page 1, default limit, no search.
@@ -40,14 +44,20 @@ function countGets(url: string): number {
 function makeStore() {
   return configureStore({
     reducer: { [accountingApiSlice.reducerPath]: accountingApiSlice.reducer },
-    middleware: (getDefaultMiddleware) => getDefaultMiddleware().concat(accountingApiSlice.middleware),
+    middleware: (getDefaultMiddleware) =>
+      getDefaultMiddleware().concat(accountingApiSlice.middleware),
   })
 }
 
 function Picker({ store }: { store: ReturnType<typeof makeStore> }) {
   return (
     <Provider store={store}>
-      <SettlementRowPicker settlementDate="2026-09-26" selected={[]} onChange={() => {}} enteredAmount="" />
+      <SettlementRowPicker
+        settlementDate="2026-09-26"
+        selected={[]}
+        onChange={() => {}}
+        enteredAmount=""
+      />
     </Provider>
   )
 }
@@ -61,22 +71,29 @@ describe('SettlementRowPicker reopen', () => {
     let rows: unknown[] = []
     // Routed by URL: the picker also loads its Payment Method options (#1335),
     // a plain array from a different endpoint.
-    vi.mocked(api).mockImplementation(async (config: any) => (
+    vi.mocked(api).mockImplementation(async (config: any) =>
       config.url === ELIGIBLE_URL
         ? { data: { data: rows, meta: { total: rows.length, page: 1, limit: 25 } } }
-        : { data: [] }
-    ))
+        : { data: [] },
+    )
     const store = makeStore()
 
     const first = render(<Picker store={store} />)
     // Wait for the first load to SETTLE, not merely start: an unmount while
     // the request is in flight would let the remount join that request.
-    await vi.waitFor(() => expect(
-      accountingApiSlice.endpoints.getEligibleSettlementRows.select(ARGS)(store.getState() as any).status,
-    ).toBe('fulfilled'))
-    await vi.waitFor(() => expect(
-      accountingApiSlice.endpoints.getEligibleSettlementMethods.select(METHOD_ARGS)(store.getState() as any).status,
-    ).toBe('fulfilled'))
+    await vi.waitFor(() =>
+      expect(
+        accountingApiSlice.endpoints.getEligibleSettlementRows.select(ARGS)(store.getState() as any)
+          .status,
+      ).toBe('fulfilled'),
+    )
+    await vi.waitFor(() =>
+      expect(
+        accountingApiSlice.endpoints.getEligibleSettlementMethods.select(METHOD_ARGS)(
+          store.getState() as any,
+        ).status,
+      ).toBe('fulfilled'),
+    )
     expect(countGets(ELIGIBLE_URL)).toBe(1)
     expect(countGets(METHODS_URL)).toBe(1)
     expect(screen.queryByText('SO-26-001')).not.toBeInTheDocument()

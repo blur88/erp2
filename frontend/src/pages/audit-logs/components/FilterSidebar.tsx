@@ -1,9 +1,23 @@
 import React, { useEffect, useMemo, useState } from 'react'
 import { DatePicker } from '@mui/x-date-pickers'
 import {
-  Box, Button, Chip, Collapse, Divider, IconButton, MenuItem,
-  Paper, Stack, TextField, Tooltip, Typography, Autocomplete,
-  Dialog, DialogTitle, DialogContent, DialogActions,
+  Box,
+  Button,
+  Chip,
+  Collapse,
+  Divider,
+  IconButton,
+  MenuItem,
+  Paper,
+  Stack,
+  TextField,
+  Tooltip,
+  Typography,
+  Autocomplete,
+  Dialog,
+  DialogTitle,
+  DialogContent,
+  DialogActions,
 } from '@mui/material'
 import { default as ChevronLeft } from '@mui/icons-material/ChevronLeft'
 import { default as ChevronRight } from '@mui/icons-material/ChevronRight'
@@ -12,9 +26,7 @@ import { default as Save } from '@mui/icons-material/Save'
 import { default as Clear } from '@mui/icons-material/Clear'
 import { format, parseISO, subDays, startOfMonth } from 'date-fns'
 import { useAppDispatch, useAppSelector } from '@/hooks/useRedux'
-import {
-  setFilters, clearFilters, setSidebarCollapsed,
-} from '@/store/slices/auditLogSlice'
+import { setFilters, clearFilters, setSidebarCollapsed } from '@/store/slices/auditLogSlice'
 import { toMuiDatePickerFormat } from '@/utils/formatters'
 import { AuditAction } from '@/types'
 
@@ -26,12 +38,45 @@ interface FilterPreset {
   filters: Record<string, string>
 }
 
-const DATE_PRESETS: Array<{ label: string; getValue: () => { startDate?: string; endDate?: string } }> = [
-  { label: 'Today', getValue: () => ({ startDate: format(new Date(), 'yyyy-MM-dd'), endDate: format(new Date(), 'yyyy-MM-dd') }) },
-  { label: 'Yesterday', getValue: () => ({ startDate: format(subDays(new Date(), 1), 'yyyy-MM-dd'), endDate: format(subDays(new Date(), 1), 'yyyy-MM-dd') }) },
-  { label: 'Last 7 days', getValue: () => ({ startDate: format(subDays(new Date(), 7), 'yyyy-MM-dd'), endDate: format(new Date(), 'yyyy-MM-dd') }) },
-  { label: 'Last 30 days', getValue: () => ({ startDate: format(subDays(new Date(), 30), 'yyyy-MM-dd'), endDate: format(new Date(), 'yyyy-MM-dd') }) },
-  { label: 'This month', getValue: () => ({ startDate: format(startOfMonth(new Date()), 'yyyy-MM-dd'), endDate: format(new Date(), 'yyyy-MM-dd') }) },
+const DATE_PRESETS: Array<{
+  label: string
+  getValue: () => { startDate?: string; endDate?: string }
+}> = [
+  {
+    label: 'Today',
+    getValue: () => ({
+      startDate: format(new Date(), 'yyyy-MM-dd'),
+      endDate: format(new Date(), 'yyyy-MM-dd'),
+    }),
+  },
+  {
+    label: 'Yesterday',
+    getValue: () => ({
+      startDate: format(subDays(new Date(), 1), 'yyyy-MM-dd'),
+      endDate: format(subDays(new Date(), 1), 'yyyy-MM-dd'),
+    }),
+  },
+  {
+    label: 'Last 7 days',
+    getValue: () => ({
+      startDate: format(subDays(new Date(), 7), 'yyyy-MM-dd'),
+      endDate: format(new Date(), 'yyyy-MM-dd'),
+    }),
+  },
+  {
+    label: 'Last 30 days',
+    getValue: () => ({
+      startDate: format(subDays(new Date(), 30), 'yyyy-MM-dd'),
+      endDate: format(new Date(), 'yyyy-MM-dd'),
+    }),
+  },
+  {
+    label: 'This month',
+    getValue: () => ({
+      startDate: format(startOfMonth(new Date()), 'yyyy-MM-dd'),
+      endDate: format(new Date(), 'yyyy-MM-dd'),
+    }),
+  },
   { label: 'Custom', getValue: () => ({}) },
 ]
 
@@ -125,13 +170,17 @@ const FilterSidebar: React.FC<FilterSidebarProps> = ({ entityTypes, onApply }) =
       <Stack
         direction="row"
         sx={{
-          justifyContent: "space-between",
-          alignItems: "center",
-          mb: 2
-        }}>
-        <Typography variant="subtitle1" sx={{
-          fontWeight: 600
-        }}>
+          justifyContent: 'space-between',
+          alignItems: 'center',
+          mb: 2,
+        }}
+      >
+        <Typography
+          variant="subtitle1"
+          sx={{
+            fontWeight: 600,
+          }}
+        >
           <FilterList sx={{ mr: 0.5, fontSize: 18, verticalAlign: 'middle' }} />
           Filters
         </Typography>
@@ -147,9 +196,10 @@ const FilterSidebar: React.FC<FilterSidebarProps> = ({ entityTypes, onApply }) =
           <Typography
             variant="caption"
             sx={{
-              color: "text.secondary",
-              fontWeight: 600
-            }}>
+              color: 'text.secondary',
+              fontWeight: 600,
+            }}
+          >
             Saved Presets
           </Typography>
           <Stack spacing={0.5} sx={{ mb: 2, mt: 0.5 }}>
@@ -158,13 +208,23 @@ const FilterSidebar: React.FC<FilterSidebarProps> = ({ entityTypes, onApply }) =
                 key={p.name}
                 direction="row"
                 sx={{
-                  justifyContent: "space-between",
-                  alignItems: "center"
-                }}>
-                <Button size="small" variant="text" onClick={() => handleLoadPreset(p)} sx={{ textAlign: 'left', justifyContent: 'flex-start' }}>
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
+                }}
+              >
+                <Button
+                  size="small"
+                  variant="text"
+                  onClick={() => handleLoadPreset(p)}
+                  sx={{ textAlign: 'left', justifyContent: 'flex-start' }}
+                >
                   {p.name}
                 </Button>
-                <IconButton size="small" onClick={() => handleDeletePreset(p.name)} title="Delete preset">
+                <IconButton
+                  size="small"
+                  onClick={() => handleDeletePreset(p.name)}
+                  title="Delete preset"
+                >
                   <Clear fontSize="small" />
                 </IconButton>
               </Stack>
@@ -175,7 +235,9 @@ const FilterSidebar: React.FC<FilterSidebarProps> = ({ entityTypes, onApply }) =
       )}
       {/* Search */}
       <TextField
-        fullWidth size="small" label="Search description"
+        fullWidth
+        size="small"
+        label="Search description"
         value={filters.search || ''}
         onChange={(e) => handleFilter({ search: e.target.value })}
         sx={{ mb: 2 }}
@@ -184,9 +246,12 @@ const FilterSidebar: React.FC<FilterSidebarProps> = ({ entityTypes, onApply }) =
       <Typography
         variant="caption"
         sx={{
-          color: "text.secondary",
-          fontWeight: 600
-        }}>Action</Typography>
+          color: 'text.secondary',
+          fontWeight: 600,
+        }}
+      >
+        Action
+      </Typography>
       <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.5, mt: 0.5, mb: 2 }}>
         {Object.values(AuditAction).map((a) => (
           <Chip
@@ -211,14 +276,18 @@ const FilterSidebar: React.FC<FilterSidebarProps> = ({ entityTypes, onApply }) =
       />
       {/* User */}
       <TextField
-        fullWidth size="small" label="Username"
+        fullWidth
+        size="small"
+        label="Username"
         value={filters.username || ''}
         onChange={(e) => handleFilter({ username: e.target.value })}
         sx={{ mb: 2 }}
       />
       {/* IP Address */}
       <TextField
-        fullWidth size="small" label="IP Address"
+        fullWidth
+        size="small"
+        label="IP Address"
         value={filters.ipAddress || ''}
         onChange={(e) => handleFilter({ ipAddress: e.target.value })}
         sx={{ mb: 2 }}
@@ -227,9 +296,12 @@ const FilterSidebar: React.FC<FilterSidebarProps> = ({ entityTypes, onApply }) =
       <Typography
         variant="caption"
         sx={{
-          color: "text.secondary",
-          fontWeight: 600
-        }}>Date Range</Typography>
+          color: 'text.secondary',
+          fontWeight: 600,
+        }}
+      >
+        Date Range
+      </Typography>
       <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.5, mt: 0.5, mb: 1 }}>
         {DATE_PRESETS.map((p) => (
           <Chip
@@ -242,7 +314,8 @@ const FilterSidebar: React.FC<FilterSidebarProps> = ({ entityTypes, onApply }) =
           />
         ))}
       </Box>
-      {(activeDatePreset === 'Custom' || (!activeDatePreset && (filters.startDate || filters.endDate))) && (
+      {(activeDatePreset === 'Custom' ||
+        (!activeDatePreset && (filters.startDate || filters.endDate))) && (
         <Stack spacing={1} sx={{ mb: 2 }}>
           <DatePicker
             label="Start Date"
@@ -285,8 +358,15 @@ const FilterSidebar: React.FC<FilterSidebarProps> = ({ entityTypes, onApply }) =
       {/* Action buttons */}
       <Divider sx={{ my: 2 }} />
       <Stack spacing={1}>
-        <Button variant="contained" fullWidth onClick={onApply}>Apply</Button>
-        <Button variant="outlined" fullWidth startIcon={<Save />} onClick={() => setSaveDialogOpen(true)}>
+        <Button variant="contained" fullWidth onClick={onApply}>
+          Apply
+        </Button>
+        <Button
+          variant="outlined"
+          fullWidth
+          startIcon={<Save />}
+          onClick={() => setSaveDialogOpen(true)}
+        >
           Save Preset
         </Button>
         <Button variant="text" fullWidth startIcon={<Clear />} onClick={handleClear}>
@@ -298,7 +378,10 @@ const FilterSidebar: React.FC<FilterSidebarProps> = ({ entityTypes, onApply }) =
         <DialogTitle>Save Filter Preset</DialogTitle>
         <DialogContent>
           <TextField
-            autoFocus fullWidth size="small" label="Preset name"
+            autoFocus
+            fullWidth
+            size="small"
+            label="Preset name"
             value={presetName}
             onChange={(e) => setPresetName(e.target.value)}
             sx={{ mt: 1 }}
@@ -306,11 +389,13 @@ const FilterSidebar: React.FC<FilterSidebarProps> = ({ entityTypes, onApply }) =
         </DialogContent>
         <DialogActions>
           <Button onClick={() => setSaveDialogOpen(false)}>Cancel</Button>
-          <Button variant="contained" onClick={handleSavePreset} disabled={!presetName.trim()}>Save</Button>
+          <Button variant="contained" onClick={handleSavePreset} disabled={!presetName.trim()}>
+            Save
+          </Button>
         </DialogActions>
       </Dialog>
     </Paper>
-  );
+  )
 }
 
 export default FilterSidebar

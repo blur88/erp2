@@ -47,9 +47,7 @@ describe('navigation structure', () => {
 
   it('nests the accounting pages as children with unchanged paths', () => {
     const children = accountingParent().children ?? []
-    expect(
-      children.map((c) => ({ id: c.id, title: c.title, path: c.path })),
-    ).toEqual([
+    expect(children.map((c) => ({ id: c.id, title: c.title, path: c.path }))).toEqual([
       {
         id: 'chart-of-accounts',
         title: 'Chart of Accounts',

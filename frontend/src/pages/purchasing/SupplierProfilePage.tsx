@@ -10,10 +10,7 @@ import { StatusChip } from '@/components/common/StatusChip'
 import PageHeader from '@/components/common/PageHeader'
 import { TABLE_STYLES } from '@/constants/tableStyles'
 import { useNotification } from '@/hooks/useNotification'
-import {
-  useGetSupplierBySlugQuery,
-  useUpdateSupplierMutation,
-} from '@/store/api/purchasingApi'
+import { useGetSupplierBySlugQuery, useUpdateSupplierMutation } from '@/store/api/purchasingApi'
 import { currentListPath, forwardListQuery } from '@/utils/listQuery'
 
 import SupplierOverviewTab from './components/SupplierOverviewTab'
@@ -37,11 +34,7 @@ function TabPanel({ children, value, index }: TabPanelProps) {
         flexDirection: 'column',
       }}
     >
-      {value === index && (
-        <Box sx={{ p: TABLE_STYLES.cell.padding.px, flex: 1 }}>
-          {children}
-        </Box>
-      )}
+      {value === index && <Box sx={{ p: TABLE_STYLES.cell.padding.px, flex: 1 }}>{children}</Box>}
     </Box>
   )
 }
@@ -108,9 +101,10 @@ export default function SupplierProfilePage() {
         backAction={() => navigate(currentListPath('/purchasing/suppliers'))}
         primaryAction={{
           label: 'Edit Supplier',
-          onClick: () => navigate(forwardListQuery(`/purchasing/suppliers/${supplier.slug}/edit`), {
-            state: { returnTo: 'profile', profilePath, breadcrumbTitle: supplier.companyName },
-          }),
+          onClick: () =>
+            navigate(forwardListQuery(`/purchasing/suppliers/${supplier.slug}/edit`), {
+              state: { returnTo: 'profile', profilePath, breadcrumbTitle: supplier.companyName },
+            }),
         }}
         secondaryAction={{
           label: supplier.isActive ? 'Set as Inactive' : 'Reactivate',
@@ -131,7 +125,8 @@ export default function SupplierProfilePage() {
                 return next
               },
               { replace: true },
-            )}
+            )
+          }
           sx={{ minHeight: 36 }}
         >
           {TABS.map((tab) => (

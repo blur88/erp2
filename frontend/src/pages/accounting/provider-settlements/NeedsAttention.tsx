@@ -41,7 +41,11 @@ function attentionText(g: AttentionGroup): string {
  * settlement) or, once the current values have been refreshed, accepted at
  * their new net. Until every group is resolved the form refuses to save.
  */
-export default function NeedsAttention({ groups, onRemove, onAccept }: {
+export default function NeedsAttention({
+  groups,
+  onRemove,
+  onAccept,
+}: {
   groups: AttentionGroup[]
   onRemove: (key: string) => void
   onAccept: (key: string) => void
@@ -49,17 +53,24 @@ export default function NeedsAttention({ groups, onRemove, onAccept }: {
   if (groups.length === 0) return null
   return (
     <Alert severity="warning" data-testid="needs-attention" sx={{ mb: 2 }}>
-      <Typography variant="subtitle2" gutterBottom>Needs attention</Typography>
+      <Typography variant="subtitle2" gutterBottom>
+        Needs attention
+      </Typography>
       <Stack spacing={1}>
         {groups.map((g) => {
-          const acceptable = g.currentNetAmount !== null && g.reason !== ZERO_REASON && g.reason !== NOT_PROVIDER_CLEARING_REASON
+          const acceptable =
+            g.currentNetAmount !== null &&
+            g.reason !== ZERO_REASON &&
+            g.reason !== NOT_PROVIDER_CLEARING_REASON
           return (
             <Box
               key={g.key}
               data-testid="attention-row"
               sx={{ display: 'flex', gap: 2, alignItems: 'center', flexWrap: 'wrap' }}
             >
-              <Typography variant="body2" sx={{ flex: 1 }}>{attentionText(g)}</Typography>
+              <Typography variant="body2" sx={{ flex: 1 }}>
+                {attentionText(g)}
+              </Typography>
               {acceptable && (
                 <AppButton
                   variant="secondary"

@@ -9,7 +9,7 @@ describe('DiffViewer column sizing', () => {
           name: 'Very long value that would otherwise force different column widths',
           status: 'ACTIVE',
         }}
-      />
+      />,
     )
 
     const cols = container.querySelectorAll('col')
@@ -26,7 +26,7 @@ describe('DiffViewer column sizing', () => {
       <DiffViewer
         oldValues={{ name: 'Short' }}
         newValues={{ name: 'A much longer updated value to challenge auto layout sizing' }}
-      />
+      />,
     )
 
     const cols = container.querySelectorAll('col')

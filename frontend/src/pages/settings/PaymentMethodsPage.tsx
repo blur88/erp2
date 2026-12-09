@@ -1,6 +1,6 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useState } from 'react'
 import { default as DeleteIcon } from '@mui/icons-material/Delete'
-import { default as EditIcon } from '@mui/icons-material/Edit';
+import { default as EditIcon } from '@mui/icons-material/Edit'
 import {
   Box,
   Button,
@@ -18,76 +18,76 @@ import {
   TableHead,
   TableRow,
   Typography,
-} from '@mui/material';
+} from '@mui/material'
 
-import PaymentMethodFormDialog from '@/components/settings/PaymentMethodFormDialog';
-import DeletedPaymentMethodsDialog from '@/components/settings/DeletedPaymentMethodsDialog';
-import PageHeader from '@/components/common/PageHeader';
-import { StatusChip } from '@/components/common/StatusChip';
-import GenericOverviewPage from '@/components/common/GenericOverviewPage';
-import { useNotification } from '@/hooks/useNotification';
+import PaymentMethodFormDialog from '@/components/settings/PaymentMethodFormDialog'
+import DeletedPaymentMethodsDialog from '@/components/settings/DeletedPaymentMethodsDialog'
+import PageHeader from '@/components/common/PageHeader'
+import { StatusChip } from '@/components/common/StatusChip'
+import GenericOverviewPage from '@/components/common/GenericOverviewPage'
+import { useNotification } from '@/hooks/useNotification'
 import {
   useCreatePaymentMethodMutation,
   useDeletePaymentMethodMutation,
   useGetPaymentMethodsQuery,
   useUpdatePaymentMethodMutation,
-} from '@/store/api/paymentMethodsApi';
-import type { PaymentMethodConfig } from '@/types';
+} from '@/store/api/paymentMethodsApi'
+import type { PaymentMethodConfig } from '@/types'
 
 const PaymentMethodsPage: React.FC = () => {
-  const { showError, showSuccess } = useNotification();
-  const {
-    data: methodsResponse,
-    isLoading: loading,
-  } = useGetPaymentMethodsQuery({ page: 1, limit: 50 });
-  const [createPaymentMethod] = useCreatePaymentMethodMutation();
-  const [updatePaymentMethod] = useUpdatePaymentMethodMutation();
-  const [deletePaymentMethod] = useDeletePaymentMethodMutation();
+  const { showError, showSuccess } = useNotification()
+  const { data: methodsResponse, isLoading: loading } = useGetPaymentMethodsQuery({
+    page: 1,
+    limit: 50,
+  })
+  const [createPaymentMethod] = useCreatePaymentMethodMutation()
+  const [updatePaymentMethod] = useUpdatePaymentMethodMutation()
+  const [deletePaymentMethod] = useDeletePaymentMethodMutation()
 
-  const methods = methodsResponse?.data ?? [];
+  const methods = methodsResponse?.data ?? []
 
-  const [formOpen, setFormOpen] = useState(false);
-  const [deleteOpen, setDeleteOpen] = useState(false);
-  const [deletedOpen, setDeletedOpen] = useState(false);
-  const [selected, setSelected] = useState<PaymentMethodConfig | null>(null);
+  const [formOpen, setFormOpen] = useState(false)
+  const [deleteOpen, setDeleteOpen] = useState(false)
+  const [deletedOpen, setDeletedOpen] = useState(false)
+  const [selected, setSelected] = useState<PaymentMethodConfig | null>(null)
 
-  const title = useMemo(() => `Payment Methods (${methods.length})`, [methods.length]);
+  const title = useMemo(() => `Payment Methods (${methods.length})`, [methods.length])
 
   const onCreate = async (data: Partial<PaymentMethodConfig>) => {
     try {
-      await createPaymentMethod(data).unwrap();
-      showSuccess('Payment method created successfully');
-      setFormOpen(false);
+      await createPaymentMethod(data).unwrap()
+      showSuccess('Payment method created successfully')
+      setFormOpen(false)
     } catch (error: any) {
-      showError(error?.message || String(error) || 'Failed to create payment method');
+      showError(error?.message || String(error) || 'Failed to create payment method')
     }
-  };
+  }
 
   const onUpdate = async (data: Partial<PaymentMethodConfig>) => {
-    if (!selected) return;
+    if (!selected) return
 
     try {
-      await updatePaymentMethod({ id: selected.id, data }).unwrap();
-      showSuccess('Payment method updated successfully');
-      setFormOpen(false);
-      setSelected(null);
+      await updatePaymentMethod({ id: selected.id, data }).unwrap()
+      showSuccess('Payment method updated successfully')
+      setFormOpen(false)
+      setSelected(null)
     } catch (error: any) {
-      showError(error?.message || String(error) || 'Failed to update payment method');
+      showError(error?.message || String(error) || 'Failed to update payment method')
     }
-  };
+  }
 
   const onDelete = async () => {
-    if (!selected) return;
+    if (!selected) return
 
     try {
-      await deletePaymentMethod(selected.id).unwrap();
-      showSuccess('Payment method deleted successfully');
-      setDeleteOpen(false);
-      setSelected(null);
+      await deletePaymentMethod(selected.id).unwrap()
+      showSuccess('Payment method deleted successfully')
+      setDeleteOpen(false)
+      setSelected(null)
     } catch (error: any) {
-      showError(error?.message || String(error) || 'Failed to delete payment method');
+      showError(error?.message || String(error) || 'Failed to delete payment method')
     }
-  };
+  }
 
   return (
     <GenericOverviewPage>
@@ -98,8 +98,8 @@ const PaymentMethodsPage: React.FC = () => {
         primaryAction={{
           label: 'Add Payment Method',
           onClick: () => {
-            setSelected(null);
-            setFormOpen(true);
+            setSelected(null)
+            setFormOpen(true)
           },
         }}
       />
@@ -144,8 +144,8 @@ const PaymentMethodsPage: React.FC = () => {
                     <IconButton
                       size="small"
                       onClick={() => {
-                        setSelected(method);
-                        setFormOpen(true);
+                        setSelected(method)
+                        setFormOpen(true)
                       }}
                     >
                       <EditIcon fontSize="small" />
@@ -153,8 +153,8 @@ const PaymentMethodsPage: React.FC = () => {
                     <IconButton
                       size="small"
                       onClick={() => {
-                        setSelected(method);
-                        setDeleteOpen(true);
+                        setSelected(method)
+                        setDeleteOpen(true)
                       }}
                     >
                       <DeleteIcon fontSize="small" />
@@ -165,9 +165,13 @@ const PaymentMethodsPage: React.FC = () => {
               {!methods.length && !loading && (
                 <TableRow>
                   <TableCell colSpan={7}>
-                    <Typography sx={{
-                      color: "text.secondary"
-                    }}>No payment methods found.</Typography>
+                    <Typography
+                      sx={{
+                        color: 'text.secondary',
+                      }}
+                    >
+                      No payment methods found.
+                    </Typography>
                   </TableCell>
                 </TableRow>
               )}
@@ -178,8 +182,8 @@ const PaymentMethodsPage: React.FC = () => {
       <PaymentMethodFormDialog
         open={formOpen}
         onClose={() => {
-          setFormOpen(false);
-          setSelected(null);
+          setFormOpen(false)
+          setSelected(null)
         }}
         onSubmit={selected ? onUpdate : onCreate}
         initialData={selected}
@@ -200,7 +204,7 @@ const PaymentMethodsPage: React.FC = () => {
       </Dialog>
       <DeletedPaymentMethodsDialog open={deletedOpen} onClose={() => setDeletedOpen(false)} />
     </GenericOverviewPage>
-  );
-};
+  )
+}
 
-export default PaymentMethodsPage;
+export default PaymentMethodsPage

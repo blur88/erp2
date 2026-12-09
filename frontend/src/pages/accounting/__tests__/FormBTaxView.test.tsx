@@ -42,7 +42,11 @@ const FORM_DEFS: Array<{ line: string; label: string; formula: string | null }> 
 ]
 
 const makeRow = (line: string, over: any = {}) => {
-  const def = FORM_DEFS.find((d) => d.line === line) ?? { line, label: `Label ${line}`, formula: null }
+  const def = FORM_DEFS.find((d) => d.line === line) ?? {
+    line,
+    label: `Label ${line}`,
+    formula: null,
+  }
   return {
     line: def.line,
     label: def.label,
@@ -76,7 +80,12 @@ const fullResponse = (): FormBResponse => ({
     residual: '0.0000',
   },
   findings: [],
-  readiness: { hasWarnings: false, hasIncomplete: false, hasIntegrity: false, counts: { warning: 0, incomplete: 0, integrity: 0 } },
+  readiness: {
+    hasWarnings: false,
+    hasIncomplete: false,
+    hasIntegrity: false,
+    counts: { warning: 0, incomplete: 0, integrity: 0 },
+  },
 })
 
 const responseWith = (over: any): FormBResponse => {
@@ -155,7 +164,13 @@ const renderTaxView = (data: FormBResponse, opts?: { onOpenLedger?: any }) => {
   const onOpenLedger = opts?.onOpenLedger ?? vi.fn()
   return render(
     <MemoryRouter>
-      <FormBTaxView data={data} year={data.year} isLoading={false} isError={false} onOpenLedger={onOpenLedger} />
+      <FormBTaxView
+        data={data}
+        year={data.year}
+        isLoading={false}
+        isError={false}
+        onOpenLedger={onOpenLedger}
+      />
     </MemoryRouter>,
   )
 }
@@ -178,7 +193,13 @@ describe('FormBTaxView — loading transition', () => {
     const onOpenLedger = vi.fn()
     const { rerender } = render(
       <MemoryRouter>
-        <FormBTaxView data={undefined} year={2025} isLoading isError={false} onOpenLedger={onOpenLedger} />
+        <FormBTaxView
+          data={undefined}
+          year={2025}
+          isLoading
+          isError={false}
+          onOpenLedger={onOpenLedger}
+        />
       </MemoryRouter>,
     )
     expect(screen.getByTestId('formb-loading')).toBeInTheDocument()
@@ -186,7 +207,13 @@ describe('FormBTaxView — loading transition', () => {
     expect(() =>
       rerender(
         <MemoryRouter>
-          <FormBTaxView data={fullResponse()} year={2025} isLoading={false} isError={false} onOpenLedger={onOpenLedger} />
+          <FormBTaxView
+            data={fullResponse()}
+            year={2025}
+            isLoading={false}
+            isError={false}
+            onOpenLedger={onOpenLedger}
+          />
         </MemoryRouter>,
       ),
     ).not.toThrow()
@@ -198,13 +225,25 @@ describe('FormBTaxView — loading transition', () => {
     const onOpenLedger = vi.fn()
     const { rerender } = render(
       <MemoryRouter>
-        <FormBTaxView data={undefined} year={2025} isLoading isError={false} onOpenLedger={onOpenLedger} />
+        <FormBTaxView
+          data={undefined}
+          year={2025}
+          isLoading
+          isError={false}
+          onOpenLedger={onOpenLedger}
+        />
       </MemoryRouter>,
     )
     expect(() =>
       rerender(
         <MemoryRouter>
-          <FormBTaxView data={undefined} year={2025} isLoading={false} isError onOpenLedger={onOpenLedger} />
+          <FormBTaxView
+            data={undefined}
+            year={2025}
+            isLoading={false}
+            isError
+            onOpenLedger={onOpenLedger}
+          />
         </MemoryRouter>,
       ),
     ).not.toThrow()
@@ -269,14 +308,23 @@ describe('FormBTaxView', () => {
   it('never counts the N27 code, should it reappear', () => {
     const base = fullResponse()
     base.findings = [
-      { code: 'DISALLOWED_EXPENSES_UNDETERMINED', severity: 'incomplete',
-        message: 'N27 requires filer input', accounts: [], settingKey: null },
-      { code: 'MISSING_BUSINESS_IDENTITY', severity: 'incomplete',
-        message: 'Business information is incomplete', accounts: [], settingKey: 'companySettings' },
+      {
+        code: 'DISALLOWED_EXPENSES_UNDETERMINED',
+        severity: 'incomplete',
+        message: 'N27 requires filer input',
+        accounts: [],
+        settingKey: null,
+      },
+      {
+        code: 'MISSING_BUSINESS_IDENTITY',
+        severity: 'incomplete',
+        message: 'Business information is incomplete',
+        accounts: [],
+        settingKey: 'companySettings',
+      },
     ] as any
     renderTaxView(base)
-    expect(screen.getByTestId('formb-readiness'))
-      .toHaveTextContent(/1 item below needs attention/i)
+    expect(screen.getByTestId('formb-readiness')).toHaveTextContent(/1 item below needs attention/i)
   })
 
   it('renders no standing N27 notice', () => {
@@ -363,10 +411,15 @@ describe('FormBTaxView', () => {
 
   it('never claims the report is correct when it does show a count', () => {
     const base = fullResponse()
-    base.findings = [{
-      code: 'MISSING_BUSINESS_IDENTITY', severity: 'incomplete',
-      message: 'Business information is incomplete', accounts: [], settingKey: 'companySettings',
-    }] as any
+    base.findings = [
+      {
+        code: 'MISSING_BUSINESS_IDENTITY',
+        severity: 'incomplete',
+        message: 'Business information is incomplete',
+        accounts: [],
+        settingKey: 'companySettings',
+      },
+    ] as any
     renderTaxView(base)
     expect(screen.getByTestId('formb-readiness').textContent).not.toMatch(/correct/i)
   })
@@ -375,9 +428,11 @@ describe('FormBTaxView', () => {
   // still carries identity (the backend contract is unchanged); it simply is
   // not rendered on the page.
   it('renders no business identity section', () => {
-    renderTaxView(responseWithIdentity({
-      registrationNumber: { value: null, source: null },
-    }))
+    renderTaxView(
+      responseWithIdentity({
+        registrationNumber: { value: null, source: null },
+      }),
+    )
     expect(screen.queryByTestId('formb-identity')).not.toBeInTheDocument()
     expect(screen.queryByText(/Business Identity/i)).not.toBeInTheDocument()
   })
@@ -388,37 +443,60 @@ describe('FormBTaxView', () => {
    * panel exists to document.
    */
   it('hides the panel when N7 equals cost of sales with nothing to explain', () => {
-    renderTaxView(responseWithReconciliation({
-      n7: '180.0000', accountingTotalCostOfSales: '180.0000',
-      inventoryAdjustments: '0.0000', ownerStockDrawings: '0.0000', residual: '0.0000',
-    }))
+    renderTaxView(
+      responseWithReconciliation({
+        n7: '180.0000',
+        accountingTotalCostOfSales: '180.0000',
+        inventoryAdjustments: '0.0000',
+        ownerStockDrawings: '0.0000',
+        residual: '0.0000',
+      }),
+    )
     expect(screen.queryByTestId('formb-reconciliation')).not.toBeInTheDocument()
   })
 
   it('shows a collapsed summary when the difference is explained', () => {
-    renderTaxView(responseWithReconciliation({
-      n7: '720.0000', accountingTotalCostOfSales: '180.0000',
-      inventoryAdjustments: '0.0000', ownerStockDrawings: '540.0000', residual: '0.0000',
-    }))
-    expect(screen.getByTestId('formb-reconciliation-summary'))
-      .toHaveTextContent(/Reconciliation passed; .*540 difference explained/i)
+    renderTaxView(
+      responseWithReconciliation({
+        n7: '720.0000',
+        accountingTotalCostOfSales: '180.0000',
+        inventoryAdjustments: '0.0000',
+        ownerStockDrawings: '540.0000',
+        residual: '0.0000',
+      }),
+    )
+    expect(screen.getByTestId('formb-reconciliation-summary')).toHaveTextContent(
+      /Reconciliation passed; .*540 difference explained/i,
+    )
     // MUI sx compiles to a class, so display is not observable in jsdom (see
     // project_emotion_styles_unobservable_in_jsdom) — assert the toggle state,
     // which is, and verify the visual collapse in a browser.
-    expect(screen.getByTestId('formb-reconciliation-toggle')
-      .querySelector('[data-testid=\'ExpandMoreIcon\']')).toBeTruthy()
+    expect(
+      screen
+        .getByTestId('formb-reconciliation-toggle')
+        .querySelector("[data-testid='ExpandMoreIcon']"),
+    ).toBeTruthy()
   })
 
   it('expands and highlights when the residual is unexplained', () => {
-    renderTaxView(responseWithReconciliation({
-      n7: '720.0000', accountingTotalCostOfSales: '180.0000',
-      inventoryAdjustments: '0.0000', ownerStockDrawings: '0.0000', residual: '540.0000',
-    }))
-    expect(screen.getByTestId('formb-reconciliation-summary'))
-      .toHaveTextContent(/Unexplained difference/i)
+    renderTaxView(
+      responseWithReconciliation({
+        n7: '720.0000',
+        accountingTotalCostOfSales: '180.0000',
+        inventoryAdjustments: '0.0000',
+        ownerStockDrawings: '0.0000',
+        residual: '540.0000',
+      }),
+    )
+    expect(screen.getByTestId('formb-reconciliation-summary')).toHaveTextContent(
+      /Unexplained difference/i,
+    )
     // Auto-expanded: the collapse icon flips to ExpandLess.
-    expect(screen.getByTestId('formb-reconciliation-toggle')
-      .querySelector('[data-testid=\'ExpandLessIcon\']')).toBeTruthy()
+    expect(
+      screen
+        .getByTestId('formb-reconciliation-toggle')
+        .querySelector("[data-testid='ExpandLessIcon']"),
+    ).toBeTruthy()
   })
 
   it('renders the reconciliation panel with surviving terms when one is null', () => {

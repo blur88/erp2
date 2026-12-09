@@ -87,11 +87,7 @@ export function getPeriodDateRange(
   }
 }
 
-export function inferPeriodKey(
-  from: string,
-  to: string,
-  weekStartsOn: 0 | 1 = 1,
-): PeriodKey {
+export function inferPeriodKey(from: string, to: string, weekStartsOn: 0 | 1 = 1): PeriodKey {
   for (const key of PERIOD_KEYS) {
     if (key === 'custom') {
       continue

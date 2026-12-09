@@ -25,11 +25,7 @@ import { useAppSelector } from '@/hooks/useRedux'
 import { TOPBAR_HEIGHT } from '@/constants/layout'
 import { useGetCompanySettingsQuery } from '@/store/api/settingsApi'
 import { selectCurrentUser } from '@/store/slices/authSlice'
-import {
-  menuSections,
-  getFilteredMenuSections,
-  type MenuItem,
-} from '@/config/navigation'
+import { menuSections, getFilteredMenuSections, type MenuItem } from '@/config/navigation'
 import SidebarFooter from './SidebarFooter'
 
 interface SidebarProps {
@@ -58,11 +54,7 @@ const useSidebarColors = () => {
   }
 }
 
-const Sidebar: React.FC<SidebarProps> = ({
-  onItemClick,
-  collapsed = false,
-  onToggleCollapse,
-}) => {
+const Sidebar: React.FC<SidebarProps> = ({ onItemClick, collapsed = false, onToggleCollapse }) => {
   const colors = useSidebarColors()
   const location = useLocation()
   const navigate = useNavigate()
@@ -79,7 +71,7 @@ const Sidebar: React.FC<SidebarProps> = ({
     const parentItems: string[] = []
 
     const findParentItems = (items: MenuItem[], parents: string[] = []): void => {
-      items.forEach(item => {
+      items.forEach((item) => {
         if (item.path === currentPath) {
           parentItems.push(...parents)
         } else if (item.children) {
@@ -88,14 +80,13 @@ const Sidebar: React.FC<SidebarProps> = ({
       })
     }
 
-    menuSections.forEach(section => {
+    menuSections.forEach((section) => {
       findParentItems(section.items)
     })
 
-    setExpandedItems(prev => {
+    setExpandedItems((prev) => {
       const isSame =
-        prev.length === parentItems.length &&
-        prev.every((id, index) => id === parentItems[index])
+        prev.length === parentItems.length && prev.every((id, index) => id === parentItems[index])
 
       if (isSame) {
         return prev
@@ -106,9 +97,7 @@ const Sidebar: React.FC<SidebarProps> = ({
     })
   }, [location.pathname])
 
-  const filteredSections = user
-    ? getFilteredMenuSections(menuSections, user.role)
-    : []
+  const filteredSections = user ? getFilteredMenuSections(menuSections, user.role) : []
 
   const handleItemClick = (item: MenuItem) => {
     if (item.path) {
@@ -120,9 +109,9 @@ const Sidebar: React.FC<SidebarProps> = ({
   }
 
   const toggleExpanded = (itemId: string) => {
-    setExpandedItems(prev => {
+    setExpandedItems((prev) => {
       const newExpanded = prev.includes(itemId)
-        ? prev.filter(id => id !== itemId)
+        ? prev.filter((id) => id !== itemId)
         : [...prev, itemId]
 
       localStorage.setItem('sidebar-expanded', JSON.stringify(newExpanded))
@@ -135,7 +124,7 @@ const Sidebar: React.FC<SidebarProps> = ({
       return location.pathname === item.path
     }
     if (item.children) {
-      return item.children.some(child => isItemActive(child))
+      return item.children.some((child) => isItemActive(child))
     }
     return false
   }
@@ -172,12 +161,12 @@ const Sidebar: React.FC<SidebarProps> = ({
     }
 
     const item = filteredSections
-      .flatMap(section => section.items)
-      .find(menuItem => menuItem.id === itemId)
+      .flatMap((section) => section.items)
+      .find((menuItem) => menuItem.id === itemId)
     const autoExpanded: string[] = []
 
     if (item?.children) {
-      item.children.forEach(child => {
+      item.children.forEach((child) => {
         if (child.children && isItemActive(child)) {
           autoExpanded.push(child.id)
         }
@@ -186,7 +175,7 @@ const Sidebar: React.FC<SidebarProps> = ({
 
     setFlyoutExpandedIds(autoExpanded)
     if (item?.flyoutMode === 'category-first' && item.children) {
-      const activeChild = item.children.find(child => isItemActive(child))
+      const activeChild = item.children.find((child) => isItemActive(child))
       setFlyoutExpandedGroup(activeChild?.group?.toLowerCase() ?? null)
     } else {
       setFlyoutExpandedGroup(null)
@@ -274,7 +263,7 @@ const Sidebar: React.FC<SidebarProps> = ({
   const renderFlyoutItem = (
     item: MenuItem,
     level: number = 0,
-    isFirst = false
+    isFirst = false,
   ): React.ReactNode => {
     const isActive = isItemActive(item)
     const hasChildren = Boolean(item.children && item.children.length > 0)
@@ -290,10 +279,8 @@ const Sidebar: React.FC<SidebarProps> = ({
               onItemClick?.()
               closeFlyout()
             } else if (hasChildren) {
-              setFlyoutExpandedIds(prev =>
-                prev.includes(item.id)
-                  ? prev.filter(id => id !== item.id)
-                  : [...prev, item.id]
+              setFlyoutExpandedIds((prev) =>
+                prev.includes(item.id) ? prev.filter((id) => id !== item.id) : [...prev, item.id],
               )
             }
           }}
@@ -310,27 +297,29 @@ const Sidebar: React.FC<SidebarProps> = ({
             transform: 'translateX(0)',
             transition: 'background-color 0.18s ease, transform 0.18s ease',
             // Leaf active: pill background + left accent bar
-            ...(isActive && !hasChildren && {
-              bgcolor: colors.activeBg,
-              boxShadow: `inset 0 0 0 1px ${colors.outline}`,
-              transform: 'translateX(4px)',
-              '&::before': {
-                content: '""',
-                position: 'absolute',
-                left: 0,
-                top: '50%',
-                transform: 'translateY(-50%)',
-                width: 3,
-                height: '60%',
-                borderRadius: '0 2px 2px 0',
-                bgcolor: colors.accentBar,
-              },
-            }),
+            ...(isActive &&
+              !hasChildren && {
+                bgcolor: colors.activeBg,
+                boxShadow: `inset 0 0 0 1px ${colors.outline}`,
+                transform: 'translateX(4px)',
+                '&::before': {
+                  content: '""',
+                  position: 'absolute',
+                  left: 0,
+                  top: '50%',
+                  transform: 'translateY(-50%)',
+                  width: 3,
+                  height: '60%',
+                  borderRadius: '0 2px 2px 0',
+                  bgcolor: colors.accentBar,
+                },
+              }),
             // Parent active: brighten icon/text when a descendant is current route
-            ...(isActive && hasChildren && {
-              '& .MuiListItemIcon-root': { color: colors.activeText },
-              '& .MuiListItemText-primary': { color: colors.activeText },
-            }),
+            ...(isActive &&
+              hasChildren && {
+                '& .MuiListItemIcon-root': { color: colors.activeText },
+                '& .MuiListItemText-primary': { color: colors.activeText },
+              }),
             '&:hover': { bgcolor: colors.hoverBg, transform: 'translateX(4px)' },
             ...(!isActive && {
               '&:hover .MuiListItemIcon-root': { color: colors.hoverText },
@@ -452,10 +441,10 @@ const Sidebar: React.FC<SidebarProps> = ({
             <ListItemButton
               id={`rail-item-${item.id}`}
               aria-label={item.title}
-              onMouseEnter={e => handleRailMouseEnter(item, e.currentTarget)}
+              onMouseEnter={(e) => handleRailMouseEnter(item, e.currentTarget)}
               onMouseLeave={handleRailMouseLeave}
-              onClick={e => openFlyout(item.id, e.currentTarget)}
-              onKeyDown={e => {
+              onClick={(e) => openFlyout(item.id, e.currentTarget)}
+              onKeyDown={(e) => {
                 if (e.key === 'Enter' || e.key === ' ') {
                   e.preventDefault()
                   openFlyout(item.id, e.currentTarget)
@@ -652,62 +641,62 @@ const Sidebar: React.FC<SidebarProps> = ({
         }}
       >
         <Box sx={{ display: 'flex', alignItems: 'center', gap: collapsed ? 0 : 1.5 }}>
-            <Box
-              sx={{
-                width: 36,
-                height: 36,
-                borderRadius: 1,
-                flexShrink: 0,
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                overflow: 'hidden',
-                ...(company?.logoUrl && !imageError
-                  ? { bgcolor: colors.hoverBg }
-                  : {
-                      bgcolor: 'primary.main',
-                      color: 'common.white',
-                      fontWeight: 'bold',
-                      fontSize: '0.875rem',
-                    }),
-              }}
-            >
-              {company?.logoUrl && !imageError ? (
-                <img
-                  src={company.logoUrl}
-                  alt={company.name ?? 'Company logo'}
-                  onError={() => setImageError(true)}
-                  style={{ width: '100%', height: '100%', objectFit: 'contain' }}
-                />
-              ) : (
-                'ERP'
-              )}
-            </Box>
-            {!collapsed && (
-              <Box sx={{ minWidth: 0 }}>
-                <Typography
-                  variant="h6"
-                  sx={{
-                    fontWeight: 600,
-                    color: colors.activeText,
-                    whiteSpace: 'nowrap',
-                    lineHeight: 1.2,
-                  }}
-                >
-                  ERP System
-                </Typography>
-                {company?.name && (
-                  <Typography
-                    variant="caption"
-                    noWrap
-                    sx={{ color: colors.text, display: 'block', lineHeight: 1.2 }}
-                  >
-                    {company.name}
-                  </Typography>
-                )}
-              </Box>
+          <Box
+            sx={{
+              width: 36,
+              height: 36,
+              borderRadius: 1,
+              flexShrink: 0,
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              overflow: 'hidden',
+              ...(company?.logoUrl && !imageError
+                ? { bgcolor: colors.hoverBg }
+                : {
+                    bgcolor: 'primary.main',
+                    color: 'common.white',
+                    fontWeight: 'bold',
+                    fontSize: '0.875rem',
+                  }),
+            }}
+          >
+            {company?.logoUrl && !imageError ? (
+              <img
+                src={company.logoUrl}
+                alt={company.name ?? 'Company logo'}
+                onError={() => setImageError(true)}
+                style={{ width: '100%', height: '100%', objectFit: 'contain' }}
+              />
+            ) : (
+              'ERP'
             )}
           </Box>
+          {!collapsed && (
+            <Box sx={{ minWidth: 0 }}>
+              <Typography
+                variant="h6"
+                sx={{
+                  fontWeight: 600,
+                  color: colors.activeText,
+                  whiteSpace: 'nowrap',
+                  lineHeight: 1.2,
+                }}
+              >
+                ERP System
+              </Typography>
+              {company?.name && (
+                <Typography
+                  variant="caption"
+                  noWrap
+                  sx={{ color: colors.text, display: 'block', lineHeight: 1.2 }}
+                >
+                  {company.name}
+                </Typography>
+              )}
+            </Box>
+          )}
+        </Box>
 
         {onToggleCollapse && (
           <IconButton
@@ -742,15 +731,15 @@ const Sidebar: React.FC<SidebarProps> = ({
             )}
 
             {!collapsed && (
-                <Typography
-                  variant="overline"
-                  sx={{
-                    px: 3,
-                    pt: 2,
-                    pb: 1,
-                    display: 'block',
-                    color: colors.sectionLabel,
-                    fontWeight: 600,
+              <Typography
+                variant="overline"
+                sx={{
+                  px: 3,
+                  pt: 2,
+                  pb: 1,
+                  display: 'block',
+                  color: colors.sectionLabel,
+                  fontWeight: 600,
                   fontSize: '0.75rem',
                 }}
               >
@@ -758,13 +747,9 @@ const Sidebar: React.FC<SidebarProps> = ({
               </Typography>
             )}
 
-            {collapsed && index > 0 && section.id === 'administration' && (
-              <Box sx={{ pt: 1 }} />
-            )}
+            {collapsed && index > 0 && section.id === 'administration' && <Box sx={{ pt: 1 }} />}
 
-            <List sx={{ px: 0 }}>
-              {section.items.map(item => renderMenuItem(item))}
-            </List>
+            <List sx={{ px: 0 }}>{section.items.map((item) => renderMenuItem(item))}</List>
           </React.Fragment>
         ))}
       </Box>
@@ -774,48 +759,50 @@ const Sidebar: React.FC<SidebarProps> = ({
       {/* Popper gated only on flyoutItemId (not flyoutAnchorEl) so it stays mounted
           during the 80ms exit fade. flyoutAnchorEl provides the anchor position;
           flyoutOpen drives the Fade animation. Both are cleared after animation completes. */}
-      {collapsed && flyoutItemId && (() => {
-        const flyoutItem = filteredSections
-          .flatMap(section => section.items)
-          .find(item => item.id === flyoutItemId)
+      {collapsed &&
+        flyoutItemId &&
+        (() => {
+          const flyoutItem = filteredSections
+            .flatMap((section) => section.items)
+            .find((item) => item.id === flyoutItemId)
 
-        if (!flyoutItem?.children) return null
+          if (!flyoutItem?.children) return null
 
-        return (
-          <Popper
-            open={Boolean(flyoutItemId)}
-            anchorEl={flyoutAnchorEl}
-            placement="right-start"
-            keepMounted={false}
-            modifiers={[{ name: 'offset', options: { offset: [0, 8] } }]}
-            style={{ zIndex: 1400 }}
-          >
-            <Fade in={flyoutOpen} timeout={{ enter: 120, exit: 80 }}>
-              <Paper
-                id={`flyout-panel-${flyoutItemId}`}
-                onMouseEnter={handleFlyoutMouseEnter}
-                onMouseLeave={handleFlyoutMouseLeave}
-                sx={{
-                  bgcolor: 'background.paper',
-                  minWidth: 240,
-                  maxWidth: 280,
-                  maxHeight: 'calc(100vh - 24px)',
-                  overflowY: 'auto',
-                  py: 1,
-                  borderRadius: 1,
-                  boxShadow: `0 4px 20px ${colors.flyoutShadow}`,
-                  '@keyframes flyoutEnter': {
-                    from: { transform: 'translateX(-4px)' },
-                    to: { transform: 'translateX(0)' },
-                  },
-                  animation: 'flyoutEnter 0.12s ease-out',
-                }}
-              >
-                {flyoutItem.flyoutMode === 'category-first'
-                  ? (() => {
+          return (
+            <Popper
+              open={Boolean(flyoutItemId)}
+              anchorEl={flyoutAnchorEl}
+              placement="right-start"
+              keepMounted={false}
+              modifiers={[{ name: 'offset', options: { offset: [0, 8] } }]}
+              style={{ zIndex: 1400 }}
+            >
+              <Fade in={flyoutOpen} timeout={{ enter: 120, exit: 80 }}>
+                <Paper
+                  id={`flyout-panel-${flyoutItemId}`}
+                  onMouseEnter={handleFlyoutMouseEnter}
+                  onMouseLeave={handleFlyoutMouseLeave}
+                  sx={{
+                    bgcolor: 'background.paper',
+                    minWidth: 240,
+                    maxWidth: 280,
+                    maxHeight: 'calc(100vh - 24px)',
+                    overflowY: 'auto',
+                    py: 1,
+                    borderRadius: 1,
+                    boxShadow: `0 4px 20px ${colors.flyoutShadow}`,
+                    '@keyframes flyoutEnter': {
+                      from: { transform: 'translateX(-4px)' },
+                      to: { transform: 'translateX(0)' },
+                    },
+                    animation: 'flyoutEnter 0.12s ease-out',
+                  }}
+                >
+                  {flyoutItem.flyoutMode === 'category-first' ? (
+                    (() => {
                       const groups: string[] = []
 
-                      flyoutItem.children.forEach(child => {
+                      flyoutItem.children.forEach((child) => {
                         if (child.group && !groups.includes(child.group)) {
                           groups.push(child.group)
                         }
@@ -825,10 +812,9 @@ const Sidebar: React.FC<SidebarProps> = ({
                         <List disablePadding>
                           {groups.map((group, groupIdx) => {
                             const slug = group.toLowerCase()
-                            const groupChildren = flyoutItem.children?.filter(
-                              child => child.group === group
-                            ) ?? []
-                            const isGroupActive = groupChildren.some(child => isItemActive(child))
+                            const groupChildren =
+                              flyoutItem.children?.filter((child) => child.group === group) ?? []
+                            const isGroupActive = groupChildren.some((child) => isItemActive(child))
                             const isExpanded = flyoutExpandedGroup === slug
 
                             return (
@@ -838,15 +824,13 @@ const Sidebar: React.FC<SidebarProps> = ({
                                   selected={isGroupActive}
                                   aria-expanded={isExpanded}
                                   onClick={() => {
-                                    setFlyoutExpandedGroup(prev => (prev === slug ? null : slug))
+                                    setFlyoutExpandedGroup((prev) => (prev === slug ? null : slug))
                                   }}
                                   sx={{
                                     px: 2,
                                     py: 0.75,
                                     minHeight: 40,
-                                    color: isGroupActive
-                                      ? colors.activeText
-                                      : colors.text,
+                                    color: isGroupActive ? colors.activeText : colors.text,
                                     '&.Mui-selected': {
                                       bgcolor: colors.activeBg,
                                       color: colors.activeText,
@@ -873,9 +857,7 @@ const Sidebar: React.FC<SidebarProps> = ({
                                   <Box
                                     component="span"
                                     sx={{
-                                      color: isGroupActive
-                                        ? colors.activeText
-                                        : colors.icon,
+                                      color: isGroupActive ? colors.activeText : colors.icon,
                                       display: 'flex',
                                       alignItems: 'center',
                                       transition: 'transform 0.2s',
@@ -888,7 +870,7 @@ const Sidebar: React.FC<SidebarProps> = ({
 
                                 <Collapse in={isExpanded} timeout={200} unmountOnExit>
                                   <List component="div" disablePadding>
-                                    {groupChildren.map(child => renderFlyoutItem(child, 1))}
+                                    {groupChildren.map((child) => renderFlyoutItem(child, 1))}
                                   </List>
                                 </Collapse>
                               </React.Fragment>
@@ -897,7 +879,7 @@ const Sidebar: React.FC<SidebarProps> = ({
                         </List>
                       )
                     })()
-                  : (
+                  ) : (
                     <List disablePadding>
                       {flyoutItem.children.map((child, idx, arr) => (
                         <React.Fragment key={child.id}>
@@ -909,11 +891,11 @@ const Sidebar: React.FC<SidebarProps> = ({
                       ))}
                     </List>
                   )}
-              </Paper>
-            </Fade>
-          </Popper>
-        )
-      })()}
+                </Paper>
+              </Fade>
+            </Popper>
+          )
+        })()}
     </Box>
   )
 }

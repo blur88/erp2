@@ -191,9 +191,10 @@ export function FilterBar<TFilters extends object>({
       spacing={1}
       useFlexGap
       sx={{
-        alignItems: "center",
-        flexWrap: "wrap"
-      }}>
+        alignItems: 'center',
+        flexWrap: 'wrap',
+      }}
+    >
       {config.search ? (
         <FilterSearch
           value={((draftFilters as Record<string, unknown>).search as string | undefined) ?? ''}
@@ -221,5 +222,5 @@ export function FilterBar<TFilters extends object>({
       ) : null}
       {isFetching ? <CircularProgress size={16} /> : null}
     </Stack>
-  );
+  )
 }

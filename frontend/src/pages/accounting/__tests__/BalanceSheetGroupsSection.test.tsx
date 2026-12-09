@@ -9,9 +9,19 @@ import type { Account, BalanceSheetGroupRow } from '@/types'
 
 const account = (id: string, code: string, name: string, type = 'Asset'): Account =>
   ({
-    id, code, name, type, parentId: null, description: null, isActive: true,
-    createdBy: null, isSystem: false, isPostable: true, openingBalance: '0.0000',
-    createdAt: '', updatedAt: '',
+    id,
+    code,
+    name,
+    type,
+    parentId: null,
+    description: null,
+    isActive: true,
+    createdBy: null,
+    isSystem: false,
+    isPostable: true,
+    openingBalance: '0.0000',
+    createdAt: '',
+    updatedAt: '',
   }) as Account
 
 const ACCOUNTS: Account[] = [
@@ -53,12 +63,7 @@ function Harness({
   const draft = useBalanceSheetGroupsDraft(rows)
   onDirty?.(draft.isDirty)
   return (
-    <BalanceSheetGroupsSection
-      accounts={ACCOUNTS}
-      rows={rows}
-      draft={draft}
-      disabled={disabled}
-    />
+    <BalanceSheetGroupsSection accounts={ACCOUNTS} rows={rows} draft={draft} disabled={disabled} />
   )
 }
 
@@ -105,9 +110,7 @@ describe('BalanceSheetGroupsSection — rendering', () => {
   it('renders each configured account as its own chip', () => {
     // The acceptance criterion: N38 shows every contributing account.
     render(
-      <Harness
-        rows={[groupRow('cimb', 'BANK_BALANCE'), groupRow('maybank', 'BANK_BALANCE')]}
-      />,
+      <Harness rows={[groupRow('cimb', 'BANK_BALANCE'), groupRow('maybank', 'BANK_BALANCE')]} />,
     )
     const members = screen.getByTestId('bsg-members-N38')
     expect(within(members).getByTestId('bsg-chip-cimb')).toHaveTextContent('1200 CIMB')
@@ -220,8 +223,10 @@ describe('BalanceSheetGroupsSection — removals', () => {
 describe('BalanceSheetGroupsSection — read-only', () => {
   it('disables both controls and offers no removal when disabled', () => {
     render(<Harness rows={[groupRow('cimb', 'BANK_BALANCE')]} disabled />)
-    expect(within(screen.getByTestId('bsg-select-N38')).getByRole('combobox'))
-      .toHaveAttribute('aria-disabled', 'true')
+    expect(within(screen.getByTestId('bsg-select-N38')).getByRole('combobox')).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    )
     expect(screen.getByTestId('bsg-add-N38')).toBeDisabled()
     // No delete affordance at all, rather than one that silently does nothing.
     expect(screen.queryByTestId('bsg-remove-cimb')).not.toBeInTheDocument()

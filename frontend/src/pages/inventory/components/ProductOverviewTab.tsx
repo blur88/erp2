@@ -36,7 +36,9 @@ export default function ProductOverviewTab({ product }: { product: Product }) {
         <Grid size={{ xs: 12, md: 6 }} sx={{ display: 'flex', flexDirection: 'column' }}>
           <Card sx={{ flex: 1 }}>
             <CardContent>
-              <Typography variant="h6" gutterBottom>Basic Info</Typography>
+              <Typography variant="h6" gutterBottom>
+                Basic Info
+              </Typography>
               <Field label="Barcode" value={product.barcode} />
               <Field label="Type" value={product.type} />
               <Field label="Category" value={product.category?.name} />
@@ -48,13 +50,20 @@ export default function ProductOverviewTab({ product }: { product: Product }) {
         <Grid size={{ xs: 12, md: 6 }} sx={{ display: 'flex', flexDirection: 'column' }}>
           <Card sx={{ flex: 1 }}>
             <CardContent>
-              <Typography variant="h6" gutterBottom>Pricing</Typography>
+              <Typography variant="h6" gutterBottom>
+                Pricing
+              </Typography>
               <Field label="Cost Price" value={formatCurrency(product.baseCost)} />
               {priceListItems.length === 0 ? (
-                <Typography variant="body2" sx={{ color: 'text.secondary' }}>—</Typography>
+                <Typography variant="body2" sx={{ color: 'text.secondary' }}>
+                  —
+                </Typography>
               ) : (
                 priceListItems.map((item) => (
-                  <Box key={item.priceListId} sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 1 }}>
+                  <Box
+                    key={item.priceListId}
+                    sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 1 }}
+                  >
                     <Typography variant="body2" sx={{ minWidth: 140 }}>
                       {item.priceList?.name ?? 'Price'}
                     </Typography>
@@ -88,7 +97,9 @@ export default function ProductOverviewTab({ product }: { product: Product }) {
         <Grid size={{ xs: 12, md: 6 }} sx={{ display: 'flex', flexDirection: 'column' }}>
           <Card sx={{ flex: 1 }}>
             <CardContent>
-              <Typography variant="h6" gutterBottom>Notes</Typography>
+              <Typography variant="h6" gutterBottom>
+                Notes
+              </Typography>
               <Field label="Notes" value={product.notes} />
             </CardContent>
           </Card>
