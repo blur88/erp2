@@ -56,7 +56,11 @@ export class PurchasingAnalyticsService {
     const endDate = formatDateInTimezone(range.endDate, timezone);
     const groupBy = query.groupBy ?? GroupByPeriod.MONTH;
     const comparePeriod = query.compareWith
-      ? this.computePurchasingComparePeriod(startDate, endDate, query.compareWith)
+      ? this.computePurchasingComparePeriod(
+          startDate,
+          endDate,
+          query.compareWith,
+        )
       : null;
 
     const filters: PurchasingAnalyticsFilters = {
@@ -65,12 +69,14 @@ export class PurchasingAnalyticsService {
       paymentStatus: query.paymentStatus,
     };
 
-    const [metrics, periodData, topSuppliers, recentOrders] = await Promise.all([
-      this.calculatePurchasingMetrics(startDate, endDate, filters),
-      this.getPurchasingPeriodData(startDate, endDate, groupBy, filters),
-      this.getTopSuppliers(startDate, endDate, 5, filters),
-      this.getRecentPurchaseOrders(5, filters),
-    ]);
+    const [metrics, periodData, topSuppliers, recentOrders] = await Promise.all(
+      [
+        this.calculatePurchasingMetrics(startDate, endDate, filters),
+        this.getPurchasingPeriodData(startDate, endDate, groupBy, filters),
+        this.getTopSuppliers(startDate, endDate, 5, filters),
+        this.getRecentPurchaseOrders(5, filters),
+      ],
+    );
 
     const current: PurchasingPeriodBlockDto = {
       metrics,
@@ -82,8 +88,17 @@ export class PurchasingAnalyticsService {
     let comparison: PurchasingPeriodBlockDto | undefined;
     if (comparePeriod) {
       const [compareMetrics, comparePeriodData] = await Promise.all([
-        this.calculatePurchasingMetrics(comparePeriod.compareStart, comparePeriod.compareEnd, filters),
-        this.getPurchasingPeriodData(comparePeriod.compareStart, comparePeriod.compareEnd, groupBy, filters),
+        this.calculatePurchasingMetrics(
+          comparePeriod.compareStart,
+          comparePeriod.compareEnd,
+          filters,
+        ),
+        this.getPurchasingPeriodData(
+          comparePeriod.compareStart,
+          comparePeriod.compareEnd,
+          groupBy,
+          filters,
+        ),
       ]);
       comparison = {
         metrics: compareMetrics,
@@ -104,13 +119,18 @@ export class PurchasingAnalyticsService {
     const baseQb = () =>
       this.purchaseOrderRepository
         .createQueryBuilder('po')
-        .where('po.orderDate BETWEEN :startDate AND :endDate', { startDate, endDate })
+        .where('po.orderDate BETWEEN :startDate AND :endDate', {
+          startDate,
+          endDate,
+        })
         .andWhere('po.deletedAt IS NULL')
         .andWhere('po.isActive = :isActive', { isActive: true });
 
     const applyFilters = (qb: ReturnType<typeof baseQb>) => {
       if (filters.supplierId) {
-        qb.andWhere('po.supplierId = :supplierId', { supplierId: filters.supplierId });
+        qb.andWhere('po.supplierId = :supplierId', {
+          supplierId: filters.supplierId,
+        });
       }
       if (filters.status === 'received') {
         qb.andWhere(
@@ -173,12 +193,17 @@ export class PurchasingAnalyticsService {
       const qb = this.purchaseOrderRepository
         .createQueryBuilder('po')
         .leftJoinAndSelect('po.vendorPayments', 'vendorPayments')
-        .where('po.orderDate BETWEEN :startDate AND :endDate', { startDate, endDate })
+        .where('po.orderDate BETWEEN :startDate AND :endDate', {
+          startDate,
+          endDate,
+        })
         .andWhere('po.deletedAt IS NULL')
         .andWhere('po.isActive = :isActive', { isActive: true });
 
       if (filters.supplierId) {
-        qb.andWhere('po.supplierId = :supplierId', { supplierId: filters.supplierId });
+        qb.andWhere('po.supplierId = :supplierId', {
+          supplierId: filters.supplierId,
+        });
       }
       if (filters.status === 'received') {
         qb.andWhere(
@@ -204,15 +229,25 @@ export class PurchasingAnalyticsService {
 
         if (computedStatus !== filters.paymentStatus) continue;
 
-        const orderDate = po.orderDate instanceof Date ? po.orderDate.toISOString().slice(0, 10) : po.orderDate;
+        const orderDate =
+          po.orderDate instanceof Date
+            ? po.orderDate.toISOString().slice(0, 10)
+            : po.orderDate;
         const key = formatPeriodKey(orderDate);
         const existing = periodMap.get(key) ?? { spent: 0, orders: 0 };
-        periodMap.set(key, { spent: existing.spent + total, orders: existing.orders + 1 });
+        periodMap.set(key, {
+          spent: existing.spent + total,
+          orders: existing.orders + 1,
+        });
       }
 
       return Array.from(periodMap.entries())
         .sort(([a], [b]) => a.localeCompare(b))
-        .map(([period, agg]) => ({ period, spent: agg.spent, orders: agg.orders }));
+        .map(([period, agg]) => ({
+          period,
+          spent: agg.spent,
+          orders: agg.orders,
+        }));
     }
 
     // Fast SQL aggregate path when no paymentStatus filter
@@ -237,12 +272,17 @@ export class PurchasingAnalyticsService {
 
     const qb = this.purchaseOrderRepository
       .createQueryBuilder('po')
-      .where('po.orderDate BETWEEN :startDate AND :endDate', { startDate, endDate })
+      .where('po.orderDate BETWEEN :startDate AND :endDate', {
+        startDate,
+        endDate,
+      })
       .andWhere('po.deletedAt IS NULL')
       .andWhere('po.isActive = :isActive', { isActive: true });
 
     if (filters.supplierId) {
-      qb.andWhere('po.supplierId = :supplierId', { supplierId: filters.supplierId });
+      qb.andWhere('po.supplierId = :supplierId', {
+        supplierId: filters.supplierId,
+      });
     }
     if (filters.status === 'received') {
       qb.andWhere(
@@ -280,12 +320,17 @@ export class PurchasingAnalyticsService {
     const qb = this.purchaseOrderRepository
       .createQueryBuilder('po')
       .leftJoin('po.supplier', 'supplier')
-      .where('po.orderDate BETWEEN :startDate AND :endDate', { startDate, endDate })
+      .where('po.orderDate BETWEEN :startDate AND :endDate', {
+        startDate,
+        endDate,
+      })
       .andWhere('po.deletedAt IS NULL')
       .andWhere('po.isActive = :isActive', { isActive: true });
 
     if (filters.supplierId) {
-      qb.andWhere('po.supplierId = :supplierId', { supplierId: filters.supplierId });
+      qb.andWhere('po.supplierId = :supplierId', {
+        supplierId: filters.supplierId,
+      });
     }
     if (filters.status === 'received') {
       qb.andWhere(
@@ -331,7 +376,9 @@ export class PurchasingAnalyticsService {
       .andWhere('po.isActive = :isActive', { isActive: true });
 
     if (filters.supplierId) {
-      qb.andWhere('po.supplierId = :supplierId', { supplierId: filters.supplierId });
+      qb.andWhere('po.supplierId = :supplierId', {
+        supplierId: filters.supplierId,
+      });
     }
     if (filters.status === 'received') {
       qb.andWhere(
@@ -349,7 +396,8 @@ export class PurchasingAnalyticsService {
       .getMany();
 
     const mapped = orders.map((po) => {
-      const date = po.orderDate instanceof Date ? po.orderDate : new Date(po.orderDate);
+      const date =
+        po.orderDate instanceof Date ? po.orderDate : new Date(po.orderDate);
       const paidAmount = (po.vendorPayments ?? []).reduce(
         (sum, vp) => sum + parseFloat(vp.amount?.toString() || '0'),
         0,
@@ -371,10 +419,14 @@ export class PurchasingAnalyticsService {
     });
 
     const filtered = filters.paymentStatus
-      ? mapped.filter((order) => order.computedPaymentStatus === filters.paymentStatus)
+      ? mapped.filter(
+          (order) => order.computedPaymentStatus === filters.paymentStatus,
+        )
       : mapped;
 
-    return filtered.slice(0, limit).map(({ computedPaymentStatus: _, ...rest }) => rest);
+    return filtered
+      .slice(0, limit)
+      .map(({ computedPaymentStatus: _, ...rest }) => rest);
   }
 
   private computePurchasingComparePeriod(

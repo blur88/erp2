@@ -14,13 +14,21 @@ import {
   removeSuiteJournalEntries,
   removeSuiteAccounts,
 } from './utils/bank-reconciliation-fixture';
-import { E2E_ADMIN_PASSWORD, removeSuiteAdmin, seedSuiteAdmin } from './utils/shared-e2e-fixture';
+import {
+  E2E_ADMIN_PASSWORD,
+  removeSuiteAdmin,
+  seedSuiteAdmin,
+} from './utils/shared-e2e-fixture';
 import { removeSuiteTraces } from './utils/shared-e2e-traces-fixture';
 import { SetupClassification } from '../src/modules/bank-reconciliations/entities/bank-reconciliation.entity';
 import { BankReconciliationService } from '../src/modules/bank-reconciliations/services/bank-reconciliation.service';
 import { RECONCILIATION_TEST_HOOK } from '../src/modules/bank-reconciliations/services/bank-reconciliation.test-hooks';
 
-function withTimeout<T>(promise: Promise<T>, ms: number, msg = 'Operation timed out'): Promise<T> {
+function withTimeout<T>(
+  promise: Promise<T>,
+  ms: number,
+  msg = 'Operation timed out',
+): Promise<T> {
   let timer: NodeJS.Timeout;
   return Promise.race([
     promise,
@@ -74,8 +82,10 @@ describe('Bank reconciliations drafts lifecycle (e2e)', () => {
 
     const server = app.getHttpServer();
     const auth = (r: request.Test) => r.set('Authorization', `Bearer ${token}`);
-    post = (path: string, body: any = {}) => auth(request(server).post(path).send(body));
-    patch = (path: string, body: any = {}) => auth(request(server).patch(path).send(body));
+    post = (path: string, body: any = {}) =>
+      auth(request(server).post(path).send(body));
+    patch = (path: string, body: any = {}) =>
+      auth(request(server).patch(path).send(body));
     del = (path: string) => auth(request(server).delete(path));
     get = (path: string) => auth(request(server).get(path));
 
@@ -282,7 +292,9 @@ describe('Bank reconciliations drafts lifecycle (e2e)', () => {
       }).expect(201);
       const no1 = r1.body.data.reconciliationNo;
 
-      await del(`/accounting/bank-reconciliations/${r1.body.data.id}?lockVersion=1`).expect(204);
+      await del(
+        `/accounting/bank-reconciliations/${r1.body.data.id}?lockVersion=1`,
+      ).expect(204);
 
       const r2 = await post('/accounting/bank-reconciliations', {
         bankAccountId: acct.id,
@@ -333,19 +345,31 @@ describe('Bank reconciliations drafts lifecycle (e2e)', () => {
         openingBalance: '5.00',
         closingBalance: '35.00',
         matchedLineIds: [l1.lineId],
-        setupChanges: [{ journalEntryLineId: lPre.lineId, classification: SetupClassification.CLEARED }],
+        setupChanges: [
+          {
+            journalEntryLineId: lPre.lineId,
+            classification: SetupClassification.CLEARED,
+          },
+        ],
       }).expect(201);
       suiteReconciliationIds.push(draft.body.data.id);
 
       // Now save replacing matched with l2 only
-      const updated = await patch(`/accounting/bank-reconciliations/${draft.body.data.id}`, {
-        lockVersion: 1,
-        matchedLineIds: [l2.lineId],
-      }).expect(200);
+      const updated = await patch(
+        `/accounting/bank-reconciliations/${draft.body.data.id}`,
+        {
+          lockVersion: 1,
+          matchedLineIds: [l2.lineId],
+        },
+      ).expect(200);
 
       expect(updated.body.data.lockVersion).toBe(2);
-      expect(updated.body.data.matched.map((r: any) => r.journalEntryLineId)).toEqual([l2.lineId]);
-      expect(updated.body.data.classified.map((r: any) => r.journalEntryLineId)).toEqual([lPre.lineId]);
+      expect(
+        updated.body.data.matched.map((r: any) => r.journalEntryLineId),
+      ).toEqual([l2.lineId]);
+      expect(
+        updated.body.data.classified.map((r: any) => r.journalEntryLineId),
+      ).toEqual([lPre.lineId]);
     });
 
     it('leaves the matched set unchanged when matchedLineIds is omitted', async () => {
@@ -370,12 +394,17 @@ describe('Bank reconciliations drafts lifecycle (e2e)', () => {
       }).expect(201);
       suiteReconciliationIds.push(draft.body.data.id);
 
-      const updated = await patch(`/accounting/bank-reconciliations/${draft.body.data.id}`, {
-        lockVersion: 1,
-        closingBalance: '20.00',
-      }).expect(200);
+      const updated = await patch(
+        `/accounting/bank-reconciliations/${draft.body.data.id}`,
+        {
+          lockVersion: 1,
+          closingBalance: '20.00',
+        },
+      ).expect(200);
 
-      expect(updated.body.data.matched.map((r: any) => r.journalEntryLineId)).toEqual([l1.lineId]);
+      expect(
+        updated.body.data.matched.map((r: any) => r.journalEntryLineId),
+      ).toEqual([l1.lineId]);
     });
 
     it('applies CLEARED, OUTSTANDING and UNCLASSIFIED setup changes and nothing else', async () => {
@@ -405,8 +434,14 @@ describe('Bank reconciliations drafts lifecycle (e2e)', () => {
         closingBalance: '0.00',
         matchedLineIds: [],
         setupChanges: [
-          { journalEntryLineId: l1.lineId, classification: SetupClassification.CLEARED },
-          { journalEntryLineId: l2.lineId, classification: SetupClassification.OUTSTANDING },
+          {
+            journalEntryLineId: l1.lineId,
+            classification: SetupClassification.CLEARED,
+          },
+          {
+            journalEntryLineId: l2.lineId,
+            classification: SetupClassification.OUTSTANDING,
+          },
         ],
       }).expect(201);
       suiteReconciliationIds.push(draft.body.data.id);
@@ -414,12 +449,22 @@ describe('Bank reconciliations drafts lifecycle (e2e)', () => {
       expect(draft.body.data.classified.length).toBe(2);
 
       // Now update l2 to UNCLASSIFIED
-      const updated = await patch(`/accounting/bank-reconciliations/${draft.body.data.id}`, {
-        lockVersion: 1,
-        setupChanges: [{ journalEntryLineId: l2.lineId, classification: SetupClassification.UNCLASSIFIED }],
-      }).expect(200);
+      const updated = await patch(
+        `/accounting/bank-reconciliations/${draft.body.data.id}`,
+        {
+          lockVersion: 1,
+          setupChanges: [
+            {
+              journalEntryLineId: l2.lineId,
+              classification: SetupClassification.UNCLASSIFIED,
+            },
+          ],
+        },
+      ).expect(200);
 
-      expect(updated.body.data.classified.map((r: any) => r.journalEntryLineId)).toEqual([l1.lineId]);
+      expect(
+        updated.body.data.classified.map((r: any) => r.journalEntryLineId),
+      ).toEqual([l1.lineId]);
     });
 
     it('keeps the setup mark of a line that is ticked', async () => {
@@ -441,18 +486,30 @@ describe('Bank reconciliations drafts lifecycle (e2e)', () => {
         periodTo: '2026-01-31',
         closingBalance: '0.00',
         matchedLineIds: [],
-        setupChanges: [{ journalEntryLineId: l1.lineId, classification: SetupClassification.OUTSTANDING }],
+        setupChanges: [
+          {
+            journalEntryLineId: l1.lineId,
+            classification: SetupClassification.OUTSTANDING,
+          },
+        ],
       }).expect(201);
       suiteReconciliationIds.push(draft.body.data.id);
 
       // Save ticking l1
-      const updated = await patch(`/accounting/bank-reconciliations/${draft.body.data.id}`, {
-        lockVersion: 1,
-        matchedLineIds: [l1.lineId],
-      }).expect(200);
+      const updated = await patch(
+        `/accounting/bank-reconciliations/${draft.body.data.id}`,
+        {
+          lockVersion: 1,
+          matchedLineIds: [l1.lineId],
+        },
+      ).expect(200);
 
-      expect(updated.body.data.matched.map((r: any) => r.journalEntryLineId)).toEqual([l1.lineId]);
-      expect(updated.body.data.classified.map((r: any) => r.journalEntryLineId)).toEqual([l1.lineId]);
+      expect(
+        updated.body.data.matched.map((r: any) => r.journalEntryLineId),
+      ).toEqual([l1.lineId]);
+      expect(
+        updated.body.data.classified.map((r: any) => r.journalEntryLineId),
+      ).toEqual([l1.lineId]);
     });
 
     it('saves a draft that has unclassified pre-period entries', async () => {
@@ -524,7 +581,12 @@ describe('Bank reconciliations drafts lifecycle (e2e)', () => {
         periodTo: '2026-01-31',
         closingBalance: '0.00',
         matchedLineIds: [],
-        setupChanges: [{ journalEntryLineId: l1.lineId, classification: SetupClassification.CLEARED }],
+        setupChanges: [
+          {
+            journalEntryLineId: l1.lineId,
+            classification: SetupClassification.CLEARED,
+          },
+        ],
       }).expect(201);
       suiteReconciliationIds.push(draft.body.data.id);
 
@@ -553,19 +615,36 @@ describe('Bank reconciliations drafts lifecycle (e2e)', () => {
         periodTo: '2026-01-31',
         closingBalance: '0.00',
         matchedLineIds: [],
-        setupChanges: [{ journalEntryLineId: l.lineId, classification: SetupClassification.CLEARED }],
+        setupChanges: [
+          {
+            journalEntryLineId: l.lineId,
+            classification: SetupClassification.CLEARED,
+          },
+        ],
       }).expect(201);
       suiteReconciliationIds.push(draft.body.data.id);
 
       // request: matchedLineIds [L], setupChanges [{L, OUTSTANDING}]
-      const updated = await patch(`/accounting/bank-reconciliations/${draft.body.data.id}`, {
-        lockVersion: 1,
-        matchedLineIds: [l.lineId],
-        setupChanges: [{ journalEntryLineId: l.lineId, classification: SetupClassification.OUTSTANDING }],
-      }).expect(200);
+      const updated = await patch(
+        `/accounting/bank-reconciliations/${draft.body.data.id}`,
+        {
+          lockVersion: 1,
+          matchedLineIds: [l.lineId],
+          setupChanges: [
+            {
+              journalEntryLineId: l.lineId,
+              classification: SetupClassification.OUTSTANDING,
+            },
+          ],
+        },
+      ).expect(200);
 
-      expect(updated.body.data.matched.map((r: any) => r.journalEntryLineId)).toEqual([l.lineId]);
-      expect(updated.body.data.classified.map((r: any) => r.journalEntryLineId)).toEqual([l.lineId]);
+      expect(
+        updated.body.data.matched.map((r: any) => r.journalEntryLineId),
+      ).toEqual([l.lineId]);
+      expect(
+        updated.body.data.classified.map((r: any) => r.journalEntryLineId),
+      ).toEqual([l.lineId]);
     });
 
     it('one save turns an Outstanding ticked line into Already cleared and unticked', async () => {
@@ -587,19 +666,36 @@ describe('Bank reconciliations drafts lifecycle (e2e)', () => {
         periodTo: '2026-01-31',
         closingBalance: '0.00',
         matchedLineIds: [l.lineId],
-        setupChanges: [{ journalEntryLineId: l.lineId, classification: SetupClassification.OUTSTANDING }],
+        setupChanges: [
+          {
+            journalEntryLineId: l.lineId,
+            classification: SetupClassification.OUTSTANDING,
+          },
+        ],
       }).expect(201);
       suiteReconciliationIds.push(draft.body.data.id);
 
       // request: matchedLineIds [], setupChanges [{L, CLEARED}]
-      const updated = await patch(`/accounting/bank-reconciliations/${draft.body.data.id}`, {
-        lockVersion: 1,
-        matchedLineIds: [],
-        setupChanges: [{ journalEntryLineId: l.lineId, classification: SetupClassification.CLEARED }],
-      }).expect(200);
+      const updated = await patch(
+        `/accounting/bank-reconciliations/${draft.body.data.id}`,
+        {
+          lockVersion: 1,
+          matchedLineIds: [],
+          setupChanges: [
+            {
+              journalEntryLineId: l.lineId,
+              classification: SetupClassification.CLEARED,
+            },
+          ],
+        },
+      ).expect(200);
 
-      expect(updated.body.data.matched.map((r: any) => r.journalEntryLineId)).toEqual([]);
-      expect(updated.body.data.classified.map((r: any) => r.journalEntryLineId)).toEqual([l.lineId]);
+      expect(
+        updated.body.data.matched.map((r: any) => r.journalEntryLineId),
+      ).toEqual([]);
+      expect(
+        updated.body.data.classified.map((r: any) => r.journalEntryLineId),
+      ).toEqual([l.lineId]);
     });
 
     it('rejects a final state that is both ticked and Already cleared, and saves nothing', async () => {
@@ -621,7 +717,12 @@ describe('Bank reconciliations drafts lifecycle (e2e)', () => {
         periodTo: '2026-01-31',
         closingBalance: '0.00',
         matchedLineIds: [l.lineId],
-        setupChanges: [{ journalEntryLineId: l.lineId, classification: SetupClassification.CLEARED }],
+        setupChanges: [
+          {
+            journalEntryLineId: l.lineId,
+            classification: SetupClassification.CLEARED,
+          },
+        ],
       }).expect(409);
     });
 
@@ -645,8 +746,14 @@ describe('Bank reconciliations drafts lifecycle (e2e)', () => {
         closingBalance: '0.00',
         matchedLineIds: [],
         setupChanges: [
-          { journalEntryLineId: l.lineId, classification: SetupClassification.CLEARED },
-          { journalEntryLineId: l.lineId, classification: SetupClassification.OUTSTANDING },
+          {
+            journalEntryLineId: l.lineId,
+            classification: SetupClassification.CLEARED,
+          },
+          {
+            journalEntryLineId: l.lineId,
+            classification: SetupClassification.OUTSTANDING,
+          },
         ],
       }).expect(409);
     });
@@ -674,10 +781,13 @@ describe('Bank reconciliations drafts lifecycle (e2e)', () => {
       suiteReconciliationIds.push(draft.body.data.id);
 
       // Shorten To to 2026-01-20 without unticking l
-      const res = await patch(`/accounting/bank-reconciliations/${draft.body.data.id}`, {
-        lockVersion: 1,
-        periodTo: '2026-01-20',
-      }).expect(409);
+      const res = await patch(
+        `/accounting/bank-reconciliations/${draft.body.data.id}`,
+        {
+          lockVersion: 1,
+          periodTo: '2026-01-20',
+        },
+      ).expect(409);
 
       expect(res.body.message.invalidMatchedIds).toContain(l.lineId);
     });
@@ -701,15 +811,23 @@ describe('Bank reconciliations drafts lifecycle (e2e)', () => {
         periodTo: '2026-01-31',
         closingBalance: '0.00',
         matchedLineIds: [],
-        setupChanges: [{ journalEntryLineId: l.lineId, classification: SetupClassification.CLEARED }],
+        setupChanges: [
+          {
+            journalEntryLineId: l.lineId,
+            classification: SetupClassification.CLEARED,
+          },
+        ],
       }).expect(201);
       suiteReconciliationIds.push(draft.body.data.id);
 
       // Move From earlier to 2026-01-01, but l is dated 2026-01-05 (no longer pre-period!)
-      const res = await patch(`/accounting/bank-reconciliations/${draft.body.data.id}`, {
-        lockVersion: 1,
-        periodFrom: '2026-01-01',
-      }).expect(409);
+      const res = await patch(
+        `/accounting/bank-reconciliations/${draft.body.data.id}`,
+        {
+          lockVersion: 1,
+          periodFrom: '2026-01-01',
+        },
+      ).expect(409);
 
       expect(res.body.message.invalidClassificationIds).toContain(l.lineId);
     });
@@ -719,8 +837,11 @@ describe('Bank reconciliations drafts lifecycle (e2e)', () => {
       const contra = await seedContraAccount(ds, `${runId}-frm-fix`);
       suiteAccountIds.push(acct.id, contra.id);
       const l = await seedBankJournalLine(ds, {
-        bankAccountId: acct.id, contraAccountId: contra.id, entryDate: '2026-01-05',
-        moneyIn: '10.00', journalNo: `JE-FRMFIX-${runId}`,
+        bankAccountId: acct.id,
+        contraAccountId: contra.id,
+        entryDate: '2026-01-05',
+        moneyIn: '10.00',
+        journalNo: `JE-FRMFIX-${runId}`,
       });
       suiteEntryIds.push(l.entryId);
 
@@ -730,31 +851,65 @@ describe('Bank reconciliations drafts lifecycle (e2e)', () => {
         periodTo: '2026-01-31',
         closingBalance: '0.00',
         matchedLineIds: [],
-        setupChanges: [{ journalEntryLineId: l.lineId, classification: SetupClassification.OUTSTANDING }],
+        setupChanges: [
+          {
+            journalEntryLineId: l.lineId,
+            classification: SetupClassification.OUTSTANDING,
+          },
+        ],
       }).expect(201);
       const id = draft.body.data.id;
       suiteReconciliationIds.push(id);
       const marks = async () =>
-        (await ds.query(`SELECT count(*)::int AS c FROM bank_statement_reconciliation_setup_marks WHERE "reconciliationId" = $1`, [id]))[0].c;
+        (
+          await ds.query(
+            `SELECT count(*)::int AS c FROM bank_statement_reconciliation_setup_marks WHERE "reconciliationId" = $1`,
+            [id],
+          )
+        )[0].c;
       expect(await marks()).toBe(1);
 
       // The SAVED mark is reported by preview even though the request carries no setup change for it.
-      const previewSaved = await post('/accounting/bank-reconciliations/preview', {
-        bankAccountId: acct.id, reconciliationId: id,
-        periodFrom: '2026-01-01', periodTo: '2026-01-31', matchedLineIds: [],
-      }).expect(200);
-      expect(previewSaved.body.data.invalidClassifications.map((r: any) => r.journalEntryLineId)).toEqual([l.lineId]);
+      const previewSaved = await post(
+        '/accounting/bank-reconciliations/preview',
+        {
+          bankAccountId: acct.id,
+          reconciliationId: id,
+          periodFrom: '2026-01-01',
+          periodTo: '2026-01-31',
+          matchedLineIds: [],
+        },
+      ).expect(200);
+      expect(
+        previewSaved.body.data.invalidClassifications.map(
+          (r: any) => r.journalEntryLineId,
+        ),
+      ).toEqual([l.lineId]);
 
       // Clearing it explicitly is the resolution, in preview and on save.
-      const cleared = [{ journalEntryLineId: l.lineId, classification: SetupClassification.UNCLASSIFIED }];
-      const previewCleared = await post('/accounting/bank-reconciliations/preview', {
-        bankAccountId: acct.id, reconciliationId: id,
-        periodFrom: '2026-01-01', periodTo: '2026-01-31', matchedLineIds: [], setupChanges: cleared,
-      }).expect(200);
+      const cleared = [
+        {
+          journalEntryLineId: l.lineId,
+          classification: SetupClassification.UNCLASSIFIED,
+        },
+      ];
+      const previewCleared = await post(
+        '/accounting/bank-reconciliations/preview',
+        {
+          bankAccountId: acct.id,
+          reconciliationId: id,
+          periodFrom: '2026-01-01',
+          periodTo: '2026-01-31',
+          matchedLineIds: [],
+          setupChanges: cleared,
+        },
+      ).expect(200);
       expect(previewCleared.body.data.invalidClassifications).toEqual([]);
 
       await patch(`/accounting/bank-reconciliations/${id}`, {
-        lockVersion: 1, periodFrom: '2026-01-01', setupChanges: cleared,
+        lockVersion: 1,
+        periodFrom: '2026-01-01',
+        setupChanges: cleared,
       }).expect(200);
       expect(await marks()).toBe(0);
     });
@@ -779,10 +934,13 @@ describe('Bank reconciliations drafts lifecycle (e2e)', () => {
       }).expect(409);
 
       // Valid lockVersion 1 -> success, becomes 2
-      const ok = await patch(`/accounting/bank-reconciliations/${draft.body.data.id}`, {
-        lockVersion: 1,
-        closingBalance: '10.00',
-      }).expect(200);
+      const ok = await patch(
+        `/accounting/bank-reconciliations/${draft.body.data.id}`,
+        {
+          lockVersion: 1,
+          closingBalance: '10.00',
+        },
+      ).expect(200);
 
       expect(ok.body.data.lockVersion).toBe(2);
     });
@@ -829,10 +987,13 @@ describe('Bank reconciliations drafts lifecycle (e2e)', () => {
       );
 
       // Now draft tries to tick l -> returns 409
-      const res = await patch(`/accounting/bank-reconciliations/${draft.body.data.id}`, {
-        lockVersion: 1,
-        matchedLineIds: [l.lineId],
-      }).expect(409);
+      const res = await patch(
+        `/accounting/bank-reconciliations/${draft.body.data.id}`,
+        {
+          lockVersion: 1,
+          matchedLineIds: [l.lineId],
+        },
+      ).expect(409);
 
       expect(res.body.message.invalidMatchedIds).toContain(l.lineId);
     });
@@ -860,7 +1021,9 @@ describe('Bank reconciliations drafts lifecycle (e2e)', () => {
         matchedLineIds: [l.lineId],
       }).expect(201);
 
-      await del(`/accounting/bank-reconciliations/${draft.body.data.id}?lockVersion=1`).expect(204);
+      await del(
+        `/accounting/bank-reconciliations/${draft.body.data.id}?lockVersion=1`,
+      ).expect(204);
 
       // Confirm row is hard-deleted
       const [row] = await ds.query(
@@ -893,8 +1056,12 @@ describe('Bank reconciliations drafts lifecycle (e2e)', () => {
       }).expect(201);
       suiteReconciliationIds.push(draft.body.data.id);
 
-      await del(`/accounting/bank-reconciliations/${draft.body.data.id}`).expect(400);
-      await del(`/accounting/bank-reconciliations/${draft.body.data.id}?lockVersion=99`).expect(409);
+      await del(
+        `/accounting/bank-reconciliations/${draft.body.data.id}`,
+      ).expect(400);
+      await del(
+        `/accounting/bank-reconciliations/${draft.body.data.id}?lockVersion=99`,
+      ).expect(409);
     });
 
     it('still works after the account loses its bank flag, and rejects a stale lockVersion there too', async () => {
@@ -910,13 +1077,20 @@ describe('Bank reconciliations drafts lifecycle (e2e)', () => {
       }).expect(201);
 
       // Unflag bank account
-      await ds.query(`UPDATE chart_of_account SET "isBankAccount" = false WHERE id = $1`, [acct.id]);
+      await ds.query(
+        `UPDATE chart_of_account SET "isBankAccount" = false WHERE id = $1`,
+        [acct.id],
+      );
 
       // Stale lockVersion still rejected
-      await del(`/accounting/bank-reconciliations/${draft.body.data.id}?lockVersion=99`).expect(409);
+      await del(
+        `/accounting/bank-reconciliations/${draft.body.data.id}?lockVersion=99`,
+      ).expect(409);
 
       // Valid discard succeeds even on unflagged account
-      await del(`/accounting/bank-reconciliations/${draft.body.data.id}?lockVersion=1`).expect(204);
+      await del(
+        `/accounting/bank-reconciliations/${draft.body.data.id}?lockVersion=1`,
+      ).expect(204);
     });
   });
 
@@ -945,24 +1119,35 @@ describe('Bank reconciliations drafts lifecycle (e2e)', () => {
       suiteReconciliationIds.push(rB.body.data.id);
 
       // Filter by bankAccount
-      const resAcct = await get(`/accounting/bank-reconciliations?bankAccountId=${acctA.id}`).expect(200);
+      const resAcct = await get(
+        `/accounting/bank-reconciliations?bankAccountId=${acctA.id}`,
+      ).expect(200);
       expect(resAcct.body.data.length).toBe(1);
       expect(resAcct.body.data[0].id).toBe(rA.body.data.id);
 
       // Period overlap: periodFrom <= filterTo and periodTo >= filterFrom
-      const resOverlap = await get(`/accounting/bank-reconciliations?periodFrom=2026-01-15&periodTo=2026-02-15`).expect(200);
+      const resOverlap = await get(
+        `/accounting/bank-reconciliations?periodFrom=2026-01-15&periodTo=2026-02-15`,
+      ).expect(200);
       const ids = resOverlap.body.data.map((r: any) => r.id);
       expect(ids).toContain(rA.body.data.id);
       expect(ids).toContain(rB.body.data.id);
     });
 
-    it('lists a DRAFT\'s lines for every role, and for no role', async () => {
+    it("lists a DRAFT's lines for every role, and for no role", async () => {
       const acct = await seedBankAccount(ds, `${runId}-rd-lines`);
       const contra = await seedContraAccount(ds, `${runId}-rd-lines`);
       suiteAccountIds.push(acct.id, contra.id);
-      const seed = async (suffix: string, entryDate: string, moneyIn: string) => {
+      const seed = async (
+        suffix: string,
+        entryDate: string,
+        moneyIn: string,
+      ) => {
         const l = await seedBankJournalLine(ds, {
-          bankAccountId: acct.id, contraAccountId: contra.id, entryDate, moneyIn,
+          bankAccountId: acct.id,
+          contraAccountId: contra.id,
+          entryDate,
+          moneyIn,
           journalNo: `JE-RDL-${suffix}-${runId}`,
         });
         suiteEntryIds.push(l.entryId);
@@ -979,26 +1164,49 @@ describe('Bank reconciliations drafts lifecycle (e2e)', () => {
         openingBalance: '100.00',
         closingBalance: '120.00',
         matchedLineIds: [ticked.lineId],
-        setupChanges: [{ journalEntryLineId: cleared.lineId, classification: SetupClassification.CLEARED }],
+        setupChanges: [
+          {
+            journalEntryLineId: cleared.lineId,
+            classification: SetupClassification.CLEARED,
+          },
+        ],
       }).expect(201);
       const id = draft.body.data.id;
       suiteReconciliationIds.push(id);
 
       const idsFor = async (query: string) => {
-        const res = await get(`/accounting/bank-reconciliations/${id}/lines${query}`).expect(200);
-        return { ids: res.body.data.map((r: any) => r.journalEntryLineId), total: res.body.meta.total };
+        const res = await get(
+          `/accounting/bank-reconciliations/${id}/lines${query}`,
+        ).expect(200);
+        return {
+          ids: res.body.data.map((r: any) => r.journalEntryLineId),
+          total: res.body.meta.total,
+        };
       };
 
       // The detail page requests each tab exactly like this. MATCHED and
       // OPENING_CLEARED used to fail: their SQL left two bound parameters unused.
-      expect(await idsFor('?role=MATCHED&page=1&limit=25')).toEqual({ ids: [ticked.lineId], total: 1 });
-      expect(await idsFor('?role=OPENING_CLEARED&page=1&limit=25')).toEqual({ ids: [cleared.lineId], total: 1 });
-      expect(await idsFor('?role=OUTSTANDING&page=1&limit=25')).toEqual({ ids: [open.lineId], total: 1 });
-      expect((await idsFor('')).ids.sort()).toEqual([cleared.lineId, ticked.lineId, open.lineId].sort());
+      expect(await idsFor('?role=MATCHED&page=1&limit=25')).toEqual({
+        ids: [ticked.lineId],
+        total: 1,
+      });
+      expect(await idsFor('?role=OPENING_CLEARED&page=1&limit=25')).toEqual({
+        ids: [cleared.lineId],
+        total: 1,
+      });
+      expect(await idsFor('?role=OUTSTANDING&page=1&limit=25')).toEqual({
+        ids: [open.lineId],
+        total: 1,
+      });
+      expect((await idsFor('')).ids.sort()).toEqual(
+        [cleared.lineId, ticked.lineId, open.lineId].sort(),
+      );
     });
 
     it('applies only one condition for a single-ended period filter', async () => {
-      const res = await get(`/accounting/bank-reconciliations?periodFrom=2026-01-01`).expect(200);
+      const res = await get(
+        `/accounting/bank-reconciliations?periodFrom=2026-01-01`,
+      ).expect(200);
       expect(res.body.data).toBeDefined();
     });
 
@@ -1016,7 +1224,9 @@ describe('Bank reconciliations drafts lifecycle (e2e)', () => {
       }).expect(201);
       suiteReconciliationIds.push(rA.body.data.id);
 
-      const linesA = await get(`/accounting/bank-reconciliations/${rA.body.data.id}/lines`).expect(200);
+      const linesA = await get(
+        `/accounting/bank-reconciliations/${rA.body.data.id}/lines`,
+      ).expect(200);
       expect(linesA.body.data.length).toBe(0);
     });
   });
@@ -1027,7 +1237,10 @@ describe('Bank reconciliations drafts lifecycle (e2e)', () => {
       suiteAccountIds.push(acct.id);
 
       let hookFired = false;
-      (service as any)[RECONCILIATION_TEST_HOOK] = async (phase: string, ctx: any) => {
+      (service as any)[RECONCILIATION_TEST_HOOK] = async (
+        phase: string,
+        ctx: any,
+      ) => {
         if (phase === 'afterLocks') {
           hookFired = true;
           // While account lock is held, a second connection inserts a journal line on acct
@@ -1068,9 +1281,14 @@ describe('Bank reconciliations drafts lifecycle (e2e)', () => {
       let checkedCreate = false;
       let checkedUpdate = false;
 
-      (service as any)[RECONCILIATION_TEST_HOOK] = async (phase: string, ctx: any) => {
+      (service as any)[RECONCILIATION_TEST_HOOK] = async (
+        phase: string,
+        ctx: any,
+      ) => {
         if (phase === 'afterLocks') {
-          const [{ pid }] = await ctx.manager.query('SELECT pg_backend_pid() AS pid');
+          const [{ pid }] = await ctx.manager.query(
+            'SELECT pg_backend_pid() AS pid',
+          );
           const locks = await ctx.manager.query(
             `SELECT c.relname
                FROM pg_locks l
@@ -1094,10 +1312,13 @@ describe('Bank reconciliations drafts lifecycle (e2e)', () => {
         }).expect(201);
         suiteReconciliationIds.push(createRes.body.data.id);
 
-        await patch(`/accounting/bank-reconciliations/${createRes.body.data.id}`, {
-          lockVersion: 1,
-          closingBalance: '50.00',
-        }).expect(200);
+        await patch(
+          `/accounting/bank-reconciliations/${createRes.body.data.id}`,
+          {
+            lockVersion: 1,
+            closingBalance: '50.00',
+          },
+        ).expect(200);
 
         expect(checkedCreate).toBe(true);
         expect(checkedUpdate).toBe(true);
@@ -1126,7 +1347,9 @@ describe('Bank reconciliations drafts lifecycle (e2e)', () => {
         closingBalance: '50.00',
       }).expect(200);
 
-      await del(`/accounting/bank-reconciliations/${reconId}?lockVersion=2`).expect(204);
+      await del(
+        `/accounting/bank-reconciliations/${reconId}?lockVersion=2`,
+      ).expect(204);
 
       const logs = await ds.query(
         `SELECT action, "entityId", username FROM audit_logs

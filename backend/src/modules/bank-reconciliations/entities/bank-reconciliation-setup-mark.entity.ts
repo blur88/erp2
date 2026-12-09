@@ -3,7 +3,9 @@ import { BaseEntity } from '../../../database/entities/base.entity';
 import type { JournalEntryLine } from '../../accounting/entities/journal-entry-line.entity';
 import type { BankReconciliation } from './bank-reconciliation.entity';
 
-@Index('UQ_bsr_mark', ['reconciliationId', 'journalEntryLineId'], { unique: true })
+@Index('UQ_bsr_mark', ['reconciliationId', 'journalEntryLineId'], {
+  unique: true,
+})
 @Index(['journalEntryLineId'])
 @Entity('bank_statement_reconciliation_setup_marks')
 export class BankReconciliationSetupMark extends BaseEntity {

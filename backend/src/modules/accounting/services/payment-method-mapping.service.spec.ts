@@ -42,8 +42,13 @@ function svcWith(opts: {
   };
   const mappingRepo = {
     find: async () => mappings,
-    delete: async (where: any) => { captured.deletes.push(where.paymentMethodId); },
-    insert: async (row: any) => { captured.inserts.push(row); return row; },
+    delete: async (where: any) => {
+      captured.deletes.push(where.paymentMethodId);
+    },
+    insert: async (row: any) => {
+      captured.inserts.push(row);
+      return row;
+    },
   };
   /*
    * The transaction manager must serve ALL THREE repositories, because
@@ -68,15 +73,28 @@ function svcWith(opts: {
       }),
   };
   const svc = new PaymentMethodMappingService(
-    mappingRepo as any, methodRepo as any, accountRepo as any, dataSource as any,
+    mappingRepo as any,
+    methodRepo as any,
+    accountRepo as any,
+    dataSource as any,
   );
   return { svc, captured };
 }
 
-const activeAccount = (id: string, code: string, name: string, over: any = {}) =>
-  ({ id, code, name, isActive: true, isPostable: true, ...over });
-const method = (id: string, code: string, name: string, over: any = {}) =>
-  ({ id, code, name, accountingChannel: 'BANK', isActive: true, ...over });
+const activeAccount = (
+  id: string,
+  code: string,
+  name: string,
+  over: any = {},
+) => ({ id, code, name, isActive: true, isPostable: true, ...over });
+const method = (id: string, code: string, name: string, over: any = {}) => ({
+  id,
+  code,
+  name,
+  accountingChannel: 'BANK',
+  isActive: true,
+  ...over,
+});
 
 describe('PaymentMethodMappingService.list', () => {
   it('reports an unmapped active method', async () => {
@@ -84,7 +102,10 @@ describe('PaymentMethodMappingService.list', () => {
     const rows = await svc.list();
     expect(rows).toHaveLength(1);
     expect(rows[0]).toMatchObject({
-      paymentMethodId: 'pm-1', accountId: null, status: 'unmapped', invalidReason: null,
+      paymentMethodId: 'pm-1',
+      accountId: null,
+      status: 'unmapped',
+      invalidReason: null,
     });
   });
 
@@ -96,8 +117,11 @@ describe('PaymentMethodMappingService.list', () => {
     });
     const rows = await svc.list();
     expect(rows[0]).toMatchObject({
-      accountId: 'a-1', accountCode: '1210', accountName: 'Maybank',
-      status: 'mapped', invalidReason: null,
+      accountId: 'a-1',
+      accountCode: '1210',
+      accountName: 'Maybank',
+      status: 'mapped',
+      invalidReason: null,
     });
   });
 
@@ -114,18 +138,26 @@ describe('PaymentMethodMappingService.list', () => {
     });
     const rows = await svc.list();
     expect(rows[0]).toMatchObject({
-      accountId: 'a-1', accountCode: '1210', status: 'invalid', invalidReason: 'inactive',
+      accountId: 'a-1',
+      accountCode: '1210',
+      status: 'invalid',
+      invalidReason: 'inactive',
     });
   });
 
   it('flags a non-postable mapped account', async () => {
     const { svc } = svcWith({
       methods: [method('pm-1', 'MB', 'Maybank')],
-      accounts: [activeAccount('a-1', '1210', 'Maybank', { isPostable: false })],
+      accounts: [
+        activeAccount('a-1', '1210', 'Maybank', { isPostable: false }),
+      ],
       mappings: [{ paymentMethodId: 'pm-1', accountId: 'a-1' }],
     });
     const rows = await svc.list();
-    expect(rows[0]).toMatchObject({ status: 'invalid', invalidReason: 'not postable' });
+    expect(rows[0]).toMatchObject({
+      status: 'invalid',
+      invalidReason: 'not postable',
+    });
   });
 
   /*
@@ -136,12 +168,17 @@ describe('PaymentMethodMappingService.list', () => {
   it('shows a soft-deleted mapped account with reason "deleted"', async () => {
     const { svc } = svcWith({
       methods: [method('pm-1', 'MB', 'Maybank')],
-      accounts: [activeAccount('a-1', '1210', 'Maybank', { deletedAt: new Date() })],
+      accounts: [
+        activeAccount('a-1', '1210', 'Maybank', { deletedAt: new Date() }),
+      ],
       mappings: [{ paymentMethodId: 'pm-1', accountId: 'a-1' }],
     });
     const rows = await svc.list();
     expect(rows[0]).toMatchObject({
-      accountId: 'a-1', accountCode: '1210', status: 'invalid', invalidReason: 'deleted',
+      accountId: 'a-1',
+      accountCode: '1210',
+      status: 'invalid',
+      invalidReason: 'deleted',
     });
   });
 
@@ -153,14 +190,20 @@ describe('PaymentMethodMappingService.list', () => {
     });
     const rows = await svc.list();
     expect(rows[0]).toMatchObject({
-      accountId: 'gone', accountCode: null, accountName: null,
-      status: 'invalid', invalidReason: 'missing',
+      accountId: 'gone',
+      accountCode: null,
+      accountName: null,
+      status: 'invalid',
+      invalidReason: 'missing',
     });
   });
 
   it('omits inactive payment methods', async () => {
     const { svc } = svcWith({
-      methods: [method('pm-1', 'MB', 'Maybank'), method('pm-2', 'OLD', 'Old', { isActive: false })],
+      methods: [
+        method('pm-1', 'MB', 'Maybank'),
+        method('pm-2', 'OLD', 'Old', { isActive: false }),
+      ],
     });
     const rows = await svc.list();
     expect(rows.map((r) => r.paymentMethodId)).toEqual(['pm-1']);
@@ -175,25 +218,31 @@ describe('PaymentMethodMappingService.setMappings', () => {
 
   it('rejects an unknown payment method id', async () => {
     const { svc } = svcWith(base);
-    await expect(svc.setMappings([{ paymentMethodId: 'nope', accountId: 'a-1' }]))
-      .rejects.toThrow('Payment method nope not found or inactive');
+    await expect(
+      svc.setMappings([{ paymentMethodId: 'nope', accountId: 'a-1' }]),
+    ).rejects.toThrow('Payment method nope not found or inactive');
   });
 
   it('rejects an inactive payment method id', async () => {
     const { svc } = svcWith({
       ...base,
-      methods: [...base.methods, method('pm-3', 'X', 'Gone', { isActive: false })],
+      methods: [
+        ...base.methods,
+        method('pm-3', 'X', 'Gone', { isActive: false }),
+      ],
     });
-    await expect(svc.setMappings([{ paymentMethodId: 'pm-3', accountId: 'a-1' }]))
-      .rejects.toThrow('not found or inactive');
+    await expect(
+      svc.setMappings([{ paymentMethodId: 'pm-3', accountId: 'a-1' }]),
+    ).rejects.toThrow('not found or inactive');
   });
 
   it('rejects a clear that targets a nonexistent method', async () => {
     const { svc } = svcWith(base);
     // "not found", without "or inactive": a clear IS permitted for an
     // inactive method, so the message must not imply otherwise.
-    await expect(svc.setMappings([{ paymentMethodId: 'nope', accountId: null }]))
-      .rejects.toThrow('Payment method nope not found');
+    await expect(
+      svc.setMappings([{ paymentMethodId: 'nope', accountId: null }]),
+    ).rejects.toThrow('Payment method nope not found');
   });
 
   /*
@@ -207,7 +256,10 @@ describe('PaymentMethodMappingService.setMappings', () => {
   it('clears the mapping of an inactive payment method', async () => {
     const { svc, captured } = svcWith({
       ...base,
-      methods: [...base.methods, method('pm-3', 'X', 'Gone', { isActive: false })],
+      methods: [
+        ...base.methods,
+        method('pm-3', 'X', 'Gone', { isActive: false }),
+      ],
       mappings: [{ paymentMethodId: 'pm-3', accountId: 'a-1' }],
     });
     await svc.setMappings([{ paymentMethodId: 'pm-3', accountId: null }]);
@@ -218,7 +270,10 @@ describe('PaymentMethodMappingService.setMappings', () => {
   it('clears the mapping of a soft-deleted payment method', async () => {
     const { svc, captured } = svcWith({
       ...base,
-      methods: [...base.methods, method('pm-4', 'Y', 'Removed', { deletedAt: new Date() })],
+      methods: [
+        ...base.methods,
+        method('pm-4', 'Y', 'Removed', { deletedAt: new Date() }),
+      ],
       mappings: [{ paymentMethodId: 'pm-4', accountId: 'a-1' }],
     });
     await svc.setMappings([{ paymentMethodId: 'pm-4', accountId: null }]);
@@ -234,42 +289,59 @@ describe('PaymentMethodMappingService.setMappings', () => {
   it('still rejects assigning an account to a soft-deleted method', async () => {
     const { svc, captured } = svcWith({
       ...base,
-      methods: [...base.methods, method('pm-4', 'Y', 'Removed', { deletedAt: new Date() })],
+      methods: [
+        ...base.methods,
+        method('pm-4', 'Y', 'Removed', { deletedAt: new Date() }),
+      ],
     });
-    await expect(svc.setMappings([{ paymentMethodId: 'pm-4', accountId: 'a-1' }]))
-      .rejects.toThrow('not found or inactive');
+    await expect(
+      svc.setMappings([{ paymentMethodId: 'pm-4', accountId: 'a-1' }]),
+    ).rejects.toThrow('not found or inactive');
     expect(captured.inserts).toHaveLength(0);
     expect(captured.deletes).toHaveLength(0);
   });
 
   it('rejects a missing account', async () => {
     const { svc } = svcWith(base);
-    await expect(svc.setMappings([{ paymentMethodId: 'pm-1', accountId: 'gone' }]))
-      .rejects.toThrow('not found');
+    await expect(
+      svc.setMappings([{ paymentMethodId: 'pm-1', accountId: 'gone' }]),
+    ).rejects.toThrow('not found');
   });
 
   it('rejects an inactive account, naming method and account', async () => {
     const { svc } = svcWith({
-      ...base, accounts: [activeAccount('a-1', '1210', 'Maybank', { isActive: false })],
+      ...base,
+      accounts: [activeAccount('a-1', '1210', 'Maybank', { isActive: false })],
     });
-    await expect(svc.setMappings([{ paymentMethodId: 'pm-1', accountId: 'a-1' }]))
-      .rejects.toThrow("Payment method 'Maybank' is mapped to account '1210 Maybank', which is inactive");
+    await expect(
+      svc.setMappings([{ paymentMethodId: 'pm-1', accountId: 'a-1' }]),
+    ).rejects.toThrow(
+      "Payment method 'Maybank' is mapped to account '1210 Maybank', which is inactive",
+    );
   });
 
   it('rejects a non-postable account', async () => {
     const { svc } = svcWith({
-      ...base, accounts: [activeAccount('a-1', '1210', 'Maybank', { isPostable: false })],
+      ...base,
+      accounts: [
+        activeAccount('a-1', '1210', 'Maybank', { isPostable: false }),
+      ],
     });
-    await expect(svc.setMappings([{ paymentMethodId: 'pm-1', accountId: 'a-1' }]))
-      .rejects.toThrow('is not postable');
+    await expect(
+      svc.setMappings([{ paymentMethodId: 'pm-1', accountId: 'a-1' }]),
+    ).rejects.toThrow('is not postable');
   });
 
   it('rejects a soft-deleted account', async () => {
     const { svc } = svcWith({
-      ...base, accounts: [activeAccount('a-1', '1210', 'Maybank', { deletedAt: new Date() })],
+      ...base,
+      accounts: [
+        activeAccount('a-1', '1210', 'Maybank', { deletedAt: new Date() }),
+      ],
     });
-    await expect(svc.setMappings([{ paymentMethodId: 'pm-1', accountId: 'a-1' }]))
-      .rejects.toThrow();
+    await expect(
+      svc.setMappings([{ paymentMethodId: 'pm-1', accountId: 'a-1' }]),
+    ).rejects.toThrow();
   });
 
   /*
@@ -288,7 +360,10 @@ describe('PaymentMethodMappingService.setMappings', () => {
     const { svc, captured } = svcWith(base);
     await svc.setMappings([{ paymentMethodId: 'pm-1', accountId: 'a-1' }]);
     expect(captured.inserts).toHaveLength(1);
-    expect(captured.inserts[0]).toMatchObject({ paymentMethodId: 'pm-1', accountId: 'a-1' });
+    expect(captured.inserts[0]).toMatchObject({
+      paymentMethodId: 'pm-1',
+      accountId: 'a-1',
+    });
   });
 
   /*
@@ -300,17 +375,23 @@ describe('PaymentMethodMappingService.setMappings', () => {
     const { svc, captured } = svcWith(base);
     await svc.setMappings([{ paymentMethodId: 'pm-1', accountId: 'a-1' }]);
     expect(captured.deletes).toEqual(['pm-1']);
-    expect(captured.inserts.map((u: any) => u.paymentMethodId)).toEqual(['pm-1']);
+    expect(captured.inserts.map((u: any) => u.paymentMethodId)).toEqual([
+      'pm-1',
+    ]);
     expect(captured.deletes).not.toContain('pm-2');
-    expect(captured.inserts.map((u: any) => u.paymentMethodId)).not.toContain('pm-2');
+    expect(captured.inserts.map((u: any) => u.paymentMethodId)).not.toContain(
+      'pm-2',
+    );
   });
 
   it('validates every item before writing any', async () => {
     const { svc, captured } = svcWith(base);
-    await expect(svc.setMappings([
-      { paymentMethodId: 'pm-1', accountId: 'a-1' },
-      { paymentMethodId: 'pm-2', accountId: 'gone' },
-    ])).rejects.toThrow();
+    await expect(
+      svc.setMappings([
+        { paymentMethodId: 'pm-1', accountId: 'a-1' },
+        { paymentMethodId: 'pm-2', accountId: 'gone' },
+      ]),
+    ).rejects.toThrow();
     expect(captured.inserts).toHaveLength(0);
     expect(captured.deletes).toHaveLength(0);
   });

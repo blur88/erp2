@@ -10,18 +10,35 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { DataSource } from 'typeorm';
 import { AuditLogService } from '../audit-logs/services/audit-log.service';
-import { PostgresClientStatus, PostgresClientStatusService } from '../postgres-client/postgres-client-status.service';
+import {
+  PostgresClientStatus,
+  PostgresClientStatusService,
+} from '../postgres-client/postgres-client-status.service';
 import { AppRelease } from '../../config/app-release.factory';
 import type { DatabaseTlsPolicy } from '../../config/database-tls';
 import { BackupConfig, RecoveryHold } from './backup.config';
-import { runBackupAttempt, BackupAttemptDeps, BackupAttemptResult, untilSettled } from './backup-attempt';
-import { formatRecoveryPoint, isVerifiedRelease, recoveryPointTime } from './backup-manifest';
+import {
+  runBackupAttempt,
+  BackupAttemptDeps,
+  BackupAttemptResult,
+  untilSettled,
+} from './backup-attempt';
+import {
+  formatRecoveryPoint,
+  isVerifiedRelease,
+  recoveryPointTime,
+} from './backup-manifest';
 import { computeRpo } from './backup-protection';
 import { ProcessRunner } from './backup-process-runner';
 import { listStoredBackups } from './backup-listing';
 import { runRetentionPass } from './backup-retention-pass';
 import { BackupSettingsService } from './backup-settings.service';
-import { clearStagingFiles, clearUnfinishedPublications, storageAvailability, StorageAvailability } from './backup-storage';
+import {
+  clearStagingFiles,
+  clearUnfinishedPublications,
+  storageAvailability,
+  StorageAvailability,
+} from './backup-storage';
 import {
   BackupAttemptRecord,
   BackupListResult,
@@ -69,7 +86,8 @@ export interface BackupStartAccepted {
 }
 
 /** Who asked for a Backup. Only a manual start is audited; scheduled runs are not (#2112). */
-export type BackupTrigger = { kind: 'manual'; userId: string; username?: string } | { kind: 'scheduled' };
+export type BackupTrigger =
+  { kind: 'manual'; userId: string; username?: string } | { kind: 'scheduled' };
 
 export interface BackupStatusView {
   running: BackupStartAccepted | null;
@@ -81,7 +99,11 @@ export interface BackupStatusView {
   /** Whether this copy is a recovery environment whose Backups and retention are held (#2113). */
   recoveryHold: RecoveryHold;
   postgresClient: PostgresClientView;
-  release: { version: string; status: AppRelease['status']; configurationError: string | null };
+  release: {
+    version: string;
+    status: AppRelease['status'];
+    configurationError: string | null;
+  };
   startup: 'starting' | 'ready' | 'failed';
   startupError: string | null;
   /**
@@ -158,9 +180,13 @@ export class BackupService implements OnApplicationBootstrap {
   async hasCompleteBackupSince(at: Date): Promise<boolean> {
     const root = this.storageRoot();
     const storage = storageAvailability(root);
-    if (storage.available === false) throw new BackupStorageUnavailableError(storage.reason);
+    if (storage.available === false)
+      throw new BackupStorageUnavailableError(storage.reason);
     const listing = await listStoredBackups(root);
-    return listing.backups.some((backup) => recoveryPointTime(backup.recoveryPoint).getTime() >= at.getTime());
+    return listing.backups.some(
+      (backup) =>
+        recoveryPointTime(backup.recoveryPoint).getTime() >= at.getTime(),
+    );
   }
 
   /**
@@ -179,8 +205,11 @@ export class BackupService implements OnApplicationBootstrap {
       await clearStagingFiles(root, this.options.stagingParent);
     } catch (error) {
       this.startup = 'failed';
-      this.startupError = 'Temporary Backup files could not be cleared at startup';
-      this.logger.error(`${this.startupError} (${(error as Error)?.name ?? 'error'})`);
+      this.startupError =
+        'Temporary Backup files could not be cleared at startup';
+      this.logger.error(
+        `${this.startupError} (${(error as Error)?.name ?? 'error'})`,
+      );
       return;
     }
     if (this.options.recovery.held || !storageAvailability(root).available) {
@@ -193,7 +222,8 @@ export class BackupService implements OnApplicationBootstrap {
       // refused, so the directory can never become a successful Backup after a restart (#2106).
       if (!(await clearUnfinishedPublications(root))) {
         this.startup = 'failed';
-        this.startupError = 'An unfinished Backup publication could not be withdrawn or checked. Check Backup storage, then restart.';
+        this.startupError =
+          'An unfinished Backup publication could not be withdrawn or checked. Check Backup storage, then restart.';
         this.logger.error(this.startupError);
         return;
       }
@@ -201,8 +231,11 @@ export class BackupService implements OnApplicationBootstrap {
       this.startup = 'ready';
     } catch (error) {
       this.startup = 'failed';
-      this.startupError = 'Temporary Backup files could not be cleared at startup';
-      this.logger.error(`${this.startupError} (${(error as Error)?.name ?? 'error'})`);
+      this.startupError =
+        'Temporary Backup files could not be cleared at startup';
+      this.logger.error(
+        `${this.startupError} (${(error as Error)?.name ?? 'error'})`,
+      );
     }
   }
 
@@ -214,23 +247,33 @@ export class BackupService implements OnApplicationBootstrap {
     // A recovery environment writes nothing to Backup storage until the operator allows it (#2113).
     // This is the only way an attempt starts, so no Backup or retention runs there.
     if (this.options.recovery.held) {
-      throw new ServiceUnavailableException(this.options.recovery.reason ?? 'Backups are held in this recovery environment');
+      throw new ServiceUnavailableException(
+        this.options.recovery.reason ??
+          'Backups are held in this recovery environment',
+      );
     }
-    if (this.startup === 'starting') throw new ServiceUnavailableException('Backups are starting');
+    if (this.startup === 'starting')
+      throw new ServiceUnavailableException('Backups are starting');
     if (this.startup === 'failed') {
       // The refusal names the startup failure that was recorded, not a different one (#2106).
-      throw new ServiceUnavailableException(this.startupError ?? 'Backups are disabled until startup succeeds');
+      throw new ServiceUnavailableException(
+        this.startupError ?? 'Backups are disabled until startup succeeds',
+      );
     }
     if (this.unresolved) throw new ServiceUnavailableException(this.unresolved);
     // Refused before anything is written, so a missing or unwritable directory never receives files (#2111).
     const storage = storageAvailability(this.storageRoot());
-    if (!storage.available) throw new ServiceUnavailableException('Backup storage is unavailable');
+    if (!storage.available)
+      throw new ServiceUnavailableException('Backup storage is unavailable');
     // Storage that was unavailable at startup was not checked for unfinished publications, so Backups wait for a restart
     // that checks them (#2106).
     if (!this.publicationsChecked) {
-      throw new ServiceUnavailableException('Unfinished Backup publications have not been checked since startup. Restart the backend.');
+      throw new ServiceUnavailableException(
+        'Unfinished Backup publications have not been checked since startup. Restart the backend.',
+      );
     }
-    if (this.running) throw new ConflictException('A Backup is already running');
+    if (this.running)
+      throw new ConflictException('A Backup is already running');
 
     const now = this.now();
     const accepted: BackupStartAccepted = {
@@ -240,7 +283,8 @@ export class BackupService implements OnApplicationBootstrap {
     this.running = accepted;
     void this.execute(accepted);
 
-    if (trigger.kind === 'manual') await this.audit(trigger, accepted.attemptId);
+    if (trigger.kind === 'manual')
+      await this.audit(trigger, accepted.attemptId);
     return accepted;
   }
 
@@ -272,23 +316,52 @@ export class BackupService implements OnApplicationBootstrap {
     const root = this.storageRoot();
     const storage = storageAvailability(root);
     if (storage.available === false) {
-      return { state: 'unavailable', reason: storage.reason, rpo: computeRpo({ storageReadable: false, newestVerifiedRecoveryPoint: null, now: this.now() }), storage };
+      return {
+        state: 'unavailable',
+        reason: storage.reason,
+        rpo: computeRpo({
+          storageReadable: false,
+          newestVerifiedRecoveryPoint: null,
+          now: this.now(),
+        }),
+        storage,
+      };
     }
     try {
       const listing = await listStoredBackups(root);
       // Only released Backups are Verified, so only they count towards the RPO (#2115).
-      const verified = listing.backups.find((backup) => isVerifiedRelease(backup.release));
+      const verified = listing.backups.find((backup) =>
+        isVerifiedRelease(backup.release),
+      );
       return {
         state: 'ok',
         backups: listing.backups,
         malformed: listing.malformed,
-        unreleasedCount: listing.backups.filter((backup) => !isVerifiedRelease(backup.release)).length,
-        rpo: computeRpo({ storageReadable: true, newestVerifiedRecoveryPoint: verified?.recoveryPoint ?? null, now: this.now() }),
+        unreleasedCount: listing.backups.filter(
+          (backup) => !isVerifiedRelease(backup.release),
+        ).length,
+        rpo: computeRpo({
+          storageReadable: true,
+          newestVerifiedRecoveryPoint: verified?.recoveryPoint ?? null,
+          now: this.now(),
+        }),
         storage,
       };
     } catch (error) {
       if (error instanceof BackupStorageUnavailableError) {
-        return { state: 'unavailable', reason: 'Backup storage is unavailable', rpo: computeRpo({ storageReadable: false, newestVerifiedRecoveryPoint: null, now: this.now() }), storage: { available: false, reason: 'Backup storage cannot be read' } };
+        return {
+          state: 'unavailable',
+          reason: 'Backup storage is unavailable',
+          rpo: computeRpo({
+            storageReadable: false,
+            newestVerifiedRecoveryPoint: null,
+            now: this.now(),
+          }),
+          storage: {
+            available: false,
+            reason: 'Backup storage cannot be read',
+          },
+        };
       }
       throw error;
     }
@@ -309,7 +382,10 @@ export class BackupService implements OnApplicationBootstrap {
     // is still awaited to settlement, and the reserve only sets when an overdue operation is reported (#2106).
     const budget = this.options.timeoutMs ?? BACKUP_TIMEOUT_MS;
     const deadline = new AbortController();
-    const timer = setTimeout(() => deadline.abort(new BackupTimeoutError()), budget);
+    const timer = setTimeout(
+      () => deadline.abort(new BackupTimeoutError()),
+      budget,
+    );
     try {
       await this.runAttempt(accepted, deadline.signal);
       // Retention runs after every attempt, success or failure, under the same lock and deadline (#2114).
@@ -320,7 +396,10 @@ export class BackupService implements OnApplicationBootstrap {
     }
   }
 
-  private async runAttempt(accepted: BackupStartAccepted, signal: AbortSignal): Promise<void> {
+  private async runAttempt(
+    accepted: BackupStartAccepted,
+    signal: AbortSignal,
+  ): Promise<void> {
     let failure: unknown = null;
     let failed = false;
     // Set when the snapshot is taken. A failed attempt that got that far still reports its Recovery point.
@@ -328,7 +407,11 @@ export class BackupService implements OnApplicationBootstrap {
     let published: string | null = null;
     let durability: BackupAttemptResult['durability'] = 'confirmed';
     try {
-      const result = await this.attempt(accepted.attemptId, signal, (point) => (recoveryPoint = point));
+      const result = await this.attempt(
+        accepted.attemptId,
+        signal,
+        (point) => (recoveryPoint = point),
+      );
       published = result.recoveryPoint;
       durability = result.durability;
     } catch (error) {
@@ -346,8 +429,14 @@ export class BackupService implements OnApplicationBootstrap {
           failedStep: null,
           error: null,
         };
-    const label = recoveryPoint ? `Backup ${recoveryPoint}` : `Attempt ${accepted.attemptId}`;
-    if (failed && (failure instanceof WithdrawalUnconfirmedError || failure instanceof PublicationUnknownError)) {
+    const label = recoveryPoint
+      ? `Backup ${recoveryPoint}`
+      : `Attempt ${accepted.attemptId}`;
+    if (
+      failed &&
+      (failure instanceof WithdrawalUnconfirmedError ||
+        failure instanceof PublicationUnknownError)
+    ) {
       // An unknown publication is neither withdrawn nor assumed failed: a restart reads the marker from storage (#2106).
       const reason =
         failure instanceof PublicationUnknownError
@@ -363,7 +452,9 @@ export class BackupService implements OnApplicationBootstrap {
       if (this.durabilityWarning) this.logger.warn(this.durabilityWarning);
     }
     if (failed) {
-      this.logger.warn(`${label} failed at ${this.lastAttempt.failedStep}${causeSummary(failure)}`);
+      this.logger.warn(
+        `${label} failed at ${this.lastAttempt.failedStep}${causeSummary(failure)}`,
+      );
     } else {
       this.logger.log(`Backup ${published} published`);
     }
@@ -372,13 +463,21 @@ export class BackupService implements OnApplicationBootstrap {
   /** Never throws: a failed pass is recorded in lastRetention and changes nothing else. `signal` is the Backup deadline. */
   private async runRetention(signal: AbortSignal): Promise<void> {
     if (this.options.recovery.held) {
-      this.lastRetention = retentionRecord(this.now().toISOString(), 'skipped', this.options.recovery.reason ?? 'Retention is held');
+      this.lastRetention = retentionRecord(
+        this.now().toISOString(),
+        'skipped',
+        this.options.recovery.reason ?? 'Retention is held',
+      );
       return;
     }
     const root = this.storageRoot();
     if (!storageAvailability(root).available) {
       const now = this.now().toISOString();
-      this.lastRetention = retentionRecord(now, 'skipped', 'Backup storage is unavailable, so retention was skipped');
+      this.lastRetention = retentionRecord(
+        now,
+        'skipped',
+        'Backup storage is unavailable, so retention was skipped',
+      );
       return;
     }
     try {
@@ -394,16 +493,26 @@ export class BackupService implements OnApplicationBootstrap {
       await untilSettled(pass, 'Retention', signal, this.settleAlarmMs());
       this.lastRetention = await pass;
       if (this.lastRetention.result === 'failed') {
-        this.logger.warn(`Retention failed at ${this.lastRetention.failedStep}`);
+        this.logger.warn(
+          `Retention failed at ${this.lastRetention.failedStep}`,
+        );
       }
     } catch {
-      this.lastRetention = retentionRecord(this.now().toISOString(), 'failed', 'Retention could not complete', 'unexpected');
+      this.lastRetention = retentionRecord(
+        this.now().toISOString(),
+        'failed',
+        'Retention could not complete',
+        'unexpected',
+      );
     }
   }
 
   /** The reporting threshold for an overdue operation, scaled down for a short budget (#2106). It never shortens the deadline. */
   private settleAlarmMs(): number {
-    return Math.min(BACKUP_SETTLE_ALARM_MS, Math.floor((this.options.timeoutMs ?? BACKUP_TIMEOUT_MS) / 5));
+    return Math.min(
+      BACKUP_SETTLE_ALARM_MS,
+      Math.floor((this.options.timeoutMs ?? BACKUP_TIMEOUT_MS) / 5),
+    );
   }
 
   private async attempt(
@@ -438,7 +547,11 @@ export class BackupService implements OnApplicationBootstrap {
     const stepError =
       error instanceof BackupStepError
         ? error
-        : new BackupStepError('storage', 'Unexpected error during the Backup', error);
+        : new BackupStepError(
+            'storage',
+            'Unexpected error during the Backup',
+            error,
+          );
     return {
       recoveryPoint,
       startedAt: accepted.startedAt,
@@ -450,14 +563,22 @@ export class BackupService implements OnApplicationBootstrap {
   }
 
   /** Audit failures never block a Backup. The entry holds no secrets. */
-  private async audit(actor: { userId: string; username?: string }, attemptId: string): Promise<void> {
+  private async audit(
+    actor: { userId: string; username?: string },
+    attemptId: string,
+  ): Promise<void> {
     try {
-      await this.auditLog.log('BACKUP_INITIATED', 'Backup', 'Backup initiated manually', {
-        // entityId is a uuid column; the attempt identifier is not one, so it lives in metadata.
-        userId: actor.userId,
-        username: actor.username,
-        metadata: { attemptId, trigger: 'manual' },
-      });
+      await this.auditLog.log(
+        'BACKUP_INITIATED',
+        'Backup',
+        'Backup initiated manually',
+        {
+          // entityId is a uuid column; the attempt identifier is not one, so it lives in metadata.
+          userId: actor.userId,
+          username: actor.username,
+          metadata: { attemptId, trigger: 'manual' },
+        },
+      );
     } catch {
       // Audit must not block the Backup.
     }
@@ -474,7 +595,8 @@ export class BackupService implements OnApplicationBootstrap {
  */
 function causeSummary(error: unknown): string {
   const cause = error instanceof BackupStepError ? error.cause : undefined;
-  if (cause instanceof BackupStorageUnavailableError) return ` (${cause.message})`;
+  if (cause instanceof BackupStorageUnavailableError)
+    return ` (${cause.message})`;
   if (cause instanceof Error) return ` (${cause.name})`;
   return '';
 }
@@ -499,9 +621,14 @@ function retentionRecord(
 
 function toClientView(status: PostgresClientStatus): PostgresClientView {
   if (status.state === 'compatible' || status.state === 'mismatch') {
-    return { state: status.state, clientMajor: status.clientMajor, serverMajor: status.serverMajor };
+    return {
+      state: status.state,
+      clientMajor: status.clientMajor,
+      serverMajor: status.serverMajor,
+    };
   }
-  if (status.state === 'unavailable') return { state: 'unavailable', reason: status.reason };
+  if (status.state === 'unavailable')
+    return { state: 'unavailable', reason: status.reason };
   return { state: 'unchecked' };
 }
 
@@ -512,11 +639,14 @@ function toClientView(status: PostgresClientStatus): PostgresClientView {
  */
 export async function clearTemporaryFiles(storageDir: string): Promise<void> {
   const tmpRoot = path.join(path.resolve(storageDir), '.tmp');
-  const entry = await fsp.lstat(tmpRoot).catch((error: NodeJS.ErrnoException) => {
-    if (error.code === 'ENOENT') return null;
-    throw error;
-  });
+  const entry = await fsp
+    .lstat(tmpRoot)
+    .catch((error: NodeJS.ErrnoException) => {
+      if (error.code === 'ENOENT') return null;
+      throw error;
+    });
   if (entry === null) return;
-  if (!entry.isDirectory()) throw new Error('refusing to clear a .tmp that is not a real directory');
+  if (!entry.isDirectory())
+    throw new Error('refusing to clear a .tmp that is not a real directory');
   await fsp.rm(tmpRoot, { recursive: true, force: true });
 }

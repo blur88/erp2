@@ -10,11 +10,21 @@ export interface CreateExpenseDto {
 }
 
 export interface PayExpenseDto {
-  payments: { paymentMethodId: string; amount: string; paymentDate: string; reference?: string }[];
+  payments: {
+    paymentMethodId: string;
+    amount: string;
+    paymentDate: string;
+    reference?: string;
+  }[];
 }
 
 export interface RefundExpenseDto {
-  refunds: { paymentMethodId: string; amount: string; refundDate: string; reference?: string }[];
+  refunds: {
+    paymentMethodId: string;
+    amount: string;
+    refundDate: string;
+    reference?: string;
+  }[];
 }
 
 export interface ListExpensesParams {

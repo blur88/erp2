@@ -1,18 +1,16 @@
-import { 
-  Controller, 
-  Get, 
-  Post, 
-  Body, 
-  Query, 
-  UseGuards, 
-  Request 
+import {
+  Controller,
+  Get,
+  Post,
+  Body,
+  Query,
+  UseGuards,
+  Request,
 } from '@nestjs/common';
-import { 
-  DashboardService 
-} from '../services/dashboard-service';
-import type { 
-  DashboardDataRequest, 
-  UserDashboardLayout 
+import { DashboardService } from '../services/dashboard-service';
+import type {
+  DashboardDataRequest,
+  UserDashboardLayout,
 } from '../interfaces/dashboard-interfaces';
 // Auth imports removed - authentication system disabled
 
@@ -25,7 +23,7 @@ export class DashboardController {
   // Auth roles removed - endpoint now publicly accessible
   async getDashboardData(
     @Query() request: DashboardDataRequest,
-    @Request() req
+    @Request() req,
   ) {
     // User role filtering disabled - authentication removed
     return this.dashboardService.getDashboardData({
@@ -33,7 +31,7 @@ export class DashboardController {
       filters: {
         ...request.filters,
         // userRole filtering removed
-      }
+      },
     });
   }
 
@@ -42,13 +40,13 @@ export class DashboardController {
   async getDashboardKPIs(
     @Query('category') category: string,
     @Query('startDate') startDate?: string,
-    @Query('endDate') endDate?: string
+    @Query('endDate') endDate?: string,
   ) {
     return this.dashboardService.getDashboardData({
       dateRange: {
         start: startDate ? new Date(startDate) : undefined,
-        end: endDate ? new Date(endDate) : undefined
-      }
+        end: endDate ? new Date(endDate) : undefined,
+      },
     });
   }
 
@@ -56,7 +54,7 @@ export class DashboardController {
   // Auth roles removed - endpoint now publicly accessible
   async getDashboardAlerts(
     @Query('startDate') startDate?: string,
-    @Query('endDate') endDate?: string
+    @Query('endDate') endDate?: string,
   ) {
     return this.dashboardService.generateAlerts();
   }
@@ -65,14 +63,14 @@ export class DashboardController {
   // Auth roles removed - endpoint now publicly accessible
   async saveUserDashboardLayout(
     @Request() req,
-    @Body() layout: UserDashboardLayout
+    @Body() layout: UserDashboardLayout,
   ) {
     // In a real implementation, you'd save this to a user preferences database
     // This is a placeholder for dashboard layout personalization
     return {
       success: true,
       message: 'Dashboard layout saved',
-      layout
+      layout,
     };
   }
 }

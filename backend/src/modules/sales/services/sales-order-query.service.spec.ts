@@ -2,7 +2,11 @@ import { jest } from '@jest/globals';
 import { Test, TestingModule } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import { In, Repository } from 'typeorm';
-import { SalesOrder, SalesOrderPaymentStatus, SalesOrderStatus } from '../../../database/entities/sales-order.entity';
+import {
+  SalesOrder,
+  SalesOrderPaymentStatus,
+  SalesOrderStatus,
+} from '../../../database/entities/sales-order.entity';
 import { Product } from '../../../database/entities/product.entity';
 import { Customer } from '../../../database/entities/customer.entity';
 import { SalesOrderPayment } from '../../../database/entities/sales-order-payment.entity';
@@ -75,41 +79,55 @@ describe('SalesOrderQueryService', () => {
 
       const result = await service.findById('order-1');
 
-      expect(paymentRepository.find).toHaveBeenCalledWith(expect.objectContaining({
-        where: { salesOrderId: 'order-1' },
-        order: { paymentDate: 'ASC' },
-      }));
+      expect(paymentRepository.find).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { salesOrderId: 'order-1' },
+          order: { paymentDate: 'ASC' },
+        }),
+      );
       expect(result).toMatchObject({
         id: 'order-1',
         status: SalesOrderStatus.DRAFT,
         paymentStatus: SalesOrderPaymentStatus.PARTIAL,
-        payments: [expect.objectContaining({ id: 'pay-1', amount: '100.0000' })],
+        payments: [
+          expect.objectContaining({ id: 'pay-1', amount: '100.0000' }),
+        ],
       });
     });
 
     it('throws NotFoundException when order does not exist', async () => {
       salesOrderRepository.findOne.mockResolvedValue(null);
 
-      await expect(service.findById('missing')).rejects.toThrow('Sales order not found');
+      await expect(service.findById('missing')).rejects.toThrow(
+        'Sales order not found',
+      );
     });
   });
 
   describe('findAll', () => {
     function buildQbMock() {
-      const andWhereCalls: Array<{ clause: string; params: Record<string, unknown> }> = [];
+      const andWhereCalls: Array<{
+        clause: string;
+        params: Record<string, unknown>;
+      }> = [];
       const qb: any = {
         leftJoinAndSelect: (jest.fn as unknown as any)().mockReturnThis(),
         select: (jest.fn as unknown as any)().mockReturnThis(),
         where: (jest.fn as unknown as any)().mockReturnThis(),
-        andWhere: (jest.fn as unknown as any)((clause: string, params: Record<string, unknown> = {}) => {
-          andWhereCalls.push({ clause, params });
-          return qb;
-        }),
+        andWhere: (jest.fn as unknown as any)(
+          (clause: string, params: Record<string, unknown> = {}) => {
+            andWhereCalls.push({ clause, params });
+            return qb;
+          },
+        ),
         orderBy: (jest.fn as unknown as any)().mockReturnThis(),
         addOrderBy: (jest.fn as unknown as any)().mockReturnThis(),
         skip: (jest.fn as unknown as any)().mockReturnThis(),
         take: (jest.fn as unknown as any)().mockReturnThis(),
-        getManyAndCount: (jest.fn as unknown as any)().mockResolvedValue([[], 0]),
+        getManyAndCount: (jest.fn as unknown as any)().mockResolvedValue([
+          [],
+          0,
+        ]),
       };
       return { qb, andWhereCalls };
     }
@@ -157,8 +175,12 @@ describe('SalesOrderQueryService', () => {
 
       await service.findAll({ status: 'READY' } as any);
 
-      const statusClause = andWhereCalls.find((c) => c.clause === 'order.status = :status');
-      const paymentClause = andWhereCalls.find((c) => c.clause === 'order.paymentStatus = :ps');
+      const statusClause = andWhereCalls.find(
+        (c) => c.clause === 'order.status = :status',
+      );
+      const paymentClause = andWhereCalls.find(
+        (c) => c.clause === 'order.paymentStatus = :ps',
+      );
       expect(statusClause?.params.status).toBe('READY');
       expect(paymentClause).toBeUndefined();
     });
@@ -216,9 +238,14 @@ describe('SalesOrderQueryService', () => {
       const { qb, andWhereCalls } = buildQbMock();
       salesOrderRepository.createQueryBuilder.mockReturnValue(qb);
 
-      await service.findAll({ status: 'READY', paymentStatus: SalesOrderPaymentStatus.UNPAID } as any);
+      await service.findAll({
+        status: 'READY',
+        paymentStatus: SalesOrderPaymentStatus.UNPAID,
+      } as any);
 
-      const paymentClauses = andWhereCalls.filter((c) => c.clause.startsWith('order.paymentStatus'));
+      const paymentClauses = andWhereCalls.filter((c) =>
+        c.clause.startsWith('order.paymentStatus'),
+      );
       expect(paymentClauses).toHaveLength(1);
       expect(paymentClauses[0].params.paymentStatus).toBe('UNPAID');
     });
@@ -229,7 +256,9 @@ describe('SalesOrderQueryService', () => {
 
       await service.findAll({ status: SalesOrderStatus.DRAFT } as any);
 
-      const statusClause = andWhereCalls.find((c) => c.clause === 'order.status = :status');
+      const statusClause = andWhereCalls.find(
+        (c) => c.clause === 'order.status = :status',
+      );
       expect(statusClause?.params.status).toBe('DRAFT');
 
       const excludeClause = andWhereCalls.find(
@@ -244,7 +273,9 @@ describe('SalesOrderQueryService', () => {
 
       await service.findAll({ status: SalesOrderStatus.FULFILLED } as any);
 
-      const statusClause = andWhereCalls.find((c) => c.clause === 'order.status = :status');
+      const statusClause = andWhereCalls.find(
+        (c) => c.clause === 'order.status = :status',
+      );
       expect(statusClause?.params.status).toBe('FULFILLED');
 
       const excludeClause = andWhereCalls.find(
@@ -294,7 +325,10 @@ describe('SalesOrderQueryService', () => {
         const { qb, andWhereCalls } = buildQbMock();
         salesOrderRepository.createQueryBuilder.mockReturnValue(qb);
 
-        await service.findAll({ status: 'READY', paymentStatus: SalesOrderPaymentStatus.UNPAID } as any);
+        await service.findAll({
+          status: 'READY',
+          paymentStatus: SalesOrderPaymentStatus.UNPAID,
+        } as any);
 
         expect(andWhereCalls).toContainEqual({
           clause: 'order.status = :status',
@@ -322,8 +356,12 @@ describe('SalesOrderQueryService', () => {
 
   describe('findSummaries sort resolution', () => {
     const stubSummaryRepo = () => {
-      salesOrderRepository.count = (jest.fn as unknown as any)().mockResolvedValue(0);
-      salesOrderRepository.find = (jest.fn as unknown as any)().mockResolvedValue([]);
+      salesOrderRepository.count = (
+        jest.fn as unknown as any
+      )().mockResolvedValue(0);
+      salesOrderRepository.find = (
+        jest.fn as unknown as any
+      )().mockResolvedValue([]);
     };
 
     it('falls back to orderNumber for an invalid sortBy', async () => {
@@ -338,7 +376,10 @@ describe('SalesOrderQueryService', () => {
     it('passes an allow-listed sortBy through unchanged', async () => {
       stubSummaryRepo();
 
-      await service.findSummaries({ sortBy: 'orderDate', sortOrder: 'ASC' } as any);
+      await service.findSummaries({
+        sortBy: 'orderDate',
+        sortOrder: 'ASC',
+      } as any);
 
       const findOptions = (salesOrderRepository.find as any).mock.calls[0][0];
       expect(findOptions.order).toEqual({ orderDate: 'ASC' });
@@ -351,7 +392,9 @@ describe('SalesOrderQueryService', () => {
       const sumQb = {
         select: (jest.fn as unknown as any)().mockReturnThis(),
         where: (jest.fn as unknown as any)().mockReturnThis(),
-        getRawOne: (jest.fn as unknown as any)().mockResolvedValue({ total: '0' }),
+        getRawOne: (jest.fn as unknown as any)().mockResolvedValue({
+          total: '0',
+        }),
       };
       salesOrderRepository.createQueryBuilder.mockReturnValue(sumQb as any);
       salesOrderRepository.count.mockResolvedValue(0);

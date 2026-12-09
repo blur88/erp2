@@ -21,7 +21,9 @@ export interface DatabaseTlsPolicy {
   warnings: string[];
 }
 
-export function readDatabaseTlsPolicy(get: (name: string) => string | undefined): DatabaseTlsPolicy {
+export function readDatabaseTlsPolicy(
+  get: (name: string) => string | undefined,
+): DatabaseTlsPolicy {
   if (get('DB_SSL') !== 'true') {
     return { enabled: false, ca: null, clientPair: null, warnings: [] };
   }

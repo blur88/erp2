@@ -12,8 +12,14 @@ import {
   seedSuiteAdmin,
 } from './utils/shared-e2e-fixture';
 import { removeSuiteTraces } from './utils/shared-e2e-traces-fixture';
-import { accountIdByCode, methodIdByCode } from './utils/payment-method-matrix-fixture';
-import { restoreMapping, snapshotMapping } from './utils/payment-method-mapping-restore-fixture';
+import {
+  accountIdByCode,
+  methodIdByCode,
+} from './utils/payment-method-matrix-fixture';
+import {
+  restoreMapping,
+  snapshotMapping,
+} from './utils/payment-method-mapping-restore-fixture';
 import { PostingType } from '../src/common/accounting-posting/enums';
 import { ProviderSettlementDerivationService } from '../src/modules/provider-settlements/services/provider-settlement-derivation.service';
 import { ProviderSettlementEligibilityService } from '../src/modules/provider-settlements/services/provider-settlement-eligibility.service';
@@ -39,7 +45,10 @@ type FixturePayment = { id: string; salesOrderId: string; amount: string };
  * PostgreSQL DDL is transactional, so an index dropped there is restored by the
  * rollback even if the process dies mid-test — nothing outside can observe it.
  */
-type FixtureBuild = { payment: FixturePayment; stage?: (m: EntityManager) => Promise<void> };
+type FixtureBuild = {
+  payment: FixturePayment;
+  stage?: (m: EntityManager) => Promise<void>;
+};
 type Fixture = [
   name: string,
   build: () => Promise<FixturePayment | FixtureBuild>,
@@ -151,9 +160,10 @@ describe('Provider clearing-account derivation parity (e2e)', () => {
             `DELETE FROM journal_entry_line WHERE "entryId" IN (SELECT id FROM journal_entry WHERE "sourceRef" = ANY($1))`,
             [ownedRefs],
           );
-          await ds.query(`DELETE FROM journal_entry WHERE "sourceRef" = ANY($1)`, [
-            ownedRefs,
-          ]);
+          await ds.query(
+            `DELETE FROM journal_entry WHERE "sourceRef" = ANY($1)`,
+            [ownedRefs],
+          );
         }
         if (ownedSalesOrderIds.length) {
           await ds.query(
@@ -189,11 +199,16 @@ describe('Provider clearing-account derivation parity (e2e)', () => {
    * and the SALES ORDER, so the payment row is read back separately.
    */
   async function payExisting(
-    orderId: string, amount: string, methodId = shopeeMethodId, paymentDate = '2026-09-01',
+    orderId: string,
+    amount: string,
+    methodId = shopeeMethodId,
+    paymentDate = '2026-09-01',
     referenceNumber?: string,
   ): Promise<string> {
     await post(`/sales-orders/${orderId}/payments`, {
-      amount, paymentMethodId: methodId, paymentDate,
+      amount,
+      paymentMethodId: methodId,
+      paymentDate,
       ...(referenceNumber ? { referenceNumber } : {}),
     }).expect(200);
     const [row] = await ds.query(
@@ -206,7 +221,9 @@ describe('Provider clearing-account derivation parity (e2e)', () => {
     return row.id;
   }
 
-  async function newOrder(amount: string): Promise<{ orderId: string; orderNumber: string }> {
+  async function newOrder(
+    amount: string,
+  ): Promise<{ orderId: string; orderNumber: string }> {
     const res = await post('/sales-orders', {
       customerId,
       items: [{ productId, quantity: 1, unitPrice: amount }],
@@ -223,11 +240,21 @@ describe('Provider clearing-account derivation parity (e2e)', () => {
    * array. Copied verbatim from provider-settlements.e2e-spec.ts.
    */
   async function refundOrder(
-    orderId: string, amount: string, methodId = shopeeMethodId, paymentDate = '2026-09-02',
+    orderId: string,
+    amount: string,
+    methodId = shopeeMethodId,
+    paymentDate = '2026-09-02',
     referenceNumber?: string,
   ): Promise<string> {
     await post(`/sales-orders/${orderId}/refunds`, {
-      refunds: [{ amount, paymentMethodId: methodId, paymentDate, ...(referenceNumber ? { referenceNumber } : {}) }],
+      refunds: [
+        {
+          amount,
+          paymentMethodId: methodId,
+          paymentDate,
+          ...(referenceNumber ? { referenceNumber } : {}),
+        },
+      ],
     }).expect(201);
 
     const [row] = await ds.query(
@@ -249,7 +276,10 @@ describe('Provider clearing-account derivation parity (e2e)', () => {
     return row;
   }
 
-  async function entryIdFor(paymentId: string, postingType: PostingType): Promise<string> {
+  async function entryIdFor(
+    paymentId: string,
+    postingType: PostingType,
+  ): Promise<string> {
     const [entry] = await ds.query(
       `SELECT id FROM journal_entry
         WHERE "sourceEventId" = $1 AND "sourceType" = 'SALES_ORDER'
@@ -274,13 +304,26 @@ describe('Provider clearing-account derivation parity (e2e)', () => {
           "sourceRef", "postingType", "description", "reversalOfEntryId", "createdBy")
        VALUES ($1, $2, $3, $4, $5, $6, $7, 'parity reversal', $8, 'system')
        RETURNING id`,
-      [nextJournalNo(), orig.entryDate, orig.sourceType, orig.sourceDocumentId, orig.sourceEventId, ref, orig.postingType, entryId],
+      [
+        nextJournalNo(),
+        orig.entryDate,
+        orig.sourceType,
+        orig.sourceDocumentId,
+        orig.sourceEventId,
+        ref,
+        orig.postingType,
+        entryId,
+      ],
     );
     return reversal.id;
   }
 
   /** Clone `entryId` and its lines on `m` (a rolled-back staging transaction). */
-  async function insertDuplicate(m: EntityManager, entryId: string, ref: string): Promise<string> {
+  async function insertDuplicate(
+    m: EntityManager,
+    entryId: string,
+    ref: string,
+  ): Promise<string> {
     const [orig] = await m.query(
       `SELECT "entryDate", "sourceType", "sourceDocumentId", "sourceEventId", "postingType", "description"
          FROM journal_entry WHERE id = $1`,
@@ -292,7 +335,16 @@ describe('Provider clearing-account derivation parity (e2e)', () => {
           "sourceRef", "postingType", "description", "createdBy")
        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'system')
        RETURNING id`,
-      [nextJournalNo(), orig.entryDate, orig.sourceType, orig.sourceDocumentId, orig.sourceEventId, ref, orig.postingType, orig.description ?? 'parity duplicate'],
+      [
+        nextJournalNo(),
+        orig.entryDate,
+        orig.sourceType,
+        orig.sourceDocumentId,
+        orig.sourceEventId,
+        ref,
+        orig.postingType,
+        orig.description ?? 'parity duplicate',
+      ],
     );
     const lines = await m.query(
       `SELECT "accountId", debit, credit FROM journal_entry_line WHERE "entryId" = $1`,
@@ -322,9 +374,14 @@ describe('Provider clearing-account derivation parity (e2e)', () => {
       const m = qr.manager;
       if (stage) await stage(m);
       let ts: string | null = null;
-      try { ts = await derivation.deriveClearingAccountId([p], m); }
-      catch (e) { if (!(e instanceof BadRequestException)) throw e; }
-      const sql = (await eligibility.derivedClearingAccounts([p.id], m)).get(p.id) ?? null;
+      try {
+        ts = await derivation.deriveClearingAccountId([p], m);
+      } catch (e) {
+        if (!(e instanceof BadRequestException)) throw e;
+      }
+      const sql =
+        (await eligibility.derivedClearingAccounts([p.id], m)).get(p.id) ??
+        null;
       return { ts, sql };
     } finally {
       await qr.rollbackTransaction();
@@ -333,165 +390,244 @@ describe('Provider clearing-account derivation parity (e2e)', () => {
   }
 
   const fixtures: Fixture[] = [
-    ['valid Shopee payment', async () => {
-      const { orderId } = await newOrder('50.00');
-      const paymentId = await payExisting(orderId, '50.00', shopeeMethodId);
-      return paymentRow(paymentId);
-    }, '1220'],
+    [
+      'valid Shopee payment',
+      async () => {
+        const { orderId } = await newOrder('50.00');
+        const paymentId = await payExisting(orderId, '50.00', shopeeMethodId);
+        return paymentRow(paymentId);
+      },
+      '1220',
+    ],
 
-    ['valid Shopee refund', async () => {
-      const { orderId } = await newOrder('50.00');
-      await payExisting(orderId, '50.00', shopeeMethodId);
-      const refundId = await refundOrder(orderId, '20.00', shopeeMethodId);
-      return paymentRow(refundId);
-    }, '1220'],
+    [
+      'valid Shopee refund',
+      async () => {
+        const { orderId } = await newOrder('50.00');
+        await payExisting(orderId, '50.00', shopeeMethodId);
+        const refundId = await refundOrder(orderId, '20.00', shopeeMethodId);
+        return paymentRow(refundId);
+      },
+      '1220',
+    ],
 
-    ['missing entry', async () => {
-      const { orderId } = await newOrder('50.00');
-      const paymentId = await payExisting(orderId, '50.00', shopeeMethodId);
-      const entryId = await entryIdFor(paymentId, PostingType.SALES_PAYMENT);
-      await ds.query(`DELETE FROM journal_entry_line WHERE "entryId" = $1`, [entryId]);
-      await ds.query(`DELETE FROM journal_entry WHERE id = $1`, [entryId]);
-      return paymentRow(paymentId);
-    }, null],
+    [
+      'missing entry',
+      async () => {
+        const { orderId } = await newOrder('50.00');
+        const paymentId = await payExisting(orderId, '50.00', shopeeMethodId);
+        const entryId = await entryIdFor(paymentId, PostingType.SALES_PAYMENT);
+        await ds.query(`DELETE FROM journal_entry_line WHERE "entryId" = $1`, [
+          entryId,
+        ]);
+        await ds.query(`DELETE FROM journal_entry WHERE id = $1`, [entryId]);
+        return paymentRow(paymentId);
+      },
+      null,
+    ],
 
-    ['reversed entry', async () => {
-      const { orderId } = await newOrder('50.00');
-      const paymentId = await payExisting(orderId, '50.00', shopeeMethodId);
-      const entryId = await entryIdFor(paymentId, PostingType.SALES_PAYMENT);
-      await insertReversal(entryId, trackRef(`PARITY-REV-${runId}-${++journalSeq}`));
-      return paymentRow(paymentId);
-    }, null],
+    [
+      'reversed entry',
+      async () => {
+        const { orderId } = await newOrder('50.00');
+        const paymentId = await payExisting(orderId, '50.00', shopeeMethodId);
+        const entryId = await entryIdFor(paymentId, PostingType.SALES_PAYMENT);
+        await insertReversal(
+          entryId,
+          trackRef(`PARITY-REV-${runId}-${++journalSeq}`),
+        );
+        return paymentRow(paymentId);
+      },
+      null,
+    ],
 
-    ['duplicate active entries', async () => {
-      // Two active entries on one event key are exactly what
-      // UQ_journal_entry_source_event forbids, so they are staged inside the
-      // rolled-back transaction: the index is dropped and the duplicate inserted
-      // there, and the rollback reinstates both.
-      const { orderId } = await newOrder('50.00');
-      const paymentId = await payExisting(orderId, '50.00', shopeeMethodId);
-      const entryId = await entryIdFor(paymentId, PostingType.SALES_PAYMENT);
-      return {
-        payment: await paymentRow(paymentId),
-        stage: async (m: EntityManager) => {
-          await m.query(`DROP INDEX "${UNIQUE_EVENT_INDEX}"`);
-          await insertDuplicate(m, entryId, `PARITY-DUP-${runId}-${++journalSeq}`);
-        },
-      };
-    }, null],
+    [
+      'duplicate active entries',
+      async () => {
+        // Two active entries on one event key are exactly what
+        // UQ_journal_entry_source_event forbids, so they are staged inside the
+        // rolled-back transaction: the index is dropped and the duplicate inserted
+        // there, and the rollback reinstates both.
+        const { orderId } = await newOrder('50.00');
+        const paymentId = await payExisting(orderId, '50.00', shopeeMethodId);
+        const entryId = await entryIdFor(paymentId, PostingType.SALES_PAYMENT);
+        return {
+          payment: await paymentRow(paymentId),
+          stage: async (m: EntityManager) => {
+            await m.query(`DROP INDEX "${UNIQUE_EVENT_INDEX}"`);
+            await insertDuplicate(
+              m,
+              entryId,
+              `PARITY-DUP-${runId}-${++journalSeq}`,
+            );
+          },
+        };
+      },
+      null,
+    ],
 
-    ['three-line entry', async () => {
-      const { orderId } = await newOrder('50.00');
-      const paymentId = await payExisting(orderId, '50.00', shopeeMethodId);
-      const entryId = await entryIdFor(paymentId, PostingType.SALES_PAYMENT);
-      await ds.query(
-        `INSERT INTO journal_entry_line ("entryId", "accountId", debit, credit) VALUES ($1, $2, 0, 0)`,
-        [entryId, clearingShopeeAccountId],
-      );
-      return paymentRow(paymentId);
-    }, null],
+    [
+      'three-line entry',
+      async () => {
+        const { orderId } = await newOrder('50.00');
+        const paymentId = await payExisting(orderId, '50.00', shopeeMethodId);
+        const entryId = await entryIdFor(paymentId, PostingType.SALES_PAYMENT);
+        await ds.query(
+          `INSERT INTO journal_entry_line ("entryId", "accountId", debit, credit) VALUES ($1, $2, 0, 0)`,
+          [entryId, clearingShopeeAccountId],
+        );
+        return paymentRow(paymentId);
+      },
+      null,
+    ],
 
-    ['wrong deposit account', async () => {
-      const { orderId } = await newOrder('50.00');
-      const paymentId = await payExisting(orderId, '50.00', shopeeMethodId);
-      const entryId = await entryIdFor(paymentId, PostingType.SALES_PAYMENT);
-      await ds.query(
-        `UPDATE journal_entry_line SET "accountId" = $1 WHERE "entryId" = $2 AND "accountId" = $3`,
-        [cashAccountId, entryId, depositAccountId],
-      );
-      return paymentRow(paymentId);
-    }, null],
+    [
+      'wrong deposit account',
+      async () => {
+        const { orderId } = await newOrder('50.00');
+        const paymentId = await payExisting(orderId, '50.00', shopeeMethodId);
+        const entryId = await entryIdFor(paymentId, PostingType.SALES_PAYMENT);
+        await ds.query(
+          `UPDATE journal_entry_line SET "accountId" = $1 WHERE "entryId" = $2 AND "accountId" = $3`,
+          [cashAccountId, entryId, depositAccountId],
+        );
+        return paymentRow(paymentId);
+      },
+      null,
+    ],
 
-    ['nonzero opposite side', async () => {
-      const { orderId } = await newOrder('50.00');
-      const paymentId = await payExisting(orderId, '50.00', shopeeMethodId);
-      const entryId = await entryIdFor(paymentId, PostingType.SALES_PAYMENT);
-      await ds.query(
-        `UPDATE journal_entry_line SET credit = 1 WHERE "entryId" = $1 AND "accountId" = $2`,
-        [entryId, clearingShopeeAccountId],
-      );
-      return paymentRow(paymentId);
-    }, null],
+    [
+      'nonzero opposite side',
+      async () => {
+        const { orderId } = await newOrder('50.00');
+        const paymentId = await payExisting(orderId, '50.00', shopeeMethodId);
+        const entryId = await entryIdFor(paymentId, PostingType.SALES_PAYMENT);
+        await ds.query(
+          `UPDATE journal_entry_line SET credit = 1 WHERE "entryId" = $1 AND "accountId" = $2`,
+          [entryId, clearingShopeeAccountId],
+        );
+        return paymentRow(paymentId);
+      },
+      null,
+    ],
 
-    ['amount mismatch (deposit)', async () => {
-      const { orderId } = await newOrder('50.00');
-      const paymentId = await payExisting(orderId, '50.00', shopeeMethodId);
-      const entryId = await entryIdFor(paymentId, PostingType.SALES_PAYMENT);
-      await ds.query(
-        `UPDATE journal_entry_line SET credit = 49 WHERE "entryId" = $1 AND "accountId" = $2`,
-        [entryId, depositAccountId],
-      );
-      return paymentRow(paymentId);
-    }, null],
+    [
+      'amount mismatch (deposit)',
+      async () => {
+        const { orderId } = await newOrder('50.00');
+        const paymentId = await payExisting(orderId, '50.00', shopeeMethodId);
+        const entryId = await entryIdFor(paymentId, PostingType.SALES_PAYMENT);
+        await ds.query(
+          `UPDATE journal_entry_line SET credit = 49 WHERE "entryId" = $1 AND "accountId" = $2`,
+          [entryId, depositAccountId],
+        );
+        return paymentRow(paymentId);
+      },
+      null,
+    ],
 
-    ['amount mismatch (clearing)', async () => {
-      const { orderId } = await newOrder('50.00');
-      const paymentId = await payExisting(orderId, '50.00', shopeeMethodId);
-      const entryId = await entryIdFor(paymentId, PostingType.SALES_PAYMENT);
-      await ds.query(
-        `UPDATE journal_entry_line SET debit = 49 WHERE "entryId" = $1 AND "accountId" = $2`,
-        [entryId, clearingShopeeAccountId],
-      );
-      return paymentRow(paymentId);
-    }, null],
+    [
+      'amount mismatch (clearing)',
+      async () => {
+        const { orderId } = await newOrder('50.00');
+        const paymentId = await payExisting(orderId, '50.00', shopeeMethodId);
+        const entryId = await entryIdFor(paymentId, PostingType.SALES_PAYMENT);
+        await ds.query(
+          `UPDATE journal_entry_line SET debit = 49 WHERE "entryId" = $1 AND "accountId" = $2`,
+          [entryId, clearingShopeeAccountId],
+        );
+        return paymentRow(paymentId);
+      },
+      null,
+    ],
 
-    ['soft-deleted line', async () => {
-      const { orderId } = await newOrder('50.00');
-      const paymentId = await payExisting(orderId, '50.00', shopeeMethodId);
-      const entryId = await entryIdFor(paymentId, PostingType.SALES_PAYMENT);
-      await ds.query(
-        `UPDATE journal_entry_line SET "deletedAt" = now() WHERE "entryId" = $1 AND "accountId" = $2`,
-        [entryId, clearingShopeeAccountId],
-      );
-      return paymentRow(paymentId);
-    }, null],
+    [
+      'soft-deleted line',
+      async () => {
+        const { orderId } = await newOrder('50.00');
+        const paymentId = await payExisting(orderId, '50.00', shopeeMethodId);
+        const entryId = await entryIdFor(paymentId, PostingType.SALES_PAYMENT);
+        await ds.query(
+          `UPDATE journal_entry_line SET "deletedAt" = now() WHERE "entryId" = $1 AND "accountId" = $2`,
+          [entryId, clearingShopeeAccountId],
+        );
+        return paymentRow(paymentId);
+      },
+      null,
+    ],
 
-    ['soft-deleted entry', async () => {
-      const { orderId } = await newOrder('50.00');
-      const paymentId = await payExisting(orderId, '50.00', shopeeMethodId);
-      const entryId = await entryIdFor(paymentId, PostingType.SALES_PAYMENT);
-      await ds.query(`UPDATE journal_entry SET "deletedAt" = now() WHERE id = $1`, [entryId]);
-      return paymentRow(paymentId);
-    }, null],
+    [
+      'soft-deleted entry',
+      async () => {
+        const { orderId } = await newOrder('50.00');
+        const paymentId = await payExisting(orderId, '50.00', shopeeMethodId);
+        const entryId = await entryIdFor(paymentId, PostingType.SALES_PAYMENT);
+        await ds.query(
+          `UPDATE journal_entry SET "deletedAt" = now() WHERE id = $1`,
+          [entryId],
+        );
+        return paymentRow(paymentId);
+      },
+      null,
+    ],
 
-    ['soft-deleted reversal entry', async () => {
-      const { orderId } = await newOrder('50.00');
-      const paymentId = await payExisting(orderId, '50.00', shopeeMethodId);
-      const entryId = await entryIdFor(paymentId, PostingType.SALES_PAYMENT);
-      const reversalId = await insertReversal(
-        entryId,
-        trackRef(`PARITY-SDREV-${runId}-${++journalSeq}`),
-      );
-      await ds.query(`UPDATE journal_entry SET "deletedAt" = now() WHERE id = $1`, [reversalId]);
-      return paymentRow(paymentId);
-    }, '1220'],
+    [
+      'soft-deleted reversal entry',
+      async () => {
+        const { orderId } = await newOrder('50.00');
+        const paymentId = await payExisting(orderId, '50.00', shopeeMethodId);
+        const entryId = await entryIdFor(paymentId, PostingType.SALES_PAYMENT);
+        const reversalId = await insertReversal(
+          entryId,
+          trackRef(`PARITY-SDREV-${runId}-${++journalSeq}`),
+        );
+        await ds.query(
+          `UPDATE journal_entry SET "deletedAt" = now() WHERE id = $1`,
+          [reversalId],
+        );
+        return paymentRow(paymentId);
+      },
+      '1220',
+    ],
 
-    ['remapped CIMB', async () => {
-      const { orderId } = await newOrder('50.00');
-      const paymentId = await payExisting(orderId, '50.00', cimbMethodId);
-      const original = await snapshotMapping(ds, cimbMethodId);
-      expect(original?.accountId).toBeTruthy();
-      await put('/accounting/settings/payment-method-mappings', {
-        mappings: [{ paymentMethodId: cimbMethodId, accountId: clearingShopeeAccountId }],
-      }).expect(200);
-      pendingRestores.push(async () => {
-        // CIMB is a baseline row shared with every later suite. Restored by
-        // SQL, not PUT: setMappings() re-inserts with a new id, which the leak
-        // check reports as drift (#1293). restoreMapping() asserts the row
-        // matches the snapshot exactly, so a failed restore cannot pass silently.
-        await restoreMapping(ds, cimbMethodId, original);
-      });
-      return paymentRow(paymentId);
-    }, '1200'],
+    [
+      'remapped CIMB',
+      async () => {
+        const { orderId } = await newOrder('50.00');
+        const paymentId = await payExisting(orderId, '50.00', cimbMethodId);
+        const original = await snapshotMapping(ds, cimbMethodId);
+        expect(original?.accountId).toBeTruthy();
+        await put('/accounting/settings/payment-method-mappings', {
+          mappings: [
+            {
+              paymentMethodId: cimbMethodId,
+              accountId: clearingShopeeAccountId,
+            },
+          ],
+        }).expect(200);
+        pendingRestores.push(async () => {
+          // CIMB is a baseline row shared with every later suite. Restored by
+          // SQL, not PUT: setMappings() re-inserts with a new id, which the leak
+          // check reports as drift (#1293). restoreMapping() asserts the row
+          // matches the snapshot exactly, so a failed restore cannot pass silently.
+          await restoreMapping(ds, cimbMethodId, original);
+        });
+        return paymentRow(paymentId);
+      },
+      '1200',
+    ],
   ];
 
   it.each(fixtures)('%s: SQL and TS agree', async (_name, build, expected) => {
     try {
       const built = await build();
-      const { payment: p, stage } = 'payment' in built ? built : { payment: built, stage: undefined };
+      const { payment: p, stage } =
+        'payment' in built ? built : { payment: built, stage: undefined };
       const { ts, sql } = await both(p, stage);
       expect(sql).toBe(ts);
-      expect(ts).toBe(expected === null ? null : await accountIdByCode(ds, expected));
+      expect(ts).toBe(
+        expected === null ? null : await accountIdByCode(ds, expected),
+      );
     } finally {
       for (const restore of pendingRestores.splice(0)) await restore();
     }
@@ -502,7 +638,8 @@ describe('Provider clearing-account derivation parity (e2e)', () => {
   // still exist, or later suites would post without their idempotency guard.
   it('leaves UQ_journal_entry_source_event in place after the matrix', async () => {
     const rows = await ds.query(
-      `SELECT indexdef FROM pg_indexes WHERE indexname = $1`, [UNIQUE_EVENT_INDEX],
+      `SELECT indexdef FROM pg_indexes WHERE indexname = $1`,
+      [UNIQUE_EVENT_INDEX],
     );
     expect(rows).toHaveLength(1);
     expect(rows[0].indexdef).toContain('UNIQUE');

@@ -50,7 +50,12 @@ export class InventoryAnalyticsService {
     );
     const groupBy = query.groupBy ?? GroupByPeriod.DAY;
     const comparePeriod = query.compareWith
-      ? this.computeInventoryComparePeriod(startDate, endDate, query.compareWith, timezone)
+      ? this.computeInventoryComparePeriod(
+          startDate,
+          endDate,
+          query.compareWith,
+          timezone,
+        )
       : null;
 
     const filters: InventoryDashboardFilters = {
@@ -70,16 +75,30 @@ export class InventoryAnalyticsService {
       filters.productIds = items.map((row: any) => row.productId as string);
     }
 
-    const [snapshotMetrics, movementTotals, periodData, lowStockAlerts, recentMovements] =
-      await Promise.all([
-        this.getInventorySnapshotMetrics(filters),
-        this.getInventoryMovementTotals(startDate, endDate, filters),
-        this.getInventoryPeriodData(startDate, endDate, groupBy, timezone, filters),
-        this.getLowStockAlerts(10, filters),
-        this.getRecentMovements(startDate, endDate, 5, timezone, filters),
-      ]);
+    const [
+      snapshotMetrics,
+      movementTotals,
+      periodData,
+      lowStockAlerts,
+      recentMovements,
+    ] = await Promise.all([
+      this.getInventorySnapshotMetrics(filters),
+      this.getInventoryMovementTotals(startDate, endDate, filters),
+      this.getInventoryPeriodData(
+        startDate,
+        endDate,
+        groupBy,
+        timezone,
+        filters,
+      ),
+      this.getLowStockAlerts(10, filters),
+      this.getRecentMovements(startDate, endDate, 5, timezone, filters),
+    ]);
 
-    const currentMetrics: InventoryMetricsDto = { ...snapshotMetrics, ...movementTotals };
+    const currentMetrics: InventoryMetricsDto = {
+      ...snapshotMetrics,
+      ...movementTotals,
+    };
 
     const current: InventoryPeriodBlockDto = {
       metrics: currentMetrics,
@@ -91,10 +110,23 @@ export class InventoryAnalyticsService {
     let comparison: InventoryPeriodBlockDto | undefined;
     if (comparePeriod) {
       const [compareMovementTotals, comparePeriodData] = await Promise.all([
-        this.getInventoryMovementTotals(comparePeriod.compareStart, comparePeriod.compareEnd, filters),
-        this.getInventoryPeriodData(comparePeriod.compareStart, comparePeriod.compareEnd, groupBy, timezone, filters),
+        this.getInventoryMovementTotals(
+          comparePeriod.compareStart,
+          comparePeriod.compareEnd,
+          filters,
+        ),
+        this.getInventoryPeriodData(
+          comparePeriod.compareStart,
+          comparePeriod.compareEnd,
+          groupBy,
+          timezone,
+          filters,
+        ),
       ]);
-      const compareMetrics: InventoryMetricsDto = { ...snapshotMetrics, ...compareMovementTotals };
+      const compareMetrics: InventoryMetricsDto = {
+        ...snapshotMetrics,
+        ...compareMovementTotals,
+      };
       comparison = {
         metrics: compareMetrics,
         periodData: comparePeriodData,
@@ -108,7 +140,9 @@ export class InventoryAnalyticsService {
 
   private async getInventorySnapshotMetrics(
     filters: InventoryDashboardFilters = {},
-  ): Promise<Omit<InventoryMetricsDto, 'stockMovementsIn' | 'stockMovementsOut'>> {
+  ): Promise<
+    Omit<InventoryMetricsDto, 'stockMovementsIn' | 'stockMovementsOut'>
+  > {
     const threshold = await this.getLowStockThreshold();
     const safeThreshold = Math.floor(Number(threshold));
     const qb = this.productRepository
@@ -145,13 +179,22 @@ export class InventoryAnalyticsService {
     startDate: Date,
     endDate: Date,
     filters: InventoryDashboardFilters = {},
-  ): Promise<Pick<InventoryMetricsDto, 'stockMovementsIn' | 'stockMovementsOut'>> {
+  ): Promise<
+    Pick<InventoryMetricsDto, 'stockMovementsIn' | 'stockMovementsOut'>
+  > {
     const threshold = await this.getLowStockThreshold();
     const qb = this.stockMovementRepository
       .createQueryBuilder('movement')
-      .where('movement.movementDate BETWEEN :startDate AND :endDate', { startDate, endDate });
+      .where('movement.movementDate BETWEEN :startDate AND :endDate', {
+        startDate,
+        endDate,
+      });
 
-    if (filters.categoryId || filters.productIds !== undefined || filters.stockStatus) {
+    if (
+      filters.categoryId ||
+      filters.productIds !== undefined ||
+      filters.stockStatus
+    ) {
       qb.innerJoin('movement.product', 'product');
       this.applyProductFilters(qb, filters, 'product', threshold);
     }
@@ -199,20 +242,33 @@ export class InventoryAnalyticsService {
 
     const qb = this.stockMovementRepository
       .createQueryBuilder('movement')
-      .where('movement.movementDate BETWEEN :startDate AND :endDate', { startDate, endDate, timezone });
+      .where('movement.movementDate BETWEEN :startDate AND :endDate', {
+        startDate,
+        endDate,
+        timezone,
+      });
 
-    if (filters.categoryId || filters.productIds !== undefined || filters.stockStatus) {
+    if (
+      filters.categoryId ||
+      filters.productIds !== undefined ||
+      filters.stockStatus
+    ) {
       qb.innerJoin('movement.product', 'product');
       this.applyProductFilters(qb, filters, 'product', threshold);
     }
 
     qb.select([
-        `TO_CHAR(movement.movementDate AT TIME ZONE :timezone, '${dateFormat}') as period`,
-        'COALESCE(SUM(CASE WHEN movement.quantity > 0 THEN movement.quantity ELSE 0 END), 0) as "movementsIn"',
-        'COALESCE(SUM(CASE WHEN movement.quantity < 0 THEN ABS(movement.quantity) ELSE 0 END), 0) as "movementsOut"',
-      ])
-      .groupBy(`TO_CHAR(movement.movementDate AT TIME ZONE :timezone, '${dateFormat}')`)
-      .orderBy(`TO_CHAR(movement.movementDate AT TIME ZONE :timezone, '${dateFormat}')`, 'ASC');
+      `TO_CHAR(movement.movementDate AT TIME ZONE :timezone, '${dateFormat}') as period`,
+      'COALESCE(SUM(CASE WHEN movement.quantity > 0 THEN movement.quantity ELSE 0 END), 0) as "movementsIn"',
+      'COALESCE(SUM(CASE WHEN movement.quantity < 0 THEN ABS(movement.quantity) ELSE 0 END), 0) as "movementsOut"',
+    ])
+      .groupBy(
+        `TO_CHAR(movement.movementDate AT TIME ZONE :timezone, '${dateFormat}')`,
+      )
+      .orderBy(
+        `TO_CHAR(movement.movementDate AT TIME ZONE :timezone, '${dateFormat}')`,
+        'ASC',
+      );
 
     const data = await qb.getRawMany();
 
@@ -236,13 +292,17 @@ export class InventoryAnalyticsService {
       .andWhere('product.stockQuantity <= :threshold', { threshold });
 
     if (filters.categoryId) {
-      qb.andWhere('product.categoryId = :categoryId', { categoryId: filters.categoryId });
+      qb.andWhere('product.categoryId = :categoryId', {
+        categoryId: filters.categoryId,
+      });
     }
     if (filters.productIds !== undefined) {
       if (filters.productIds.length === 0) {
         qb.andWhere('1 = 0');
       } else {
-        qb.andWhere('product.id IN (:...productIds)', { productIds: filters.productIds });
+        qb.andWhere('product.id IN (:...productIds)', {
+          productIds: filters.productIds,
+        });
       }
     }
 
@@ -273,20 +333,43 @@ export class InventoryAnalyticsService {
     const qb = this.stockMovementRepository
       .createQueryBuilder('movement')
       .leftJoinAndSelect('movement.product', 'product')
-      .leftJoin('sales_orders', 'so', 'movement.referenceType = \'sales_order\' AND movement.referenceId = so.id')
-      .leftJoin('purchase_orders', 'po', 'movement.referenceType = \'purchase_order\' AND movement.referenceId = po.id')
-      .leftJoin('stock_adjustments', 'sa', 'movement.referenceType = \'stock_adjustment\' AND movement.referenceId = sa.id')
-      .addSelect('COALESCE(so.orderNumber, po.orderNumber, sa.adjustmentNumber, \'-\')', 'orderNumberResolved')
-      .where('movement.movementDate BETWEEN :startDate AND :endDate', { startDate, endDate });
+      .leftJoin(
+        'sales_orders',
+        'so',
+        "movement.referenceType = 'sales_order' AND movement.referenceId = so.id",
+      )
+      .leftJoin(
+        'purchase_orders',
+        'po',
+        "movement.referenceType = 'purchase_order' AND movement.referenceId = po.id",
+      )
+      .leftJoin(
+        'stock_adjustments',
+        'sa',
+        "movement.referenceType = 'stock_adjustment' AND movement.referenceId = sa.id",
+      )
+      .addSelect(
+        "COALESCE(so.orderNumber, po.orderNumber, sa.adjustmentNumber, '-')",
+        'orderNumberResolved',
+      )
+      .where('movement.movementDate BETWEEN :startDate AND :endDate', {
+        startDate,
+        endDate,
+      });
 
-    if (filters.categoryId || filters.productIds !== undefined || filters.stockStatus) {
+    if (
+      filters.categoryId ||
+      filters.productIds !== undefined ||
+      filters.stockStatus
+    ) {
       // product is already joined unconditionally via leftJoinAndSelect above
       this.applyProductFilters(qb, filters, 'product', threshold);
     }
 
     qb.orderBy('movement.movementDate', 'DESC').limit(limit);
 
-    const { entities: movements, raw: rawResults } = await qb.getRawAndEntities();
+    const { entities: movements, raw: rawResults } =
+      await qb.getRawAndEntities();
 
     const orderNumberMap = new Map<string, string>();
     rawResults.forEach((raw: any) => {
@@ -294,9 +377,10 @@ export class InventoryAnalyticsService {
     });
 
     return movements.map((movement) => {
-      const date = movement.movementDate instanceof Date
-        ? movement.movementDate
-        : new Date(movement.movementDate);
+      const date =
+        movement.movementDate instanceof Date
+          ? movement.movementDate
+          : new Date(movement.movementDate);
 
       return {
         movementDate: formatDateInTimezone(date, timezone),
@@ -315,24 +399,32 @@ export class InventoryAnalyticsService {
     lowStockThreshold: number = 10,
   ): void {
     if (filters.categoryId) {
-      qb.andWhere(`${productAlias}.categoryId = :categoryId`, { categoryId: filters.categoryId });
+      qb.andWhere(`${productAlias}.categoryId = :categoryId`, {
+        categoryId: filters.categoryId,
+      });
     }
     if (filters.productIds !== undefined) {
       if (filters.productIds.length === 0) {
         qb.andWhere('1 = 0');
       } else {
-        qb.andWhere(`${productAlias}.id IN (:...productIds)`, { productIds: filters.productIds });
+        qb.andWhere(`${productAlias}.id IN (:...productIds)`, {
+          productIds: filters.productIds,
+        });
       }
     }
     if (filters.stockStatus === 'in_stock') {
-      qb.andWhere(`${productAlias}.stockQuantity > :inStockThreshold`, { inStockThreshold: lowStockThreshold });
+      qb.andWhere(`${productAlias}.stockQuantity > :inStockThreshold`, {
+        inStockThreshold: lowStockThreshold,
+      });
     } else if (filters.stockStatus === 'low_stock') {
       qb.andWhere(
         `${productAlias}.stockQuantity > :lowStockMin AND ${productAlias}.stockQuantity <= :lowStockMax`,
         { lowStockMin: 0, lowStockMax: lowStockThreshold },
       );
     } else if (filters.stockStatus === 'out_of_stock') {
-      qb.andWhere(`${productAlias}.stockQuantity <= :outOfStockThreshold`, { outOfStockThreshold: 0 });
+      qb.andWhere(`${productAlias}.stockQuantity <= :outOfStockThreshold`, {
+        outOfStockThreshold: 0,
+      });
     }
   }
 

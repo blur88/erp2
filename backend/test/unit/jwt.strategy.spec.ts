@@ -1,26 +1,26 @@
 import { jest } from '@jest/globals';
-import { Test, TestingModule } from "@nestjs/testing";
-import { ConfigService } from "@nestjs/config";
-import { getRepositoryToken } from "@nestjs/typeorm";
-import { Repository } from "typeorm";
-import { UnauthorizedException } from "@nestjs/common";
-import { JwtStrategy } from "../../src/modules/auth/strategies/jwt.strategy";
+import { Test, TestingModule } from '@nestjs/testing';
+import { ConfigService } from '@nestjs/config';
+import { getRepositoryToken } from '@nestjs/typeorm';
+import { Repository } from 'typeorm';
+import { UnauthorizedException } from '@nestjs/common';
+import { JwtStrategy } from '../../src/modules/auth/strategies/jwt.strategy';
 import {
   User,
   UserRole,
   UserStatus,
-} from "../../src/database/entities/user.entity";
+} from '../../src/database/entities/user.entity';
 
-describe("JwtStrategy", () => {
+describe('JwtStrategy', () => {
   let strategy: JwtStrategy;
   let userRepository: Repository<User>;
 
   const mockUser: Partial<User> = {
-    id: "123e4567-e89b-12d3-a456-426614174000",
-    username: "testuser",
-    email: "test@example.com",
-    firstName: "Test",
-    lastName: "User",
+    id: '123e4567-e89b-12d3-a456-426614174000',
+    username: 'testuser',
+    email: 'test@example.com',
+    firstName: 'Test',
+    lastName: 'User',
     role: UserRole.MANAGER,
     status: UserStatus.ACTIVE,
     isActive: true,
@@ -33,7 +33,7 @@ describe("JwtStrategy", () => {
   const mockConfigService = {
     get: (jest.fn as unknown as any)((key: string) => {
       const config = {
-        JWT_SECRET: "test-secret-key",
+        JWT_SECRET: 'test-secret-key',
       };
       return config[key];
     }),
@@ -61,21 +61,21 @@ describe("JwtStrategy", () => {
     userRepository = module.get<Repository<User>>(getRepositoryToken(User));
   });
 
-  it("should be defined", () => {
+  it('should be defined', () => {
     expect(strategy).toBeDefined();
   });
 
-  describe("validate", () => {
+  describe('validate', () => {
     const payload = {
-      sub: "123e4567-e89b-12d3-a456-426614174000",
-      username: "testuser",
-      email: "test@example.com",
+      sub: '123e4567-e89b-12d3-a456-426614174000',
+      username: 'testuser',
+      email: 'test@example.com',
       role: UserRole.MANAGER,
       iat: Math.floor(Date.now() / 1000),
       exp: Math.floor(Date.now() / 1000) + 900, // 15 minutes
     };
 
-    it("should validate and return user for valid token payload", async () => {
+    it('should validate and return user for valid token payload', async () => {
       mockUserRepository.findOne.mockResolvedValue(mockUser);
 
       const result = await strategy.validate(payload);
@@ -90,18 +90,18 @@ describe("JwtStrategy", () => {
       });
     });
 
-    it("should throw UnauthorizedException if user not found", async () => {
+    it('should throw UnauthorizedException if user not found', async () => {
       mockUserRepository.findOne.mockResolvedValue(null);
 
       await expect(strategy.validate(payload)).rejects.toThrow(
         UnauthorizedException,
       );
       await expect(strategy.validate(payload)).rejects.toThrow(
-        "User not found",
+        'User not found',
       );
     });
 
-    it("should throw UnauthorizedException if user is inactive", async () => {
+    it('should throw UnauthorizedException if user is inactive', async () => {
       const inactiveUser = { ...mockUser, isActive: false };
       mockUserRepository.findOne.mockResolvedValue(inactiveUser);
 
@@ -109,23 +109,23 @@ describe("JwtStrategy", () => {
         UnauthorizedException,
       );
       await expect(strategy.validate(payload)).rejects.toThrow(
-        "User account is not active",
+        'User account is not active',
       );
     });
 
-    it("should throw UnauthorizedException if user status is not active", async () => {
-      const suspendedUser = { ...mockUser, status: "suspended" };
+    it('should throw UnauthorizedException if user status is not active', async () => {
+      const suspendedUser = { ...mockUser, status: 'suspended' };
       mockUserRepository.findOne.mockResolvedValue(suspendedUser);
 
       await expect(strategy.validate(payload)).rejects.toThrow(
         UnauthorizedException,
       );
       await expect(strategy.validate(payload)).rejects.toThrow(
-        "User account is not active",
+        'User account is not active',
       );
     });
 
-    it("should return correct payload structure", async () => {
+    it('should return correct payload structure', async () => {
       mockUserRepository.findOne.mockResolvedValue(mockUser);
 
       const result = await strategy.validate(payload);
@@ -141,15 +141,15 @@ describe("JwtStrategy", () => {
     });
   });
 
-  describe("strategy configuration", () => {
-    it("should extract JWT from Authorization header", () => {
+  describe('strategy configuration', () => {
+    it('should extract JWT from Authorization header', () => {
       // The strategy is configured to extract token from Authorization header with Bearer scheme
       // This is tested indirectly through the PassportStrategy configuration
       expect(strategy).toBeDefined();
     });
 
-    it("should use correct JWT secret from config", () => {
-      expect(mockConfigService.get).toHaveBeenCalledWith("JWT_SECRET");
+    it('should use correct JWT secret from config', () => {
+      expect(mockConfigService.get).toHaveBeenCalledWith('JWT_SECRET');
     });
   });
 });

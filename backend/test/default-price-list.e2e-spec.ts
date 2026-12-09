@@ -1,24 +1,24 @@
-import { INestApplication } from "@nestjs/common";
-import { Test, TestingModule } from "@nestjs/testing";
-import { DataSource } from "typeorm";
+import { INestApplication } from '@nestjs/common';
+import { Test, TestingModule } from '@nestjs/testing';
+import { DataSource } from 'typeorm';
 
-import { AppModule } from "../src/app.module";
-import { PriceList } from "../src/database/entities/price-list.entity";
-import { PriceListsService } from "../src/modules/price-lists/services/price-lists.service";
+import { AppModule } from '../src/app.module';
+import { PriceList } from '../src/database/entities/price-list.entity';
+import { PriceListsService } from '../src/modules/price-lists/services/price-lists.service';
 import {
   DEFAULT_PRICE_LIST_CODE,
   PriceListsSeederService,
-} from "../src/modules/price-lists/services/price-lists-seeder.service";
-import { AddSingleDefaultPriceListConstraint1785600000000 } from "../src/database/migrations/1785600000000-AddSingleDefaultPriceListConstraint";
-import { configureTestAppValidation } from "./utils/configure-test-app-validation";
+} from '../src/modules/price-lists/services/price-lists-seeder.service';
+import { AddSingleDefaultPriceListConstraint1785600000000 } from '../src/database/migrations/1785600000000-AddSingleDefaultPriceListConstraint';
+import { configureTestAppValidation } from './utils/configure-test-app-validation';
 
-describe("Default price list (e2e)", () => {
+describe('Default price list (e2e)', () => {
   let app: INestApplication;
   let dataSource: DataSource;
   let service: PriceListsService;
 
   // Rows this suite creates, so cleanup never touches rows it does not own.
-  const ownedCodes = ["E2E-DEF-A", "E2E-DEF-B", "E2E-DEF-C"];
+  const ownedCodes = ['E2E-DEF-A', 'E2E-DEF-B', 'E2E-DEF-C'];
 
   // The boot-seeded default, captured once and restored after every test so a
   // mid-test failure cannot leave the shared database with zero defaults.
@@ -78,25 +78,24 @@ describe("Default price list (e2e)", () => {
     await service.setDefault(originalDefaultId);
 
     // Allow-list cleanup: only the rows this suite created.
-    await dataSource.query(
-      `DELETE FROM price_lists WHERE code = ANY($1)`,
-      [ownedCodes],
-    );
+    await dataSource.query(`DELETE FROM price_lists WHERE code = ANY($1)`, [
+      ownedCodes,
+    ]);
   });
 
-  describe("boot-time seeding", () => {
-    it("leaves exactly one active default after boot", async () => {
+  describe('boot-time seeding', () => {
+    it('leaves exactly one active default after boot', async () => {
       expect(await countLiveDefaults()).toBe(1);
     });
 
-    it("getDefaultPriceList resolves instead of throwing NotFound", async () => {
+    it('getDefaultPriceList resolves instead of throwing NotFound', async () => {
       const found = await service.getDefaultPriceList();
       expect(found).toBeDefined();
       expect(found.isActive).toBe(true);
       expect(found.isDefault).toBe(true);
     });
 
-    it("seeded the canonically-coded list when the table was otherwise empty", async () => {
+    it('seeded the canonically-coded list when the table was otherwise empty', async () => {
       // Allow-listed: asserts the canonical row exists, not that it is the ONLY row.
       const row = await dataSource
         .getRepository(PriceList)
@@ -105,11 +104,11 @@ describe("Default price list (e2e)", () => {
     });
   });
 
-  describe("the partial unique index", () => {
-    it("rejects a second live default written directly to the table", async () => {
+  describe('the partial unique index', () => {
+    it('rejects a second live default written directly to the table', async () => {
       // Must bypass the service: every service path locks and unsets first, so
       // writing around them is the only way to reach the constraint.
-      const extra = await makeList("E2E-DEF-A");
+      const extra = await makeList('E2E-DEF-A');
 
       await expect(
         dataSource.query(
@@ -120,17 +119,17 @@ describe("Default price list (e2e)", () => {
     });
   });
 
-  describe("invariant enforcement through the service", () => {
-    it("rejects making an inactive list the default", async () => {
-      const inactive = await makeList("E2E-DEF-A", false);
+  describe('invariant enforcement through the service', () => {
+    it('rejects making an inactive list the default', async () => {
+      const inactive = await makeList('E2E-DEF-A', false);
 
       await expect(service.setDefault(inactive.id)).rejects.toThrow(
         /inactive price list cannot be made default/i,
       );
     });
 
-    it("leaves exactly one default after transferring", async () => {
-      const other = await makeList("E2E-DEF-A");
+    it('leaves exactly one default after transferring', async () => {
+      const other = await makeList('E2E-DEF-A');
 
       await service.setDefault(other.id);
 
@@ -138,7 +137,7 @@ describe("Default price list (e2e)", () => {
       // afterEach restores the original default.
     });
 
-    it("refuses to deactivate the current default", async () => {
+    it('refuses to deactivate the current default', async () => {
       const current = await service.getDefaultPriceList();
 
       await expect(
@@ -146,7 +145,7 @@ describe("Default price list (e2e)", () => {
       ).rejects.toThrow(/Cannot deactivate the default/i);
     });
 
-    it("refuses to delete the current default", async () => {
+    it('refuses to delete the current default', async () => {
       const current = await service.getDefaultPriceList();
 
       await expect(service.remove(current.id)).rejects.toThrow(
@@ -156,7 +155,7 @@ describe("Default price list (e2e)", () => {
   });
 
   describe("the migration's duplicate reconciliation", () => {
-    it("keeps the deterministic survivor: active, then oldest createdAt, then lowest id", async () => {
+    it('keeps the deterministic survivor: active, then oldest createdAt, then lowest id', async () => {
       // Runs entirely inside a QueryRunner transaction that is ROLLED BACK, so
       // the shared database never actually loses its index or gains duplicates.
       const runner = dataSource.createQueryRunner();
@@ -186,11 +185,12 @@ describe("Default price list (e2e)", () => {
           return row.id as string;
         };
 
-        await mk("MIG-A", false, "2020-01-01T00:00:00Z");
-        const survivor = await mk("MIG-B", true, "2021-01-01T00:00:00Z");
-        await mk("MIG-C", true, "2022-01-01T00:00:00Z");
+        await mk('MIG-A', false, '2020-01-01T00:00:00Z');
+        const survivor = await mk('MIG-B', true, '2021-01-01T00:00:00Z');
+        await mk('MIG-C', true, '2022-01-01T00:00:00Z');
 
-        const migration = new AddSingleDefaultPriceListConstraint1785600000000();
+        const migration =
+          new AddSingleDefaultPriceListConstraint1785600000000();
         await migration.up(runner);
 
         const remaining = await runner.query(
@@ -200,7 +200,7 @@ describe("Default price list (e2e)", () => {
 
         expect(remaining).toHaveLength(1);
         expect(remaining[0].id).toBe(survivor);
-        expect(remaining[0].code).toBe("MIG-B");
+        expect(remaining[0].code).toBe('MIG-B');
       } finally {
         // Discards the dropped index, the staged duplicates and the migration's
         // own writes in one step.
@@ -209,7 +209,7 @@ describe("Default price list (e2e)", () => {
       }
     });
 
-    it("is safe to run against a table that already satisfies the invariant", async () => {
+    it('is safe to run against a table that already satisfies the invariant', async () => {
       const runner = dataSource.createQueryRunner();
       await runner.connect();
       await runner.startTransaction();
@@ -217,7 +217,8 @@ describe("Default price list (e2e)", () => {
       try {
         await runner.query(`DROP INDEX "UQ_price_lists_single_default"`);
 
-        const migration = new AddSingleDefaultPriceListConstraint1785600000000();
+        const migration =
+          new AddSingleDefaultPriceListConstraint1785600000000();
         await migration.up(runner);
 
         const remaining = await runner.query(
@@ -232,8 +233,8 @@ describe("Default price list (e2e)", () => {
     });
   });
 
-  describe("seeder restore path against the real index", () => {
-    it("restores the soft-deleted canonical row and makes it the sole active default", async () => {
+  describe('seeder restore path against the real index', () => {
+    it('restores the soft-deleted canonical row and makes it the sole active default', async () => {
       // The collision case, staged with the REAL canonical code so the seeder's
       // findByCodeWithDeleted actually selects it:
       //
@@ -348,7 +349,12 @@ describe("Default price list (e2e)", () => {
           `UPDATE price_lists
            SET "isDefault" = $2, "isActive" = $3, "deletedAt" = $4
            WHERE id = $1`,
-          [squatter!.id, snapshot.isDefault, snapshot.isActive, snapshot.deletedAt],
+          [
+            squatter!.id,
+            snapshot.isDefault,
+            snapshot.isActive,
+            snapshot.deletedAt,
+          ],
         );
         if (parked.length) {
           await dataSource.query(
@@ -360,8 +366,8 @@ describe("Default price list (e2e)", () => {
     });
   });
 
-  describe("seeder branch 2: promote the oldest active list", () => {
-    it("promotes the OLDEST active list, not merely any active list", async () => {
+  describe('seeder branch 2: promote the oldest active list', () => {
+    it('promotes the OLDEST active list, not merely any active list', async () => {
       // Guards the deterministic tie-break rule (active > oldest createdAt >
       // lowest id). The unit test cannot cover this: its fake manager returns a
       // canned findOldestActive result and never sorts, so the ordering lives
@@ -387,9 +393,9 @@ describe("Default price list (e2e)", () => {
         );
         return row.id as string;
       };
-      const newest = await mk("E2E-DEF-A", "2024-03-01T00:00:00Z");
-      const middle = await mk("E2E-DEF-B", "2024-02-01T00:00:00Z");
-      const oldest = await mk("E2E-DEF-C", "2024-01-01T00:00:00Z");
+      const newest = await mk('E2E-DEF-A', '2024-03-01T00:00:00Z');
+      const middle = await mk('E2E-DEF-B', '2024-02-01T00:00:00Z');
+      const oldest = await mk('E2E-DEF-C', '2024-01-01T00:00:00Z');
 
       // The boot default predates all three; deactivating it keeps it out of
       // findOldestActive's candidate set without soft-deleting it.
@@ -405,7 +411,9 @@ describe("Default price list (e2e)", () => {
           `SELECT id, "isDefault" FROM price_lists WHERE id = ANY($1)`,
           [[newest, middle, oldest]],
         );
-        const promoted = rows.filter((r: any) => r.isDefault).map((r: any) => r.id);
+        const promoted = rows
+          .filter((r: any) => r.isDefault)
+          .map((r: any) => r.id);
 
         expect(promoted).toEqual([oldest]);
         expect(await countLiveDefaults()).toBe(1);
@@ -418,7 +426,7 @@ describe("Default price list (e2e)", () => {
       }
     });
 
-    it("breaks a createdAt tie on the lowest id", async () => {
+    it('breaks a createdAt tie on the lowest id', async () => {
       // The second clause of the tie-break rule. Covered separately because the
       // test above cannot reach it: with distinct createdAt values the `id: ASC`
       // term never decides anything, so dropping it leaves that test green.
@@ -430,9 +438,9 @@ describe("Default price list (e2e)", () => {
       );
 
       // Identical createdAt on both rows, so ONLY the id ordering can decide.
-      const tie = "2024-05-01T00:00:00Z";
+      const tie = '2024-05-01T00:00:00Z';
       const ids: string[] = [];
-      for (const code of ["E2E-DEF-A", "E2E-DEF-B"]) {
+      for (const code of ['E2E-DEF-A', 'E2E-DEF-B']) {
         const [row] = await dataSource.query(
           `INSERT INTO price_lists (code, name, "isDefault", "isActive", priority, "createdAt")
            VALUES ($1, $1, false, true, 0, $2) RETURNING id`,
@@ -456,7 +464,9 @@ describe("Default price list (e2e)", () => {
           `SELECT id, "isDefault" FROM price_lists WHERE id = ANY($1)`,
           [ids],
         );
-        const promoted = rows.filter((r: any) => r.isDefault).map((r: any) => r.id);
+        const promoted = rows
+          .filter((r: any) => r.isDefault)
+          .map((r: any) => r.id);
 
         expect(promoted).toEqual([lowest]);
         expect(await countLiveDefaults()).toBe(1);
@@ -469,10 +479,10 @@ describe("Default price list (e2e)", () => {
     });
   });
 
-  describe("concurrency", () => {
-    it("serialises competing transfers instead of failing one on the constraint", async () => {
-      const a = await makeList("E2E-DEF-B");
-      const b = await makeList("E2E-DEF-C");
+  describe('concurrency', () => {
+    it('serialises competing transfers instead of failing one on the constraint', async () => {
+      const a = await makeList('E2E-DEF-B');
+      const b = await makeList('E2E-DEF-C');
 
       // Both must SUCCEED. Asserting only "one default remains" would pass even
       // if the loser died on a unique-constraint violation — the two-success
@@ -499,7 +509,7 @@ describe("Default price list (e2e)", () => {
         service.setDefault(b.id),
       ]);
 
-      const rejected = results.filter((r) => r.status === "rejected");
+      const rejected = results.filter((r) => r.status === 'rejected');
       expect(rejected).toEqual([]);
 
       expect(await countLiveDefaults()).toBe(1);

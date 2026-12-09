@@ -1,5 +1,8 @@
 // backend/src/modules/accounting/services/form-b.types.ts
-import type { FormBExpenseCategory, FormBIncomeCategory } from '../entities/form-b-category.enum';
+import type {
+  FormBExpenseCategory,
+  FormBIncomeCategory,
+} from '../entities/form-b-category.enum';
 import type { EligibilityReason } from './form-b.eligibility';
 
 /** formatScale4 output, or null per spec §5.6. NEVER rendered as '0.00'. */

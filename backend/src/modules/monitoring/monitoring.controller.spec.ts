@@ -15,7 +15,10 @@ describe('MonitoringController', () => {
   let controller: MonitoringController;
 
   beforeEach(() => {
-    alerts = { getView: (jest.fn as unknown as any)(), acknowledgeOom: (jest.fn as unknown as any)() };
+    alerts = {
+      getView: (jest.fn as unknown as any)(),
+      acknowledgeOom: (jest.fn as unknown as any)(),
+    };
     sampler = { getIdentity: (jest.fn as unknown as any)() };
     controller = new MonitoringController(
       alerts as unknown as RedisAlertService,
@@ -52,11 +55,14 @@ describe('MonitoringController', () => {
   });
 
   const identity = { runId: 'run-1', reason: null as string | null };
-  const viewFixture = (severity: RedisAlertView['severity']): RedisAlertView => ({
+  const viewFixture = (
+    severity: RedisAlertView['severity'],
+  ): RedisAlertView => ({
     pressure: null,
     oom: null,
     severity,
-    unavailableReason: severity === 'unavailable' ? 'redis-identity-unknown' : null,
+    unavailableReason:
+      severity === 'unavailable' ? 'redis-identity-unknown' : null,
     generatedAt: '2026-08-14T10:00:00.000Z',
   });
 
@@ -92,7 +98,9 @@ describe('MonitoringController', () => {
     alerts.acknowledgeOom.mockRejectedValue(new ConflictException('x'));
 
     await expect(
-      controller.acknowledgeOom({ observedValue: 9 }, 'user-1', { username: 'ada' }),
+      controller.acknowledgeOom({ observedValue: 9 }, 'user-1', {
+        username: 'ada',
+      }),
     ).rejects.toBeInstanceOf(ConflictException);
   });
 
@@ -119,8 +127,15 @@ describe('MonitoringController', () => {
     sampler.getIdentity.mockReturnValue(identity);
     alerts.acknowledgeOom.mockResolvedValue(viewFixture('none'));
 
-    await controller.acknowledgeOom({ observedValue: 1 }, 'user-1', { username: 'ada' } as any);
+    await controller.acknowledgeOom({ observedValue: 1 }, 'user-1', {
+      username: 'ada',
+    } as any);
 
-    expect(alerts.acknowledgeOom).toHaveBeenCalledWith(1, 'user-1', 'ada', 'run-1');
+    expect(alerts.acknowledgeOom).toHaveBeenCalledWith(
+      1,
+      'user-1',
+      'ada',
+      'run-1',
+    );
   });
 });

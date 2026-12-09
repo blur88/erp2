@@ -10,7 +10,9 @@ export interface BackupConfig {
  * receive anything else. TLS is not part of it. The attempt adds the TLS files it writes for this run
  * (backup-postgres-tls.ts), so the tools and the application read one policy (database-tls.ts).
  */
-export function buildPostgresToolEnv(env: NodeJS.ProcessEnv = process.env): NodeJS.ProcessEnv {
+export function buildPostgresToolEnv(
+  env: NodeJS.ProcessEnv = process.env,
+): NodeJS.ProcessEnv {
   return {
     PATH: env.PATH,
     PGHOST: env.DB_HOST,
@@ -48,7 +50,9 @@ export interface RecoveryHold {
 }
 
 /** Pure: reads the activation marker and the allow flag, and reports what is held. */
-export function loadRecoveryHold(env: NodeJS.ProcessEnv = process.env): RecoveryHold {
+export function loadRecoveryHold(
+  env: NodeJS.ProcessEnv = process.env,
+): RecoveryHold {
   // Exact values only: no trimming and no case folding, so `FALSE` or ` false ` is not production (#2106).
   const marker = env[RECOVERY_ENV.recoveryEnvironment] ?? '';
   if (marker === 'false') return { recovery: false, held: false, reason: null };
@@ -63,7 +67,8 @@ export function loadRecoveryHold(env: NodeJS.ProcessEnv = process.env): Recovery
     };
   }
 
-  const allowed = (env[RECOVERY_ENV.allowScheduleAndRetention] ?? '') === 'true';
+  const allowed =
+    (env[RECOVERY_ENV.allowScheduleAndRetention] ?? '') === 'true';
   if (allowed) return { recovery: true, held: false, reason: null };
 
   return {

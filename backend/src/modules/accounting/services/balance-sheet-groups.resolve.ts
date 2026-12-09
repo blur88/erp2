@@ -75,7 +75,9 @@ export interface EffectiveLineInput {
  * Both fall out of computing effective assignment rather than pattern-matching
  * on which key an id appears under.
  */
-export function effectiveLines(input: EffectiveLineInput): Map<string, Set<string>> {
+export function effectiveLines(
+  input: EffectiveLineInput,
+): Map<string, Set<string>> {
   const { settingsAccountIds, groups } = input;
   const lines = new Map<string, Set<string>>();
 

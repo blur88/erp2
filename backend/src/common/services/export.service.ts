@@ -31,11 +31,13 @@ export class ExportService {
 
     await this.addCompanyHeader(worksheet, title);
     this.addColumnHeaders(worksheet, columns);
-    rows.forEach(row => this.addDataRow(worksheet, columns, row));
+    rows.forEach((row) => this.addDataRow(worksheet, columns, row));
     this.setColumnWidths(worksheet, columns);
 
     const buffer = Buffer.from(await workbook.xlsx.writeBuffer());
-    this.logger.debug(`exportFlat: "${title}" — ${rows.length} rows, ${buffer.length} bytes`);
+    this.logger.debug(
+      `exportFlat: "${title}" — ${rows.length} rows, ${buffer.length} bytes`,
+    );
     return buffer;
   }
 
@@ -53,15 +55,15 @@ export class ExportService {
 
     const grouped = this.groupRows(rows, group.groupKey);
     const grandTotals: Record<string, number> = {};
-    group.subtotalColumns.forEach(k => (grandTotals[k] = 0));
+    group.subtotalColumns.forEach((k) => (grandTotals[k] = 0));
 
     for (const [groupValue, groupRows] of Object.entries(grouped)) {
       this.addSectionHeaderRow(worksheet, columns.length, groupValue);
-      groupRows.forEach(row => this.addDataRow(worksheet, columns, row));
+      groupRows.forEach((row) => this.addDataRow(worksheet, columns, row));
 
       const subtotals: Record<string, any> = {};
       subtotals[columns[0].key] = `Subtotal (${groupValue})`;
-      group.subtotalColumns.forEach(k => {
+      group.subtotalColumns.forEach((k) => {
         const sum = groupRows.reduce((acc, r) => acc + (Number(r[k]) || 0), 0);
         subtotals[k] = sum;
         grandTotals[k] += sum;
@@ -72,13 +74,15 @@ export class ExportService {
 
     const totals: Record<string, any> = {};
     totals[columns[0].key] = 'Grand Total';
-    group.subtotalColumns.forEach(k => (totals[k] = grandTotals[k]));
+    group.subtotalColumns.forEach((k) => (totals[k] = grandTotals[k]));
     this.addGrandTotalRow(worksheet, columns, totals);
 
     this.setColumnWidths(worksheet, columns);
 
     const buffer = Buffer.from(await workbook.xlsx.writeBuffer());
-    this.logger.debug(`exportGrouped: "${title}" — ${rows.length} rows, ${buffer.length} bytes`);
+    this.logger.debug(
+      `exportGrouped: "${title}" — ${rows.length} rows, ${buffer.length} bytes`,
+    );
     return buffer;
   }
 
@@ -97,7 +101,7 @@ export class ExportService {
     worksheet: ExcelJS.Worksheet,
     columns: ExportColumn[],
   ): void {
-    const row = worksheet.addRow(columns.map(c => c.header));
+    const row = worksheet.addRow(columns.map((c) => c.header));
     row.font = { bold: true };
     row.fill = {
       type: 'pattern',
@@ -111,7 +115,7 @@ export class ExportService {
     columns: ExportColumn[],
     data: Record<string, any>,
   ): void {
-    const values = columns.map(c => this.resolveValue(data, c.key));
+    const values = columns.map((c) => this.resolveValue(data, c.key));
     const row = worksheet.addRow(values);
     columns.forEach((col, i) => {
       if (col.type === 'currency') row.getCell(i + 1).numFmt = '#,##0.00';
@@ -140,7 +144,7 @@ export class ExportService {
     columns: ExportColumn[],
     data: Record<string, any>,
   ): void {
-    const values = columns.map(c => data[c.key] ?? '');
+    const values = columns.map((c) => data[c.key] ?? '');
     const row = worksheet.addRow(values);
     row.font = { bold: true };
     row.fill = {
@@ -159,7 +163,7 @@ export class ExportService {
     columns: ExportColumn[],
     data: Record<string, any>,
   ): void {
-    const values = columns.map(c => data[c.key] ?? '');
+    const values = columns.map((c) => data[c.key] ?? '');
     const row = worksheet.addRow(values);
     row.font = { bold: true, size: 12 };
     row.fill = {
@@ -177,7 +181,7 @@ export class ExportService {
     worksheet: ExcelJS.Worksheet,
     columns: ExportColumn[],
   ): void {
-    worksheet.columns = columns.map(c => ({ width: c.width ?? 15 }));
+    worksheet.columns = columns.map((c) => ({ width: c.width ?? 15 }));
   }
 
   private groupRows(

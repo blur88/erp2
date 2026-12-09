@@ -14,7 +14,10 @@ import {
   StockAdjustmentItem,
   StockAdjustmentStatus,
 } from '../../../database/entities/stock-adjustment.entity';
-import { Product, ProductType } from '../../../database/entities/product.entity';
+import {
+  Product,
+  ProductType,
+} from '../../../database/entities/product.entity';
 import { User } from '../../../database/entities/user.entity';
 import {
   CreateStockAdjustmentDto,
@@ -26,15 +29,26 @@ import {
   StockAdjustmentItemDto,
 } from '../dto/stock-adjustment.dto';
 import { StockMovementService } from './stock-movement.service';
-import { StockMovementType, StockMovement } from '../../../database/entities/stock-movement.entity';
+import {
+  StockMovementType,
+  StockMovement,
+} from '../../../database/entities/stock-movement.entity';
 import { resolveAppTimezone } from '../../../common/utils/app-calendar';
 import { formatDateInTimezone } from '../../../common/utils/date-in-timezone';
 import { SettingsService } from '../../settings/settings.service';
 import { AuditLogService } from '../../audit-logs/services';
 import { ACCOUNTING_POSTING_PORT } from '../../../common/accounting-posting/accounting-posting.port';
 import type { AccountingPostingPort } from '../../../common/accounting-posting/accounting-posting.port';
-import { AccountingSourceType, PostingType } from '../../../common/accounting-posting/enums';
-import { formatMoney, formatScale4, quantizeToCents, toMinorUnits } from '@/common/utils/money';
+import {
+  AccountingSourceType,
+  PostingType,
+} from '../../../common/accounting-posting/enums';
+import {
+  formatMoney,
+  formatScale4,
+  quantizeToCents,
+  toMinorUnits,
+} from '@/common/utils/money';
 
 @Injectable()
 export class StockAdjustmentService extends BaseCrudService<
@@ -86,7 +100,7 @@ export class StockAdjustmentService extends BaseCrudService<
   }
 
   private assertNoServiceProducts(products: Product[]): void {
-    if (products.some(p => p.type === ProductType.SERVICE)) {
+    if (products.some((p) => p.type === ProductType.SERVICE)) {
       throw new BadRequestException(
         'Service products are not valid for stock adjustments',
       );
@@ -111,7 +125,8 @@ export class StockAdjustmentService extends BaseCrudService<
   private async generateSANumber(): Promise<string> {
     // Use document number settings to generate SA number
     try {
-      const saNumber = await this.settingsService.generateDocumentNumber('Stock Adjustment');
+      const saNumber =
+        await this.settingsService.generateDocumentNumber('Stock Adjustment');
       this.logger.log(`Generated stock adjustment number: ${saNumber}`);
       return saNumber;
     } catch (error) {
@@ -127,7 +142,10 @@ export class StockAdjustmentService extends BaseCrudService<
 
       let nextNumber = 1;
       if (result?.adjustmentNumber) {
-        const currentNumber = parseInt(result.adjustmentNumber.replace('SA-', ''), 10);
+        const currentNumber = parseInt(
+          result.adjustmentNumber.replace('SA-', ''),
+          10,
+        );
         nextNumber = currentNumber + 1;
       }
 
@@ -152,7 +170,10 @@ export class StockAdjustmentService extends BaseCrudService<
    * belong to the caller, so error presentation stays where the item index and
    * productId are in scope.
    */
-  private deriveNewQuantityMinor(oldQuantity: number, difference: number): bigint {
+  private deriveNewQuantityMinor(
+    oldQuantity: number,
+    difference: number,
+  ): bigint {
     const oldMinor = toMinorUnits(String(oldQuantity));
     const differenceMinor = toMinorUnits(String(difference));
     this.assertQuantityInRange(oldMinor);
@@ -177,12 +198,18 @@ export class StockAdjustmentService extends BaseCrudService<
    * BadRequestExceptions, applies the non-negative rule, and formats for storage.
    * Returns a scale-4 string written straight to the NUMERIC column.
    */
-  private deriveItemNewQuantity(itemDto: StockAdjustmentItemDto, index: number): string {
+  private deriveItemNewQuantity(
+    itemDto: StockAdjustmentItemDto,
+    index: number,
+  ): string {
     const position = `Item ${index + 1} (product ${itemDto.productId})`;
 
     let derivedMinor: bigint;
     try {
-      derivedMinor = this.deriveNewQuantityMinor(itemDto.oldQuantity, itemDto.difference);
+      derivedMinor = this.deriveNewQuantityMinor(
+        itemDto.oldQuantity,
+        itemDto.difference,
+      );
     } catch (error) {
       throw new BadRequestException(`${position}: ${(error as Error).message}`);
     }
@@ -190,7 +217,7 @@ export class StockAdjustmentService extends BaseCrudService<
     if (derivedMinor < 0n) {
       throw new BadRequestException(
         `${position}: difference ${itemDto.difference} applied to stock ${itemDto.oldQuantity} ` +
-        `would result in negative quantity ${formatScale4(derivedMinor)}.`,
+          `would result in negative quantity ${formatScale4(derivedMinor)}.`,
       );
     }
 
@@ -205,17 +232,23 @@ export class StockAdjustmentService extends BaseCrudService<
     userId?: string,
     username?: string,
   ): Promise<StockAdjustmentResponseDto> {
-    this.logger.log(`Creating stock adjustment with ${createDto.items.length} items`);
+    this.logger.log(
+      `Creating stock adjustment with ${createDto.items.length} items`,
+    );
 
     // Validate items
     if (!createDto.items || createDto.items.length === 0) {
-      throw new BadRequestException('Stock adjustment must have at least one item');
+      throw new BadRequestException(
+        'Stock adjustment must have at least one item',
+      );
     }
     this.assertNoDuplicateProducts(createDto.items);
 
     // Verify all products exist
-    const productIds = createDto.items.map(item => item.productId);
-    const products = await this.productRepository.findBy({ id: In(productIds) });
+    const productIds = createDto.items.map((item) => item.productId);
+    const products = await this.productRepository.findBy({
+      id: In(productIds),
+    });
     if (products.length !== productIds.length) {
       throw new BadRequestException('One or more products not found');
     }
@@ -236,7 +269,7 @@ export class StockAdjustmentService extends BaseCrudService<
     const items: StockAdjustmentItem[] = [];
 
     for (const [index, itemDto] of createDto.items.entries()) {
-      const product = products.find(p => p.id === itemDto.productId);
+      const product = products.find((p) => p.id === itemDto.productId);
       if (!product) continue;
 
       const newQuantity = derivedNewQuantities[index];
@@ -270,7 +303,9 @@ export class StockAdjustmentService extends BaseCrudService<
     });
 
     const saved = await this.stockAdjustmentRepository.save(adjustment);
-    this.logger.log(`Stock adjustment ${adjustmentNumber} created successfully`);
+    this.logger.log(
+      `Stock adjustment ${adjustmentNumber} created successfully`,
+    );
 
     // Log audit trail for create
     await this.auditLogService.log(
@@ -287,7 +322,7 @@ export class StockAdjustmentService extends BaseCrudService<
           totalValue,
           status: StockAdjustmentStatus.DRAFT,
         },
-      }
+      },
     );
 
     return this.findOne(saved.id);
@@ -319,12 +354,17 @@ export class StockAdjustmentService extends BaseCrudService<
     }
 
     if (fromDate && toDate) {
-      queryBuilder.andWhere('adjustment.adjustmentDate BETWEEN :fromDate AND :toDate', {
-        fromDate,
-        toDate,
-      });
+      queryBuilder.andWhere(
+        'adjustment.adjustmentDate BETWEEN :fromDate AND :toDate',
+        {
+          fromDate,
+          toDate,
+        },
+      );
     } else if (fromDate) {
-      queryBuilder.andWhere('adjustment.adjustmentDate >= :fromDate', { fromDate });
+      queryBuilder.andWhere('adjustment.adjustmentDate >= :fromDate', {
+        fromDate,
+      });
     } else if (toDate) {
       queryBuilder.andWhere('adjustment.adjustmentDate <= :toDate', { toDate });
     }
@@ -341,9 +381,17 @@ export class StockAdjustmentService extends BaseCrudService<
     }
 
     // Apply sorting
-    const validSortFields = ['adjustmentDate', 'adjustmentNumber', 'totalValue', 'itemCount'];
-    const sortField = validSortFields.includes(sortBy) ? sortBy : 'adjustmentDate';
-    const normalizedSortOrder = sortOrder?.toUpperCase() === 'DESC' ? 'DESC' : 'ASC';
+    const validSortFields = [
+      'adjustmentDate',
+      'adjustmentNumber',
+      'totalValue',
+      'itemCount',
+    ];
+    const sortField = validSortFields.includes(sortBy)
+      ? sortBy
+      : 'adjustmentDate';
+    const normalizedSortOrder =
+      sortOrder?.toUpperCase() === 'DESC' ? 'DESC' : 'ASC';
     queryBuilder.orderBy(`adjustment.${sortField}`, normalizedSortOrder);
     queryBuilder.addOrderBy('adjustment.createdAt', normalizedSortOrder);
 
@@ -352,7 +400,9 @@ export class StockAdjustmentService extends BaseCrudService<
 
     const [adjustments, total] = await queryBuilder.getManyAndCount();
 
-    const data = adjustments.map(adjustment => this.toListResponseDto(adjustment));
+    const data = adjustments.map((adjustment) =>
+      this.toListResponseDto(adjustment),
+    );
 
     return {
       data,
@@ -378,7 +428,9 @@ export class StockAdjustmentService extends BaseCrudService<
 
     // If the adjustment is soft-deleted, throw appropriate error
     if (adjustment.deletedAt) {
-      throw new NotFoundException(`Stock adjustment with ID '${id}' has been deleted`);
+      throw new NotFoundException(
+        `Stock adjustment with ID '${id}' has been deleted`,
+      );
     }
 
     const dto = this.toResponseDto(adjustment);
@@ -398,7 +450,9 @@ export class StockAdjustmentService extends BaseCrudService<
             productId: sourceItem.productId,
           },
         });
-        dto.items[i].stockBefore = movement ? Number(movement.previousBalance) : null;
+        dto.items[i].stockBefore = movement
+          ? Number(movement.previousBalance)
+          : null;
         dto.items[i].stockAfter = movement ? Number(movement.newBalance) : null;
       } else {
         dto.items[i].stockBefore = null;
@@ -409,14 +463,18 @@ export class StockAdjustmentService extends BaseCrudService<
     return dto;
   }
 
-  async findByAdjustmentNumber(adjustmentNumber: string): Promise<StockAdjustmentResponseDto> {
+  async findByAdjustmentNumber(
+    adjustmentNumber: string,
+  ): Promise<StockAdjustmentResponseDto> {
     const adjustment = await this.stockAdjustmentRepository.findOne({
       where: { adjustmentNumber },
       relations: { items: { product: true } },
     });
 
     if (!adjustment) {
-      throw new NotFoundException(`Stock adjustment '${adjustmentNumber}' not found`);
+      throw new NotFoundException(
+        `Stock adjustment '${adjustmentNumber}' not found`,
+      );
     }
 
     return this.toResponseDto(adjustment);
@@ -457,8 +515,10 @@ export class StockAdjustmentService extends BaseCrudService<
       this.assertNoDuplicateProducts(updateDto.items);
 
       // Verify all products exist and are not services BEFORE mutating anything
-      const productIds = updateDto.items.map(item => item.productId);
-      const products = await this.productRepository.findBy({ id: In(productIds) });
+      const productIds = updateDto.items.map((item) => item.productId);
+      const products = await this.productRepository.findBy({
+        id: In(productIds),
+      });
       if (products.length !== productIds.length) {
         throw new BadRequestException('One or more products not found');
       }
@@ -480,7 +540,7 @@ export class StockAdjustmentService extends BaseCrudService<
       const items: StockAdjustmentItem[] = [];
 
       for (const [index, itemDto] of updateDto.items.entries()) {
-        const product = products.find(p => p.id === itemDto.productId);
+        const product = products.find((p) => p.id === itemDto.productId);
         if (!product) continue;
 
         const unitCost = itemDto.unitCost ?? Number(product.baseCost);
@@ -507,7 +567,9 @@ export class StockAdjustmentService extends BaseCrudService<
     }
 
     const saved = await this.stockAdjustmentRepository.save(adjustment);
-    this.logger.log(`Stock adjustment ${saved.adjustmentNumber} updated successfully`);
+    this.logger.log(
+      `Stock adjustment ${saved.adjustmentNumber} updated successfully`,
+    );
 
     // Log audit trail for update
     await this.auditLogService.log(
@@ -523,7 +585,7 @@ export class StockAdjustmentService extends BaseCrudService<
           itemCount: saved.itemCount,
           totalValue: saved.totalValue,
         },
-      }
+      },
     );
 
     return this.findOne(saved.id);
@@ -539,7 +601,9 @@ export class StockAdjustmentService extends BaseCrudService<
     userId?: string,
     username?: string,
   ): Promise<StockAdjustmentResponseDto> {
-    const adjustment = await this.stockAdjustmentRepository.findOne({ where: { id } });
+    const adjustment = await this.stockAdjustmentRepository.findOne({
+      where: { id },
+    });
     if (!adjustment) {
       throw new NotFoundException(`Stock adjustment with ID '${id}' not found`);
     }
@@ -560,114 +624,140 @@ export class StockAdjustmentService extends BaseCrudService<
   /**
    * Complete a stock adjustment (post to stock movements)
    */
-  async complete(id: string, userId?: string, username?: string): Promise<StockAdjustmentResponseDto> {
+  async complete(
+    id: string,
+    userId?: string,
+    username?: string,
+  ): Promise<StockAdjustmentResponseDto> {
     // Business calendar resolved before the transaction opens (issue #1134).
     const timezone = await resolveAppTimezone(this.settingsService);
     const actionInstant = new Date();
 
-    const { manager, auditEntry } = await this.dataSource.transaction(async (manager: EntityManager) => {
-      // Load + lock the header row on THIS transaction's manager (a pessimistic
-      // lock must run inside the same transaction, not on the default-repo connection).
-      const adjustment = await manager.findOne(StockAdjustment, {
-        where: { id },
-        lock: { mode: 'pessimistic_write' },
-        loadEagerRelations: false,
-      });
+    const { manager, auditEntry } = await this.dataSource.transaction(
+      async (manager: EntityManager) => {
+        // Load + lock the header row on THIS transaction's manager (a pessimistic
+        // lock must run inside the same transaction, not on the default-repo connection).
+        const adjustment = await manager.findOne(StockAdjustment, {
+          where: { id },
+          lock: { mode: 'pessimistic_write' },
+          loadEagerRelations: false,
+        });
 
-      if (!adjustment) {
-        throw new NotFoundException(`Stock adjustment with ID '${id}' not found`);
-      }
+        if (!adjustment) {
+          throw new NotFoundException(
+            `Stock adjustment with ID '${id}' not found`,
+          );
+        }
 
-      if (!adjustment.canComplete()) {
-        throw new BadRequestException('Only draft adjustments can be completed');
-      }
+        if (!adjustment.canComplete()) {
+          throw new BadRequestException(
+            'Only draft adjustments can be completed',
+          );
+        }
 
-      if (adjustment.itemCount === 0) {
-        throw new BadRequestException('Cannot complete adjustment with no items');
-      }
+        if (adjustment.itemCount === 0) {
+          throw new BadRequestException(
+            'Cannot complete adjustment with no items',
+          );
+        }
 
-      // Load items separately through the manager (no LEFT JOIN lock issues).
-      const items = await manager.find(StockAdjustmentItem, {
-        where: { stockAdjustmentId: id },
-        relations: { product: true },
-      });
+        // Load items separately through the manager (no LEFT JOIN lock issues).
+        const items = await manager.find(StockAdjustmentItem, {
+          where: { stockAdjustmentId: id },
+          relations: { product: true },
+        });
 
-      if (items.length === 0) {
-        throw new BadRequestException('Cannot complete adjustment with no items');
-      }
+        if (items.length === 0) {
+          throw new BadRequestException(
+            'Cannot complete adjustment with no items',
+          );
+        }
 
-      let increaseMinor = 0n;
-      let decreaseMinor = 0n;
-      const reconciledItems: StockAdjustmentItem[] = [];
+        let increaseMinor = 0n;
+        let decreaseMinor = 0n;
+        const reconciledItems: StockAdjustmentItem[] = [];
 
-      // Create stock movements for each item using the manager.
-      for (const item of items) {
-        // Single bigint parse drives the zero-check, movement direction, and value.
-        const diffMinor = toMinorUnits(String(item.difference));
-        if (diffMinor === 0n) continue;
+        // Create stock movements for each item using the manager.
+        for (const item of items) {
+          // Single bigint parse drives the zero-check, movement direction, and value.
+          const diffMinor = toMinorUnits(String(item.difference));
+          if (diffMinor === 0n) continue;
 
-        const movementType = diffMinor > 0n
-          ? StockMovementType.ADJUSTMENT_INCREASE
-          : StockMovementType.ADJUSTMENT_DECREASE;
+          const movementType =
+            diffMinor > 0n
+              ? StockMovementType.ADJUSTMENT_INCREASE
+              : StockMovementType.ADJUSTMENT_DECREASE;
 
-        const movement = await this.stockMovementService.create(
-          {
-            productId: item.productId,
-            movementType,
-            quantity: Number(item.difference),
-            unitValue: item.unitCost,
-            referenceType: 'stock_adjustment',
-            referenceId: adjustment.id,
-            reason: `Stock Adjustment ${adjustment.adjustmentNumber}`,
-            notes: item.notes || adjustment.notes,
-          },
-          undefined,
+          const movement = await this.stockMovementService.create(
+            {
+              productId: item.productId,
+              movementType,
+              quantity: Number(item.difference),
+              unitValue: item.unitCost,
+              referenceType: 'stock_adjustment',
+              referenceId: adjustment.id,
+              reason: `Stock Adjustment ${adjustment.adjustmentNumber}`,
+              notes: item.notes || adjustment.notes,
+            },
+            undefined,
+            manager,
+          );
+
+          // #982: the draft's oldQuantity is a form-load snapshot that may be
+          // stale. Preserve it, then record what the movement actually did.
+          // `difference` is the user's command and is never rewritten.
+          item.requestedOldQuantity = item.oldQuantity;
+          item.oldQuantity = Number(movement.previousBalance) as any;
+          item.newQuantity = Number(movement.newBalance) as any;
+          reconciledItems.push(item);
+
+          // Accumulate value from the persisted totalValue (option A).
+          const valueMinor =
+            item.totalValue != null
+              ? toMinorUnits(String(item.totalValue))
+              : (() => {
+                  const qtyAbs = diffMinor < 0n ? -diffMinor : diffMinor;
+                  const cost = toMinorUnits(String(item.unitCost ?? '0'));
+                  return (qtyAbs * cost + 5000n) / 10000n;
+                })();
+          if (diffMinor > 0n) increaseMinor += valueMinor;
+          else decreaseMinor += valueMinor;
+        }
+
+        // Save reconciled audit values on THIS transaction's manager so they
+        // commit atomically with the movements, the JE and the status flip.
+        if (reconciledItems.length > 0) {
+          await manager.save(reconciledItems);
+        }
+
+        // Post the stock adjustment JE (both directional pairs in one balanced entry).
+        if (increaseMinor > 0n || decreaseMinor > 0n) {
+          await this.accounting.postStockAdjustment(
+            {
+              adjustmentId: adjustment.id,
+              sourceRef: adjustment.adjustmentNumber,
+              increaseAmount: formatMoney(quantizeToCents(increaseMinor)),
+              decreaseAmount: formatMoney(quantizeToCents(decreaseMinor)),
+              entryDate: formatDateInTimezone(actionInstant, timezone),
+              createdBy: username,
+            },
+            manager,
+          );
+        }
+
+        // Update adjustment status inside the txn.
+        adjustment.status = StockAdjustmentStatus.COMPLETED;
+        await manager.save(adjustment);
+
+        return {
           manager,
-        );
-
-        // #982: the draft's oldQuantity is a form-load snapshot that may be
-        // stale. Preserve it, then record what the movement actually did.
-        // `difference` is the user's command and is never rewritten.
-        item.requestedOldQuantity = item.oldQuantity;
-        item.oldQuantity = Number(movement.previousBalance) as any;
-        item.newQuantity = Number(movement.newBalance) as any;
-        reconciledItems.push(item);
-
-        // Accumulate value from the persisted totalValue (option A).
-        const valueMinor = item.totalValue != null
-          ? toMinorUnits(String(item.totalValue))
-          : (() => {
-              const qtyAbs = diffMinor < 0n ? -diffMinor : diffMinor;
-              const cost = toMinorUnits(String(item.unitCost ?? '0'));
-              return (qtyAbs * cost + 5000n) / 10000n;
-            })();
-        if (diffMinor > 0n) increaseMinor += valueMinor; else decreaseMinor += valueMinor;
-      }
-
-      // Save reconciled audit values on THIS transaction's manager so they
-      // commit atomically with the movements, the JE and the status flip.
-      if (reconciledItems.length > 0) {
-        await manager.save(reconciledItems);
-      }
-
-      // Post the stock adjustment JE (both directional pairs in one balanced entry).
-      if (increaseMinor > 0n || decreaseMinor > 0n) {
-        await this.accounting.postStockAdjustment({
-          adjustmentId: adjustment.id,
-          sourceRef: adjustment.adjustmentNumber,
-          increaseAmount: formatMoney(quantizeToCents(increaseMinor)),
-          decreaseAmount: formatMoney(quantizeToCents(decreaseMinor)),
-          entryDate: formatDateInTimezone(actionInstant, timezone),
-          createdBy: username,
-        }, manager);
-      }
-
-      // Update adjustment status inside the txn.
-      adjustment.status = StockAdjustmentStatus.COMPLETED;
-      await manager.save(adjustment);
-
-      return { manager, auditEntry: { id: adjustment.id, number: adjustment.adjustmentNumber } };
-    });
+          auditEntry: {
+            id: adjustment.id,
+            number: adjustment.adjustmentNumber,
+          },
+        };
+      },
+    );
 
     // Audit log AFTER committed transaction.
     await this.auditLogService.log(
@@ -680,83 +770,102 @@ export class StockAdjustmentService extends BaseCrudService<
         username,
         oldValues: { status: StockAdjustmentStatus.DRAFT },
         newValues: { status: StockAdjustmentStatus.COMPLETED },
-      }
+      },
     );
 
-    this.logger.log(`Stock adjustment ${auditEntry.number} completed successfully`);
+    this.logger.log(
+      `Stock adjustment ${auditEntry.number} completed successfully`,
+    );
     return this.findOne(id);
   }
   /**
    * Revert a completed stock adjustment — reverse stock movements + JE and set status REVERTED.
    */
-  async revert(id: string, userId?: string, username?: string): Promise<StockAdjustmentResponseDto> {
+  async revert(
+    id: string,
+    userId?: string,
+    username?: string,
+  ): Promise<StockAdjustmentResponseDto> {
     // Business calendar resolved before the transaction opens (issue #1134).
     const timezone = await resolveAppTimezone(this.settingsService);
     const actionInstant = new Date();
 
-    const { manager, auditEntry } = await this.dataSource.transaction(async (manager: EntityManager) => {
-      // Lock the header on this transaction's manager (see complete()).
-      const adjustment = await manager.findOne(StockAdjustment, {
-        where: { id },
-        lock: { mode: 'pessimistic_write' },
-        loadEagerRelations: false,
-      });
+    const { manager, auditEntry } = await this.dataSource.transaction(
+      async (manager: EntityManager) => {
+        // Lock the header on this transaction's manager (see complete()).
+        const adjustment = await manager.findOne(StockAdjustment, {
+          where: { id },
+          lock: { mode: 'pessimistic_write' },
+          loadEagerRelations: false,
+        });
 
-      if (!adjustment) {
-        throw new NotFoundException(`Stock adjustment with ID '${id}' not found`);
-      }
+        if (!adjustment) {
+          throw new NotFoundException(
+            `Stock adjustment with ID '${id}' not found`,
+          );
+        }
 
-      if (adjustment.status !== StockAdjustmentStatus.COMPLETED) {
-        throw new BadRequestException('Only completed adjustments can be reverted');
-      }
+        if (adjustment.status !== StockAdjustmentStatus.COMPLETED) {
+          throw new BadRequestException(
+            'Only completed adjustments can be reverted',
+          );
+        }
 
-      // Load items separately through the manager.
-      const items = await manager.find(StockAdjustmentItem, {
-        where: { stockAdjustmentId: id },
-        relations: { product: true },
-      });
+        // Load items separately through the manager.
+        const items = await manager.find(StockAdjustmentItem, {
+          where: { stockAdjustmentId: id },
+          relations: { product: true },
+        });
 
-      // Write reversing stock movements (opposite sign).
-      for (const item of items) {
-        const diff = Number(item.difference);
-        if (diff === 0) continue;
+        // Write reversing stock movements (opposite sign).
+        for (const item of items) {
+          const diff = Number(item.difference);
+          if (diff === 0) continue;
 
-        const reverseType = diff > 0
-          ? StockMovementType.ADJUSTMENT_DECREASE
-          : StockMovementType.ADJUSTMENT_INCREASE;
+          const reverseType =
+            diff > 0
+              ? StockMovementType.ADJUSTMENT_DECREASE
+              : StockMovementType.ADJUSTMENT_INCREASE;
 
-        await this.stockMovementService.create(
-          {
-            productId: item.productId,
-            movementType: reverseType,
-            quantity: -diff,
-            unitValue: item.unitCost,
-            referenceType: 'stock_adjustment',
-            referenceId: adjustment.id,
-            reason: `Reversal of stock adjustment ${adjustment.adjustmentNumber}`,
-            notes: item.notes || adjustment.notes,
-          },
-          undefined,
+          await this.stockMovementService.create(
+            {
+              productId: item.productId,
+              movementType: reverseType,
+              quantity: -diff,
+              unitValue: item.unitCost,
+              referenceType: 'stock_adjustment',
+              referenceId: adjustment.id,
+              reason: `Reversal of stock adjustment ${adjustment.adjustmentNumber}`,
+              notes: item.notes || adjustment.notes,
+            },
+            undefined,
+            manager,
+          );
+        }
+
+        // Reverse the accounting JE.
+        await this.accounting.reverseEntriesForDocument(
+          AccountingSourceType.STOCK_ADJUSTMENT,
+          id,
+          [PostingType.STOCK_ADJUSTMENT],
+          formatDateInTimezone(actionInstant, timezone),
           manager,
+          username,
         );
-      }
 
-      // Reverse the accounting JE.
-      await this.accounting.reverseEntriesForDocument(
-        AccountingSourceType.STOCK_ADJUSTMENT,
-        id,
-        [PostingType.STOCK_ADJUSTMENT],
-        formatDateInTimezone(actionInstant, timezone),
-        manager,
-        username,
-      );
+        // Set status REVERTED.
+        adjustment.status = StockAdjustmentStatus.REVERTED;
+        await manager.save(adjustment);
 
-      // Set status REVERTED.
-      adjustment.status = StockAdjustmentStatus.REVERTED;
-      await manager.save(adjustment);
-
-      return { manager, auditEntry: { id: adjustment.id, number: adjustment.adjustmentNumber } };
-    });
+        return {
+          manager,
+          auditEntry: {
+            id: adjustment.id,
+            number: adjustment.adjustmentNumber,
+          },
+        };
+      },
+    );
 
     await this.auditLogService.log(
       'UPDATE',
@@ -768,17 +877,21 @@ export class StockAdjustmentService extends BaseCrudService<
         username,
         oldValues: { status: StockAdjustmentStatus.COMPLETED },
         newValues: { status: StockAdjustmentStatus.REVERTED },
-      }
+      },
     );
 
-    this.logger.log(`Stock adjustment ${auditEntry.number} reverted successfully`);
+    this.logger.log(
+      `Stock adjustment ${auditEntry.number} reverted successfully`,
+    );
     return this.findOne(id);
   }
 
   /**
    * Convert adjustment to list response DTO
    */
-  private toListResponseDto(adjustment: StockAdjustment): StockAdjustmentListResponseDto {
+  private toListResponseDto(
+    adjustment: StockAdjustment,
+  ): StockAdjustmentListResponseDto {
     return {
       id: adjustment.id,
       adjustmentNumber: adjustment.adjustmentNumber,
@@ -794,7 +907,9 @@ export class StockAdjustmentService extends BaseCrudService<
   /**
    * Convert adjustment to full response DTO
    */
-  private toResponseDto(adjustment: StockAdjustment): StockAdjustmentResponseDto {
+  private toResponseDto(
+    adjustment: StockAdjustment,
+  ): StockAdjustmentResponseDto {
     return {
       id: adjustment.id,
       adjustmentNumber: adjustment.adjustmentNumber,
@@ -803,7 +918,9 @@ export class StockAdjustmentService extends BaseCrudService<
       notes: adjustment.notes,
       itemCount: adjustment.itemCount,
       totalValue: Number(adjustment.totalValue),
-      items: adjustment.items ? adjustment.items.map(item => this.toItemResponseDto(item)) : [],
+      items: adjustment.items
+        ? adjustment.items.map((item) => this.toItemResponseDto(item))
+        : [],
       isEditable: adjustment.isEditable(),
       canComplete: adjustment.canComplete(),
       createdAt: adjustment.createdAt,
@@ -814,7 +931,9 @@ export class StockAdjustmentService extends BaseCrudService<
   /**
    * Convert item to response DTO
    */
-  private toItemResponseDto(item: StockAdjustmentItem): StockAdjustmentItemResponseDto {
+  private toItemResponseDto(
+    item: StockAdjustmentItem,
+  ): StockAdjustmentItemResponseDto {
     return {
       id: item.id,
       product: {
@@ -825,7 +944,9 @@ export class StockAdjustmentService extends BaseCrudService<
       oldQuantity: Number(item.oldQuantity),
       // `!= null`, not a truthy check: a legitimate snapshot of 0 must survive.
       requestedOldQuantity:
-        item.requestedOldQuantity != null ? Number(item.requestedOldQuantity) : undefined,
+        item.requestedOldQuantity != null
+          ? Number(item.requestedOldQuantity)
+          : undefined,
       newQuantity: Number(item.newQuantity),
       difference: Number(item.difference),
       unitCost: item.unitCost ? Number(item.unitCost) : undefined,

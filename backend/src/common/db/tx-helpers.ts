@@ -59,7 +59,9 @@ export async function lockRowForUpdate<T extends ObjectLiteral>(
     loadEagerRelations: false,
   });
   if (!locked) {
-    throw new NotFoundException(options?.notFoundMessage ?? 'Resource not found');
+    throw new NotFoundException(
+      options?.notFoundMessage ?? 'Resource not found',
+    );
   }
 
   // Step 2: hydrate relations in a separate (unlocked) read within the same

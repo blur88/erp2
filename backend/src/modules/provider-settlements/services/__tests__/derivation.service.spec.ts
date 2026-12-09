@@ -1,7 +1,10 @@
 import { jest } from '@jest/globals';
 import { BadRequestException } from '@nestjs/common';
 import { ProviderSettlementDerivationService } from '../provider-settlement-derivation.service';
-import { PostingType, AccountingSourceType } from '../../../../common/accounting-posting/enums';
+import {
+  PostingType,
+  AccountingSourceType,
+} from '../../../../common/accounting-posting/enums';
 
 const DEPOSIT = 'deposit-account-id';
 const CLEARING = 'clearing-account-id';
@@ -65,7 +68,9 @@ describe('ProviderSettlementDerivationService', () => {
         { accountId: DEPOSIT, debit: '0.0000', credit: '98.0000' },
       ]),
     ]);
-    await expect(service.deriveClearingAccountId([payment()], manager)).resolves.toBe(CLEARING);
+    await expect(
+      service.deriveClearingAccountId([payment()], manager),
+    ).resolves.toBe(CLEARING);
   });
 
   it('derives the credit side as clearing for a refund', async () => {
@@ -79,7 +84,9 @@ describe('ProviderSettlementDerivationService', () => {
       ),
     ]);
     const refund = payment({ amount: '-50.0000' });
-    await expect(service.deriveClearingAccountId([refund], manager)).resolves.toBe(CLEARING);
+    await expect(
+      service.deriveClearingAccountId([refund], manager),
+    ).resolves.toBe(CLEARING);
   });
 
   it('rejects an empty payment selection', async () => {
@@ -141,7 +148,9 @@ describe('ProviderSettlementDerivationService', () => {
 
     it.each(cases)('rejects %s', async (_name, lines, expected) => {
       const { service, manager } = makeService([entry(lines)]);
-      await expect(service.deriveClearingAccountId([payment()], manager)).rejects.toThrow(expected);
+      await expect(
+        service.deriveClearingAccountId([payment()], manager),
+      ).rejects.toThrow(expected);
     });
   });
 
@@ -155,9 +164,9 @@ describe('ProviderSettlementDerivationService', () => {
       ],
       [{ reversalOfEntryId: 'je-1' }],
     );
-    await expect(service.deriveClearingAccountId([payment()], manager)).rejects.toThrow(
-      /has no active journal entry/,
-    );
+    await expect(
+      service.deriveClearingAccountId([payment()], manager),
+    ).rejects.toThrow(/has no active journal entry/);
   });
 
   it('rejects a line carrying a value on both sides', async () => {
@@ -167,9 +176,9 @@ describe('ProviderSettlementDerivationService', () => {
         { accountId: DEPOSIT, debit: '0.0000', credit: '98.0000' },
       ]),
     ]);
-    await expect(service.deriveClearingAccountId([payment()], manager)).rejects.toThrow(
-      /clearing line credit must be zero/,
-    );
+    await expect(
+      service.deriveClearingAccountId([payment()], manager),
+    ).rejects.toThrow(/clearing line credit must be zero/);
   });
 
   it('rejects a payment matching more than one active entry', async () => {
@@ -190,7 +199,9 @@ describe('ProviderSettlementDerivationService', () => {
         { id: 'je-2', journalNo: 'JE-26-002' },
       ),
     ]);
-    await expect(service.deriveClearingAccountId([payment()], manager)).rejects.toThrow(
+    await expect(
+      service.deriveClearingAccountId([payment()], manager),
+    ).rejects.toThrow(
       /matches 2 active journal entries \(JE-26-001, JE-26-002\)/,
     );
   });

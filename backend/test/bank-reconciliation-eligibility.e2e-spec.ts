@@ -15,10 +15,18 @@ import {
   removeSuiteJournalEntries,
   removeSuiteAccounts,
 } from './utils/bank-reconciliation-fixture';
-import { E2E_ADMIN_PASSWORD, removeSuiteAdmin, seedSuiteAdmin } from './utils/shared-e2e-fixture';
+import {
+  E2E_ADMIN_PASSWORD,
+  removeSuiteAdmin,
+  seedSuiteAdmin,
+} from './utils/shared-e2e-fixture';
 import { removeSuiteTraces } from './utils/shared-e2e-traces-fixture';
 import { SetupClassification } from '../src/modules/bank-reconciliations/entities/bank-reconciliation.entity';
-import { quantizeToCents, toMinorUnits, formatMoney } from '../src/common/utils/money';
+import {
+  quantizeToCents,
+  toMinorUnits,
+  formatMoney,
+} from '../src/common/utils/money';
 
 describe('Bank reconciliation eligibility and preview (e2e)', () => {
   let app: INestApplication;
@@ -59,7 +67,8 @@ describe('Bank reconciliation eligibility and preview (e2e)', () => {
 
     const server = app.getHttpServer();
     const auth = (r: request.Test) => r.set('Authorization', `Bearer ${token}`);
-    post = (path: string, body: any = {}) => auth(request(server).post(path).send(body));
+    post = (path: string, body: any = {}) =>
+      auth(request(server).post(path).send(body));
 
     contraAccount = await seedContraAccount(ds, runId);
     suiteAccountIds.push(contraAccount.id);
@@ -70,8 +79,12 @@ describe('Bank reconciliation eligibility and preview (e2e)', () => {
 
   afterAll(async () => {
     // Clean up bulk entries if created
-    await ds.query(`DELETE FROM journal_entry_line WHERE "entryId" IN (SELECT id FROM journal_entry WHERE "journalNo" LIKE 'JE-BULK-%')`);
-    await ds.query(`DELETE FROM journal_entry WHERE "journalNo" LIKE 'JE-BULK-%'`);
+    await ds.query(
+      `DELETE FROM journal_entry_line WHERE "entryId" IN (SELECT id FROM journal_entry WHERE "journalNo" LIKE 'JE-BULK-%')`,
+    );
+    await ds.query(
+      `DELETE FROM journal_entry WHERE "journalNo" LIKE 'JE-BULK-%'`,
+    );
 
     await removeSuiteTraces(ds, {
       userIds: adminUserId ? [adminUserId] : [],
@@ -91,12 +104,20 @@ describe('Bank reconciliation eligibility and preview (e2e)', () => {
     const server = app.getHttpServer();
     await request(server)
       .post('/accounting/bank-reconciliations/eligible-lines/search')
-      .send({ bankAccountId: primaryBankAccount.id, periodTo: '2026-10-31', view: 'checklist' })
+      .send({
+        bankAccountId: primaryBankAccount.id,
+        periodTo: '2026-10-31',
+        view: 'checklist',
+      })
       .expect(401);
 
     await request(server)
       .post('/accounting/bank-reconciliations/preview')
-      .send({ bankAccountId: primaryBankAccount.id, periodTo: '2026-10-31', matchedLineIds: [] })
+      .send({
+        bankAccountId: primaryBankAccount.id,
+        periodTo: '2026-10-31',
+        matchedLineIds: [],
+      })
       .expect(401);
   });
 
@@ -124,11 +145,14 @@ describe('Bank reconciliation eligibility and preview (e2e)', () => {
     });
     suiteEntryIds.push(l1.entryId, l2.entryId, l3.entryId);
 
-    const res = await post('/accounting/bank-reconciliations/eligible-lines/search', {
-      bankAccountId: primaryBankAccount.id,
-      periodTo: '2026-01-15',
-      view: 'checklist',
-    }).expect(200);
+    const res = await post(
+      '/accounting/bank-reconciliations/eligible-lines/search',
+      {
+        bankAccountId: primaryBankAccount.id,
+        periodTo: '2026-01-15',
+        view: 'checklist',
+      },
+    ).expect(200);
 
     const ids = res.body.data.map((r: any) => r.journalEntryLineId);
     expect(ids).toContain(l1.lineId);
@@ -157,7 +181,10 @@ describe('Bank reconciliation eligibility and preview (e2e)', () => {
       journalNo: `JE-DEL-L-${runId}`,
     });
     suiteEntryIds.push(lDeletedLine.entryId);
-    await ds.query(`UPDATE journal_entry_line SET "deletedAt" = now() WHERE id = $1`, [lDeletedLine.lineId]);
+    await ds.query(
+      `UPDATE journal_entry_line SET "deletedAt" = now() WHERE id = $1`,
+      [lDeletedLine.lineId],
+    );
 
     const lDeletedEntry = await seedBankJournalLine(ds, {
       bankAccountId: primaryBankAccount.id,
@@ -167,13 +194,19 @@ describe('Bank reconciliation eligibility and preview (e2e)', () => {
       journalNo: `JE-DEL-E-${runId}`,
     });
     suiteEntryIds.push(lDeletedEntry.entryId);
-    await ds.query(`UPDATE journal_entry SET "deletedAt" = now() WHERE id = $1`, [lDeletedEntry.entryId]);
+    await ds.query(
+      `UPDATE journal_entry SET "deletedAt" = now() WHERE id = $1`,
+      [lDeletedEntry.entryId],
+    );
 
-    const res = await post('/accounting/bank-reconciliations/eligible-lines/search', {
-      bankAccountId: primaryBankAccount.id,
-      periodTo: '2026-01-31',
-      view: 'checklist',
-    }).expect(200);
+    const res = await post(
+      '/accounting/bank-reconciliations/eligible-lines/search',
+      {
+        bankAccountId: primaryBankAccount.id,
+        periodTo: '2026-01-31',
+        view: 'checklist',
+      },
+    ).expect(200);
 
     const ids = res.body.data.map((r: any) => r.journalEntryLineId);
     expect(ids).not.toContain(lOther.lineId);
@@ -220,23 +253,29 @@ describe('Bank reconciliation eligibility and preview (e2e)', () => {
     );
 
     // Search for recon1: should see both l1 (its own reservation) and l2
-    const resOwn = await post('/accounting/bank-reconciliations/eligible-lines/search', {
-      bankAccountId: acct2.id,
-      reconciliationId: recon1,
-      periodTo: '2026-01-31',
-      view: 'checklist',
-    }).expect(200);
+    const resOwn = await post(
+      '/accounting/bank-reconciliations/eligible-lines/search',
+      {
+        bankAccountId: acct2.id,
+        reconciliationId: recon1,
+        periodTo: '2026-01-31',
+        view: 'checklist',
+      },
+    ).expect(200);
 
     const idsOwn = resOwn.body.data.map((r: any) => r.journalEntryLineId);
     expect(idsOwn).toContain(l1.lineId);
     expect(idsOwn).toContain(l2.lineId);
 
     // Now if a query is run without reconciliationId for acct2, l1 is reserved by recon1, so l1 must be excluded
-    const resOther = await post('/accounting/bank-reconciliations/eligible-lines/search', {
-      bankAccountId: acct2.id,
-      periodTo: '2026-01-31',
-      view: 'checklist',
-    }).expect(200);
+    const resOther = await post(
+      '/accounting/bank-reconciliations/eligible-lines/search',
+      {
+        bankAccountId: acct2.id,
+        periodTo: '2026-01-31',
+        view: 'checklist',
+      },
+    ).expect(200);
 
     const idsOther = resOther.body.data.map((r: any) => r.journalEntryLineId);
     expect(idsOther).not.toContain(l1.lineId);
@@ -261,14 +300,21 @@ describe('Bank reconciliation eligibility and preview (e2e)', () => {
     });
     suiteEntryIds.push(orig.entryId, rev.entryId);
 
-    const res = await post('/accounting/bank-reconciliations/eligible-lines/search', {
-      bankAccountId: primaryBankAccount.id,
-      periodTo: '2026-01-31',
-      view: 'checklist',
-    }).expect(200);
+    const res = await post(
+      '/accounting/bank-reconciliations/eligible-lines/search',
+      {
+        bankAccountId: primaryBankAccount.id,
+        periodTo: '2026-01-31',
+        view: 'checklist',
+      },
+    ).expect(200);
 
-    const rowOrig = res.body.data.find((r: any) => r.journalEntryLineId === orig.lineId);
-    const rowRev = res.body.data.find((r: any) => r.journalEntryLineId === rev.lineId);
+    const rowOrig = res.body.data.find(
+      (r: any) => r.journalEntryLineId === orig.lineId,
+    );
+    const rowRev = res.body.data.find(
+      (r: any) => r.journalEntryLineId === rev.lineId,
+    );
 
     expect(rowOrig).toBeDefined();
     expect(rowRev).toBeDefined();
@@ -288,13 +334,18 @@ describe('Bank reconciliation eligibility and preview (e2e)', () => {
     });
     suiteEntryIds.push(l.entryId);
 
-    const res = await post('/accounting/bank-reconciliations/eligible-lines/search', {
-      bankAccountId: primaryBankAccount.id,
-      periodTo: '2026-01-31',
-      view: 'checklist',
-    }).expect(200);
+    const res = await post(
+      '/accounting/bank-reconciliations/eligible-lines/search',
+      {
+        bankAccountId: primaryBankAccount.id,
+        periodTo: '2026-01-31',
+        view: 'checklist',
+      },
+    ).expect(200);
 
-    const row = res.body.data.find((r: any) => r.journalEntryLineId === l.lineId);
+    const row = res.body.data.find(
+      (r: any) => r.journalEntryLineId === l.lineId,
+    );
     expect(row).toBeDefined();
     expect(row.moneyIn).toBe('850.00');
     expect(row.moneyOut).toBe('0.00');
@@ -313,31 +364,46 @@ describe('Bank reconciliation eligibility and preview (e2e)', () => {
     suiteEntryIds.push(l.entryId);
 
     // Search by journalNo
-    const resNo = await post('/accounting/bank-reconciliations/eligible-lines/search', {
-      bankAccountId: primaryBankAccount.id,
-      periodTo: '2026-01-31',
-      view: 'checklist',
-      search: `JE-SRCH-${runId}`,
-    }).expect(200);
-    expect(resNo.body.data.some((r: any) => r.journalEntryLineId === l.lineId)).toBe(true);
+    const resNo = await post(
+      '/accounting/bank-reconciliations/eligible-lines/search',
+      {
+        bankAccountId: primaryBankAccount.id,
+        periodTo: '2026-01-31',
+        view: 'checklist',
+        search: `JE-SRCH-${runId}`,
+      },
+    ).expect(200);
+    expect(
+      resNo.body.data.some((r: any) => r.journalEntryLineId === l.lineId),
+    ).toBe(true);
 
     // Search by sourceRef
-    const resRef = await post('/accounting/bank-reconciliations/eligible-lines/search', {
-      bankAccountId: primaryBankAccount.id,
-      periodTo: '2026-01-31',
-      view: 'checklist',
-      search: `REF-SRCH-${runId}`,
-    }).expect(200);
-    expect(resRef.body.data.some((r: any) => r.journalEntryLineId === l.lineId)).toBe(true);
+    const resRef = await post(
+      '/accounting/bank-reconciliations/eligible-lines/search',
+      {
+        bankAccountId: primaryBankAccount.id,
+        periodTo: '2026-01-31',
+        view: 'checklist',
+        search: `REF-SRCH-${runId}`,
+      },
+    ).expect(200);
+    expect(
+      resRef.body.data.some((r: any) => r.journalEntryLineId === l.lineId),
+    ).toBe(true);
 
     // Search by description
-    const resDesc = await post('/accounting/bank-reconciliations/eligible-lines/search', {
-      bankAccountId: primaryBankAccount.id,
-      periodTo: '2026-01-31',
-      view: 'checklist',
-      search: `UniqDesc-${runId}`,
-    }).expect(200);
-    expect(resDesc.body.data.some((r: any) => r.journalEntryLineId === l.lineId)).toBe(true);
+    const resDesc = await post(
+      '/accounting/bank-reconciliations/eligible-lines/search',
+      {
+        bankAccountId: primaryBankAccount.id,
+        periodTo: '2026-01-31',
+        view: 'checklist',
+        search: `UniqDesc-${runId}`,
+      },
+    ).expect(200);
+    expect(
+      resDesc.body.data.some((r: any) => r.journalEntryLineId === l.lineId),
+    ).toBe(true);
   });
 
   it('setup view returns only lines dated before From and rejects sequence > 1 with 400', async () => {
@@ -361,12 +427,15 @@ describe('Bank reconciliation eligibility and preview (e2e)', () => {
     suiteEntryIds.push(lPre.entryId, lIn.entryId);
 
     // sequence 1 setup view with periodFrom '2026-01-10'
-    const resSetup = await post('/accounting/bank-reconciliations/eligible-lines/search', {
-      bankAccountId: acctSeq.id,
-      periodFrom: '2026-01-10',
-      periodTo: '2026-01-31',
-      view: 'setup',
-    }).expect(200);
+    const resSetup = await post(
+      '/accounting/bank-reconciliations/eligible-lines/search',
+      {
+        bankAccountId: acctSeq.id,
+        periodFrom: '2026-01-10',
+        periodTo: '2026-01-31',
+        view: 'setup',
+      },
+    ).expect(200);
 
     const idsSetup = resSetup.body.data.map((r: any) => r.journalEntryLineId);
     expect(idsSetup).toContain(lPre.lineId);
@@ -430,18 +499,27 @@ describe('Bank reconciliation eligibility and preview (e2e)', () => {
 
     // Request overlays L1 → UNCLASSIFIED, L2 → OUTSTANDING
     // classification=UNCLASSIFIED returns L1 and not L2
-    const res = await post('/accounting/bank-reconciliations/eligible-lines/search', {
-      bankAccountId: acct.id,
-      reconciliationId: recon,
-      periodFrom: '2026-01-10',
-      periodTo: '2026-01-31',
-      view: 'setup',
-      classification: SetupClassification.UNCLASSIFIED,
-      setupChanges: [
-        { journalEntryLineId: l1.lineId, classification: SetupClassification.UNCLASSIFIED },
-        { journalEntryLineId: l2.lineId, classification: SetupClassification.OUTSTANDING },
-      ],
-    }).expect(200);
+    const res = await post(
+      '/accounting/bank-reconciliations/eligible-lines/search',
+      {
+        bankAccountId: acct.id,
+        reconciliationId: recon,
+        periodFrom: '2026-01-10',
+        periodTo: '2026-01-31',
+        view: 'setup',
+        classification: SetupClassification.UNCLASSIFIED,
+        setupChanges: [
+          {
+            journalEntryLineId: l1.lineId,
+            classification: SetupClassification.UNCLASSIFIED,
+          },
+          {
+            journalEntryLineId: l2.lineId,
+            classification: SetupClassification.OUTSTANDING,
+          },
+        ],
+      },
+    ).expect(200);
 
     const ids = res.body.data.map((r: any) => r.journalEntryLineId);
     expect(ids).toContain(l1.lineId);
@@ -469,17 +547,26 @@ describe('Bank reconciliation eligibility and preview (e2e)', () => {
     suiteEntryIds.push(l1.entryId, l2.entryId);
 
     // Request with openingBalance '100.00' and overlay: L1 is CLEARED, L2 is OUTSTANDING
-    const res = await post('/accounting/bank-reconciliations/eligible-lines/search', {
-      bankAccountId: acct.id,
-      periodFrom: '2026-01-10',
-      periodTo: '2026-01-31',
-      openingBalance: '100.00',
-      view: 'setup',
-      setupChanges: [
-        { journalEntryLineId: l1.lineId, classification: SetupClassification.CLEARED },
-        { journalEntryLineId: l2.lineId, classification: SetupClassification.OUTSTANDING },
-      ],
-    }).expect(200);
+    const res = await post(
+      '/accounting/bank-reconciliations/eligible-lines/search',
+      {
+        bankAccountId: acct.id,
+        periodFrom: '2026-01-10',
+        periodTo: '2026-01-31',
+        openingBalance: '100.00',
+        view: 'setup',
+        setupChanges: [
+          {
+            journalEntryLineId: l1.lineId,
+            classification: SetupClassification.CLEARED,
+          },
+          {
+            journalEntryLineId: l2.lineId,
+            classification: SetupClassification.OUTSTANDING,
+          },
+        ],
+      },
+    ).expect(200);
 
     expect(res.body.setupSummary).toBeDefined();
     expect(res.body.setupSummary.prePeriodTotal).toBe(2);
@@ -514,8 +601,12 @@ describe('Bank reconciliation eligibility and preview (e2e)', () => {
       matchedLineIds: [l1.lineId, l2.lineId],
     }).expect(200);
 
-    const matchedIds = res.body.data.matched.map((r: any) => r.journalEntryLineId);
-    const invalidIds = res.body.data.invalidMatched.map((r: any) => r.journalEntryLineId);
+    const matchedIds = res.body.data.matched.map(
+      (r: any) => r.journalEntryLineId,
+    );
+    const invalidIds = res.body.data.invalidMatched.map(
+      (r: any) => r.journalEntryLineId,
+    );
 
     expect(matchedIds).toContain(l1.lineId);
     expect(matchedIds).not.toContain(l2.lineId);
@@ -539,11 +630,16 @@ describe('Bank reconciliation eligibility and preview (e2e)', () => {
       periodTo: '2026-01-31',
       matchedLineIds: [],
       setupChanges: [
-        { journalEntryLineId: l1.lineId, classification: SetupClassification.CLEARED },
+        {
+          journalEntryLineId: l1.lineId,
+          classification: SetupClassification.CLEARED,
+        },
       ],
     }).expect(200);
 
-    const invalidClsIds = res.body.data.invalidClassifications.map((r: any) => r.journalEntryLineId);
+    const invalidClsIds = res.body.data.invalidClassifications.map(
+      (r: any) => r.journalEntryLineId,
+    );
     expect(invalidClsIds).toContain(l1.lineId);
   });
 
@@ -552,7 +648,8 @@ describe('Bank reconciliation eligibility and preview (e2e)', () => {
     suiteAccountIds.push(bulkAcct.id);
 
     // Fast batch insert of 5,000 journal entries and lines dated 2025-01-01
-    await ds.query(`
+    await ds.query(
+      `
       WITH ins_je AS (
         INSERT INTO journal_entry ("journalNo", "entryDate", "sourceType", "postingType", description, "createdBy")
         SELECT 'JE-BULK-' || i, '2025-01-01', 'EXPENSE', 'EXPENSE_PAYMENT', 'bulk', 'test'
@@ -562,17 +659,22 @@ describe('Bank reconciliation eligibility and preview (e2e)', () => {
       INSERT INTO journal_entry_line ("entryId", "accountId", debit, credit)
       SELECT id, $1, 10.0000, 0.0000
       FROM ins_je
-    `, [bulkAcct.id]);
+    `,
+      [bulkAcct.id],
+    );
 
     const start = Date.now();
-    const res = await post('/accounting/bank-reconciliations/eligible-lines/search', {
-      bankAccountId: bulkAcct.id,
-      periodFrom: '2026-01-01',
-      periodTo: '2026-01-31',
-      view: 'setup',
-      limit: 25,
-      page: 1,
-    }).expect(200);
+    const res = await post(
+      '/accounting/bank-reconciliations/eligible-lines/search',
+      {
+        bankAccountId: bulkAcct.id,
+        periodFrom: '2026-01-01',
+        periodTo: '2026-01-31',
+        view: 'setup',
+        limit: 25,
+        page: 1,
+      },
+    ).expect(200);
 
     const duration = Date.now() - start;
     expect(res.body.meta.total).toBe(5000);
@@ -592,14 +694,19 @@ describe('Bank reconciliation eligibility and preview (e2e)', () => {
     suiteReconciliationIds.push(recon);
 
     // Try to search with primaryBankAccount but reconciliationId of otherAcct
-    const res = await post('/accounting/bank-reconciliations/eligible-lines/search', {
-      bankAccountId: primaryBankAccount.id,
-      reconciliationId: recon,
-      periodTo: '2026-01-31',
-      view: 'checklist',
-    }).expect(400);
+    const res = await post(
+      '/accounting/bank-reconciliations/eligible-lines/search',
+      {
+        bankAccountId: primaryBankAccount.id,
+        reconciliationId: recon,
+        periodTo: '2026-01-31',
+        view: 'checklist',
+      },
+    ).expect(400);
 
-    expect(res.body.message).toBe('This reconciliation does not belong to the selected bank account.');
+    expect(res.body.message).toBe(
+      'This reconciliation does not belong to the selected bank account.',
+    );
   });
 
   it('rejects search and preview for a COMPLETED reconciliation with 409', async () => {
@@ -652,11 +759,21 @@ describe('Bank reconciliation eligibility and preview (e2e)', () => {
 
   it('writes nothing: row counts of all five tables are unchanged after search and preview', async () => {
     const getCounts = async () => {
-      const [r1] = await ds.query(`SELECT count(*)::int AS c FROM bank_statement_reconciliations`);
-      const [r2] = await ds.query(`SELECT count(*)::int AS c FROM bank_statement_reconciliation_lines`);
-      const [r3] = await ds.query(`SELECT count(*)::int AS c FROM bank_statement_reconciliation_setup_marks`);
-      const [r4] = await ds.query(`SELECT count(*)::int AS c FROM bank_statement_reconciliation_versions`);
-      const [r5] = await ds.query(`SELECT count(*)::int AS c FROM bank_statement_reconciliation_version_lines`);
+      const [r1] = await ds.query(
+        `SELECT count(*)::int AS c FROM bank_statement_reconciliations`,
+      );
+      const [r2] = await ds.query(
+        `SELECT count(*)::int AS c FROM bank_statement_reconciliation_lines`,
+      );
+      const [r3] = await ds.query(
+        `SELECT count(*)::int AS c FROM bank_statement_reconciliation_setup_marks`,
+      );
+      const [r4] = await ds.query(
+        `SELECT count(*)::int AS c FROM bank_statement_reconciliation_versions`,
+      );
+      const [r5] = await ds.query(
+        `SELECT count(*)::int AS c FROM bank_statement_reconciliation_version_lines`,
+      );
       return [r1.c, r2.c, r3.c, r4.c, r5.c];
     };
 
@@ -694,16 +811,21 @@ describe('Bank reconciliation eligibility and preview (e2e)', () => {
       lines.push(l.lineId);
     }
 
-    const res = await post('/accounting/bank-reconciliations/eligible-lines/search', {
-      bankAccountId: primaryBankAccount.id,
-      periodTo: '2026-01-31',
-      view: 'checklist',
-    }).expect(200);
+    const res = await post(
+      '/accounting/bank-reconciliations/eligible-lines/search',
+      {
+        bankAccountId: primaryBankAccount.id,
+        periodTo: '2026-01-31',
+        view: 'checklist',
+      },
+    ).expect(200);
 
     for (let i = 0; i < amounts.length; i++) {
       const amt = amounts[i];
       const lineId = lines[i];
-      const row = res.body.data.find((r: any) => r.journalEntryLineId === lineId);
+      const row = res.body.data.find(
+        (r: any) => r.journalEntryLineId === lineId,
+      );
       expect(row).toBeDefined();
 
       const expectedInCents = quantizeToCents(toMinorUnits(amt));

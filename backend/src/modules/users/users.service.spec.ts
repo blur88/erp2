@@ -43,7 +43,9 @@ describe('UsersService', () => {
     it('returns full set when page/limit absent', async () => {
       const qb = createQb();
       jest.spyOn(service as any, 'createQueryBuilder').mockReturnValue(qb);
-      jest.spyOn(userRepository, 'update').mockResolvedValue({ affected: 0 } as any);
+      jest
+        .spyOn(userRepository, 'update')
+        .mockResolvedValue({ affected: 0 } as any);
       await service.findAll({} as any);
       expect(qb.skip).not.toHaveBeenCalled();
     });
@@ -51,7 +53,9 @@ describe('UsersService', () => {
     it('paginates when page/limit present', async () => {
       const qb = createQb();
       jest.spyOn(service as any, 'createQueryBuilder').mockReturnValue(qb);
-      jest.spyOn(userRepository, 'update').mockResolvedValue({ affected: 0 } as any);
+      jest
+        .spyOn(userRepository, 'update')
+        .mockResolvedValue({ affected: 0 } as any);
       await service.findAll({ page: 2, limit: 20 } as any);
       expect(qb.skip).toHaveBeenCalledWith(20);
       expect(qb.take).toHaveBeenCalledWith(20);
@@ -70,7 +74,9 @@ describe('UsersService', () => {
     const runFindAll = async (query: Record<string, unknown>) => {
       const qb = createSortQb();
       jest.spyOn(service as any, 'createQueryBuilder').mockReturnValue(qb);
-      jest.spyOn(userRepository, 'update').mockResolvedValue({ affected: 0 } as any);
+      jest
+        .spyOn(userRepository, 'update')
+        .mockResolvedValue({ affected: 0 } as any);
       await service.findAll(query as any);
       return qb;
     };
@@ -78,13 +84,18 @@ describe('UsersService', () => {
     it('never emits user.undefined when sortBy is absent', async () => {
       const qb = await runFindAll({});
 
-      const orderByFields = qb.orderBy.mock.calls.map((call: unknown[]) => call[0]);
+      const orderByFields = qb.orderBy.mock.calls.map(
+        (call: unknown[]) => call[0],
+      );
       expect(orderByFields).not.toContain('user.undefined');
       expect(orderByFields).toEqual(['user.createdAt']);
     });
 
     it('falls back to createdAt when sortBy is not in the allow-list', async () => {
-      const qb = await runFindAll({ sortBy: 'bogus; DROP TABLE users', sortOrder: 'ASC' });
+      const qb = await runFindAll({
+        sortBy: 'bogus; DROP TABLE users',
+        sortOrder: 'ASC',
+      });
 
       expect(qb.orderBy).toHaveBeenCalledWith('user.createdAt', 'ASC');
     });
@@ -148,7 +159,9 @@ describe('UsersService', () => {
     it('does not fail findAll when the cleanup update throws', async () => {
       const qb = createQueryBuilderMock();
       jest.spyOn(service as any, 'createQueryBuilder').mockReturnValue(qb);
-      jest.spyOn(userRepository, 'update').mockRejectedValue(new Error('db down'));
+      jest
+        .spyOn(userRepository, 'update')
+        .mockRejectedValue(new Error('db down'));
 
       await expect(
         service.findAll({

@@ -8,18 +8,36 @@ import { UpdateRegionalSettingsDto } from './dto/update-regional-settings.dto';
 
 describe('SettingsController regional settings routes', () => {
   it('uses /settings/regional for the GET regional settings endpoint', () => {
-    expect(Reflect.getMetadata(PATH_METADATA, SettingsController)).toBe('settings');
-    expect(Reflect.getMetadata(PATH_METADATA, SettingsController.prototype.getRegionalSettings)).toBe('regional');
-    expect(Reflect.getMetadata(METHOD_METADATA, SettingsController.prototype.getRegionalSettings)).toBe(
-      RequestMethod.GET,
+    expect(Reflect.getMetadata(PATH_METADATA, SettingsController)).toBe(
+      'settings',
     );
+    expect(
+      Reflect.getMetadata(
+        PATH_METADATA,
+        SettingsController.prototype.getRegionalSettings,
+      ),
+    ).toBe('regional');
+    expect(
+      Reflect.getMetadata(
+        METHOD_METADATA,
+        SettingsController.prototype.getRegionalSettings,
+      ),
+    ).toBe(RequestMethod.GET);
   });
 
   it('uses /settings/regional for the PUT regional settings endpoint', () => {
-    expect(Reflect.getMetadata(PATH_METADATA, SettingsController.prototype.updateRegionalSettings)).toBe('regional');
-    expect(Reflect.getMetadata(METHOD_METADATA, SettingsController.prototype.updateRegionalSettings)).toBe(
-      RequestMethod.PUT,
-    );
+    expect(
+      Reflect.getMetadata(
+        PATH_METADATA,
+        SettingsController.prototype.updateRegionalSettings,
+      ),
+    ).toBe('regional');
+    expect(
+      Reflect.getMetadata(
+        METHOD_METADATA,
+        SettingsController.prototype.updateRegionalSettings,
+      ),
+    ).toBe(RequestMethod.PUT);
   });
 });
 

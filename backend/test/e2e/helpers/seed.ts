@@ -14,10 +14,10 @@
 // `test/utils/shared-e2e-business-fixture.ts` (own-rows business cleanup).
 // Do not reintroduce a global truncate here.
 
-import { DataSource } from "typeorm";
-import { Category } from "../../../src/database/entities/category.entity";
-import { Product } from "../../../src/database/entities/product.entity";
-import { PaymentMethodEntity } from "../../../src/database/entities/payment-method.entity";
+import { DataSource } from 'typeorm';
+import { Category } from '../../../src/database/entities/category.entity';
+import { Product } from '../../../src/database/entities/product.entity';
+import { PaymentMethodEntity } from '../../../src/database/entities/payment-method.entity';
 
 let productSeedCounter = 0;
 
@@ -75,9 +75,9 @@ export async function seedPaymentMethod(
   dataSource: DataSource,
 ): Promise<PaymentMethodEntity> {
   const pmRepo = dataSource.getRepository(PaymentMethodEntity);
-  let pm = await pmRepo.findOne({ where: { code: "CASH" } });
+  let pm = await pmRepo.findOne({ where: { code: 'CASH' } });
   if (!pm) {
-    pm = await pmRepo.save(pmRepo.create({ code: "CASH", name: "Cash" }));
+    pm = await pmRepo.save(pmRepo.create({ code: 'CASH', name: 'Cash' }));
   }
   return pm;
 }
@@ -87,8 +87,8 @@ export async function seedDocumentNumberSettings(
 ): Promise<void> {
   const currentYY = new Date().getFullYear() % 100;
   const configs = [
-    { documentName: "Purchase Orders", prefix: "PO", paddingDigits: 3 },
-    { documentName: "Goods Received", prefix: "GRN", paddingDigits: 3 },
+    { documentName: 'Purchase Orders', prefix: 'PO', paddingDigits: 3 },
+    { documentName: 'Goods Received', prefix: 'GRN', paddingDigits: 3 },
   ];
   for (const cfg of configs) {
     await dataSource.query(

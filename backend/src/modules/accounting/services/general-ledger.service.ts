@@ -37,7 +37,9 @@ export class GeneralLedgerService {
       .andWhere('l."deletedAt" IS NULL')
       .andWhere('e."deletedAt" IS NULL');
     if (params.sourceType) {
-      qb.andWhere('e."sourceType" = :sourceType', { sourceType: params.sourceType });
+      qb.andWhere('e."sourceType" = :sourceType', {
+        sourceType: params.sourceType,
+      });
     }
     return qb;
   }
@@ -47,8 +49,10 @@ export class GeneralLedgerService {
     qb: SelectQueryBuilder<JournalEntryLine>,
     params: GeneralLedgerQueryDto,
   ): SelectQueryBuilder<JournalEntryLine> {
-    if (params.fromDate) qb.andWhere('e."entryDate" >= :fromDate', { fromDate: params.fromDate });
-    if (params.toDate) qb.andWhere('e."entryDate" <= :toDate', { toDate: params.toDate });
+    if (params.fromDate)
+      qb.andWhere('e."entryDate" >= :fromDate', { fromDate: params.fromDate });
+    if (params.toDate)
+      qb.andWhere('e."entryDate" <= :toDate', { toDate: params.toDate });
     return qb;
   }
 
@@ -69,9 +73,14 @@ export class GeneralLedgerService {
    * them, the row query does. Using two aliases for the two join forms would
    * join `journal_entry` twice in the row query.
    */
-  private baseQuery(m: EntityManager, mapEntry = false): SelectQueryBuilder<JournalEntryLine> {
+  private baseQuery(
+    m: EntityManager,
+    mapEntry = false,
+  ): SelectQueryBuilder<JournalEntryLine> {
     const qb = m.createQueryBuilder(JournalEntryLine, 'l');
-    return mapEntry ? qb.innerJoinAndSelect('l.entry', 'e') : qb.innerJoin('l.entry', 'e');
+    return mapEntry
+      ? qb.innerJoinAndSelect('l.entry', 'e')
+      : qb.innerJoin('l.entry', 'e');
   }
 
   private static rawToMinor(agg: Agg | undefined): bigint {
@@ -94,7 +103,8 @@ export class GeneralLedgerService {
       });
       if (!account) throw new BadRequestException('Account not found');
 
-      const natural = (raw: bigint) => this.balance.naturalBalance(account.type, raw);
+      const natural = (raw: bigint) =>
+        this.balance.naturalBalance(account.type, raw);
 
       // 1. Window opening — scope + the strict pre-window cutoff.
       let openingRaw = 0n;
@@ -126,7 +136,10 @@ export class GeneralLedgerService {
       let prefixRaw = 0n;
       if (paginated && offset > 0) {
         const inner = this.applyCanonicalOrder(
-          this.applyWindowBounds(this.applyLedgerScope(this.baseQuery(m), params), params),
+          this.applyWindowBounds(
+            this.applyLedgerScope(this.baseQuery(m), params),
+            params,
+          ),
         )
           .select('l.debit', 'debit')
           .addSelect('l.credit', 'credit')
@@ -144,7 +157,10 @@ export class GeneralLedgerService {
 
       // 4. Page rows.
       const rowsQb = this.applyCanonicalOrder(
-        this.applyWindowBounds(this.applyLedgerScope(this.baseQuery(m, true), params), params),
+        this.applyWindowBounds(
+          this.applyLedgerScope(this.baseQuery(m, true), params),
+          params,
+        ),
       );
       if (paginated) rowsQb.limit(params.limit!).offset(offset);
       const lines = await rowsQb.getMany();
@@ -185,10 +201,15 @@ export class GeneralLedgerService {
         totalCredit: formatScale4(totalCredit),
         // From the WINDOW aggregate, never from where the row loop ended —
         // on page 1 of 5 those differ.
-        closingBalance: formatScale4(natural(openingRaw + totalDebit - totalCredit)),
+        closingBalance: formatScale4(
+          natural(openingRaw + totalDebit - totalCredit),
+        ),
         movements,
         pageOpeningBalance: formatScale4(natural(pageOpeningRaw)),
-        pageTotals: { debit: formatScale4(pageDebit), credit: formatScale4(pageCredit) },
+        pageTotals: {
+          debit: formatScale4(pageDebit),
+          credit: formatScale4(pageCredit),
+        },
         meta: paginated
           ? { total, page: params.page!, limit: params.limit! }
           : { total },

@@ -1,4 +1,17 @@
-import { IsString, IsOptional, IsUUID, IsNotEmpty, MaxLength, Matches, ValidateNested, ArrayMinSize, IsIn, IsInt, Min, Max } from 'class-validator';
+import {
+  IsString,
+  IsOptional,
+  IsUUID,
+  IsNotEmpty,
+  MaxLength,
+  Matches,
+  ValidateNested,
+  ArrayMinSize,
+  IsIn,
+  IsInt,
+  Min,
+  Max,
+} from 'class-validator';
 import { Type } from 'class-transformer';
 import { PartialType } from '@nestjs/mapped-types';
 import { IsCalendarDate } from '../../../common/validators/is-calendar-date.validator';
@@ -21,7 +34,9 @@ export class CreateExpenseDto {
   expenseAccountId: string;
 
   @IsString()
-  @Matches(/^\d+(\.\d{1,4})?$/, { message: 'totalAmount must be a positive decimal string' })
+  @Matches(/^\d+(\.\d{1,4})?$/, {
+    message: 'totalAmount must be a positive decimal string',
+  })
   totalAmount: string;
 
   @IsOptional()

@@ -1,7 +1,13 @@
 import {
-  FORM_B_LINES, EXPENSE_CATEGORY_LINE, INCOME_CATEGORY_LINE, FORM_VERSION,
+  FORM_B_LINES,
+  EXPENSE_CATEGORY_LINE,
+  INCOME_CATEGORY_LINE,
+  FORM_VERSION,
 } from './form-b.categories';
-import { FormBExpenseCategory, FormBIncomeCategory } from '../entities/form-b-category.enum';
+import {
+  FormBExpenseCategory,
+  FormBIncomeCategory,
+} from '../entities/form-b-category.enum';
 
 describe('form-b.categories', () => {
   it('pins the form version at 2025', () => {
@@ -16,17 +22,30 @@ describe('form-b.categories', () => {
 
   it('maps every expense category to a distinct line N15-N24', () => {
     const lines = Object.values(EXPENSE_CATEGORY_LINE);
-    expect(lines).toEqual(['N15','N16','N17','N18','N19','N20','N21','N22','N23','N24']);
+    expect(lines).toEqual([
+      'N15',
+      'N16',
+      'N17',
+      'N18',
+      'N19',
+      'N20',
+      'N21',
+      'N22',
+      'N23',
+      'N24',
+    ]);
     expect(new Set(lines).size).toBe(10);
-    expect(Object.keys(EXPENSE_CATEGORY_LINE).sort())
-      .toEqual(Object.values(FormBExpenseCategory).sort());
+    expect(Object.keys(EXPENSE_CATEGORY_LINE).sort()).toEqual(
+      Object.values(FormBExpenseCategory).sort(),
+    );
   });
 
   it('maps every income category to a distinct line N9-N13', () => {
     const lines = Object.values(INCOME_CATEGORY_LINE);
-    expect(lines).toEqual(['N9','N10','N11','N12','N13']);
-    expect(Object.keys(INCOME_CATEGORY_LINE).sort())
-      .toEqual(Object.values(FormBIncomeCategory).sort());
+    expect(lines).toEqual(['N9', 'N10', 'N11', 'N12', 'N13']);
+    expect(Object.keys(INCOME_CATEGORY_LINE).sort()).toEqual(
+      Object.values(FormBIncomeCategory).sort(),
+    );
   });
 
   it('carries formulas only on derived lines', () => {

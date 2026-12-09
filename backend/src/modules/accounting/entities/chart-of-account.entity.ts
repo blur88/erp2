@@ -1,7 +1,10 @@
 import { Entity, Column, ManyToOne, JoinColumn, Index } from 'typeorm';
 import { BaseEntity } from '../../../database/entities/base.entity';
 import { AccountType } from './account-type.enum';
-import { FormBExpenseCategory, FormBIncomeCategory } from './form-b-category.enum';
+import {
+  FormBExpenseCategory,
+  FormBIncomeCategory,
+} from './form-b-category.enum';
 
 @Entity('chart_of_account')
 export class ChartOfAccount extends BaseEntity {

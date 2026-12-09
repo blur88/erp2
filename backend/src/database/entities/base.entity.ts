@@ -48,9 +48,6 @@ export abstract class BaseEntity {
   @IsDate()
   readonly deletedAt?: Date;
 
-  
-  
-  
   @Column({
     type: 'boolean',
     default: true,
@@ -60,7 +57,6 @@ export abstract class BaseEntity {
   @IsBoolean()
   isActive: boolean;
 
-  
   @BeforeInsert()
   async beforeInsert() {
     // Set default values

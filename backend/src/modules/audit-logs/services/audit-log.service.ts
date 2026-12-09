@@ -32,7 +32,10 @@ export class AuditLogService {
       const auditLog = this.auditLogRepository.create(createDto);
       return await this.auditLogRepository.save(auditLog);
     } catch (error) {
-      this.logger.error(`Failed to create audit log: ${error.message}`, error.stack);
+      this.logger.error(
+        `Failed to create audit log: ${error.message}`,
+        error.stack,
+      );
       // Don't throw error - audit logging should not break application flow
       return null;
     }
@@ -78,7 +81,9 @@ export class AuditLogService {
   /**
    * Find all audit logs with filtering and pagination
    */
-  async findAll(query: QueryAuditLogsDto): Promise<PaginatedResponse<AuditLog>> {
+  async findAll(
+    query: QueryAuditLogsDto,
+  ): Promise<PaginatedResponse<AuditLog>> {
     const {
       page,
       limit,
@@ -156,7 +161,10 @@ export class AuditLogService {
   /**
    * Find audit logs for a specific entity
    */
-  async findByEntity(entityType: string, entityId: string): Promise<AuditLog[]> {
+  async findByEntity(
+    entityType: string,
+    entityId: string,
+  ): Promise<AuditLog[]> {
     return this.auditLogRepository.find({
       where: {
         entityType,

@@ -1,5 +1,9 @@
 import { BadRequestException, ConflictException } from '@nestjs/common';
-import { toMinorUnits, quantizeToCents, formatMoney } from '../../../common/utils/money';
+import {
+  toMinorUnits,
+  quantizeToCents,
+  formatMoney,
+} from '../../../common/utils/money';
 import { SetupClassification } from '../entities/bank-reconciliation.entity';
 
 export type AmountLine = { debit: string; credit: string };
@@ -20,7 +24,10 @@ export interface ReconciliationSummaryDto {
  * Quantizes an individual journal line's debit and credit to cents (scale-4 minor units,
  * divisible by 100). Money In is debit, Money Out is credit (Asset account).
  */
-export function lineCents(line: AmountLine): { moneyIn: bigint; moneyOut: bigint } {
+export function lineCents(line: AmountLine): {
+  moneyIn: bigint;
+  moneyOut: bigint;
+} {
   const debitMinor = toMinorUnits(line.debit || '0');
   const creditMinor = toMinorUnits(line.credit || '0');
   return {
@@ -88,11 +95,13 @@ export function computeSummary(i: {
  * For subsequent reconciliations, sequenceNo increments, periodFrom is addOneDay(prev.periodTo),
  * and openingBalance matches prev.closingBalance.
  */
-export function nextPeriodFrom(prev: {
-  sequenceNo: number;
-  periodTo: string;
-  closingBalance: string;
-} | null): {
+export function nextPeriodFrom(
+  prev: {
+    sequenceNo: number;
+    periodTo: string;
+    closingBalance: string;
+  } | null,
+): {
   sequenceNo: number;
   isFirst: boolean;
   periodFrom: string | null;
@@ -111,7 +120,9 @@ export function nextPeriodFrom(prev: {
     sequenceNo: prev.sequenceNo + 1,
     isFirst: false,
     periodFrom: addOneDay(prev.periodTo),
-    openingBalance: formatMoney(quantizeToCents(toMinorUnits(prev.closingBalance))),
+    openingBalance: formatMoney(
+      quantizeToCents(toMinorUnits(prev.closingBalance)),
+    ),
   };
 }
 
@@ -130,12 +141,19 @@ export function addOneDay(dateStr: string): string {
 /**
  * Computes ascending sorted sets of added and removed IDs between current and desired collections.
  */
-export function diffIds(current: string[], desired: string[]): { add: string[]; remove: string[] } {
+export function diffIds(
+  current: string[],
+  desired: string[],
+): { add: string[]; remove: string[] } {
   const currentSet = new Set(current);
   const desiredSet = new Set(desired);
 
-  const add = Array.from(new Set(desired.filter((id) => !currentSet.has(id)))).sort();
-  const remove = Array.from(new Set(current.filter((id) => !desiredSet.has(id)))).sort();
+  const add = Array.from(
+    new Set(desired.filter((id) => !currentSet.has(id))),
+  ).sort();
+  const remove = Array.from(
+    new Set(current.filter((id) => !desiredSet.has(id))),
+  ).sort();
 
   return { add, remove };
 }
@@ -159,9 +177,7 @@ export function completionGates(s: ReconciliationSummaryDto): {
       : toMinorUnits(s.openingBalanceDifference) === 0n;
 
   const classification =
-    s.unclassifiedCount === null
-      ? null
-      : s.unclassifiedCount === 0;
+    s.unclassifiedCount === null ? null : s.unclassifiedCount === 0;
 
   return { closing, opening, classification };
 }
@@ -186,7 +202,9 @@ export interface FinalLineState {
 export function resolveFinalState(
   saved: SavedLineState[],
   matchedLineIds: string[] | undefined,
-  setupChanges: Array<{ journalEntryLineId: string; classification: SetupClassification }> | undefined,
+  setupChanges:
+    | Array<{ journalEntryLineId: string; classification: SetupClassification }>
+    | undefined,
 ): Map<string, FinalLineState> {
   const result = new Map<string, FinalLineState>();
 
@@ -194,7 +212,9 @@ export function resolveFinalState(
     const seen = new Set<string>();
     for (const sc of setupChanges) {
       if (seen.has(sc.journalEntryLineId)) {
-        throw new ConflictException('The same entry cannot appear twice in setup changes.');
+        throw new ConflictException(
+          'The same entry cannot appear twice in setup changes.',
+        );
       }
       seen.add(sc.journalEntryLineId);
     }
@@ -276,7 +296,9 @@ export function resolveFinalState(
 export function mapReconciliationDbError(err: any): never {
   if (err?.code === '23505') {
     if (err?.constraint === 'UQ_bsr_one_draft_per_account') {
-      throw new ConflictException('A draft reconciliation already exists for this bank account.');
+      throw new ConflictException(
+        'A draft reconciliation already exists for this bank account.',
+      );
     }
     if (err?.constraint === 'UQ_bsr_account_sequence') {
       throw new ConflictException(
@@ -284,7 +306,9 @@ export function mapReconciliationDbError(err: any): never {
       );
     }
     if (err?.constraint === 'UQ_bsr_line_journal_line') {
-      throw new ConflictException('One or more selected entries are already reconciled elsewhere.');
+      throw new ConflictException(
+        'One or more selected entries are already reconciled elsewhere.',
+      );
     }
     throw new ConflictException('A unique constraint violation occurred.');
   }
@@ -308,13 +332,19 @@ export function validateSequenceInputs(
 ): void {
   if (sequenceNo > 1) {
     if (body.periodFrom !== undefined) {
-      throw new BadRequestException('periodFrom cannot be modified for sequence > 1.');
+      throw new BadRequestException(
+        'periodFrom cannot be modified for sequence > 1.',
+      );
     }
     if (body.openingBalance !== undefined) {
-      throw new BadRequestException('openingBalance cannot be modified for sequence > 1.');
+      throw new BadRequestException(
+        'openingBalance cannot be modified for sequence > 1.',
+      );
     }
     if (body.setupChanges && body.setupChanges.length > 0) {
-      throw new BadRequestException('setupChanges are only permitted on the first reconciliation for an account.');
+      throw new BadRequestException(
+        'setupChanges are only permitted on the first reconciliation for an account.',
+      );
     }
   }
 }

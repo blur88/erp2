@@ -104,7 +104,11 @@ export function applyOomCounter(
   if (isNewIdentity || state.oomObservedValue === null) {
     // A counter belonging to a Redis we have never observed is not
     // attributable to this deployment.
-    return { ...state, oomBaselineValue: rawCounter, oomObservedValue: rawCounter };
+    return {
+      ...state,
+      oomBaselineValue: rawCounter,
+      oomObservedValue: rawCounter,
+    };
   }
 
   const previous = state.oomObservedValue;
@@ -138,12 +142,16 @@ export function applyOomCounter(
     oomObservedValue: rawCounter,
     oomLastIncreaseAt: at,
     oomIncidentStartedAt: opening ? at : state.oomIncidentStartedAt,
-    oomUnacknowledgedDelta: opening ? delta : state.oomUnacknowledgedDelta + delta,
+    oomUnacknowledgedDelta: opening
+      ? delta
+      : state.oomUnacknowledgedDelta + delta,
     // A new incident supersedes a resolved acknowledgement, which must not
     // render beside a live alert.
     oomLastAcknowledgedAt: opening ? null : state.oomLastAcknowledgedAt,
     oomLastAcknowledgedBy: opening ? null : state.oomLastAcknowledgedBy,
-    oomLastAcknowledgedByLabel: opening ? null : state.oomLastAcknowledgedByLabel,
+    oomLastAcknowledgedByLabel: opening
+      ? null
+      : state.oomLastAcknowledgedByLabel,
   };
 }
 

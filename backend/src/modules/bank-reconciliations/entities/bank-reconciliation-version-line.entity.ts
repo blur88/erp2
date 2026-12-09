@@ -17,8 +17,13 @@ export enum BankReconciliationVersionLineRole {
   OPENING_CLEARED = 'OPENING_CLEARED',
 }
 
-@Check('CHK_bsr_vline_cleared_unmarked', `role <> 'OPENING_CLEARED' OR "setupMarked" = false`)
-@Index('UQ_bsr_version_line', ['versionId', 'journalEntryLineId'], { unique: true })
+@Check(
+  'CHK_bsr_vline_cleared_unmarked',
+  `role <> 'OPENING_CLEARED' OR "setupMarked" = false`,
+)
+@Index('UQ_bsr_version_line', ['versionId', 'journalEntryLineId'], {
+  unique: true,
+})
 @Index(['journalEntryLineId'])
 @Entity('bank_statement_reconciliation_version_lines')
 export class BankReconciliationVersionLine {

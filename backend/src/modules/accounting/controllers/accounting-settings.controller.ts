@@ -11,7 +11,9 @@ import { UpdateAccountingSettingsDto } from '../dto/update-accounting-settings.d
 @Controller('accounting/settings')
 export class AccountingSettingsController {
   constructor(private readonly service: AccountingSettingsService) {}
-  @Get() get() { return this.service.get(); }
+  @Get() get() {
+    return this.service.get();
+  }
   @Put()
   @Auth(UserRole.ADMIN)
   update(@Body() dto: UpdateAccountingSettingsDto, @Req() req: any) {

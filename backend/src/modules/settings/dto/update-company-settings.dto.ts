@@ -103,7 +103,8 @@ export class UpdateCompanySettingsDto {
   website?: string;
 
   @ApiProperty({
-    description: 'Miscellaneous information (tax ID, registration numbers, etc.)',
+    description:
+      'Miscellaneous information (tax ID, registration numbers, etc.)',
     example: 'Tax ID: 12-3456789',
     required: false,
   })

@@ -5,10 +5,17 @@ import { randomUUID } from 'crypto';
 import * as bcrypt from 'bcrypt';
 import request from 'supertest';
 import { AppModule } from '../src/app.module';
-import { User, UserRole, UserStatus } from '../src/database/entities/user.entity';
+import {
+  User,
+  UserRole,
+  UserStatus,
+} from '../src/database/entities/user.entity';
 import { ChartOfAccount } from '../src/modules/accounting/entities/chart-of-account.entity';
 import { AccountingSettings } from '../src/modules/accounting/entities/accounting-settings.entity';
-import { ACCOUNTING_POSTING_PORT, AccountingPostingPort } from '../src/common/accounting-posting/accounting-posting.port';
+import {
+  ACCOUNTING_POSTING_PORT,
+  AccountingPostingPort,
+} from '../src/common/accounting-posting/accounting-posting.port';
 import { configureTestAppValidation } from './utils/configure-test-app-validation';
 import { removeSuiteAdmin } from './utils/shared-e2e-fixture';
 import { removeSuiteTraces } from './utils/shared-e2e-traces-fixture';
@@ -25,7 +32,15 @@ async function seedAccounting(ds: DataSource) {
   ] as const;
   for (const [code, name, type] of groups) {
     if (!(await coa.findOneBy({ code }))) {
-      await coa.save(coa.create({ code, name, type, isSystem: true, isPostable: false } as any));
+      await coa.save(
+        coa.create({
+          code,
+          name,
+          type,
+          isSystem: true,
+          isPostable: false,
+        } as any),
+      );
     }
   }
   const children = [
@@ -44,20 +59,37 @@ async function seedAccounting(ds: DataSource) {
   for (const [code, name, type, parentCode] of children) {
     if (!(await coa.findOneBy({ code }))) {
       const parent = await coa.findOneByOrFail({ code: parentCode });
-      await coa.save(coa.create({ code, name, type, parentId: parent.id, isSystem: true, isPostable: true } as any));
+      await coa.save(
+        coa.create({
+          code,
+          name,
+          type,
+          parentId: parent.id,
+          isSystem: true,
+          isPostable: true,
+        } as any),
+      );
     }
   }
   const settingsRepo = ds.getRepository(AccountingSettings);
   if (!(await settingsRepo.findOneBy({ id: true } as any))) {
     const id = async (c: string) => (await coa.findOneByOrFail({ code: c })).id;
-    await settingsRepo.save(settingsRepo.create({
-      id: true, cashAccountId: await id('1100'), bankAccountId: await id('1200'),
-      inventoryAccountId: await id('1300'), supplierDepositAccountId: await id('1400'),
-      customerDepositAccountId: await id('2100'), openingBalanceEquityAccountId: await id('3200'),
-      ownerCapitalAccountId: await id('3100'), ownerDrawingsAccountId: await id('3300'),
-      salesRevenueAccountId: await id('4100'), cogsAccountId: await id('5100'),
-      defaultExpenseAccountId: await id('6990'),
-    } as any));
+    await settingsRepo.save(
+      settingsRepo.create({
+        id: true,
+        cashAccountId: await id('1100'),
+        bankAccountId: await id('1200'),
+        inventoryAccountId: await id('1300'),
+        supplierDepositAccountId: await id('1400'),
+        customerDepositAccountId: await id('2100'),
+        openingBalanceEquityAccountId: await id('3200'),
+        ownerCapitalAccountId: await id('3100'),
+        ownerDrawingsAccountId: await id('3300'),
+        salesRevenueAccountId: await id('4100'),
+        cogsAccountId: await id('5100'),
+        defaultExpenseAccountId: await id('6990'),
+      } as any),
+    );
   }
   await ds.query(`INSERT INTO "document_number_settings" ("documentName","prefix","paddingDigits","nextNumber","lastResetYear")
     VALUES ('Journal Entries','JE',3,1, EXTRACT(YEAR FROM now())::int % 100)
@@ -94,7 +126,8 @@ describe('Profit & Loss (e2e)', () => {
     const neg = s.startsWith('-');
     return (neg ? -1n : 1n) * BigInt(s.replace('-', '').replace('.', ''));
   };
-  const sectionTotal = (r: any, key: string) => minor(r.sections.find((s: any) => s.key === key)!.total);
+  const sectionTotal = (r: any, key: string) =>
+    minor(r.sections.find((s: any) => s.key === key)!.total);
 
   const readReport = async (y: number) => {
     const res = await request(app.getHttpServer())
@@ -117,22 +150,26 @@ describe('Profit & Loss (e2e)', () => {
     ds = moduleFixture.get(DataSource);
     posting = moduleFixture.get(ACCOUNTING_POSTING_PORT);
     await seedAccounting(ds);
-    docNumberSnapshot = await ds.query(`SELECT * FROM document_number_settings`);
+    docNumberSnapshot = await ds.query(
+      `SELECT * FROM document_number_settings`,
+    );
 
     const username = `pl-e2e-${Date.now()}`;
     plUsername = username;
     const userRepo = ds.getRepository(User);
-    const saved = await userRepo.save(userRepo.create({
-      username,
-      email: `${username}@test.com`,
-      password: await bcrypt.hash('Admin@123!', 12),
-      firstName: 'PL',
-      lastName: 'E2E',
-      role: UserRole.ADMIN,
-      status: UserStatus.ACTIVE,
-      isActive: true,
-      failedLoginAttempts: 0,
-    }));
+    const saved = await userRepo.save(
+      userRepo.create({
+        username,
+        email: `${username}@test.com`,
+        password: await bcrypt.hash('Admin@123!', 12),
+        firstName: 'PL',
+        lastName: 'E2E',
+        role: UserRole.ADMIN,
+        status: UserStatus.ACTIVE,
+        isActive: true,
+        failedLoginAttempts: 0,
+      }),
+    );
     plUserId = (saved as any).id;
     const loginRes = await request(app.getHttpServer())
       .post('/auth/login')
@@ -197,13 +234,16 @@ describe('Profit & Loss (e2e)', () => {
 
     // 1. Sales fulfilment: revenue + COGS
     await ds.transaction(async (m) => {
-      const res = await posting.postSalesFulfillment({
-        salesOrderId: randomUUID(),
-        sourceRef: `PL-E2E-FUL-${Date.now()}`,
-        revenueAmount: SEEDED_REVENUE,
-        cogsAmount: SEEDED_COGS,
-        entryDate: `${year}-03-15`,
-      }, m);
+      const res = await posting.postSalesFulfillment(
+        {
+          salesOrderId: randomUUID(),
+          sourceRef: `PL-E2E-FUL-${Date.now()}`,
+          revenueAmount: SEEDED_REVENUE,
+          cogsAmount: SEEDED_COGS,
+          entryDate: `${year}-03-15`,
+        },
+        m,
+      );
       ownedJournalIds.push(res.revenueEntryId);
       if (res.cogsEntryId) ownedJournalIds.push(res.cogsEntryId);
     });
@@ -222,24 +262,30 @@ describe('Profit & Loss (e2e)', () => {
     // 6990 gives the same P&L movement while touching only 6990 and Opening
     // Balance Equity (3200), which no other suite asserts on.
     await ds.transaction(async (m) => {
-      const res = await posting.postOpeningBalance({
-        accountId: expenseAcc.id,
-        sourceRef: `PL-E2E-EXP-${Date.now()}`,
-        amount: SEEDED_EXPENSE,
-        entryDate: `${year}-04-10`,
-      }, m);
+      const res = await posting.postOpeningBalance(
+        {
+          accountId: expenseAcc.id,
+          sourceRef: `PL-E2E-EXP-${Date.now()}`,
+          amount: SEEDED_EXPENSE,
+          entryDate: `${year}-04-10`,
+        },
+        m,
+      );
       ownedJournalIds.push(res.journalEntryId);
     });
 
     // 3. Stock adjustment with both increase and decrease (balanced journal)
     await ds.transaction(async (m) => {
-      const res = await posting.postStockAdjustment({
-        adjustmentId: randomUUID(),
-        sourceRef: `PL-E2E-ADJ-${Date.now()}`,
-        increaseAmount: SEEDED_INCREASE,
-        decreaseAmount: SEEDED_DECREASE,
-        entryDate: `${year}-05-20`,
-      }, m);
+      const res = await posting.postStockAdjustment(
+        {
+          adjustmentId: randomUUID(),
+          sourceRef: `PL-E2E-ADJ-${Date.now()}`,
+          increaseAmount: SEEDED_INCREASE,
+          decreaseAmount: SEEDED_DECREASE,
+          entryDate: `${year}-05-20`,
+        },
+        m,
+      );
       ownedJournalIds.push(res.journalEntryId);
     });
 
@@ -253,18 +299,24 @@ describe('Profit & Loss (e2e)', () => {
     const salesAcc = await coaRepo.findOneByOrFail({ code: '4100' });
     let reversedEntryId: string | null = null;
     await ds.transaction(async (m) => {
-      const res = await posting.postOpeningBalance({
-        accountId: salesAcc.id,
-        sourceRef: `PL-E2E-REV-${Date.now()}`,
-        amount: SEEDED_REVERSED,
-        entryDate: `${year}-06-01`,
-      }, m);
+      const res = await posting.postOpeningBalance(
+        {
+          accountId: salesAcc.id,
+          sourceRef: `PL-E2E-REV-${Date.now()}`,
+          amount: SEEDED_REVERSED,
+          entryDate: `${year}-06-01`,
+        },
+        m,
+      );
       reversedEntryId = res.journalEntryId;
       ownedJournalIds.push(reversedEntryId);
     });
     expect(reversedEntryId).toBeTruthy();
     await ds.transaction(async (m) => {
-      const res = await posting.reverseEntry({ originalEntryId: reversedEntryId!, entryDate: `${year}-06-02` }, m);
+      const res = await posting.reverseEntry(
+        { originalEntryId: reversedEntryId!, entryDate: `${year}-06-02` },
+        m,
+      );
       ownedJournalIds.push(res.journalEntryId);
     });
 
@@ -274,25 +326,41 @@ describe('Profit & Loss (e2e)', () => {
     // Revenue moves by the fulfilment only: the reversed posting and its
     // reversal both land here and cancel. A delta of
     // SEEDED_REVENUE + SEEDED_REVERSED would mean the reversal was ignored.
-    expect(sectionTotal(after, 'revenue') - sectionTotal(before, 'revenue')).toBe(minor(SEEDED_REVENUE));
-    expect(minor(after.inventoryAdjustments) - minor(before.inventoryAdjustments)).toBe(minor(SEEDED_ADJUSTMENT_NET));
+    expect(
+      sectionTotal(after, 'revenue') - sectionTotal(before, 'revenue'),
+    ).toBe(minor(SEEDED_REVENUE));
+    expect(
+      minor(after.inventoryAdjustments) - minor(before.inventoryAdjustments),
+    ).toBe(minor(SEEDED_ADJUSTMENT_NET));
     // totalCostOfSales moved by COGS + adjustment net
-    expect(minor(after.totalCostOfSales) - minor(before.totalCostOfSales)).toBe(minor(SEEDED_COGS) + minor(SEEDED_ADJUSTMENT_NET));
+    expect(minor(after.totalCostOfSales) - minor(before.totalCostOfSales)).toBe(
+      minor(SEEDED_COGS) + minor(SEEDED_ADJUSTMENT_NET),
+    );
     // Operating Expenses moves by the ordinary expense only. The stock
     // adjustment's expense leg is the stockAdjustment component, which §4.2
     // routes to Inventory Adjustments instead.
-    const expensesDelta = sectionTotal(after, 'expenses') - sectionTotal(before, 'expenses');
+    const expensesDelta =
+      sectionTotal(after, 'expenses') - sectionTotal(before, 'expenses');
     expect(expensesDelta).toBe(minor(SEEDED_EXPENSE));
 
     // Net profit delta: revenue - totalCostOfSales - expenses + otherIncome(0)
     // revenue 1200 - (630+200) -800 = -430
-    const expectedNetDelta = minor(SEEDED_REVENUE) - (minor(SEEDED_COGS) + minor(SEEDED_ADJUSTMENT_NET)) - minor(SEEDED_EXPENSE);
-    expect(minor(after.netProfit) - minor(before.netProfit)).toBe(expectedNetDelta);
+    const expectedNetDelta =
+      minor(SEEDED_REVENUE) -
+      (minor(SEEDED_COGS) + minor(SEEDED_ADJUSTMENT_NET)) -
+      minor(SEEDED_EXPENSE);
+    expect(minor(after.netProfit) - minor(before.netProfit)).toBe(
+      expectedNetDelta,
+    );
 
     // Inventories: check stock adjustment specifically
-    expect(minor(after.totalCostOfSales) - minor(before.totalCostOfSales)).toBe(minor(SEEDED_COGS) + minor(SEEDED_ADJUSTMENT_NET));
+    expect(minor(after.totalCostOfSales) - minor(before.totalCostOfSales)).toBe(
+      minor(SEEDED_COGS) + minor(SEEDED_ADJUSTMENT_NET),
+    );
     // The Operating Expenses delta excludes it (already asserted)
-    expect(minor(after.inventoryAdjustments) - minor(before.inventoryAdjustments)).toBe(minor(SEEDED_ADJUSTMENT_NET));
+    expect(
+      minor(after.inventoryAdjustments) - minor(before.inventoryAdjustments),
+    ).toBe(minor(SEEDED_ADJUSTMENT_NET));
 
     // The invariant holds absolutely, not as a delta.
     expect(after.integrity.tieOutOk).toBe(true);
@@ -302,7 +370,9 @@ describe('Profit & Loss (e2e)', () => {
 
     // Also check gross profit delta
     const grossDelta = minor(after.grossProfit) - minor(before.grossProfit);
-    const expectedGrossDelta = minor(SEEDED_REVENUE) - (minor(SEEDED_COGS) + minor(SEEDED_ADJUSTMENT_NET));
+    const expectedGrossDelta =
+      minor(SEEDED_REVENUE) -
+      (minor(SEEDED_COGS) + minor(SEEDED_ADJUSTMENT_NET));
     expect(grossDelta).toBe(expectedGrossDelta);
   });
 
@@ -314,7 +384,12 @@ describe('Profit & Loss (e2e)', () => {
     const body = (res.body as any).data ?? res.body;
     expect(body.netProfit).toBe('0.0000');
     expect(body.sections).toHaveLength(4);
-    expect(body.sections.map((s: any) => s.key)).toEqual(['revenue', 'cogs', 'otherIncome', 'expenses']);
+    expect(body.sections.map((s: any) => s.key)).toEqual([
+      'revenue',
+      'cogs',
+      'otherIncome',
+      'expenses',
+    ]);
     expect(body.totalCostOfSales).toBe('0.0000');
   });
 

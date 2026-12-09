@@ -1,4 +1,11 @@
-import { Entity, Column, Index, OneToMany, ManyToOne, JoinColumn } from 'typeorm';
+import {
+  Entity,
+  Column,
+  Index,
+  OneToMany,
+  ManyToOne,
+  JoinColumn,
+} from 'typeorm';
 import { BaseEntity } from '../../../database/entities/base.entity';
 import type { ChartOfAccount } from './chart-of-account.entity';
 import type { ExpensePayment } from './expense-payment.entity';
@@ -10,8 +17,17 @@ import type { ExpensePayment } from './expense-payment.entity';
 // verify-baseline.sh compares a migrated schema against a schema:sync
 // reference built from this declaration, so reordering these into lifecycle
 // order (DRAFT, COMPLETED, CANCELLED) re-breaks that gate.
-export enum ExpenseDocumentStatus { DRAFT = 'DRAFT', CANCELLED = 'CANCELLED', COMPLETED = 'COMPLETED' }
-export enum ExpensePaymentStatus { UNPAID = 'UNPAID', PARTIAL = 'PARTIAL', PAID = 'PAID', OVERPAID = 'OVERPAID' }
+export enum ExpenseDocumentStatus {
+  DRAFT = 'DRAFT',
+  CANCELLED = 'CANCELLED',
+  COMPLETED = 'COMPLETED',
+}
+export enum ExpensePaymentStatus {
+  UNPAID = 'UNPAID',
+  PARTIAL = 'PARTIAL',
+  PAID = 'PAID',
+  OVERPAID = 'OVERPAID',
+}
 
 @Entity('expenses')
 @Index(['expenseDate'])
@@ -43,10 +59,18 @@ export class Expense extends BaseEntity {
   @Column({ type: 'decimal', precision: 18, scale: 4 })
   balance: string;
 
-  @Column({ type: 'enum', enum: ExpenseDocumentStatus, default: ExpenseDocumentStatus.DRAFT })
+  @Column({
+    type: 'enum',
+    enum: ExpenseDocumentStatus,
+    default: ExpenseDocumentStatus.DRAFT,
+  })
   documentStatus: ExpenseDocumentStatus;
 
-  @Column({ type: 'enum', enum: ExpensePaymentStatus, default: ExpensePaymentStatus.UNPAID })
+  @Column({
+    type: 'enum',
+    enum: ExpensePaymentStatus,
+    default: ExpensePaymentStatus.UNPAID,
+  })
   paymentStatus: ExpensePaymentStatus;
 
   @Column({ type: 'text', nullable: true })

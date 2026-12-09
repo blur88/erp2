@@ -10,7 +10,9 @@ describe('resolveInstanceId', () => {
   });
 
   it('falls back to HOSTNAME when the variable is unset', () => {
-    const result = resolveInstanceId({ HOSTNAME: 'bfd29bedcd22' } as NodeJS.ProcessEnv);
+    const result = resolveInstanceId({
+      HOSTNAME: 'bfd29bedcd22',
+    } as NodeJS.ProcessEnv);
     expect(result).toEqual({ instanceId: 'bfd29bedcd22', source: 'hostname' });
   });
 

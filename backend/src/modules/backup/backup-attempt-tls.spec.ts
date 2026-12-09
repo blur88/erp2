@@ -1,7 +1,11 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { readDatabaseTlsPolicy } from '../../config/database-tls';
-import { APP_ROLE, makeReadyHarness, waitForIdle } from './backup-test-fixtures';
+import {
+  APP_ROLE,
+  makeReadyHarness,
+  waitForIdle,
+} from './backup-test-fixtures';
 import { ProcessSpec } from './backup-process-runner';
 import { stagingRootFor } from './backup-storage';
 import { loadRecoveryHold } from './backup.config';
@@ -14,12 +18,16 @@ function filesUnder(dir: string): string[] {
     return entry.isDirectory() ? filesUnder(full) : [entry.name];
   });
 }
-const PLAINTEXT_NAMES = ['erp_db.dump', 'globals.sql', 'uploads.tar', 'backup.tar'];
-
-
+const PLAINTEXT_NAMES = [
+  'erp_db.dump',
+  'globals.sql',
+  'uploads.tar',
+  'backup.tar',
+];
 
 const actor = { kind: 'manual' as const, userId: 'admin-1', username: 'admin' };
-const CA_PEM = '-----BEGIN CERTIFICATE-----\nTLS-TEST-CA\n-----END CERTIFICATE-----';
+const CA_PEM =
+  '-----BEGIN CERTIFICATE-----\nTLS-TEST-CA\n-----END CERTIFICATE-----';
 const PG_TOOLS = ['pg_dump', 'pg_dumpall', 'pg_restore'];
 
 /** The scripted tool output a real run would produce, so the attempt can finish. */
@@ -31,9 +39,17 @@ function scriptedOutput(spec: ProcessSpec): string {
 
 describe('Backup attempt: database TLS for the PostgreSQL tools (#2106, #1159)', () => {
   it('gives every PostgreSQL tool the application TLS policy through private files, removed when the attempt ends', async () => {
-    const tls = readDatabaseTlsPolicy((name) => ({ DB_SSL: 'true', DB_SSL_CA: CA_PEM })[name]);
+    const tls = readDatabaseTlsPolicy(
+      (name) => ({ DB_SSL: 'true', DB_SSL_CA: CA_PEM })[name],
+    );
     const h = await makeReadyHarness({ tls });
-    const seen: Array<{ command: string; env: NodeJS.ProcessEnv; caFile: string; caContent: string; mode: number }> = [];
+    const seen: Array<{
+      command: string;
+      env: NodeJS.ProcessEnv;
+      caFile: string;
+      caContent: string;
+      mode: number;
+    }> = [];
     for (const command of PG_TOOLS) {
       h.runner.on(command, (spec) => {
         const caFile = spec.env.PGSSLROOTCERT as string;
@@ -49,7 +65,10 @@ describe('Backup attempt: database TLS for the PostgreSQL tools (#2106, #1159)',
           caContent: fs.readFileSync(caFile, 'utf8'),
           mode: fs.statSync(caFile).mode & 0o777,
         });
-        if (spec.stdoutPath) fs.writeFileSync(spec.stdoutPath, scriptedOutput(spec), { mode: 0o600 });
+        if (spec.stdoutPath)
+          fs.writeFileSync(spec.stdoutPath, scriptedOutput(spec), {
+            mode: 0o600,
+          });
         return { stdout: '' };
       });
     }
@@ -66,13 +85,23 @@ describe('Backup attempt: database TLS for the PostgreSQL tools (#2106, #1159)',
         expect(call.caContent).toBe(`${CA_PEM}\n`);
         expect(call.mode).toBe(0o600);
         // The CA file is in the private staging area, outside Backup storage and never under the uploads directory.
-        expect(call.caFile.startsWith(`${stagingRootFor(h.storageDir, h.stagingParent)}/`)).toBe(true);
+        expect(
+          call.caFile.startsWith(
+            `${stagingRootFor(h.storageDir, h.stagingParent)}/`,
+          ),
+        ).toBe(true);
         expect(call.caFile.startsWith(h.storageDir)).toBe(false);
       }
       // Removed with the attempt, so no key material is left in staging, Backup storage or .tmp.
       for (const call of seen) expect(fs.existsSync(call.caFile)).toBe(false);
-      expect(filesUnder(stagingRootFor(h.storageDir, h.stagingParent))).toEqual([]);
-      expect(filesUnder(`${h.storageDir}/.tmp`).filter((name) => PLAINTEXT_NAMES.includes(name))).toEqual([]);
+      expect(filesUnder(stagingRootFor(h.storageDir, h.stagingParent))).toEqual(
+        [],
+      );
+      expect(
+        filesUnder(`${h.storageDir}/.tmp`).filter((name) =>
+          PLAINTEXT_NAMES.includes(name),
+        ),
+      ).toEqual([]);
     } finally {
       h.cleanup();
     }
@@ -104,7 +133,9 @@ describe('Backup attempt: database TLS for the PostgreSQL tools (#2106, #1159)',
 
       await h.service.prepareStartup();
 
-      expect(fs.existsSync(stagingRootFor(h.storageDir, h.stagingParent))).toBe(false);
+      expect(fs.existsSync(stagingRootFor(h.storageDir, h.stagingParent))).toBe(
+        false,
+      );
     } finally {
       h.cleanup();
     }
@@ -113,7 +144,8 @@ describe('Backup attempt: database TLS for the PostgreSQL tools (#2106, #1159)',
   it('leaves no plaintext in staging or Backup storage when a dump fails', async () => {
     const h = await makeReadyHarness();
     h.runner.on('pg_dump', (spec) => {
-      if (spec.stdoutPath) fs.writeFileSync(spec.stdoutPath, 'PARTIAL-DUMP', { mode: 0o600 });
+      if (spec.stdoutPath)
+        fs.writeFileSync(spec.stdoutPath, 'PARTIAL-DUMP', { mode: 0o600 });
       throw new Error('scripted dump failure');
     });
     try {
@@ -122,36 +154,48 @@ describe('Backup attempt: database TLS for the PostgreSQL tools (#2106, #1159)',
       await waitForIdle(h.service);
 
       expect(h.service.getStatus().lastAttempt?.result).toBe('failed');
-      expect(filesUnder(stagingRootFor(h.storageDir, h.stagingParent))).toEqual([]);
-      expect(filesUnder(h.storageDir).filter((name) => PLAINTEXT_NAMES.includes(name))).toEqual([]);
+      expect(filesUnder(stagingRootFor(h.storageDir, h.stagingParent))).toEqual(
+        [],
+      );
+      expect(
+        filesUnder(h.storageDir).filter((name) =>
+          PLAINTEXT_NAMES.includes(name),
+        ),
+      ).toEqual([]);
     } finally {
       h.cleanup();
     }
   });
 
   it('stages the client certificate and key outside Backup storage, mode 0600, and removes them with the attempt', async () => {
-    const pem = (label: string) => `-----BEGIN ${label}-----\nTLS-TEST-${label}\n-----END ${label}-----`;
+    const pem = (label: string) =>
+      `-----BEGIN ${label}-----\nTLS-TEST-${label}\n-----END ${label}-----`;
     const env = {
       DB_SSL: 'true',
       DB_SSL_CA: CA_PEM,
       DB_SSL_CERT: pem('CERTIFICATE'),
       DB_SSL_KEY: pem('PRIVATE KEY'),
     };
-    const tls = readDatabaseTlsPolicy((name) => (env as Record<string, string>)[name]);
+    const tls = readDatabaseTlsPolicy(
+      (name) => (env as Record<string, string>)[name],
+    );
     const h = await makeReadyHarness({ tls });
     const seen: Array<{ cert: string; key: string }> = [];
     h.runner.on('pg_dump', (spec) => {
       const cert = spec.env.PGSSLCERT as string;
       const key = spec.env.PGSSLKEY as string;
       for (const file of [cert, key]) {
-        expect(file.startsWith(`${stagingRootFor(h.storageDir, h.stagingParent)}/`)).toBe(true);
+        expect(
+          file.startsWith(`${stagingRootFor(h.storageDir, h.stagingParent)}/`),
+        ).toBe(true);
         expect(fs.statSync(file).mode & 0o777).toBe(0o600);
       }
       expect(fs.readFileSync(cert, 'utf8')).toBe(`${env.DB_SSL_CERT}\n`);
       expect(fs.readFileSync(key, 'utf8')).toBe(`${env.DB_SSL_KEY}\n`);
       expect(filesUnder(h.storageDir)).not.toContain('client-key.pem');
       seen.push({ cert, key });
-      if (spec.stdoutPath) fs.writeFileSync(spec.stdoutPath, 'SCRIPTED-DUMP', { mode: 0o600 });
+      if (spec.stdoutPath)
+        fs.writeFileSync(spec.stdoutPath, 'SCRIPTED-DUMP', { mode: 0o600 });
       return { stdout: '' };
     });
     try {
@@ -161,8 +205,11 @@ describe('Backup attempt: database TLS for the PostgreSQL tools (#2106, #1159)',
 
       expect(h.service.getStatus().lastAttempt?.result).toBe('succeeded');
       expect(seen).toHaveLength(1);
-      for (const file of [seen[0].cert, seen[0].key]) expect(fs.existsSync(file)).toBe(false);
-      expect(filesUnder(stagingRootFor(h.storageDir, h.stagingParent))).toEqual([]);
+      for (const file of [seen[0].cert, seen[0].key])
+        expect(fs.existsSync(file)).toBe(false);
+      expect(filesUnder(stagingRootFor(h.storageDir, h.stagingParent))).toEqual(
+        [],
+      );
     } finally {
       h.cleanup();
     }
@@ -174,11 +221,15 @@ describe('Backup attempt: database TLS for the PostgreSQL tools (#2106, #1159)',
       const residue = `${stagingRootFor(h.storageDir, h.stagingParent)}/crashed-attempt`;
       fs.mkdirSync(residue, { recursive: true, mode: 0o700 });
       fs.writeFileSync(`${residue}/erp_db.dump`, 'PLAINTEXT-LEFT-BY-A-CRASH');
-      h.options.recovery = loadRecoveryHold({ BACKUP_RECOVERY_ENVIRONMENT: 'true' });
+      h.options.recovery = loadRecoveryHold({
+        BACKUP_RECOVERY_ENVIRONMENT: 'true',
+      });
 
       await h.service.prepareStartup();
 
-      expect(fs.existsSync(stagingRootFor(h.storageDir, h.stagingParent))).toBe(false);
+      expect(fs.existsSync(stagingRootFor(h.storageDir, h.stagingParent))).toBe(
+        false,
+      );
     } finally {
       h.cleanup();
     }
@@ -200,8 +251,14 @@ describe('Backup attempt: database TLS for the PostgreSQL tools (#2106, #1159)',
       expect(attempt?.result).toBe('failed');
       expect(attempt?.failedStep).toBe('prepare');
       expect(attempt?.error).toBe('Could not create the staging directory');
-      expect(h.runner.calls.some((call) => call.command === 'pg_dump')).toBe(false);
-      expect(filesUnder(h.storageDir).filter((name) => PLAINTEXT_NAMES.includes(name))).toEqual([]);
+      expect(h.runner.calls.some((call) => call.command === 'pg_dump')).toBe(
+        false,
+      );
+      expect(
+        filesUnder(h.storageDir).filter((name) =>
+          PLAINTEXT_NAMES.includes(name),
+        ),
+      ).toEqual([]);
     } finally {
       fs.rmSync(base, { recursive: true, force: true });
       h.cleanup();
@@ -210,7 +267,9 @@ describe('Backup attempt: database TLS for the PostgreSQL tools (#2106, #1159)',
 
   it('refuses a shared staging ancestor that another user could write, and writes no plaintext', async () => {
     const h = await makeReadyHarness();
-    const ancestor = path.dirname(stagingRootFor(h.storageDir, h.stagingParent));
+    const ancestor = path.dirname(
+      stagingRootFor(h.storageDir, h.stagingParent),
+    );
     try {
       await h.service.prepareStartup();
       // Created after startup cleanup and before the attempt. chmod follows, because umask can change the mode mkdir gives.
@@ -224,8 +283,14 @@ describe('Backup attempt: database TLS for the PostgreSQL tools (#2106, #1159)',
       expect(attempt?.result).toBe('failed');
       expect(attempt?.failedStep).toBe('prepare');
       expect(attempt?.error).toBe('Could not create the staging directory');
-      expect(h.runner.calls.some((call) => call.command === 'pg_dump')).toBe(false);
-      expect(filesUnder(h.storageDir).filter((name) => PLAINTEXT_NAMES.includes(name))).toEqual([]);
+      expect(h.runner.calls.some((call) => call.command === 'pg_dump')).toBe(
+        false,
+      );
+      expect(
+        filesUnder(h.storageDir).filter((name) =>
+          PLAINTEXT_NAMES.includes(name),
+        ),
+      ).toEqual([]);
     } finally {
       fs.rmSync(ancestor, { recursive: true, force: true });
       h.cleanup();

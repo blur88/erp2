@@ -1,26 +1,26 @@
-import { Test, TestingModule } from "@nestjs/testing";
-import { INestApplication } from "@nestjs/common";
-import request from "supertest";
-import { DataSource, Repository } from "typeorm";
-import { getRepositoryToken } from "@nestjs/typeorm";
-import { AppModule } from "../../src/app.module";
+import { Test, TestingModule } from '@nestjs/testing';
+import { INestApplication } from '@nestjs/common';
+import request from 'supertest';
+import { DataSource, Repository } from 'typeorm';
+import { getRepositoryToken } from '@nestjs/typeorm';
+import { AppModule } from '../../src/app.module';
 import {
   seedCategory,
   seedProduct,
   seedPaymentMethod,
   seedDocumentNumberSettings,
-} from "./helpers/seed";
+} from './helpers/seed';
 import {
   E2E_ADMIN_USERNAMES,
   E2E_ADMIN_PASSWORD,
   seedSuiteAdmin,
   removeSuiteAdmin,
-} from "../utils/shared-e2e-fixture";
-import { resetSuiteBusinessRows } from "../utils/shared-e2e-business-fixture";
-import { removeSuiteTraces } from "../utils/shared-e2e-traces-fixture";
-import { configureTestAppValidation } from "../utils/configure-test-app-validation";
+} from '../utils/shared-e2e-fixture';
+import { resetSuiteBusinessRows } from '../utils/shared-e2e-business-fixture';
+import { removeSuiteTraces } from '../utils/shared-e2e-traces-fixture';
+import { configureTestAppValidation } from '../utils/configure-test-app-validation';
 
-describe("Purchasing (e2e)", () => {
+describe('Purchasing (e2e)', () => {
   let app: INestApplication;
   let dataSource: DataSource;
   let accessToken: string;
@@ -70,7 +70,7 @@ describe("Purchasing (e2e)", () => {
     // fiscal period covering today's date (tests use today for orderDate).
 
     const loginRes = await request(app.getHttpServer())
-      .post("/auth/login")
+      .post('/auth/login')
       .send({
         usernameOrEmail: E2E_ADMIN_USERNAMES.purchasing,
         password: E2E_ADMIN_PASSWORD,
@@ -81,10 +81,7 @@ describe("Purchasing (e2e)", () => {
   afterAll(async () => {
     if (dataSource?.isInitialized) {
       const supplierIds = [
-        ...new Set([
-          ...(supplierId ? [supplierId] : []),
-          ...ownedSupplierIds,
-        ]),
+        ...new Set([...(supplierId ? [supplierId] : []), ...ownedSupplierIds]),
       ];
       // Resolve owned POs/payments BEFORE business cleanup deletes them.
       // receive() + pay post journal_entry rows (PURCHASE_ORDER source) that
@@ -121,10 +118,10 @@ describe("Purchasing (e2e)", () => {
       if (ownedPurchaseOrderIds.length || ownedVendorPaymentIds.length) {
         const docIds = ownedPurchaseOrderIds.length
           ? ownedPurchaseOrderIds
-          : ["00000000-0000-0000-0000-000000000000"];
+          : ['00000000-0000-0000-0000-000000000000'];
         const evtIds = ownedVendorPaymentIds.length
           ? ownedVendorPaymentIds
-          : ["00000000-0000-0000-0000-000000000000"];
+          : ['00000000-0000-0000-0000-000000000000'];
         await dataSource.query(
           `DELETE FROM journal_entry WHERE "sourceDocumentId" = ANY($1) OR "sourceEventId" = ANY($2)`,
           [docIds, evtIds],
@@ -162,25 +159,25 @@ describe("Purchasing (e2e)", () => {
 
   // ─── Supplier CRUD ────────────────────────────────────────────────────────
 
-  describe("Supplier CRUD", () => {
-    it("POST /purchasing/suppliers — creates a supplier", async () => {
+  describe('Supplier CRUD', () => {
+    it('POST /purchasing/suppliers — creates a supplier', async () => {
       const res = await request(app.getHttpServer())
-        .post("/purchasing/suppliers")
-        .set("Authorization", `Bearer ${accessToken}`)
-        .send({ type: "local", companyName: "Tech Supplies Ltd" })
+        .post('/purchasing/suppliers')
+        .set('Authorization', `Bearer ${accessToken}`)
+        .send({ type: 'local', companyName: 'Tech Supplies Ltd' })
         .expect(201);
 
       const supplier = res.body.data ?? res.body;
-      expect(supplier).toHaveProperty("id");
-      expect(supplier.companyName).toBe("Tech Supplies Ltd");
+      expect(supplier).toHaveProperty('id');
+      expect(supplier.companyName).toBe('Tech Supplies Ltd');
       supplierId = supplier.id;
       expect(supplierId).toBeTruthy();
     });
 
-    it("GET /purchasing/suppliers — lists suppliers", async () => {
+    it('GET /purchasing/suppliers — lists suppliers', async () => {
       const res = await request(app.getHttpServer())
-        .get("/purchasing/suppliers")
-        .set("Authorization", `Bearer ${accessToken}`)
+        .get('/purchasing/suppliers')
+        .set('Authorization', `Bearer ${accessToken}`)
         .expect(200);
 
       // SupplierListResponseDto: { suppliers: [...], total: N }
@@ -188,38 +185,38 @@ describe("Purchasing (e2e)", () => {
       expect(items.map((s: any) => s.id)).toContain(supplierId);
     });
 
-    it("GET /purchasing/suppliers/:id — returns the supplier", async () => {
+    it('GET /purchasing/suppliers/:id — returns the supplier', async () => {
       const res = await request(app.getHttpServer())
         .get(`/purchasing/suppliers/${supplierId}`)
-        .set("Authorization", `Bearer ${accessToken}`)
+        .set('Authorization', `Bearer ${accessToken}`)
         .expect(200);
 
       expect((res.body.data ?? res.body).id).toBe(supplierId);
     });
 
-    it("PATCH /purchasing/suppliers/:id — updates the supplier", async () => {
+    it('PATCH /purchasing/suppliers/:id — updates the supplier', async () => {
       const res = await request(app.getHttpServer())
         .patch(`/purchasing/suppliers/${supplierId}`)
-        .set("Authorization", `Bearer ${accessToken}`)
-        .send({ companyName: "Tech Supplies International", type: "local" })
+        .set('Authorization', `Bearer ${accessToken}`)
+        .send({ companyName: 'Tech Supplies International', type: 'local' })
         .expect(200);
 
       expect((res.body.data ?? res.body).companyName).toBe(
-        "Tech Supplies International",
+        'Tech Supplies International',
       );
     });
 
-    it("DELETE /purchasing/suppliers/:id — soft-deletes the supplier", async () => {
+    it('DELETE /purchasing/suppliers/:id — soft-deletes the supplier', async () => {
       await request(app.getHttpServer())
         .delete(`/purchasing/suppliers/${supplierId}`)
-        .set("Authorization", `Bearer ${accessToken}`)
+        .set('Authorization', `Bearer ${accessToken}`)
         .expect(200);
     });
 
-    it("POST /purchasing/suppliers/:id/restore — restores the supplier", async () => {
+    it('POST /purchasing/suppliers/:id/restore — restores the supplier', async () => {
       const res = await request(app.getHttpServer())
         .post(`/purchasing/suppliers/${supplierId}/restore`)
-        .set("Authorization", `Bearer ${accessToken}`)
+        .set('Authorization', `Bearer ${accessToken}`)
         .expect(201);
 
       expect((res.body.data ?? res.body).id).toBe(supplierId);
@@ -228,43 +225,43 @@ describe("Purchasing (e2e)", () => {
 
   // ─── Purchase Order Lifecycle ─────────────────────────────────────────────
 
-  describe("Purchase order lifecycle", () => {
+  describe('Purchase order lifecycle', () => {
     // Use a dedicated supplier so this block does not depend on the Supplier CRUD
     // tests' delete/restore mutations leaving `supplierId` in a usable state.
     let poSupplierId: string;
 
     beforeAll(async () => {
       const res = await request(app.getHttpServer())
-        .post("/purchasing/suppliers")
-        .set("Authorization", `Bearer ${accessToken}`)
-        .send({ type: "local", companyName: "PO Lifecycle Supplier" })
+        .post('/purchasing/suppliers')
+        .set('Authorization', `Bearer ${accessToken}`)
+        .send({ type: 'local', companyName: 'PO Lifecycle Supplier' })
         .expect(201);
       poSupplierId = (res.body.data ?? res.body).id;
       ownedSupplierIds.push(poSupplierId);
     });
 
-    it("POST /purchasing/orders — creates a purchase order", async () => {
+    it('POST /purchasing/orders — creates a purchase order', async () => {
       const res = await request(app.getHttpServer())
-        .post("/purchasing/orders")
-        .set("Authorization", `Bearer ${accessToken}`)
+        .post('/purchasing/orders')
+        .set('Authorization', `Bearer ${accessToken}`)
         .send({
           supplierId: poSupplierId,
-          orderDate: new Date().toISOString().split("T")[0],
+          orderDate: new Date().toISOString().split('T')[0],
           items: [{ productId, quantity: 10, unitPrice: 55 }],
         })
         .expect(201);
 
-      expect(res.body.data).toHaveProperty("id");
-      expect(res.body.data).toHaveProperty("orderNumber");
+      expect(res.body.data).toHaveProperty('id');
+      expect(res.body.data).toHaveProperty('orderNumber');
       purchaseOrderId = res.body.data.id;
       purchaseOrderNumber = res.body.data.orderNumber;
       expect(purchaseOrderId).toBeTruthy();
     });
 
-    it("GET /purchasing/orders/:id — returns the purchase order", async () => {
+    it('GET /purchasing/orders/:id — returns the purchase order', async () => {
       const res = await request(app.getHttpServer())
         .get(`/purchasing/orders/${purchaseOrderId}`)
-        .set("Authorization", `Bearer ${accessToken}`)
+        .set('Authorization', `Bearer ${accessToken}`)
         .expect(200);
 
       const po = res.body.data ?? res.body;
@@ -273,92 +270,92 @@ describe("Purchasing (e2e)", () => {
       expect(po.supplier?.id ?? po.supplierId).toBe(poSupplierId);
     });
 
-    it("GET /purchasing/orders/by-number/:orderNumber — returns by order number", async () => {
+    it('GET /purchasing/orders/by-number/:orderNumber — returns by order number', async () => {
       const res = await request(app.getHttpServer())
         .get(`/purchasing/orders/by-number/${purchaseOrderNumber}`)
-        .set("Authorization", `Bearer ${accessToken}`)
+        .set('Authorization', `Bearer ${accessToken}`)
         .expect(200);
 
       expect((res.body.data ?? res.body).id).toBe(purchaseOrderId);
     });
 
-    it("GET /purchasing/orders/summary — returns summary with expected fields", async () => {
+    it('GET /purchasing/orders/summary — returns summary with expected fields', async () => {
       const res = await request(app.getHttpServer())
-        .get("/purchasing/orders/summary")
-        .set("Authorization", `Bearer ${accessToken}`)
+        .get('/purchasing/orders/summary')
+        .set('Authorization', `Bearer ${accessToken}`)
         .expect(200);
 
-      expect(res.body).toHaveProperty("totalOrders");
-      expect(res.body).toHaveProperty("totalAmount");
+      expect(res.body).toHaveProperty('totalOrders');
+      expect(res.body).toHaveProperty('totalAmount');
       expect(Number(res.body.totalOrders)).toBeGreaterThan(0);
     });
 
     // The PO lifecycle now requires payment in full before a PO is editable or
     // receivable (DRAFT -> pay -> READY -> receive). Pay first, then edit/receive.
-    it("POST /purchasing/orders/:id/payments — pays in full, transitions to READY", async () => {
+    it('POST /purchasing/orders/:id/payments — pays in full, transitions to READY', async () => {
       const res = await request(app.getHttpServer())
         .post(`/purchasing/orders/${purchaseOrderId}/payments`)
-        .set("Authorization", `Bearer ${accessToken}`)
+        .set('Authorization', `Bearer ${accessToken}`)
         .send({
           payments: [
             {
               paymentMethodId,
-              amount: "550.00",
-              paymentDate: new Date().toISOString().split("T")[0],
+              amount: '550.00',
+              paymentDate: new Date().toISOString().split('T')[0],
             },
           ],
         })
         .expect(200);
 
       const body = res.body.data ?? res.body;
-      expect(body.paidAmount).toBe("550.0000");
-      expect(body.status).toBe("READY");
-      expect(body.paymentStatus).toBe("PAID");
+      expect(body.paidAmount).toBe('550.0000');
+      expect(body.status).toBe('READY');
+      expect(body.paymentStatus).toBe('PAID');
     });
 
-    it("PUT /purchasing/orders/:id — updates the purchase order notes (READY editable)", async () => {
+    it('PUT /purchasing/orders/:id — updates the purchase order notes (READY editable)', async () => {
       const res = await request(app.getHttpServer())
         .put(`/purchasing/orders/${purchaseOrderId}`)
-        .set("Authorization", `Bearer ${accessToken}`)
+        .set('Authorization', `Bearer ${accessToken}`)
         .send({
           supplierId: poSupplierId,
-          orderDate: new Date().toISOString().split("T")[0],
-          notes: "Updated notes",
+          orderDate: new Date().toISOString().split('T')[0],
+          notes: 'Updated notes',
           items: [{ productId, quantity: 10, unitPrice: 55 }],
         })
         .expect(200);
 
-      expect((res.body.data ?? res.body).notes).toBe("Updated notes");
+      expect((res.body.data ?? res.body).notes).toBe('Updated notes');
     });
 
-    it("GET /purchasing/orders/:id — paidAmount reflects the payment", async () => {
+    it('GET /purchasing/orders/:id — paidAmount reflects the payment', async () => {
       const res = await request(app.getHttpServer())
         .get(`/purchasing/orders/${purchaseOrderId}`)
-        .set("Authorization", `Bearer ${accessToken}`)
+        .set('Authorization', `Bearer ${accessToken}`)
         .expect(200);
 
-      expect((res.body.data ?? res.body).paidAmount).toBe("550.0000");
+      expect((res.body.data ?? res.body).paidAmount).toBe('550.0000');
     });
   });
 
   // ─── Goods received (stock impact) ────────────────────────────────────────
 
-  describe("Goods received", () => {
-    it("POST /purchasing/orders/:id/receive — receives goods (READY -> RECEIVED)", async () => {
+  describe('Goods received', () => {
+    it('POST /purchasing/orders/:id/receive — receives goods (READY -> RECEIVED)', async () => {
       const res = await request(app.getHttpServer())
         .post(`/purchasing/orders/${purchaseOrderId}/receive`)
-        .set("Authorization", `Bearer ${accessToken}`)
+        .set('Authorization', `Bearer ${accessToken}`)
         .expect(200);
 
       const body = res.body.data ?? res.body;
-      expect(body).toHaveProperty("id");
-      expect(body.status).toBe("RECEIVED");
+      expect(body).toHaveProperty('id');
+      expect(body.status).toBe('RECEIVED');
     });
 
-    it("GET /inventory/products/:id — stock increased after receiving goods", async () => {
+    it('GET /inventory/products/:id — stock increased after receiving goods', async () => {
       const res = await request(app.getHttpServer())
         .get(`/inventory/products/${productId}`)
-        .set("Authorization", `Bearer ${accessToken}`)
+        .set('Authorization', `Bearer ${accessToken}`)
         .expect(200);
 
       // Product started at 0 stock; received 10 units
@@ -368,21 +365,21 @@ describe("Purchasing (e2e)", () => {
 
   // ─── Edge cases ───────────────────────────────────────────────────────────
 
-  describe("Edge cases", () => {
-    it("POST /purchasing/orders/:id/receive — non-existent PO returns 404", async () => {
+  describe('Edge cases', () => {
+    it('POST /purchasing/orders/:id/receive — non-existent PO returns 404', async () => {
       await request(app.getHttpServer())
-        .post("/purchasing/orders/00000000-0000-0000-0000-000000000000/receive")
-        .set("Authorization", `Bearer ${accessToken}`)
+        .post('/purchasing/orders/00000000-0000-0000-0000-000000000000/receive')
+        .set('Authorization', `Bearer ${accessToken}`)
         .expect(404);
     });
 
-    it("POST /purchasing/orders — unknown supplierId returns 404", async () => {
+    it('POST /purchasing/orders — unknown supplierId returns 404', async () => {
       const res = await request(app.getHttpServer())
-        .post("/purchasing/orders")
-        .set("Authorization", `Bearer ${accessToken}`)
+        .post('/purchasing/orders')
+        .set('Authorization', `Bearer ${accessToken}`)
         .send({
-          supplierId: "00000000-0000-0000-0000-000000000000",
-          orderDate: new Date().toISOString().split("T")[0],
+          supplierId: '00000000-0000-0000-0000-000000000000',
+          orderDate: new Date().toISOString().split('T')[0],
           items: [{ productId, quantity: 1, unitPrice: 10 }],
         })
         .expect(404);

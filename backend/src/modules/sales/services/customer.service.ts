@@ -35,7 +35,10 @@ import {
   BulkOperationUtil,
   BulkOperationResponse,
 } from '../../../common/utils/validation.util';
-import { TransactionManager, Transactional } from '../../../common/utils/transaction.util';
+import {
+  TransactionManager,
+  Transactional,
+} from '../../../common/utils/transaction.util';
 import { AuditLogService } from '../../audit-logs/services';
 import { generateBaseSlug } from '../../../common/utils/slug.util';
 
@@ -84,7 +87,8 @@ export class CustomerService extends BaseCrudService<
   buildWhereClause(query: QueryCustomersDto): FindOptionsWhere<Customer> {
     const where: FindOptionsWhere<Customer> = {};
 
-    if (query.type !== undefined && query.type !== null) where.type = query.type;
+    if (query.type !== undefined && query.type !== null)
+      where.type = query.type;
     if (query.isActive !== undefined) where.isActive = query.isActive;
 
     return where;
@@ -199,13 +203,17 @@ export class CustomerService extends BaseCrudService<
 
     // Apply search conditions
     if (search) {
-      queryBuilder.andWhere('(customer.name ILIKE :search OR customer.phone ILIKE :search)', {
-        search: `%${search}%`,
-      });
+      queryBuilder.andWhere(
+        '(customer.name ILIKE :search OR customer.phone ILIKE :search)',
+        {
+          search: `%${search}%`,
+        },
+      );
     }
 
     // Apply sorting - use COLLATE for case-insensitive name sorting
-    const sortField = CUSTOMER_SORTABLE_FIELDS.find((field) => field === sortBy) ?? 'name';
+    const sortField =
+      CUSTOMER_SORTABLE_FIELDS.find((field) => field === sortBy) ?? 'name';
     if (sortField === 'name') {
       queryBuilder.orderBy('customer.name', sortOrder, 'NULLS LAST');
     } else {
@@ -226,7 +234,10 @@ export class CustomerService extends BaseCrudService<
     };
   }
 
-  async searchGlobal(query: string, user: any): Promise<GlobalSearchResultDto[]> {
+  async searchGlobal(
+    query: string,
+    user: any,
+  ): Promise<GlobalSearchResultDto[]> {
     if (!canSearchCustomers(user.role)) return [];
 
     const trimmed = query.trim();
@@ -247,7 +258,10 @@ export class CustomerService extends BaseCrudService<
 
     const fuzzyResults = await this.customerRepository
       .createQueryBuilder('customer')
-      .addSelect('GREATEST(similarity(customer.name, :q), similarity(customer.phone, :q))', 'sim')
+      .addSelect(
+        'GREATEST(similarity(customer.name, :q), similarity(customer.phone, :q))',
+        'sim',
+      )
       .where('customer.deletedAt IS NULL')
       // Threshold is pg_trgm's similarity limit, default 0.3 — read it with
       // show_limit(). PostgreSQL 18 removed the pg_trgm.similarity_threshold
@@ -261,7 +275,11 @@ export class CustomerService extends BaseCrudService<
     return fuzzyResults.map((customer) => this.mapCustomer(customer, q, true));
   }
 
-  private mapCustomer(customer: Customer, q: string, fuzzy: boolean): GlobalSearchResultDto {
+  private mapCustomer(
+    customer: Customer,
+    q: string,
+    fuzzy: boolean,
+  ): GlobalSearchResultDto {
     const name = customer.name?.toLowerCase() ?? '';
     const phone = customer.phone?.toLowerCase() ?? '';
     const baseScore = fuzzy
@@ -285,7 +303,9 @@ export class CustomerService extends BaseCrudService<
       score:
         baseScore +
         BOOST_CUSTOMER +
-        (baseScore === SCORE_EXACT_CODE || baseScore === SCORE_EXACT_NAME ? BOOST_EXACT_MATCH : 0),
+        (baseScore === SCORE_EXACT_CODE || baseScore === SCORE_EXACT_NAME
+          ? BOOST_EXACT_MATCH
+          : 0),
     };
   }
 
@@ -299,13 +319,17 @@ export class CustomerService extends BaseCrudService<
 
     // Add search conditions
     if (search) {
-      queryBuilder.andWhere('(customer.name ILIKE :search OR customer.phone ILIKE :search)', {
-        search: `%${search}%`,
-      });
+      queryBuilder.andWhere(
+        '(customer.name ILIKE :search OR customer.phone ILIKE :search)',
+        {
+          search: `%${search}%`,
+        },
+      );
     }
 
     // Add case-insensitive ordering for name field, regular ordering for others
-    const sortField = CUSTOMER_SORTABLE_FIELDS.find((field) => field === sortBy) ?? 'name';
+    const sortField =
+      CUSTOMER_SORTABLE_FIELDS.find((field) => field === sortBy) ?? 'name';
     if (sortField === 'name') {
       queryBuilder.orderBy('UPPER(customer.name)', sortOrder);
     } else {
@@ -350,7 +374,8 @@ export class CustomerService extends BaseCrudService<
       where: { slug },
       relations: { priceList: true },
     });
-    if (!customer) throw new NotFoundException(`Customer with slug '${slug}' not found`);
+    if (!customer)
+      throw new NotFoundException(`Customer with slug '${slug}' not found`);
     return this.mapToResponseDto(customer);
   }
 
@@ -379,7 +404,8 @@ export class CustomerService extends BaseCrudService<
     }
 
     const nameChanged =
-      updateCustomerDto.name !== undefined && updateCustomerDto.name !== customer.name;
+      updateCustomerDto.name !== undefined &&
+      updateCustomerDto.name !== customer.name;
     Object.assign(customer, updateCustomerDto);
     if (nameChanged) {
       customer.slug = await this.generateUniqueSlug(customer.name, id);
@@ -408,7 +434,11 @@ export class CustomerService extends BaseCrudService<
     return this.mapToResponseDto(savedCustomer);
   }
 
-  async restore(id: string, userId?: string, username?: string): Promise<CustomerResponseDto> {
+  async restore(
+    id: string,
+    userId?: string,
+    username?: string,
+  ): Promise<CustomerResponseDto> {
     // Find the customer first to validate
     const customer = await this.customerRepository.findOne({
       where: { id },
@@ -422,15 +452,20 @@ export class CustomerService extends BaseCrudService<
     await this.customerRepository.restore(id);
 
     // Log audit trail
-    await this.auditLogService.log('RESTORE', 'Customer', `Restored customer: ${customer.name}`, {
-      entityId: id,
-      userId: userId || 'system',
-      username,
-      newValues: {
-        name: customer.name,
-        phone: customer.phone,
+    await this.auditLogService.log(
+      'RESTORE',
+      'Customer',
+      `Restored customer: ${customer.name}`,
+      {
+        entityId: id,
+        userId: userId || 'system',
+        username,
+        newValues: {
+          name: customer.name,
+          phone: customer.phone,
+        },
       },
-    });
+    );
 
     return this.mapToResponseDto(customer);
   }
@@ -531,7 +566,12 @@ export class CustomerService extends BaseCrudService<
         try {
           ValidationUtil.validateForRestore(customer, 'Customer', customerId);
         } catch (error) {
-          BulkOperationUtil.addFailure(failedItems, customerId, error.message, 'VALIDATION_ERROR');
+          BulkOperationUtil.addFailure(
+            failedItems,
+            customerId,
+            error.message,
+            'VALIDATION_ERROR',
+          );
           continue;
         }
 
@@ -552,11 +592,21 @@ export class CustomerService extends BaseCrudService<
         );
         successCount++;
       } catch (error) {
-        BulkOperationUtil.addFailure(failedItems, customerId, error.message, 'UNEXPECTED_ERROR');
+        BulkOperationUtil.addFailure(
+          failedItems,
+          customerId,
+          error.message,
+          'UNEXPECTED_ERROR',
+        );
       }
     }
 
-    return BulkOperationUtil.createResponse('restored', 'customer', successCount, failedItems);
+    return BulkOperationUtil.createResponse(
+      'restored',
+      'customer',
+      successCount,
+      failedItems,
+    );
   }
 
   async bulkPermanentDelete(
@@ -565,7 +615,12 @@ export class CustomerService extends BaseCrudService<
     username?: string,
   ): Promise<BulkOperationResponse> {
     if (!customerIds || customerIds.length === 0) {
-      return BulkOperationUtil.createResponse('permanently deleted', 'customer', 0, []);
+      return BulkOperationUtil.createResponse(
+        'permanently deleted',
+        'customer',
+        0,
+        [],
+      );
     }
 
     const failedItems = [];
@@ -581,9 +636,18 @@ export class CustomerService extends BaseCrudService<
 
         // Use standardized validation
         try {
-          ValidationUtil.validateForPermanentDelete(customer, 'Customer', customerId);
+          ValidationUtil.validateForPermanentDelete(
+            customer,
+            'Customer',
+            customerId,
+          );
         } catch (error) {
-          BulkOperationUtil.addFailure(failedItems, customerId, error.message, 'VALIDATION_ERROR');
+          BulkOperationUtil.addFailure(
+            failedItems,
+            customerId,
+            error.message,
+            'VALIDATION_ERROR',
+          );
           continue;
         }
 
@@ -644,7 +708,12 @@ export class CustomerService extends BaseCrudService<
         await this.customerRepository.delete(customerId);
         successCount++;
       } catch (error) {
-        BulkOperationUtil.addFailure(failedItems, customerId, error.message, 'UNEXPECTED_ERROR');
+        BulkOperationUtil.addFailure(
+          failedItems,
+          customerId,
+          error.message,
+          'UNEXPECTED_ERROR',
+        );
       }
     }
 
@@ -656,8 +725,14 @@ export class CustomerService extends BaseCrudService<
     );
   }
 
-  @Transactional('Customer permanent deletion with financial integrity validation')
-  async permanentDelete(id: string, userId?: string, username?: string): Promise<void> {
+  @Transactional(
+    'Customer permanent deletion with financial integrity validation',
+  )
+  async permanentDelete(
+    id: string,
+    userId?: string,
+    username?: string,
+  ): Promise<void> {
     // Verify customer exists and is soft-deleted
     console.log(`Looking for customer with ID: ${id}`);
     const customer = await this.customerRepository.findOne({
@@ -709,11 +784,18 @@ export class CustomerService extends BaseCrudService<
     // Temporarily skip financial consistency check for soft-deleted customers
     // TODO: Fix TransactionManager to properly handle soft-deleted customers
     try {
-      const consistencyCheck = await this.transactionManager.validateFinancialConsistency(id);
+      const consistencyCheck =
+        await this.transactionManager.validateFinancialConsistency(id);
       if (!consistencyCheck.isValid) {
         // Only fail if the customer was not found due to other reasons
-        if (consistencyCheck.discrepancies.some((d) => d.includes('Customer not found'))) {
-          console.log('Skipping financial consistency check for soft-deleted customer');
+        if (
+          consistencyCheck.discrepancies.some((d) =>
+            d.includes('Customer not found'),
+          )
+        ) {
+          console.log(
+            'Skipping financial consistency check for soft-deleted customer',
+          );
         } else {
           throw new BadRequestException(
             `Customer financial data inconsistency detected: ${consistencyCheck.discrepancies.join(', ')}`,
@@ -721,7 +803,10 @@ export class CustomerService extends BaseCrudService<
         }
       }
     } catch (error) {
-      console.log('Error in financial consistency check, proceeding with deletion:', error.message);
+      console.log(
+        'Error in financial consistency check, proceeding with deletion:',
+        error.message,
+      );
     }
 
     // Before deleting customer, permanently delete any soft-deleted related records
@@ -780,7 +865,9 @@ export class CustomerService extends BaseCrudService<
    * Use when data inconsistencies are detected
    */
   @Transactional('Customer financial totals correction')
-  async correctCustomerFinancials(customerId: string): Promise<CustomerResponseDto> {
+  async correctCustomerFinancials(
+    customerId: string,
+  ): Promise<CustomerResponseDto> {
     const customer = await this.customerRepository.findOne({
       where: { id: customerId },
     });
@@ -835,7 +922,10 @@ export class CustomerService extends BaseCrudService<
 
   // Internal helper methods
 
-  private async validatePhoneUniqueness(phone: string, excludeId?: string): Promise<void> {
+  private async validatePhoneUniqueness(
+    phone: string,
+    excludeId?: string,
+  ): Promise<void> {
     // Normalize phone number by removing common formatting characters
     const normalizedPhone = phone.replace(/[\s\-\(\)\+]/g, '');
 
@@ -860,7 +950,10 @@ export class CustomerService extends BaseCrudService<
     // Check for normalized phone number matches
     const duplicateCustomer = existingCustomers.find((customer) => {
       if (!customer.phone) return false;
-      const existingNormalizedPhone = customer.phone.replace(/[\s\-\(\)\+]/g, '');
+      const existingNormalizedPhone = customer.phone.replace(
+        /[\s\-\(\)\+]/g,
+        '',
+      );
       return existingNormalizedPhone === normalizedPhone;
     });
 
@@ -882,7 +975,10 @@ export class CustomerService extends BaseCrudService<
     return customer;
   }
 
-  private async generateUniqueSlug(name: string, excludeId?: string): Promise<string> {
+  private async generateUniqueSlug(
+    name: string,
+    excludeId?: string,
+  ): Promise<string> {
     const base = generateBaseSlug(name);
     let slug = base;
     let counter = 1;

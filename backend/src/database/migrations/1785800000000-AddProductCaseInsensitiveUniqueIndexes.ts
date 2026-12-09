@@ -17,9 +17,7 @@ import { MigrationInterface, QueryRunner } from 'typeorm';
  * index IDX_adfc522baf9d9b19cd7d9461b7 and table constraint
  * UQ_adfc522baf9d9b19cd7d9461b7e. Both are dropped; lower(barcode) subsumes both.
  */
-export class AddProductCaseInsensitiveUniqueIndexes1785800000000
-  implements MigrationInterface
-{
+export class AddProductCaseInsensitiveUniqueIndexes1785800000000 implements MigrationInterface {
   name = 'AddProductCaseInsensitiveUniqueIndexes1785800000000';
 
   public async up(queryRunner: QueryRunner): Promise<void> {
@@ -68,7 +66,9 @@ export class AddProductCaseInsensitiveUniqueIndexes1785800000000
     }
 
     // Step 2: drop BOTH pre-existing case-sensitive barcode declarations.
-    await queryRunner.query(`DROP INDEX IF EXISTS "IDX_adfc522baf9d9b19cd7d9461b7"`);
+    await queryRunner.query(
+      `DROP INDEX IF EXISTS "IDX_adfc522baf9d9b19cd7d9461b7"`,
+    );
     await queryRunner.query(
       `ALTER TABLE "products" DROP CONSTRAINT IF EXISTS "UQ_adfc522baf9d9b19cd7d9461b7e"`,
     );

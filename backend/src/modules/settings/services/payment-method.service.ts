@@ -31,7 +31,9 @@ export class PaymentMethodService {
     private readonly expensePaymentRepository: Repository<ExpensePayment>,
   ) {}
 
-  async findAll(query: QueryPaymentMethodsDto): Promise<PaymentMethodListResponseDto> {
+  async findAll(
+    query: QueryPaymentMethodsDto,
+  ): Promise<PaymentMethodListResponseDto> {
     const { page, limit, isActive, forPurchases } = query;
 
     const qb = this.paymentMethodRepository
@@ -88,7 +90,9 @@ export class PaymentMethodService {
 
     const existing = await this.findByCode(code);
     if (existing) {
-      throw new ConflictException(`Payment method with code "${code}" already exists`);
+      throw new ConflictException(
+        `Payment method with code "${code}" already exists`,
+      );
     }
 
     const pm = this.paymentMethodRepository.create({
@@ -102,7 +106,10 @@ export class PaymentMethodService {
     return this.toResponseDto(saved);
   }
 
-  async update(id: string, dto: UpdatePaymentMethodDto): Promise<PaymentMethodResponseDto> {
+  async update(
+    id: string,
+    dto: UpdatePaymentMethodDto,
+  ): Promise<PaymentMethodResponseDto> {
     const pm = await this.paymentMethodRepository.findOne({ where: { id } });
     if (!pm || pm.deletedAt) {
       throw new NotFoundException(`Payment method ${id} not found`);
@@ -114,7 +121,9 @@ export class PaymentMethodService {
       if (dto.code !== pm.code) {
         const existing = await this.findByCode(dto.code);
         if (existing && existing.id !== id) {
-          throw new ConflictException(`Payment method with code "${dto.code}" already exists`);
+          throw new ConflictException(
+            `Payment method with code "${dto.code}" already exists`,
+          );
         }
       }
     }
@@ -197,7 +206,9 @@ export class PaymentMethodService {
     await this.paymentMethodRepository.delete(id);
   }
 
-  async getActiveList(forPurchases?: boolean): Promise<PaymentMethodResponseDto[]> {
+  async getActiveList(
+    forPurchases?: boolean,
+  ): Promise<PaymentMethodResponseDto[]> {
     const where: any = { isActive: true };
     if (forPurchases === true) {
       where.useForPurchases = true;

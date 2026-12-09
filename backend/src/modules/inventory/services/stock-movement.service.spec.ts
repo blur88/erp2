@@ -43,15 +43,24 @@ describe('StockMovementService', () => {
         },
         {
           provide: getRepositoryToken(PurchaseOrder),
-          useValue: { find: (jest.fn as unknown as any)(), findOne: (jest.fn as unknown as any)() },
+          useValue: {
+            find: (jest.fn as unknown as any)(),
+            findOne: (jest.fn as unknown as any)(),
+          },
         },
         {
           provide: getRepositoryToken(SalesOrder),
-          useValue: { find: (jest.fn as unknown as any)(), findOne: (jest.fn as unknown as any)() },
+          useValue: {
+            find: (jest.fn as unknown as any)(),
+            findOne: (jest.fn as unknown as any)(),
+          },
         },
         {
           provide: getRepositoryToken(OwnerEquityDocument),
-          useValue: { find: (jest.fn as unknown as any)(), findOne: (jest.fn as unknown as any)() },
+          useValue: {
+            find: (jest.fn as unknown as any)(),
+            findOne: (jest.fn as unknown as any)(),
+          },
         },
         {
           provide: ProductService,
@@ -162,7 +171,10 @@ describe('StockMovementService', () => {
       addOrderBy: (jest.fn as unknown as any)().mockReturnThis(),
       skip: (jest.fn as unknown as any)().mockReturnThis(),
       take: (jest.fn as unknown as any)().mockReturnThis(),
-      getManyAndCount: (jest.fn as unknown as any)().mockResolvedValue([movements, total]),
+      getManyAndCount: (jest.fn as unknown as any)().mockResolvedValue([
+        movements,
+        total,
+      ]),
     };
     (stockMovementRepository.createQueryBuilder as any).mockReturnValue(qb);
     return qb;
@@ -171,8 +183,16 @@ describe('StockMovementService', () => {
   describe('referenceNumber population', () => {
     it('populates referenceNumber from the related PO for purchase_order movements', async () => {
       const movements = [
-        makeMovement({ id: 'm1', referenceType: 'purchase_order', referenceId: 'po-1' }),
-        makeMovement({ id: 'm2', referenceType: 'initial_stock', referenceId: null }),
+        makeMovement({
+          id: 'm1',
+          referenceType: 'purchase_order',
+          referenceId: 'po-1',
+        }),
+        makeMovement({
+          id: 'm2',
+          referenceType: 'initial_stock',
+          referenceId: null,
+        }),
       ];
       mockQueryBuilder(movements, 2);
       (purchaseOrderRepository.find as any).mockResolvedValue([
@@ -188,8 +208,16 @@ describe('StockMovementService', () => {
 
     it('batches: one PO find and one SO find per page, no per-row queries', async () => {
       const movements = [
-        makeMovement({ id: 'm1', referenceType: 'purchase_order', referenceId: 'po-1' }),
-        makeMovement({ id: 'm2', referenceType: 'purchase_order', referenceId: 'po-2' }),
+        makeMovement({
+          id: 'm1',
+          referenceType: 'purchase_order',
+          referenceId: 'po-1',
+        }),
+        makeMovement({
+          id: 'm2',
+          referenceType: 'purchase_order',
+          referenceId: 'po-2',
+        }),
       ];
       mockQueryBuilder(movements, 2);
       (purchaseOrderRepository.find as any).mockResolvedValue([
@@ -208,7 +236,11 @@ describe('StockMovementService', () => {
 
     it('falls back to undefined when the referenced order is missing', async () => {
       const movements = [
-        makeMovement({ id: 'm1', referenceType: 'sales_order', referenceId: 'gone' }),
+        makeMovement({
+          id: 'm1',
+          referenceType: 'sales_order',
+          referenceId: 'gone',
+        }),
       ];
       mockQueryBuilder(movements, 1);
       (purchaseOrderRepository.find as any).mockResolvedValue([]);
@@ -220,10 +252,23 @@ describe('StockMovementService', () => {
     });
 
     it('resolveReferenceNumber reads through the transaction manager when given one', async () => {
-      const managerPoRepo = { findOne: (jest.fn as unknown as any)().mockResolvedValue({ id: 'po-1', orderNumber: 'PO-TX' }) };
-      const manager = { getRepository: (jest.fn as unknown as any)().mockReturnValue(managerPoRepo) } as any;
+      const managerPoRepo = {
+        findOne: (jest.fn as unknown as any)().mockResolvedValue({
+          id: 'po-1',
+          orderNumber: 'PO-TX',
+        }),
+      };
+      const manager = {
+        getRepository: (jest.fn as unknown as any)().mockReturnValue(
+          managerPoRepo,
+        ),
+      } as any;
 
-      const result = await (service as any).resolveReferenceNumber('purchase_order', 'po-1', manager);
+      const result = await (service as any).resolveReferenceNumber(
+        'purchase_order',
+        'po-1',
+        manager,
+      );
 
       expect(manager.getRepository).toHaveBeenCalledWith(PurchaseOrder);
       expect(managerPoRepo.findOne).toHaveBeenCalled();
@@ -232,9 +277,15 @@ describe('StockMovementService', () => {
     });
 
     it('resolveReferenceNumber falls back to the injected repo when no manager is given', async () => {
-      (purchaseOrderRepository.findOne as any).mockResolvedValue({ id: 'po-1', orderNumber: 'PO-NOTX' } as any);
+      (purchaseOrderRepository.findOne as any).mockResolvedValue({
+        id: 'po-1',
+        orderNumber: 'PO-NOTX',
+      } as any);
 
-      const result = await (service as any).resolveReferenceNumber('purchase_order', 'po-1');
+      const result = await (service as any).resolveReferenceNumber(
+        'purchase_order',
+        'po-1',
+      );
 
       expect(purchaseOrderRepository.findOne).toHaveBeenCalled();
       expect(result).toBe('PO-NOTX');
@@ -246,8 +297,16 @@ describe('StockMovementService', () => {
       // View action needs this number, since the Owner Equity API is keyed by
       // reference number and has no by-id endpoint.
       const movements = [
-        makeMovement({ id: 'm1', referenceType: 'owner_equity', referenceId: 'oe-1' }),
-        makeMovement({ id: 'm2', referenceType: 'owner_equity', referenceId: 'oe-1' }),
+        makeMovement({
+          id: 'm1',
+          referenceType: 'owner_equity',
+          referenceId: 'oe-1',
+        }),
+        makeMovement({
+          id: 'm2',
+          referenceType: 'owner_equity',
+          referenceId: 'oe-1',
+        }),
       ];
       mockQueryBuilder(movements, 2);
       (purchaseOrderRepository.find as any).mockResolvedValue([]);
@@ -265,7 +324,11 @@ describe('StockMovementService', () => {
 
     it('leaves referenceNumber undefined when the Owner Equity document is missing', async () => {
       const movements = [
-        makeMovement({ id: 'm1', referenceType: 'owner_equity', referenceId: 'gone' }),
+        makeMovement({
+          id: 'm1',
+          referenceType: 'owner_equity',
+          referenceId: 'gone',
+        }),
       ];
       mockQueryBuilder(movements, 1);
       (purchaseOrderRepository.find as any).mockResolvedValue([]);
@@ -283,7 +346,10 @@ describe('StockMovementService', () => {
         referenceNumber: 'OE-26-004',
       } as any);
 
-      const result = await (service as any).resolveReferenceNumber('owner_equity', 'oe-1');
+      const result = await (service as any).resolveReferenceNumber(
+        'owner_equity',
+        'oe-1',
+      );
 
       expect(result).toBe('OE-26-004');
     });
@@ -295,7 +361,10 @@ describe('StockMovementService', () => {
         referenceId: 'so-1',
       });
       (stockMovementRepository.findOne as any).mockResolvedValue(movement);
-      (salesOrderRepository.findOne as any).mockResolvedValue({ id: 'so-1', orderNumber: 'SO-26-027' } as any);
+      (salesOrderRepository.findOne as any).mockResolvedValue({
+        id: 'so-1',
+        orderNumber: 'SO-26-027',
+      } as any);
 
       const result = await service.findOne('m1');
 
@@ -313,14 +382,20 @@ describe('StockMovementService', () => {
         addOrderBy: (jest.fn as unknown as any)().mockReturnThis(),
         skip: (jest.fn as unknown as any)().mockReturnThis(),
         take: (jest.fn as unknown as any)().mockReturnThis(),
-        getManyAndCount: (jest.fn as unknown as any)().mockResolvedValue([movements, total]),
+        getManyAndCount: (jest.fn as unknown as any)().mockResolvedValue([
+          movements,
+          total,
+        ]),
       };
       (stockMovementRepository.createQueryBuilder as any).mockReturnValue(qb);
       return qb;
     }
 
     it('returns full set when page/limit absent', async () => {
-      const movements = [makeMovement({ id: 'm1' }), makeMovement({ id: 'm2' })];
+      const movements = [
+        makeMovement({ id: 'm1' }),
+        makeMovement({ id: 'm2' }),
+      ];
       const qb = mockQb(movements, 2);
       (purchaseOrderRepository.find as any).mockResolvedValue([]);
       (salesOrderRepository.find as any).mockResolvedValue([]);

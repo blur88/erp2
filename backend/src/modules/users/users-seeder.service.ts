@@ -3,7 +3,11 @@ import { ConfigService } from '@nestjs/config';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource, EntityManager } from 'typeorm';
 import * as bcrypt from 'bcrypt';
-import { User, UserRole, UserStatus } from '../../database/entities/user.entity';
+import {
+  User,
+  UserRole,
+  UserStatus,
+} from '../../database/entities/user.entity';
 import { bcryptRounds } from '../../common/security/bcrypt-rounds';
 
 // Distinct from the accounting seeder's key (891891) so the two advisory
@@ -68,7 +72,9 @@ export class UsersSeederService implements OnModuleInit {
     }
   }
 
-  private runInTransaction(body: (m: UsersSeederManager) => Promise<void>): Promise<void> {
+  private runInTransaction(
+    body: (m: UsersSeederManager) => Promise<void>,
+  ): Promise<void> {
     if (this.source instanceof DataSource) {
       return this.source.transaction(async (em) => body(this.adapter(em)));
     }
@@ -85,7 +91,12 @@ export class UsersSeederService implements OnModuleInit {
       // so treating the table as empty would make the insert fail.
       userCount: () => users.count({ withDeleted: true } as any),
       insertUser: async (row) => {
-        await users.createQueryBuilder().insert().values(row as any).orIgnore().execute();
+        await users
+          .createQueryBuilder()
+          .insert()
+          .values(row as any)
+          .orIgnore()
+          .execute();
       },
     };
   }
@@ -97,10 +108,13 @@ export class UsersSeederService implements OnModuleInit {
     }
 
     const username =
-      this.configService.get<string>('ADMIN_USERNAME') || DEFAULT_ADMIN_USERNAME;
-    const email = this.configService.get<string>('ADMIN_EMAIL') || DEFAULT_ADMIN_EMAIL;
+      this.configService.get<string>('ADMIN_USERNAME') ||
+      DEFAULT_ADMIN_USERNAME;
+    const email =
+      this.configService.get<string>('ADMIN_EMAIL') || DEFAULT_ADMIN_EMAIL;
     const plainPassword =
-      this.configService.get<string>('ADMIN_PASSWORD') || DEFAULT_ADMIN_PASSWORD;
+      this.configService.get<string>('ADMIN_PASSWORD') ||
+      DEFAULT_ADMIN_PASSWORD;
     const usingDefaultPassword = plainPassword === DEFAULT_ADMIN_PASSWORD;
 
     await m.insertUser({

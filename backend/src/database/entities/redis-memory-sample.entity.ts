@@ -27,18 +27,34 @@ export class RedisMemorySampleEntity {
   @Column({ type: 'varchar', length: 32, nullable: true })
   failureReason: string | null;
 
-  @Column({ type: 'bigint', nullable: true, transformer: safeIntegerTransformer })
+  @Column({
+    type: 'bigint',
+    nullable: true,
+    transformer: safeIntegerTransformer,
+  })
   usedBytes: number | null;
 
-  @Column({ type: 'bigint', nullable: true, transformer: safeIntegerTransformer })
+  @Column({
+    type: 'bigint',
+    nullable: true,
+    transformer: safeIntegerTransformer,
+  })
   maxBytes: number | null;
 
   @Column({ type: 'numeric', precision: 6, scale: 2, nullable: true })
   utilizationPercent: number | null;
 
-  @Column({ type: 'bigint', nullable: true, transformer: safeIntegerTransformer })
+  @Column({
+    type: 'bigint',
+    nullable: true,
+    transformer: safeIntegerTransformer,
+  })
   evictedKeys: number | null;
 
-  @Column({ type: 'bigint', nullable: true, transformer: safeIntegerTransformer })
+  @Column({
+    type: 'bigint',
+    nullable: true,
+    transformer: safeIntegerTransformer,
+  })
   oomErrors: number | null;
 }

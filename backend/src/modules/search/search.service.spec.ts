@@ -37,23 +37,33 @@ describe('SearchService', () => {
         SearchService,
         {
           provide: CustomerService,
-          useValue: { searchGlobal: (jest.fn as unknown as any)().mockResolvedValue([]) },
+          useValue: {
+            searchGlobal: (jest.fn as unknown as any)().mockResolvedValue([]),
+          },
         },
         {
           provide: ProductService,
-          useValue: { searchGlobal: (jest.fn as unknown as any)().mockResolvedValue([]) },
+          useValue: {
+            searchGlobal: (jest.fn as unknown as any)().mockResolvedValue([]),
+          },
         },
         {
           provide: SalesOrderService,
-          useValue: { searchGlobal: (jest.fn as unknown as any)().mockResolvedValue([]) },
+          useValue: {
+            searchGlobal: (jest.fn as unknown as any)().mockResolvedValue([]),
+          },
         },
         {
           provide: PurchaseOrderService,
-          useValue: { searchGlobal: (jest.fn as unknown as any)().mockResolvedValue([]) },
+          useValue: {
+            searchGlobal: (jest.fn as unknown as any)().mockResolvedValue([]),
+          },
         },
         {
           provide: SupplierService,
-          useValue: { searchGlobal: (jest.fn as unknown as any)().mockResolvedValue([]) },
+          useValue: {
+            searchGlobal: (jest.fn as unknown as any)().mockResolvedValue([]),
+          },
         },
         {
           provide: SearchAnalyticsService,
@@ -76,8 +86,14 @@ describe('SearchService', () => {
 
     expect(customerService.searchGlobal).toHaveBeenCalledWith('abc', mockUser);
     expect(productService.searchGlobal).toHaveBeenCalledWith('abc', mockUser);
-    expect(salesOrderService.searchGlobal).toHaveBeenCalledWith('abc', mockUser);
-    expect(purchaseOrderService.searchGlobal).toHaveBeenCalledWith('abc', mockUser);
+    expect(salesOrderService.searchGlobal).toHaveBeenCalledWith(
+      'abc',
+      mockUser,
+    );
+    expect(purchaseOrderService.searchGlobal).toHaveBeenCalledWith(
+      'abc',
+      mockUser,
+    );
     expect(supplierService.searchGlobal).toHaveBeenCalledWith('abc', mockUser);
   });
 
@@ -95,8 +111,12 @@ describe('SearchService', () => {
   });
 
   it('sorts merged results by descending score', async () => {
-    (customerService.searchGlobal as any).mockResolvedValue([makeResult('Low', 50)]);
-    (productService.searchGlobal as any).mockResolvedValue([makeResult('High', 100)]);
+    (customerService.searchGlobal as any).mockResolvedValue([
+      makeResult('Low', 50),
+    ]);
+    (productService.searchGlobal as any).mockResolvedValue([
+      makeResult('High', 100),
+    ]);
 
     const result = await service.search('test', mockUser);
 
@@ -131,7 +151,11 @@ describe('SearchService', () => {
 
     const result = await service.search('corp', mockUser);
 
-    expect(result.results.map((r) => r.label)).toEqual(['apple inc', 'Mango Ltd', 'Zebra Corp']);
+    expect(result.results.map((r) => r.label)).toEqual([
+      'apple inc',
+      'Mango Ltd',
+      'Zebra Corp',
+    ]);
   });
 
   it('treats undefined score as 0 when sorting', async () => {
@@ -150,7 +174,9 @@ describe('SearchService', () => {
   });
 
   it('caps results at 20', async () => {
-    const many = Array.from({ length: 15 }, (_, i) => makeResult(`item-${i}`, 50));
+    const many = Array.from({ length: 15 }, (_, i) =>
+      makeResult(`item-${i}`, 50),
+    );
     (customerService.searchGlobal as any).mockResolvedValue(many);
     (productService.searchGlobal as any).mockResolvedValue(many);
 
@@ -160,8 +186,12 @@ describe('SearchService', () => {
   });
 
   it('returns partial results if one source fails', async () => {
-    (customerService.searchGlobal as any).mockRejectedValue(new Error('DB error'));
-    (productService.searchGlobal as any).mockResolvedValue([makeResult('Widget', 80)]);
+    (customerService.searchGlobal as any).mockRejectedValue(
+      new Error('DB error'),
+    );
+    (productService.searchGlobal as any).mockResolvedValue([
+      makeResult('Widget', 80),
+    ]);
 
     const result = await service.search('wi', mockUser);
 
@@ -184,7 +214,9 @@ describe('SearchService', () => {
       const result = await service.search('sup', {
         role: UserRole.ADMIN,
       } as any);
-      const suppliersPage = result.results.find((r) => r.route === '/purchasing/suppliers');
+      const suppliersPage = result.results.find(
+        (r) => r.route === '/purchasing/suppliers',
+      );
       expect(suppliersPage?.score).toBe(75); // SCORE_PAGE_STARTSWITH(75) + BOOST_PAGE(0)
     });
 
@@ -193,7 +225,9 @@ describe('SearchService', () => {
       const result = await service.search('clients', {
         role: UserRole.ADMIN,
       } as any);
-      const customersPage = result.results.find((r) => r.route === '/sales/customers');
+      const customersPage = result.results.find(
+        (r) => r.route === '/sales/customers',
+      );
       expect(customersPage?.score).toBe(50); // SCORE_PAGE_KEYWORD(50) + BOOST_PAGE(0)
     });
   });
@@ -237,7 +271,9 @@ describe('SearchService', () => {
       for (const role of Object.values(UserRole)) {
         const user = { role } as any;
         const result = await service.search('dashboard', user);
-        const dashboardResult = result.results.find((r) => r.route === '/dashboard');
+        const dashboardResult = result.results.find(
+          (r) => r.route === '/dashboard',
+        );
         expect(dashboardResult).toBeDefined();
       }
     });
@@ -246,7 +282,9 @@ describe('SearchService', () => {
       const adminResult = await service.search('audit', {
         role: UserRole.ADMIN,
       } as any);
-      expect(adminResult.results.find((r) => r.route === '/audit-logs')).toBeDefined();
+      expect(
+        adminResult.results.find((r) => r.route === '/audit-logs'),
+      ).toBeDefined();
 
       for (const role of [
         UserRole.MANAGER,
@@ -255,35 +293,48 @@ describe('SearchService', () => {
         UserRole.PROCUREMENT_STAFF,
       ]) {
         const result = await service.search('audit', { role } as any);
-        expect(result.results.find((r) => r.route === '/audit-logs')).toBeUndefined();
+        expect(
+          result.results.find((r) => r.route === '/audit-logs'),
+        ).toBeUndefined();
       }
     });
 
     it('returns Customers page only for sales roles', async () => {
-      for (const role of [UserRole.ADMIN, UserRole.MANAGER, UserRole.SALES_STAFF]) {
+      for (const role of [
+        UserRole.ADMIN,
+        UserRole.MANAGER,
+        UserRole.SALES_STAFF,
+      ]) {
         const result = await service.search('customer', { role } as any);
-        expect(result.results.find((r) => r.route === '/sales/customers')).toBeDefined();
+        expect(
+          result.results.find((r) => r.route === '/sales/customers'),
+        ).toBeDefined();
       }
 
-      for (const role of [UserRole.INVENTORY_STAFF, UserRole.PROCUREMENT_STAFF]) {
+      for (const role of [
+        UserRole.INVENTORY_STAFF,
+        UserRole.PROCUREMENT_STAFF,
+      ]) {
         const result = await service.search('customer', { role } as any);
-        expect(result.results.find((r) => r.route === '/sales/customers')).toBeUndefined();
+        expect(
+          result.results.find((r) => r.route === '/sales/customers'),
+        ).toBeUndefined();
       }
     });
-
   });
 
   describe('dead route removal (issue #948)', () => {
-    it.each([
-      ['grn'],
-      ['goods received'],
-      ['receiving'],
-    ])('search %s returns no /purchasing/goods-received result', async (query) => {
-      const result = await service.search(query, { role: UserRole.ADMIN } as any);
-      expect(
-        result.results.some((r) => r.route === '/purchasing/goods-received'),
-      ).toBe(false);
-    });
+    it.each([['grn'], ['goods received'], ['receiving']])(
+      'search %s returns no /purchasing/goods-received result',
+      async (query) => {
+        const result = await service.search(query, {
+          role: UserRole.ADMIN,
+        } as any);
+        expect(
+          result.results.some((r) => r.route === '/purchasing/goods-received'),
+        ).toBe(false);
+      },
+    );
 
     it.each([
       ['product summary'],
@@ -292,14 +343,22 @@ describe('SearchService', () => {
       ['historical inventory'],
       ['price list'],
     ])('search %s returns no /reports/* result', async (query) => {
-      const result = await service.search(query, { role: UserRole.ADMIN } as any);
-      expect(result.results.some((r) => r.route?.startsWith('/reports'))).toBe(false);
+      const result = await service.search(query, {
+        role: UserRole.ADMIN,
+      } as any);
+      expect(result.results.some((r) => r.route?.startsWith('/reports'))).toBe(
+        false,
+      );
     });
   });
 
   describe('accounting pages', () => {
     const ACCOUNTING_PAGES: Array<[string, string, string]> = [
-      ['chart of accounts', 'Chart of Accounts', '/accounting/chart-of-accounts'],
+      [
+        'chart of accounts',
+        'Chart of Accounts',
+        '/accounting/chart-of-accounts',
+      ],
       ['journal entries', 'Journal Entries', '/accounting/journal-entries'],
       ['expenses', 'Expenses', '/accounting/expenses'],
       ['general ledger', 'General Ledger', '/accounting/general-ledger'],

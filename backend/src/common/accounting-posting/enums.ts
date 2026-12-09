@@ -42,7 +42,7 @@ export enum AccountingSourceType {
   STOCK_ADJUSTMENT = 'STOCK_ADJUSTMENT',
   OPENING_BALANCE = 'OPENING_BALANCE',
   EXPENSE = 'EXPENSE',
-  OWNER_EQUITY = 'OWNER_EQUITY',   // appended — see PostingType comment above
+  OWNER_EQUITY = 'OWNER_EQUITY', // appended — see PostingType comment above
   PROVIDER_SETTLEMENT = 'PROVIDER_SETTLEMENT', // appended — see PostingType comment
 }
 

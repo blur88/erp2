@@ -31,7 +31,9 @@ export class PaymentMethodController {
   @Get()
   @ApiOperation({ summary: 'Get all payment methods' })
   @ApiResponse({ status: 200, type: PaymentMethodListResponseDto })
-  async findAll(@Query() query: QueryPaymentMethodsDto): Promise<PaymentMethodListResponseDto> {
+  async findAll(
+    @Query() query: QueryPaymentMethodsDto,
+  ): Promise<PaymentMethodListResponseDto> {
     return this.paymentMethodService.findAll(query);
   }
 
@@ -65,7 +67,9 @@ export class PaymentMethodController {
   @Auth(UserRole.ADMIN, UserRole.MANAGER)
   @ApiOperation({ summary: 'Create a new payment method' })
   @ApiResponse({ status: 201, type: PaymentMethodResponseDto })
-  async create(@Body() dto: CreatePaymentMethodDto): Promise<PaymentMethodResponseDto> {
+  async create(
+    @Body() dto: CreatePaymentMethodDto,
+  ): Promise<PaymentMethodResponseDto> {
     return this.paymentMethodService.create(dto);
   }
 

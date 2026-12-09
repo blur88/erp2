@@ -118,7 +118,17 @@ export class QueryUsersDto {
   @ApiProperty({
     description: 'Sort field',
     example: 'createdAt',
-    enum: ['username', 'email', 'firstName', 'lastName', 'role', 'status', 'lastLoginAt', 'createdAt', 'updatedAt'],
+    enum: [
+      'username',
+      'email',
+      'firstName',
+      'lastName',
+      'role',
+      'status',
+      'lastLoginAt',
+      'createdAt',
+      'updatedAt',
+    ],
     required: false,
   })
   @IsOptional()

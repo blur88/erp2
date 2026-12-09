@@ -16,25 +16,37 @@ import {
 } from './balance-sheet-group.service';
 
 const REQUIRED_TYPE: Record<string, AccountType> = {
-  cashAccountId: AccountType.ASSET, bankAccountId: AccountType.ASSET,
-  inventoryAccountId: AccountType.ASSET, supplierDepositAccountId: AccountType.ASSET,
-  customerDepositAccountId: AccountType.LIABILITY, openingBalanceEquityAccountId: AccountType.EQUITY,
-  ownerCapitalAccountId: AccountType.EQUITY, ownerDrawingsAccountId: AccountType.EQUITY,
-  salesRevenueAccountId: AccountType.INCOME, cogsAccountId: AccountType.EXPENSE,
+  cashAccountId: AccountType.ASSET,
+  bankAccountId: AccountType.ASSET,
+  inventoryAccountId: AccountType.ASSET,
+  supplierDepositAccountId: AccountType.ASSET,
+  customerDepositAccountId: AccountType.LIABILITY,
+  openingBalanceEquityAccountId: AccountType.EQUITY,
+  ownerCapitalAccountId: AccountType.EQUITY,
+  ownerDrawingsAccountId: AccountType.EQUITY,
+  salesRevenueAccountId: AccountType.INCOME,
+  cogsAccountId: AccountType.EXPENSE,
   defaultExpenseAccountId: AccountType.EXPENSE,
 };
 
 @Injectable()
 export class AccountingSettingsService {
   constructor(
-    @InjectRepository(AccountingSettings) private readonly settingsRepo: Repository<AccountingSettings>,
-    @InjectRepository(ChartOfAccount) private readonly coaRepo: Repository<ChartOfAccount>,
+    @InjectRepository(AccountingSettings)
+    private readonly settingsRepo: Repository<AccountingSettings>,
+    @InjectRepository(ChartOfAccount)
+    private readonly coaRepo: Repository<ChartOfAccount>,
     @InjectDataSource() private readonly dataSource: DataSource,
   ) {}
 
   async get(): Promise<AccountingSettings> {
-    const existing = await this.settingsRepo.findOne({ where: { id: true } as any });
-    if (!existing) throw new BadRequestException('Accounting settings row is missing (migration not applied?)');
+    const existing = await this.settingsRepo.findOne({
+      where: { id: true } as any,
+    });
+    if (!existing)
+      throw new BadRequestException(
+        'Accounting settings row is missing (migration not applied?)',
+      );
     return existing;
   }
 
@@ -49,7 +61,10 @@ export class AccountingSettingsService {
    * that, so two concurrent saves could each pass against pre-change state and
    * both commit.
    */
-  async update(dto: UpdateAccountingSettingsDto, actor: string): Promise<AccountingSettings> {
+  async update(
+    dto: UpdateAccountingSettingsDto,
+    actor: string,
+  ): Promise<AccountingSettings> {
     return withBalanceSheetConfigLock(this.dataSource, async (manager) => {
       const coaRepo = manager.getRepository(ChartOfAccount);
       const settingsRepo = manager.getRepository(AccountingSettings);
@@ -58,28 +73,51 @@ export class AccountingSettingsService {
       for (const [field, requiredType] of Object.entries(REQUIRED_TYPE)) {
         const accountId = (dto as any)[field] as string | undefined;
         if (!accountId) continue;
-        const account = await coaRepo.findOne({ where: { id: accountId } as any });
-        if (!account) throw new BadRequestException(`${field}: account not found`);
-        if (!account.isActive) throw new BadRequestException(`${field}: account is inactive`);
-        if (!account.isPostable) throw new BadRequestException(`${field}: account is not postable`);
-        if (account.type !== requiredType) throw new BadRequestException(`${field}: must be a ${requiredType} account`);
+        const account = await coaRepo.findOne({
+          where: { id: accountId } as any,
+        });
+        if (!account)
+          throw new BadRequestException(`${field}: account not found`);
+        if (!account.isActive)
+          throw new BadRequestException(`${field}: account is inactive`);
+        if (!account.isPostable)
+          throw new BadRequestException(`${field}: account is not postable`);
+        if (account.type !== requiredType)
+          throw new BadRequestException(
+            `${field}: must be a ${requiredType} account`,
+          );
         if (
-          (PROVIDER_CLEARING_CONFLICTING_SETTINGS as readonly string[]).includes(field) &&
+          (
+            PROVIDER_CLEARING_CONFLICTING_SETTINGS as readonly string[]
+          ).includes(field) &&
           account.isProviderClearing
         ) {
-          throw new BadRequestException(`${field}: a provider clearing account cannot be used here`);
+          throw new BadRequestException(
+            `${field}: a provider clearing account cannot be used here`,
+          );
         }
         if (field === 'bankAccountId' && !account.isBankAccount) {
-          throw new BadRequestException('bankAccountId: must be a bank account (flag it in Chart of Accounts)');
+          throw new BadRequestException(
+            'bankAccountId: must be a bank account (flag it in Chart of Accounts)',
+          );
         }
-        if ((BANK_FLAG_FORBIDDEN_SETTINGS as readonly string[]).includes(field) && account.isBankAccount) {
-          throw new BadRequestException(`${field}: a bank account cannot be used here`);
+        if (
+          (BANK_FLAG_FORBIDDEN_SETTINGS as readonly string[]).includes(field) &&
+          account.isBankAccount
+        ) {
+          throw new BadRequestException(
+            `${field}: a bank account cannot be used here`,
+          );
         }
       }
 
-      const current = await settingsRepo.findOne({ where: { id: true } as any });
+      const current = await settingsRepo.findOne({
+        where: { id: true } as any,
+      });
       if (!current) {
-        throw new BadRequestException('Accounting settings row is missing (migration not applied?)');
+        throw new BadRequestException(
+          'Accounting settings row is missing (migration not applied?)',
+        );
       }
 
       await this.assertNoMappedAccountCaptured(dto, manager, current);
@@ -91,14 +129,21 @@ export class AccountingSettingsService {
        * bankAccountId at an account that sits in the N39 group while the N38
        * group is empty, which re-arms the bank fallback onto it.
        */
-      const merged = settingsRepo.create({ ...current, ...dto, id: true } as any);
+      const merged = settingsRepo.create({
+        ...current,
+        ...dto,
+        id: true,
+      } as any);
       const groups = await groupRepo.find();
       const accounts = await coaRepo.find({ withDeleted: true } as any);
       const byId = new Map((accounts as any[]).map((a) => [a.id, a]));
       assertNoLineConflicts(
         {
           settingsAccountIds: settingsAccountIdsOf(merged as any),
-          groups: groups.map((g) => ({ accountId: g.accountId, group: g.groupLine })),
+          groups: groups.map((g) => ({
+            accountId: g.accountId,
+            group: g.groupLine,
+          })),
         },
         (id) => {
           const a = byId.get(id);
@@ -131,7 +176,12 @@ export class AccountingSettingsService {
     manager: EntityManager,
     current: AccountingSettings,
   ): Promise<void> {
-    const pairs: Array<[keyof UpdateAccountingSettingsDto, 'formBExpenseCategory' | 'formBIncomeCategory']> = [
+    const pairs: Array<
+      [
+        keyof UpdateAccountingSettingsDto,
+        'formBExpenseCategory' | 'formBIncomeCategory',
+      ]
+    > = [
       ['cogsAccountId', 'formBExpenseCategory'],
       ['salesRevenueAccountId', 'formBIncomeCategory'],
     ];
@@ -158,14 +208,17 @@ export class AccountingSettingsService {
         accounts.map((a: any) => [a.id, { id: a.id, parentId: a.parentId }]),
       );
 
-      const captured = accounts.filter((a: any) =>
-        (a as any)[column] !== null &&
-        (a as any)[column] !== undefined &&
-        (a.id === newRootId || isDescendantOf(a.id, newRootId, graph as any)),
+      const captured = accounts.filter(
+        (a: any) =>
+          (a as any)[column] !== null &&
+          (a as any)[column] !== undefined &&
+          (a.id === newRootId || isDescendantOf(a.id, newRootId, graph as any)),
       );
 
       if (captured.length > 0) {
-        const names = captured.map((a: any) => `${a.code} ${a.name}`).join(', ');
+        const names = captured
+          .map((a: any) => `${a.code} ${a.name}`)
+          .join(', ');
         throw new BadRequestException(
           `${settingKey}: cannot point at this account because ${captured.length} mapped account(s) would fall inside its subtree: ${names}. Remove the Form B mapping first.`,
         );

@@ -11,7 +11,14 @@ import {
   HttpCode,
   HttpStatus,
 } from '@nestjs/common';
-import { ApiTags, ApiOperation, ApiResponse, ApiParam, ApiQuery, ApiBody } from '@nestjs/swagger';
+import {
+  ApiTags,
+  ApiOperation,
+  ApiResponse,
+  ApiParam,
+  ApiQuery,
+  ApiBody,
+} from '@nestjs/swagger';
 import { CustomerService } from '../services/customer.service';
 import {
   CreateCustomerDto,
@@ -44,7 +51,11 @@ export class CustomerController {
     @CurrentUser('userId') currentUserId: string,
     @CurrentUser('username') currentUsername: string,
   ): Promise<CustomerResponseDto> {
-    return this.customerService.create(createCustomerDto, currentUserId, currentUsername);
+    return this.customerService.create(
+      createCustomerDto,
+      currentUserId,
+      currentUsername,
+    );
   }
 
   @Get()
@@ -130,7 +141,9 @@ export class CustomerController {
     type: CustomerResponseDto,
   })
   @ApiResponse({ status: 404, description: 'Customer not found' })
-  async getCustomerBySlug(@Param('slug') slug: string): Promise<CustomerResponseDto> {
+  async getCustomerBySlug(
+    @Param('slug') slug: string,
+  ): Promise<CustomerResponseDto> {
     return this.customerService.findBySlug(slug);
   }
 
@@ -143,7 +156,9 @@ export class CustomerController {
     type: CustomerResponseDto,
   })
   @ApiResponse({ status: 404, description: 'Customer not found' })
-  async getCustomerById(@Param('id', ParseUUIDPipe) id: string): Promise<CustomerResponseDto> {
+  async getCustomerById(
+    @Param('id', ParseUUIDPipe) id: string,
+  ): Promise<CustomerResponseDto> {
     return this.customerService.findById(id);
   }
 
@@ -163,7 +178,12 @@ export class CustomerController {
     @CurrentUser('userId') currentUserId: string,
     @CurrentUser('username') currentUsername: string,
   ): Promise<CustomerResponseDto> {
-    return this.customerService.update(id, updateCustomerDto, currentUserId, currentUsername);
+    return this.customerService.update(
+      id,
+      updateCustomerDto,
+      currentUserId,
+      currentUsername,
+    );
   }
 
   @Delete(':id')
@@ -173,13 +193,15 @@ export class CustomerController {
   @ApiResponse({ status: 404, description: 'Customer not found' })
   @ApiResponse({
     status: 400,
-    description: 'Cannot delete customer with active orders, invoices, or other dependencies',
+    description:
+      'Cannot delete customer with active orders, invoices, or other dependencies',
     schema: {
       type: 'object',
       properties: {
         message: {
           type: 'string',
-          example: "Cannot delete customer 'John Doe' because they have 3 orders and 2 invoices.",
+          example:
+            "Cannot delete customer 'John Doe' because they have 3 orders and 2 invoices.",
         },
         code: {
           type: 'string',
@@ -364,7 +386,8 @@ export class CustomerController {
   @ApiResponse({ status: 404, description: 'Customer not found' })
   @ApiResponse({
     status: 400,
-    description: 'Customer must be soft-deleted first or has active dependencies',
+    description:
+      'Customer must be soft-deleted first or has active dependencies',
     schema: {
       type: 'object',
       properties: {
@@ -410,6 +433,10 @@ export class CustomerController {
     @CurrentUser('userId') currentUserId: string,
     @CurrentUser('username') currentUsername: string,
   ): Promise<void> {
-    await this.customerService.permanentDelete(id, currentUserId, currentUsername);
+    await this.customerService.permanentDelete(
+      id,
+      currentUserId,
+      currentUsername,
+    );
   }
 }

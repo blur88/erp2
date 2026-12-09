@@ -26,7 +26,10 @@ describe('foldCounter', () => {
   });
 
   it('ignores nulls when counting comparable readings', () => {
-    expect(foldCounter([null, 7, null])).toEqual({ delta: null, resetObserved: false });
+    expect(foldCounter([null, 7, null])).toEqual({
+      delta: null,
+      resetObserved: false,
+    });
   });
 
   it('reports zero delta when a counter is measured and does not move', () => {
@@ -40,16 +43,25 @@ describe('foldCounter', () => {
   it('sums positive increases across a reset rather than undercounting', () => {
     // Climbs to 40, resets to 0, climbs to 10. True increase is 50.
     // max - min would report 40.
-    expect(foldCounter([0, 40, 0, 10])).toEqual({ delta: 50, resetObserved: true });
+    expect(foldCounter([0, 40, 0, 10])).toEqual({
+      delta: 50,
+      resetObserved: true,
+    });
   });
 
   it('does not overcount when a reset ends the window', () => {
     // Climbs to 40 then resets and stays. max - min would report 40.
-    expect(foldCounter([0, 40, 0, 0])).toEqual({ delta: 40, resetObserved: true });
+    expect(foldCounter([0, 40, 0, 0])).toEqual({
+      delta: 40,
+      resetObserved: true,
+    });
   });
 
   it('bridges gaps by comparing consecutive non-null readings', () => {
-    expect(foldCounter([1, null, 4])).toEqual({ delta: 3, resetObserved: false });
+    expect(foldCounter([1, null, 4])).toEqual({
+      delta: 3,
+      resetObserved: false,
+    });
   });
 });
 
@@ -71,8 +83,16 @@ describe('foldInstanceWindowStats', () => {
 
   it('takes the peak across the whole window, not the newest samples', () => {
     const result = foldInstanceWindowStats('erp_backend', [
-      sample({ at: '2026-08-01T00:00:00.000Z', usedBytes: 9_000, utilizationPercent: 90 }),
-      sample({ at: '2026-08-02T00:00:00.000Z', usedBytes: 1_000, utilizationPercent: 10 }),
+      sample({
+        at: '2026-08-01T00:00:00.000Z',
+        usedBytes: 9_000,
+        utilizationPercent: 90,
+      }),
+      sample({
+        at: '2026-08-02T00:00:00.000Z',
+        usedBytes: 1_000,
+        utilizationPercent: 10,
+      }),
     ]);
     expect(result.peakUsedBytes).toBe(9_000);
     expect(result.peakUtilizationPercent).toBe(90);
@@ -83,7 +103,12 @@ describe('foldInstanceWindowStats', () => {
   it('counts failed samples in sampleCount but not validSampleCount', () => {
     const result = foldInstanceWindowStats('erp_backend', [
       sample({ ok: true }),
-      sample({ ok: false, failureReason: 'timeout', usedBytes: null, utilizationPercent: null }),
+      sample({
+        ok: false,
+        failureReason: 'timeout',
+        usedBytes: null,
+        utilizationPercent: null,
+      }),
     ]);
     expect(result.sampleCount).toBe(2);
     expect(result.validSampleCount).toBe(1);

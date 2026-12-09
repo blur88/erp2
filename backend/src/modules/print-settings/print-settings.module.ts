@@ -22,9 +22,6 @@ import { PrintSettings } from '../../database/entities/print-settings.entity';
   ],
   controllers: [PrintSettingsController],
   providers: [PrintSettingsService],
-  exports: [
-    PrintSettingsService,
-    TypeOrmModule,
-  ],
+  exports: [PrintSettingsService, TypeOrmModule],
 })
 export class PrintSettingsModule {}

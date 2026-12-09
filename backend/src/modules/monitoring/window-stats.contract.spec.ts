@@ -1,4 +1,7 @@
-import { InMemoryRedisMemoryHistoryStore, IN_MEMORY_INSTANCE_ID } from './in-memory-redis-memory-history.store';
+import {
+  InMemoryRedisMemoryHistoryStore,
+  IN_MEMORY_INSTANCE_ID,
+} from './in-memory-redis-memory-history.store';
 import { foldInstanceWindowStats } from './window-stats';
 import { RedisMemorySample } from './redis-memory.types';
 
@@ -86,7 +89,10 @@ function samplesFor(testCase: ContractCase): RedisMemorySample[] {
 
 describe.each(CASES)('window-stats contract: $name', (testCase) => {
   it('holds for the folding logic the SQL mirrors', () => {
-    const result = foldInstanceWindowStats(IN_MEMORY_INSTANCE_ID, samplesFor(testCase));
+    const result = foldInstanceWindowStats(
+      IN_MEMORY_INSTANCE_ID,
+      samplesFor(testCase),
+    );
     expect(result.evictedKeys).toEqual(testCase.expected.evicted);
     expect(result.oomErrors).toEqual(testCase.expected.oom);
   });

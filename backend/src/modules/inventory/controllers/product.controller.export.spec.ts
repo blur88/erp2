@@ -26,7 +26,9 @@ const mockProductService = {
 const mockPricingService = {};
 
 const mockExportService = {
-  exportFlat: (jest.fn as unknown as any)().mockResolvedValue(Buffer.from('fake-excel')),
+  exportFlat: (jest.fn as unknown as any)().mockResolvedValue(
+    Buffer.from('fake-excel'),
+  ),
 };
 
 describe('ProductController /export', () => {
@@ -49,7 +51,9 @@ describe('ProductController /export', () => {
   afterEach(() => app.close());
 
   it('GET /inventory/products/export returns 200 with xlsx content-type', async () => {
-    const res = await request(app.getHttpServer()).get('/inventory/products/export');
+    const res = await request(app.getHttpServer()).get(
+      '/inventory/products/export',
+    );
 
     expect(res.status).toBe(200);
     expect(res.headers['content-type']).toContain(
@@ -67,7 +71,9 @@ describe('ProductController /export currency precision (#1241)', () => {
    * control the exact stored values that reach the currency cells.
    */
   const buildApp = async (product: Record<string, unknown>) => {
-    exportFlat = (jest.fn as unknown as any)().mockResolvedValue(Buffer.from('fake-excel'));
+    exportFlat = (jest.fn as unknown as any)().mockResolvedValue(
+      Buffer.from('fake-excel'),
+    );
     const module: TestingModule = await Test.createTestingModule({
       controllers: [ProductController],
       providers: [
@@ -98,7 +104,9 @@ describe('ProductController /export currency precision (#1241)', () => {
     // -0.0032 would render as "-0.00" in the spreadsheet.
     await buildApp({ name: 'Widget', baseCost: '-0.0032', priceListItems: [] });
 
-    await request(app.getHttpServer()).get('/inventory/products/export').expect(200);
+    await request(app.getHttpServer())
+      .get('/inventory/products/export')
+      .expect(200);
 
     const baseCost = exportedRow().baseCost;
     expect(Number(baseCost)).toBe(0);
@@ -109,19 +117,25 @@ describe('ProductController /export currency precision (#1241)', () => {
     // The issue cites products.baseCost = 10.2273 as a real stored value.
     await buildApp({ name: 'Widget', baseCost: '10.2273', priceListItems: [] });
 
-    await request(app.getHttpServer()).get('/inventory/products/export').expect(200);
+    await request(app.getHttpServer())
+      .get('/inventory/products/export')
+      .expect(200);
 
     expect(Number(exportedRow().baseCost)).toBe(10.23);
   });
 
   it('rounds ties away from zero for both signs', async () => {
     await buildApp({ name: 'Widget', baseCost: '1.005', priceListItems: [] });
-    await request(app.getHttpServer()).get('/inventory/products/export').expect(200);
+    await request(app.getHttpServer())
+      .get('/inventory/products/export')
+      .expect(200);
     expect(Number(exportedRow().baseCost)).toBe(1.01);
     await app.close();
 
     await buildApp({ name: 'Widget', baseCost: '-1.005', priceListItems: [] });
-    await request(app.getHttpServer()).get('/inventory/products/export').expect(200);
+    await request(app.getHttpServer())
+      .get('/inventory/products/export')
+      .expect(200);
     expect(Number(exportedRow().baseCost)).toBe(-1.01);
   });
 
@@ -135,7 +149,9 @@ describe('ProductController /export currency precision (#1241)', () => {
       ],
     });
 
-    await request(app.getHttpServer()).get('/inventory/products/export').expect(200);
+    await request(app.getHttpServer())
+      .get('/inventory/products/export')
+      .expect(200);
 
     const row = exportedRow();
     expect(Number(row['pl_pl-1'])).toBe(20);
@@ -148,7 +164,9 @@ describe('ProductController /export currency precision (#1241)', () => {
     // the "#,##0.00" number format is what makes it read as two decimals.
     await buildApp({ name: 'Widget', baseCost: '10.2273', priceListItems: [] });
 
-    await request(app.getHttpServer()).get('/inventory/products/export').expect(200);
+    await request(app.getHttpServer())
+      .get('/inventory/products/export')
+      .expect(200);
 
     expect(typeof exportedRow().baseCost).toBe('number');
   });

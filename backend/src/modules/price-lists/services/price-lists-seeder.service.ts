@@ -2,7 +2,10 @@ import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource, EntityManager, IsNull } from 'typeorm';
 import { PriceList } from '@/database/entities';
-import { PriceListDefaultService, PRICE_LIST_LOCK_KEY } from './price-list-default.service';
+import {
+  PriceListDefaultService,
+  PRICE_LIST_LOCK_KEY,
+} from './price-list-default.service';
 
 // The canonical seeded row. Named "Retail" rather than "Default Price List"
 // because CreateProductPage composes its field label as `${name} Price`, which
@@ -13,7 +16,8 @@ import { PriceListDefaultService, PRICE_LIST_LOCK_KEY } from './price-list-defau
 // user-facing name. Nothing outside this file hardcodes these values.
 export const DEFAULT_PRICE_LIST_CODE = 'RETAIL';
 export const DEFAULT_PRICE_LIST_NAME = 'Retail';
-export const DEFAULT_PRICE_LIST_DESCRIPTION = 'Standard price list for regular sales';
+export const DEFAULT_PRICE_LIST_DESCRIPTION =
+  'Standard price list for regular sales';
 
 // Data-access surface. Production adapter wraps a TypeORM EntityManager; the
 // unit test supplies a fake with the same methods.
@@ -28,7 +32,9 @@ export interface PriceListsSeederManager {
 }
 
 export interface PriceListsSeederDb {
-  transaction(body: (m: PriceListsSeederManager) => Promise<void>): Promise<void>;
+  transaction(
+    body: (m: PriceListsSeederManager) => Promise<void>,
+  ): Promise<void>;
 }
 
 /**
@@ -50,7 +56,8 @@ export class PriceListsSeederService implements OnModuleInit {
   private readonly logger = new Logger(PriceListsSeederService.name);
 
   constructor(
-    @InjectDataSource() private readonly source: DataSource | PriceListsSeederDb,
+    @InjectDataSource()
+    private readonly source: DataSource | PriceListsSeederDb,
     // Optional so the unit test can construct this with only a fake db; the
     // fake manager supplies its own assignDefault and never reaches the real
     // one. In the app it is always provided (price-lists.module.ts), so the `!`
@@ -107,7 +114,10 @@ export class PriceListsSeederService implements OnModuleInit {
       // constraint on `code` is unconditional, unlike the partial index on
       // isDefault), so treating it as absent would make the insert fail.
       findByCodeWithDeleted: () =>
-        em.findOne(PriceList, { where: { code: DEFAULT_PRICE_LIST_CODE }, withDeleted: true } as any),
+        em.findOne(PriceList, {
+          where: { code: DEFAULT_PRICE_LIST_CODE },
+          withDeleted: true,
+        } as any),
       // Clears isDefault as well as deletedAt, and sets isActive. A
       // soft-deleted row may carry a STALE isDefault = true: it sat outside the
       // partial index precisely because it was deleted. Clearing deletedAt alone
@@ -179,6 +189,8 @@ export class PriceListsSeederService implements OnModuleInit {
     });
 
     await m.assignDefault(created.id);
-    this.logger.log(`Seeded "${DEFAULT_PRICE_LIST_NAME}" as the default price list.`);
+    this.logger.log(
+      `Seeded "${DEFAULT_PRICE_LIST_NAME}" as the default price list.`,
+    );
   }
 }

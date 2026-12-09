@@ -16,8 +16,7 @@ export type EligibilityReason =
 export type EligibilityMode = 'write' | 'report';
 
 export type EligibilityResult =
-  | { eligible: true }
-  | { eligible: false; reason: EligibilityReason };
+  { eligible: true } | { eligible: false; reason: EligibilityReason };
 
 export type CategoryFamily = 'expense' | 'income';
 
@@ -39,8 +38,15 @@ export function checkEligibility(input: {
   cyclicIds: ReadonlySet<string>;
   danglingIds: ReadonlySet<string>;
 }): EligibilityResult {
-  const { account, family, mode, graph, excludedRootId, cyclicIds, danglingIds } =
-    input;
+  const {
+    account,
+    family,
+    mode,
+    graph,
+    excludedRootId,
+    cyclicIds,
+    danglingIds,
+  } = input;
 
   const requiredType = family === 'expense' ? 'Expense' : 'Income';
   if (account.type !== requiredType) {

@@ -53,7 +53,8 @@ export class CreateOwnerEquityDto {
   @ApiPropertyOptional({ description: 'Monetary types only: total amount' })
   @ValidateIf((o) => o.type !== OwnerEquityType.STOCK_DRAWING)
   @Matches(/^\d+(\.\d{1,2})?$/, {
-    message: 'totalAmount must be a decimal string with at most 2 decimal places',
+    message:
+      'totalAmount must be a decimal string with at most 2 decimal places',
   })
   @IsMoneyAtLeast('0.0000')
   totalAmount?: string;
@@ -91,7 +92,8 @@ export class UpdateOwnerEquityDto {
   @ApiPropertyOptional({ description: 'Monetary types only: total amount' })
   @IsOptional()
   @Matches(/^\d+(\.\d{1,2})?$/, {
-    message: 'totalAmount must be a decimal string with at most 2 decimal places',
+    message:
+      'totalAmount must be a decimal string with at most 2 decimal places',
   })
   @IsMoneyAtLeast('0.0000')
   totalAmount?: string;
@@ -141,7 +143,9 @@ export class SettleOwnerEquityDto {
 }
 
 export class RefundOwnerEquityLineDto {
-  @ApiProperty({ description: 'Active payment method this refund is paid through' })
+  @ApiProperty({
+    description: 'Active payment method this refund is paid through',
+  })
   @IsUUID()
   paymentMethodId: string;
 
@@ -200,12 +204,17 @@ export class ListOwnerEquityQueryDto implements ListOwnerEquityParams {
   @Max(200)
   limit?: number;
 
-  @ApiPropertyOptional({ description: 'Search by reference number or description' })
+  @ApiPropertyOptional({
+    description: 'Search by reference number or description',
+  })
   @IsOptional()
   @IsString()
   search?: string;
 
-  @ApiPropertyOptional({ description: 'From equity date', example: '2026-01-01' })
+  @ApiPropertyOptional({
+    description: 'From equity date',
+    example: '2026-01-01',
+  })
   @IsOptional()
   @IsCalendarDate()
   fromDate?: string;
@@ -230,7 +239,9 @@ export class ListOwnerEquityQueryDto implements ListOwnerEquityParams {
   @IsEnum(OwnerEquitySettlementStatus)
   settlementStatus?: OwnerEquitySettlementStatus;
 
-  @ApiPropertyOptional({ enum: ['referenceNumber', 'equityDate', 'totalAmount'] })
+  @ApiPropertyOptional({
+    enum: ['referenceNumber', 'equityDate', 'totalAmount'],
+  })
   @IsOptional()
   @IsIn(['referenceNumber', 'equityDate', 'totalAmount'])
   sortBy?: 'referenceNumber' | 'equityDate' | 'totalAmount';

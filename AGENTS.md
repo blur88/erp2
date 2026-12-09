@@ -33,12 +33,13 @@ Use Docker for full-stack development runs, or run each app locally. See [ADR-00
 - `cd frontend && npm run build`: produce frontend production bundle.
 
 Quality and checks:
-- `cd backend && npm run lint && npm run format`
+- `cd backend && npm run lint`
 - `cd frontend && npm run lint && npm run type-check`
 
 ## Coding Style & Naming Conventions
 Primary language is TypeScript.
-- Follow ESLint + Prettier in backend; ESLint + TypeScript checks in frontend.
+- Backend formatting uses Prettier with `backend/.prettierrc`, enforced in CI by the `prettier/prettier` ESLint rule and fixed locally with `npm run lint`. Frontend uses ESLint + TypeScript checks.
+- A Prettier version update must include the resulting backend reformat.
 - Use 2-space indentation and keep imports organized by feature/domain.
 - Naming: `PascalCase` for React components/classes, `camelCase` for variables/functions, `kebab-case` for filenames where established.
 - Keep DTOs and services grouped by module in backend. Shared entities live in `backend/src/database/entities`; module-local entities also exist in accounting, bank-reconciliations, owner-equity and provider-settlements modules.

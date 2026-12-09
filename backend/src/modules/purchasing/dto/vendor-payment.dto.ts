@@ -22,7 +22,8 @@ export class CreateVendorPaymentDto {
 
   @ApiProperty({ description: 'Payment amount', example: '1000.00' })
   @Matches(/^\d+(\.\d{1,4})?$/, {
-    message: 'amount must be a positive decimal string with at most 4 decimal places',
+    message:
+      'amount must be a positive decimal string with at most 4 decimal places',
   })
   @IsMoneyAtLeast('0.0000')
   amount: string;

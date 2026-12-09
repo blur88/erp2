@@ -47,7 +47,6 @@ export enum ProductType {
 @Index('idx_products_name_trgm', ['name'], { synchronize: false } as any)
 @Index('idx_products_barcode_trgm', ['barcode'], { synchronize: false } as any)
 export class Product extends BaseEntity {
-
   @Column({
     type: 'varchar',
     length: 200,
@@ -103,7 +102,6 @@ export class Product extends BaseEntity {
   @IsBoolean()
   declare isActive: boolean;
 
-
   // Pricing - Multi-level pricing support
   @Column({
     type: 'decimal',
@@ -114,7 +112,6 @@ export class Product extends BaseEntity {
   @IsDecimal({ decimal_digits: '0,4' })
   @Min(0)
   baseCost: number;
-
 
   // Current stock quantity
   @Column({
@@ -169,7 +166,6 @@ export class Product extends BaseEntity {
     return Number(this.stockQuantity) <= 0;
   }
 
-
   // Helper methods
   adjustStock(quantity: number, type: 'increase' | 'decrease' | 'set'): void {
     switch (type) {
@@ -184,5 +180,4 @@ export class Product extends BaseEntity {
         break;
     }
   }
-
 }

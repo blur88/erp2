@@ -21,7 +21,9 @@ export function isSecurityError(status: number, error: string): boolean {
     return true;
   }
   const lowerError = error.toLowerCase();
-  return Array.from(SECURITY_KEYWORDS).some(keyword => lowerError.includes(keyword));
+  return Array.from(SECURITY_KEYWORDS).some((keyword) =>
+    lowerError.includes(keyword),
+  );
 }
 
 export function shouldLogBadRequest(exception: unknown): boolean {
@@ -30,9 +32,9 @@ export function shouldLogBadRequest(exception: unknown): boolean {
   }
   if (exception instanceof HttpException) {
     const response = exception.getResponse();
-    const message = typeof response === 'object' ? JSON.stringify(response) : response;
+    const message =
+      typeof response === 'object' ? JSON.stringify(response) : response;
     return isSecurityError(HttpStatus.BAD_REQUEST, message.toString());
   }
   return false;
 }
-

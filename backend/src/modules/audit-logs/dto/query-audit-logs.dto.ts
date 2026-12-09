@@ -1,4 +1,13 @@
-import { IsOptional, IsString, IsEnum, IsUUID, IsDateString, IsInt, Min, Max } from 'class-validator';
+import {
+  IsOptional,
+  IsString,
+  IsEnum,
+  IsUUID,
+  IsDateString,
+  IsInt,
+  Min,
+  Max,
+} from 'class-validator';
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform, Type } from 'class-transformer';
 
@@ -21,7 +30,11 @@ export class QueryAuditLogsDto {
   @Type(() => Number)
   page?: number;
 
-  @ApiPropertyOptional({ description: 'Items per page', minimum: 1, maximum: 100 })
+  @ApiPropertyOptional({
+    description: 'Items per page',
+    minimum: 1,
+    maximum: 100,
+  })
   @IsOptional()
   @IsInt()
   @Min(1)
@@ -29,7 +42,10 @@ export class QueryAuditLogsDto {
   @Type(() => Number)
   limit?: number;
 
-  @ApiPropertyOptional({ description: 'Search by description', example: 'Updated product' })
+  @ApiPropertyOptional({
+    description: 'Search by description',
+    example: 'Updated product',
+  })
   @IsOptional()
   @IsString()
   search?: string;
@@ -39,7 +55,10 @@ export class QueryAuditLogsDto {
   @IsEnum(AuditAction)
   action?: AuditAction;
 
-  @ApiPropertyOptional({ description: 'Filter by entity type', example: 'Product' })
+  @ApiPropertyOptional({
+    description: 'Filter by entity type',
+    example: 'Product',
+  })
   @IsOptional()
   @IsString()
   entityType?: string;
@@ -59,7 +78,10 @@ export class QueryAuditLogsDto {
   @IsString()
   username?: string;
 
-  @ApiPropertyOptional({ description: 'Filter by IP address', example: '192.168.1.1' })
+  @ApiPropertyOptional({
+    description: 'Filter by IP address',
+    example: '192.168.1.1',
+  })
   @IsOptional()
   @IsString()
   ipAddress?: string;
@@ -79,7 +101,11 @@ export class QueryAuditLogsDto {
   @IsString()
   sortBy?: string = 'createdAt';
 
-  @ApiPropertyOptional({ description: 'Sort order', enum: ['ASC', 'DESC'], default: 'DESC' })
+  @ApiPropertyOptional({
+    description: 'Sort order',
+    enum: ['ASC', 'DESC'],
+    default: 'DESC',
+  })
   @IsOptional()
   @Transform(({ value }) => value?.toUpperCase())
   @IsEnum(['ASC', 'DESC'])

@@ -59,7 +59,9 @@ describe('PrintSettingsService logo lifecycle', () => {
 
     expect(saved[0].logoUrl).toBe(NEW);
     expect(exists(OLD)).toBe(true);
-    expect(fs.readFileSync(path.join(root, OLD.slice(1)), 'utf8')).toBe('old-logo');
+    expect(fs.readFileSync(path.join(root, OLD.slice(1)), 'utf8')).toBe(
+      'old-logo',
+    );
   });
 
   it('removing the print logo clears the reference and leaves the file on disk', async () => {

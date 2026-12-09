@@ -4,10 +4,19 @@ import { DataSource } from 'typeorm';
 import * as bcrypt from 'bcrypt';
 import request from 'supertest';
 import { AppModule } from '../src/app.module';
-import { User, UserRole, UserStatus } from '../src/database/entities/user.entity';
+import {
+  User,
+  UserRole,
+  UserStatus,
+} from '../src/database/entities/user.entity';
 import { BackupSettings } from '../src/database/entities/backup-settings.entity';
 import { configureTestAppValidation } from './utils/configure-test-app-validation';
-import { E2E_ADMIN_PASSWORD, SHARED_E2E_NS, removeSuiteAdmin, seedSuiteAdmin } from './utils/shared-e2e-fixture';
+import {
+  E2E_ADMIN_PASSWORD,
+  SHARED_E2E_NS,
+  removeSuiteAdmin,
+  seedSuiteAdmin,
+} from './utils/shared-e2e-fixture';
 import { removeSuiteTraces } from './utils/shared-e2e-traces-fixture';
 
 /**
@@ -48,7 +57,9 @@ describe('Backup settings routes (e2e, #2112)', () => {
   };
 
   beforeAll(async () => {
-    const moduleFixture: TestingModule = await Test.createTestingModule({ imports: [AppModule] }).compile();
+    const moduleFixture: TestingModule = await Test.createTestingModule({
+      imports: [AppModule],
+    }).compile();
     app = moduleFixture.createNestApplication();
     configureTestAppValidation(app);
     await app.init();
@@ -75,16 +86,23 @@ describe('Backup settings routes (e2e, #2112)', () => {
     );
     staffToken = await login(staffUsername);
 
-    const row = await ds.getRepository(BackupSettings).findOneByOrFail({ id: true });
+    const row = await ds
+      .getRepository(BackupSettings)
+      .findOneByOrFail({ id: true });
     original = { ...defaults, ...pick(row) };
   });
 
   afterAll(async () => {
     if (ds && original) {
-      await ds.getRepository(BackupSettings).save({ id: true, ...(original as object) });
+      await ds
+        .getRepository(BackupSettings)
+        .save({ id: true, ...(original as object) });
     }
     if (ds) {
-      await removeSuiteTraces(ds, { userIds: [adminId], usernames: [adminUsername, staffUsername] });
+      await removeSuiteTraces(ds, {
+        userIds: [adminId],
+        usernames: [adminUsername, staffUsername],
+      });
       await removeSuiteAdmin(ds, adminUsername);
       await ds.query(`DELETE FROM users WHERE username = $1`, [staffUsername]);
     }
@@ -92,9 +110,14 @@ describe('Backup settings routes (e2e, #2112)', () => {
   });
 
   const get = (path: string, token: string) =>
-    request(app.getHttpServer()).get(path).set('Authorization', `Bearer ${token}`);
+    request(app.getHttpServer())
+      .get(path)
+      .set('Authorization', `Bearer ${token}`);
   const put = (path: string, token: string, body: unknown) =>
-    request(app.getHttpServer()).put(path).set('Authorization', `Bearer ${token}`).send(body as object);
+    request(app.getHttpServer())
+      .put(path)
+      .set('Authorization', `Bearer ${token}`)
+      .send(body as object);
 
   it('is admin-only', async () => {
     await get('/backups/settings', staffToken).expect(403);
@@ -109,7 +132,10 @@ describe('Backup settings routes (e2e, #2112)', () => {
 
   it('rejects an invalid update with 400, names the field, and keeps the stored row', async () => {
     const before = await get('/backups/settings', adminToken).expect(200);
-    const res = await put('/backups/settings', adminToken, { ...defaults, backupTime: '24:00' }).expect(400);
+    const res = await put('/backups/settings', adminToken, {
+      ...defaults,
+      backupTime: '24:00',
+    }).expect(400);
 
     expect(JSON.stringify(res.body)).toContain('backupTime');
     const after = await get('/backups/settings', adminToken).expect(200);
@@ -131,8 +157,13 @@ describe('Backup settings routes (e2e, #2112)', () => {
     );
     expect(audits).toHaveLength(1);
     expect(audits[0].entityId).toBeNull();
-    expect(audits[0].oldValues).toMatchObject({ backupTime: original.backupTime });
-    expect(audits[0].newValues).toMatchObject({ backupTime: '19:00', retentionMonthlyCount: 6 });
+    expect(audits[0].oldValues).toMatchObject({
+      backupTime: original.backupTime,
+    });
+    expect(audits[0].newValues).toMatchObject({
+      backupTime: '19:00',
+      retentionMonthlyCount: 6,
+    });
   });
 
   it('reports scheduling as unavailable with a reason in this environment, and status still answers', async () => {

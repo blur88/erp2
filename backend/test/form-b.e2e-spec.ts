@@ -5,7 +5,11 @@ import * as bcrypt from 'bcrypt';
 import request from 'supertest';
 import { jest } from '@jest/globals';
 import { AppModule } from '../src/app.module';
-import { User, UserRole, UserStatus } from '../src/database/entities/user.entity';
+import {
+  User,
+  UserRole,
+  UserStatus,
+} from '../src/database/entities/user.entity';
 import { ChartOfAccount } from '../src/modules/accounting/entities/chart-of-account.entity';
 import { AccountingSettings } from '../src/modules/accounting/entities/accounting-settings.entity';
 import { FormBMappingService } from '../src/modules/accounting/services/form-b-mapping.service';
@@ -25,7 +29,15 @@ async function seedAccounting(ds: DataSource) {
   ] as const;
   for (const [code, name, type] of groups) {
     if (!(await coa.findOneBy({ code }))) {
-      await coa.save(coa.create({ code, name, type, isSystem: true, isPostable: false } as any));
+      await coa.save(
+        coa.create({
+          code,
+          name,
+          type,
+          isSystem: true,
+          isPostable: false,
+        } as any),
+      );
     }
   }
   const children = [
@@ -44,20 +56,37 @@ async function seedAccounting(ds: DataSource) {
   for (const [code, name, type, parentCode] of children) {
     if (!(await coa.findOneBy({ code }))) {
       const parent = await coa.findOneByOrFail({ code: parentCode });
-      await coa.save(coa.create({ code, name, type, parentId: parent.id, isSystem: true, isPostable: true } as any));
+      await coa.save(
+        coa.create({
+          code,
+          name,
+          type,
+          parentId: parent.id,
+          isSystem: true,
+          isPostable: true,
+        } as any),
+      );
     }
   }
   const settingsRepo = ds.getRepository(AccountingSettings);
   if (!(await settingsRepo.findOneBy({ id: true } as any))) {
     const id = async (c: string) => (await coa.findOneByOrFail({ code: c })).id;
-    await settingsRepo.save(settingsRepo.create({
-      id: true, cashAccountId: await id('1100'), bankAccountId: await id('1200'),
-      inventoryAccountId: await id('1300'), supplierDepositAccountId: await id('1400'),
-      customerDepositAccountId: await id('2100'), openingBalanceEquityAccountId: await id('3200'),
-      ownerCapitalAccountId: await id('3100'), ownerDrawingsAccountId: await id('3300'),
-      salesRevenueAccountId: await id('4100'), cogsAccountId: await id('5100'),
-      defaultExpenseAccountId: await id('6990'),
-    } as any));
+    await settingsRepo.save(
+      settingsRepo.create({
+        id: true,
+        cashAccountId: await id('1100'),
+        bankAccountId: await id('1200'),
+        inventoryAccountId: await id('1300'),
+        supplierDepositAccountId: await id('1400'),
+        customerDepositAccountId: await id('2100'),
+        openingBalanceEquityAccountId: await id('3200'),
+        ownerCapitalAccountId: await id('3100'),
+        ownerDrawingsAccountId: await id('3300'),
+        salesRevenueAccountId: await id('4100'),
+        cogsAccountId: await id('5100'),
+        defaultExpenseAccountId: await id('6990'),
+      } as any),
+    );
   }
   await ds.query(`INSERT INTO "document_number_settings" ("documentName","prefix","paddingDigits","nextNumber","lastResetYear")
     VALUES ('Journal Entries','JE',3,1, EXTRACT(YEAR FROM now())::int % 100)
@@ -83,7 +112,7 @@ describe('Form B (e2e)', () => {
   const nonAdminHeader = () => ({ Authorization: `Bearer ${nonAdminToken}` });
 
   // Helper to unwrap potential { data: ... } wrapper for resilience
-  const unwrap = (body: any) => (body?.data ?? body);
+  const unwrap = (body: any) => body?.data ?? body;
 
   beforeAll(async () => {
     const moduleFixture: TestingModule = await Test.createTestingModule({
@@ -100,43 +129,51 @@ describe('Form B (e2e)', () => {
     const stamp = Date.now();
 
     adminUsername = `formb-e2e-admin-${stamp}`;
-    const savedAdmin = await userRepo.save(userRepo.create({
-      username: adminUsername,
-      email: `${adminUsername}@test.com`,
-      password: await bcrypt.hash('Admin@123!', 12),
-      firstName: 'FormB',
-      lastName: 'Admin',
-      role: UserRole.ADMIN,
-      status: UserStatus.ACTIVE,
-      isActive: true,
-      failedLoginAttempts: 0,
-    }));
+    const savedAdmin = await userRepo.save(
+      userRepo.create({
+        username: adminUsername,
+        email: `${adminUsername}@test.com`,
+        password: await bcrypt.hash('Admin@123!', 12),
+        firstName: 'FormB',
+        lastName: 'Admin',
+        role: UserRole.ADMIN,
+        status: UserStatus.ACTIVE,
+        isActive: true,
+        failedLoginAttempts: 0,
+      }),
+    );
     adminUserId = (savedAdmin as any).id;
     companySnapshot = await ds.query(`SELECT * FROM company_settings`);
-    docNumberSnapshot = await ds.query(`SELECT * FROM document_number_settings`);
+    docNumberSnapshot = await ds.query(
+      `SELECT * FROM document_number_settings`,
+    );
     const adminLogin = await request(app.getHttpServer())
       .post('/auth/login')
       .send({ username: adminUsername, password: 'Admin@123!' });
-    adminToken = adminLogin.body?.data?.accessToken ?? adminLogin.body?.accessToken;
+    adminToken =
+      adminLogin.body?.data?.accessToken ?? adminLogin.body?.accessToken;
     expect(adminToken).toBeTruthy();
 
     nonAdminUsername = `formb-e2e-sales-${stamp}`;
-    const savedSales = await userRepo.save(userRepo.create({
-      username: nonAdminUsername,
-      email: `${nonAdminUsername}@test.com`,
-      password: await bcrypt.hash('Admin@123!', 12),
-      firstName: 'FormB',
-      lastName: 'Sales',
-      role: UserRole.SALES_STAFF,
-      status: UserStatus.ACTIVE,
-      isActive: true,
-      failedLoginAttempts: 0,
-    }));
+    const savedSales = await userRepo.save(
+      userRepo.create({
+        username: nonAdminUsername,
+        email: `${nonAdminUsername}@test.com`,
+        password: await bcrypt.hash('Admin@123!', 12),
+        firstName: 'FormB',
+        lastName: 'Sales',
+        role: UserRole.SALES_STAFF,
+        status: UserStatus.ACTIVE,
+        isActive: true,
+        failedLoginAttempts: 0,
+      }),
+    );
     nonAdminUserId = (savedSales as any).id;
     const nonAdminLogin = await request(app.getHttpServer())
       .post('/auth/login')
       .send({ username: nonAdminUsername, password: 'Admin@123!' });
-    nonAdminToken = nonAdminLogin.body?.data?.accessToken ?? nonAdminLogin.body?.accessToken;
+    nonAdminToken =
+      nonAdminLogin.body?.data?.accessToken ?? nonAdminLogin.body?.accessToken;
     expect(nonAdminToken).toBeTruthy();
   });
 
@@ -193,7 +230,9 @@ describe('Form B (e2e)', () => {
         }
         // Traces (search_queries keyed by user) + users (cascade tokens).
         const traceUserIds = [adminUserId, nonAdminUserId].filter(Boolean);
-        const traceUsernames = [adminUsername, nonAdminUsername].filter(Boolean);
+        const traceUsernames = [adminUsername, nonAdminUsername].filter(
+          Boolean,
+        );
         if (traceUserIds.length || traceUsernames.length) {
           await removeSuiteTraces(ds, {
             userIds: traceUserIds,
@@ -224,7 +263,8 @@ describe('Form B (e2e)', () => {
   it('GET /accounting/profit-and-loss/form-b returns all of N3-N27', async () => {
     const res = await request(app.getHttpServer())
       .get('/accounting/profit-and-loss/form-b?year=2025')
-      .set(authHeader()).expect(200);
+      .set(authHeader())
+      .expect(200);
     const body = unwrap(res.body);
     const rows = body.rows ?? body.data?.rows;
     expect(rows.map((r: any) => r.line)).toEqual(
@@ -237,13 +277,15 @@ describe('Form B (e2e)', () => {
   it('rejects a malformed year with 400', async () => {
     await request(app.getHttpServer())
       .get('/accounting/profit-and-loss/form-b?year=nope')
-      .set(authHeader()).expect(400);
+      .set(authHeader())
+      .expect(400);
   });
 
   it('returns N27 as undetermined', async () => {
     const res = await request(app.getHttpServer())
       .get('/accounting/profit-and-loss/form-b?year=2025')
-      .set(authHeader()).expect(200);
+      .set(authHeader())
+      .expect(200);
     const body = unwrap(res.body);
     const rows: any[] = body.rows ?? body.data?.rows;
     const n27 = rows.find((r: any) => r.line === 'N27');
@@ -254,9 +296,13 @@ describe('Form B (e2e)', () => {
 
   it('lists mappings and round-trips one assignment and clear', async () => {
     const listRes = await request(app.getHttpServer())
-      .get('/accounting/form-b-mappings').set(adminHeader()).expect(200);
+      .get('/accounting/form-b-mappings')
+      .set(adminHeader())
+      .expect(200);
     const listBody = unwrap(listRes.body);
-    const list: any[] = Array.isArray(listBody) ? listBody : (listBody.data ?? listBody);
+    const list: any[] = Array.isArray(listBody)
+      ? listBody
+      : (listBody.data ?? listBody);
     // Allow-list: find the seeded 6990 account rather than asserting a count.
     const sundry = list.find((r: any) => r.code === '6990');
     expect(sundry).toBeDefined();
@@ -264,24 +310,37 @@ describe('Form B (e2e)', () => {
 
     await request(app.getHttpServer())
       .put(`/accounting/form-b-mappings/${sundry.accountId}`)
-      .set(adminHeader()).send({ category: 'SALARIES_AND_WAGES' }).expect(200);
+      .set(adminHeader())
+      .send({ category: 'SALARIES_AND_WAGES' })
+      .expect(200);
 
     const afterRes = await request(app.getHttpServer())
-      .get('/accounting/form-b-mappings').set(adminHeader()).expect(200);
+      .get('/accounting/form-b-mappings')
+      .set(adminHeader())
+      .expect(200);
     const afterBody = unwrap(afterRes.body);
-    const afterList: any[] = Array.isArray(afterBody) ? afterBody : (afterBody.data ?? afterBody);
-    expect(afterList.find((r: any) => r.code === '6990').category)
-      .toBe('SALARIES_AND_WAGES');
+    const afterList: any[] = Array.isArray(afterBody)
+      ? afterBody
+      : (afterBody.data ?? afterBody);
+    expect(afterList.find((r: any) => r.code === '6990').category).toBe(
+      'SALARIES_AND_WAGES',
+    );
 
     await request(app.getHttpServer())
       .put(`/accounting/form-b-mappings/${sundry.accountId}`)
-      .set(adminHeader()).send({ category: null }).expect(200);
+      .set(adminHeader())
+      .send({ category: null })
+      .expect(200);
 
     // Verify clear
     const clearedRes = await request(app.getHttpServer())
-      .get('/accounting/form-b-mappings').set(adminHeader()).expect(200);
+      .get('/accounting/form-b-mappings')
+      .set(adminHeader())
+      .expect(200);
     const clearedBody = unwrap(clearedRes.body);
-    const clearedList: any[] = Array.isArray(clearedBody) ? clearedBody : (clearedBody.data ?? clearedBody);
+    const clearedList: any[] = Array.isArray(clearedBody)
+      ? clearedBody
+      : (clearedBody.data ?? clearedBody);
     const cleared = clearedList.find((r: any) => r.code === '6990');
     // After clear, 6990 may remain as fallback or disappear if unmapped & ineligible?
     // At minimum category must not be SALARIES_AND_WAGES; if it remains, category is null.
@@ -293,9 +352,13 @@ describe('Form B (e2e)', () => {
   it('rejects mapping a COGS descendant', async () => {
     // 5100 Cost of Goods Sold is seeded under the configured COGS root.
     const listRes = await request(app.getHttpServer())
-      .get('/accounting/form-b-mappings').set(adminHeader()).expect(200);
+      .get('/accounting/form-b-mappings')
+      .set(adminHeader())
+      .expect(200);
     const listBody = unwrap(listRes.body);
-    const list: any[] = Array.isArray(listBody) ? listBody : (listBody.data ?? listBody);
+    const list: any[] = Array.isArray(listBody)
+      ? listBody
+      : (listBody.data ?? listBody);
     expect(list.find((r: any) => r.code === '5100')).toBeUndefined();
 
     // Also verify direct assignment is rejected with 400
@@ -304,25 +367,35 @@ describe('Form B (e2e)', () => {
     if (cogs) {
       await request(app.getHttpServer())
         .put(`/accounting/form-b-mappings/${cogs.id}`)
-        .set(adminHeader()).send({ category: 'SALARIES_AND_WAGES' }).expect(400);
+        .set(adminHeader())
+        .send({ category: 'SALARIES_AND_WAGES' })
+        .expect(400);
     }
   });
 
   it('requires admin for mapping writes', async () => {
     const listRes = await request(app.getHttpServer())
-      .get('/accounting/form-b-mappings').set(adminHeader()).expect(200);
+      .get('/accounting/form-b-mappings')
+      .set(adminHeader())
+      .expect(200);
     const listBody = unwrap(listRes.body);
-    const list: any[] = Array.isArray(listBody) ? listBody : (listBody.data ?? listBody);
+    const list: any[] = Array.isArray(listBody)
+      ? listBody
+      : (listBody.data ?? listBody);
     const target = list.find((r: any) => r.code === '6990');
     if (target) {
       await request(app.getHttpServer())
         .put(`/accounting/form-b-mappings/${target.accountId}`)
-        .set(nonAdminHeader()).send({ category: 'SALARIES_AND_WAGES' }).expect(403);
+        .set(nonAdminHeader())
+        .send({ category: 'SALARIES_AND_WAGES' })
+        .expect(403);
     } else {
       // Fallback: try with a random UUID to ensure the guard fires before not-found
       await request(app.getHttpServer())
         .put('/accounting/form-b-mappings/00000000-0000-0000-0000-000000000000')
-        .set(nonAdminHeader()).send({ category: 'SALARIES_AND_WAGES' }).expect(403);
+        .set(nonAdminHeader())
+        .send({ category: 'SALARIES_AND_WAGES' })
+        .expect(403);
     }
   });
 
@@ -365,20 +438,25 @@ describe('Form B (e2e)', () => {
       .expect(200);
     const data = unwrap(res.body);
     expect(data.identity.businessName).toEqual({
-      value: 'Acme Sdn Bhd', source: 'companySettings',
+      value: 'Acme Sdn Bhd',
+      source: 'companySettings',
     });
     expect(data.identity.registrationNumber).toEqual({
-      value: '201901234567', source: 'companySettings',
+      value: '201901234567',
+      source: 'companySettings',
     });
     // N2 / N2a are not modelled at all.
     expect(Object.keys(data.identity).sort()).toEqual([
-      'businessName', 'registrationNumber',
+      'businessName',
+      'registrationNumber',
     ]);
   });
 
   it('exposes no Form B settings routes', async () => {
     await request(app.getHttpServer())
-      .get('/accounting/form-b-settings').set(authHeader()).expect(404);
+      .get('/accounting/form-b-settings')
+      .set(authHeader())
+      .expect(404);
   });
 
   describe('PUT /accounting/form-b-mappings (bulk)', () => {
@@ -399,14 +477,26 @@ describe('Form B (e2e)', () => {
       const parent = await coa.findOneByOrFail({ code: '6000' });
       const stamp = Date.now();
 
-      const a = await coa.save(coa.create({
-        code: `69${stamp % 100}A`, name: 'Bulk Owned A', type: 'Expense',
-        parentId: parent.id, isSystem: false, isPostable: true,
-      } as any));
-      const b = await coa.save(coa.create({
-        code: `69${stamp % 100}B`, name: 'Bulk Owned B', type: 'Expense',
-        parentId: parent.id, isSystem: false, isPostable: true,
-      } as any));
+      const a = await coa.save(
+        coa.create({
+          code: `69${stamp % 100}A`,
+          name: 'Bulk Owned A',
+          type: 'Expense',
+          parentId: parent.id,
+          isSystem: false,
+          isPostable: true,
+        } as any),
+      );
+      const b = await coa.save(
+        coa.create({
+          code: `69${stamp % 100}B`,
+          name: 'Bulk Owned B',
+          type: 'Expense',
+          parentId: parent.id,
+          isSystem: false,
+          isPostable: true,
+        } as any),
+      );
       ownedA = (a as any).id;
       ownedB = (b as any).id;
       ownedCoAIds.push(ownedA, ownedB);
@@ -414,10 +504,16 @@ describe('Form B (e2e)', () => {
       // A descendant of the COGS root is write-INELIGIBLE: it already reaches
       // Form B through N7. This is the invalid item the failure tests use.
       const cogsRoot = await coa.findOneByOrFail({ code: '5100' });
-      const child = await coa.save(coa.create({
-        code: `51${stamp % 100}C`, name: 'Bulk COGS Child', type: 'Expense',
-        parentId: (cogsRoot as any).id, isSystem: false, isPostable: true,
-      } as any));
+      const child = await coa.save(
+        coa.create({
+          code: `51${stamp % 100}C`,
+          name: 'Bulk COGS Child',
+          type: 'Expense',
+          parentId: (cogsRoot as any).id,
+          isSystem: false,
+          isPostable: true,
+        } as any),
+      );
       cogsChildId = (child as any).id;
       ownedCoAIds.push(cogsChildId);
     });
@@ -437,13 +533,16 @@ describe('Form B (e2e)', () => {
     beforeEach(async () => {
       const coa = ds.getRepository(ChartOfAccount);
       await coa.update(ownedA, {
-        formBExpenseCategory: 'SALARIES_AND_WAGES', formBIncomeCategory: null,
+        formBExpenseCategory: 'SALARIES_AND_WAGES',
+        formBIncomeCategory: null,
       } as any);
       await coa.update(ownedB, {
-        formBExpenseCategory: 'RENT_LEASE', formBIncomeCategory: null,
+        formBExpenseCategory: 'RENT_LEASE',
+        formBIncomeCategory: null,
       } as any);
       await coa.update(cogsChildId, {
-        formBExpenseCategory: null, formBIncomeCategory: null,
+        formBExpenseCategory: null,
+        formBIncomeCategory: null,
       } as any);
     });
 
@@ -459,10 +558,12 @@ describe('Form B (e2e)', () => {
        */
       const coa = ds.getRepository(ChartOfAccount);
       await coa.update(ownedA, {
-        formBExpenseCategory: null, formBIncomeCategory: null,
+        formBExpenseCategory: null,
+        formBIncomeCategory: null,
       } as any);
       await coa.update(ownedB, {
-        formBExpenseCategory: null, formBIncomeCategory: null,
+        formBExpenseCategory: null,
+        formBIncomeCategory: null,
       } as any);
       expect(await mappingOf(ownedA)).toBeNull();
       expect(await mappingOf(ownedB)).toBeNull();
@@ -470,15 +571,19 @@ describe('Form B (e2e)', () => {
       const res = await request(app.getHttpServer())
         .put('/accounting/form-b-mappings')
         .set(adminHeader())
-        .send({ mappings: [
-          { accountId: ownedA, category: 'SALARIES_AND_WAGES' },
-          { accountId: ownedB, category: 'RENT_LEASE' },
-        ] });
+        .send({
+          mappings: [
+            { accountId: ownedA, category: 'SALARIES_AND_WAGES' },
+            { accountId: ownedB, category: 'RENT_LEASE' },
+          ],
+        });
 
       expect(res.status).toBe(200);
       // The response is the refreshed list, not an echo of the request.
       const rows = unwrap(res.body) as any[];
-      expect(rows.find((r) => r.accountId === ownedA)?.category).toBe('SALARIES_AND_WAGES');
+      expect(rows.find((r) => r.accountId === ownedA)?.category).toBe(
+        'SALARIES_AND_WAGES',
+      );
       expect(await mappingOf(ownedB)).toBe('RENT_LEASE');
     });
 
@@ -487,10 +592,12 @@ describe('Form B (e2e)', () => {
       const res = await request(app.getHttpServer())
         .put('/accounting/form-b-mappings')
         .set(adminHeader())
-        .send({ mappings: [
-          { accountId: ownedA, category: 'COMMISSION' },     // valid
-          { accountId: cogsChildId, category: 'RENT_LEASE' }, // ineligible
-        ] });
+        .send({
+          mappings: [
+            { accountId: ownedA, category: 'COMMISSION' }, // valid
+            { accountId: cogsChildId, category: 'RENT_LEASE' }, // ineligible
+          ],
+        });
 
       expect(res.status).toBe(400);
       // Prevalidation: the write phase never opened, so the valid item is
@@ -514,29 +621,33 @@ describe('Form B (e2e)', () => {
       // only ever read for mockRestore() in the finally below, so no call
       // signature precision is lost (#1262).
       let repoSpy: ReturnType<typeof jest.spyOn> | undefined;
-      const spy = jest
-        .spyOn(dataSource, 'transaction')
-        .mockImplementation(((cb: any) =>
-          realTransaction(async (manager: any) => {
-            const repo = manager.getRepository(ChartOfAccount);
-            let calls = 0;
-            const realUpdate = repo.update.bind(repo);
-            // Fail the SECOND actual update, inside the transaction — a
-            // validation rejection never reaches this phase and could not
-            // test rollback.
-            repoSpy = jest.spyOn(repo, 'update').mockImplementation(async (...args: any[]) => {
+      const spy = jest.spyOn(dataSource, 'transaction').mockImplementation(((
+        cb: any,
+      ) =>
+        realTransaction(async (manager: any) => {
+          const repo = manager.getRepository(ChartOfAccount);
+          let calls = 0;
+          const realUpdate = repo.update.bind(repo);
+          // Fail the SECOND actual update, inside the transaction — a
+          // validation rejection never reaches this phase and could not
+          // test rollback.
+          repoSpy = jest
+            .spyOn(repo, 'update')
+            .mockImplementation(async (...args: any[]) => {
               calls += 1;
               if (calls === 2) throw new Error('injected write failure');
               return realUpdate(...args);
             });
-            return cb(manager);
-          })) as any);
+          return cb(manager);
+        })) as any);
 
       try {
-        await expect(service.setCategories([
-          { accountId: ownedA, category: 'REPAIRS_MAINTENANCE' },
-          { accountId: ownedB, category: 'COMMISSION' },
-        ])).rejects.toThrow('injected write failure');
+        await expect(
+          service.setCategories([
+            { accountId: ownedA, category: 'REPAIRS_MAINTENANCE' },
+            { accountId: ownedB, category: 'COMMISSION' },
+          ]),
+        ).rejects.toThrow('injected write failure');
 
         // The first update succeeded inside the transaction and must have been
         // rolled back. A write issued through the injected coaRepo instead of
@@ -552,10 +663,12 @@ describe('Form B (e2e)', () => {
       const res = await request(app.getHttpServer())
         .put('/accounting/form-b-mappings')
         .set(adminHeader())
-        .send({ mappings: [
-          { accountId: ownedA, category: 'RENT_LEASE' },
-          { accountId: ownedA, category: null },
-        ] });
+        .send({
+          mappings: [
+            { accountId: ownedA, category: 'RENT_LEASE' },
+            { accountId: ownedA, category: null },
+          ],
+        });
 
       expect(res.status).toBe(400);
       expect(await mappingOf(ownedA)).toBe('SALARIES_AND_WAGES');

@@ -1,5 +1,8 @@
 import { jest } from '@jest/globals';
-import { AccountingPostingService, assertBalanced } from './accounting-posting.service';
+import {
+  AccountingPostingService,
+  assertBalanced,
+} from './accounting-posting.service';
 import { ChartOfAccount } from '../entities/chart-of-account.entity';
 import { JournalEntry } from '../entities/journal-entry.entity';
 import { AccountType } from '../entities/account-type.enum';
@@ -7,7 +10,12 @@ import { PostingType } from '../entities/posting-type.enum';
 import { AccountingSourceType } from '../entities/source-type.enum';
 
 function acc(id: string, type = AccountType.ASSET): ChartOfAccount {
-  return Object.assign(new ChartOfAccount(), { id, type, isActive: true, isPostable: true });
+  return Object.assign(new ChartOfAccount(), {
+    id,
+    type,
+    isActive: true,
+    isPostable: true,
+  });
 }
 
 function makeService(saved: any[], findOneMap?: Record<string, any>) {
@@ -27,7 +35,10 @@ function makeService(saved: any[], findOneMap?: Record<string, any>) {
       const name = entity.name;
       return {
         create: (x: any) => x,
-        save: async (x: any) => { saved.push({ entity: name, value: x }); return { ...x, id: 'je-1' }; },
+        save: async (x: any) => {
+          saved.push({ entity: name, value: x });
+          return { ...x, id: 'je-1' };
+        },
         findOne: async (opts: any) => {
           // An id-keyed entry wins, so a test that needs two DIFFERENT
           // ChartOfAccount rows (bank vs clearing) can supply both.
@@ -46,11 +57,19 @@ describe('AccountingPostingService', () => {
     const saved: any[] = [];
     const { svc, manager } = makeService(saved);
     const res = await svc.postSalesPayment(
-      { salesOrderId: 'so1', sourceRef: 'SO-26-001', paymentRowId: 'p1', channel: 'CASH', amount: '500.0000', entryDate: '2026-07-10' },
+      {
+        salesOrderId: 'so1',
+        sourceRef: 'SO-26-001',
+        paymentRowId: 'p1',
+        channel: 'CASH',
+        amount: '500.0000',
+        entryDate: '2026-07-10',
+      },
       manager,
     );
     expect(res.journalEntryId).toBe('je-1');
-    const entry = saved.find((s) => s.entity === 'JournalEntry')!.value as JournalEntry;
+    const entry = saved.find((s) => s.entity === 'JournalEntry')!
+      .value as JournalEntry;
     expect(entry.postingType).toBe(PostingType.SALES_PAYMENT);
     expect(entry.lines).toHaveLength(2);
     const debit = entry.lines.find((l) => l.debit !== '0.0000');
@@ -62,13 +81,24 @@ describe('AccountingPostingService', () => {
   it('posts an expense payment JE (Dr expense account, Cr channel account)', async () => {
     const saved: any[] = [];
     const { svc, manager } = makeService(saved, {
-      ChartOfAccount: { id: 'exp-acc-1', isPostable: true, type: AccountType.EXPENSE },
+      ChartOfAccount: {
+        id: 'exp-acc-1',
+        isPostable: true,
+        type: AccountType.EXPENSE,
+      },
     });
-    const res = await svc.postExpensePayment({
-      expenseId: 'exp1', sourceRef: 'EXP-26-001', paymentRowId: 'pr1',
-      expenseAccountId: 'exp-acc-1', channel: 'BANK', amount: '1250.0000',
-      entryDate: '2026-07-15',
-    }, manager);
+    const res = await svc.postExpensePayment(
+      {
+        expenseId: 'exp1',
+        sourceRef: 'EXP-26-001',
+        paymentRowId: 'pr1',
+        expenseAccountId: 'exp-acc-1',
+        channel: 'BANK',
+        amount: '1250.0000',
+        entryDate: '2026-07-15',
+      },
+      manager,
+    );
     expect(res.journalEntryId).toBe('je-1');
     const entry = saved.find((s) => s.entity === 'JournalEntry')!.value as any;
     expect(entry.postingType).toBe(PostingType.EXPENSE_PAYMENT);
@@ -88,13 +118,24 @@ describe('AccountingPostingService', () => {
   it('posts an expense refund JE (Dr channel account, Cr expense account)', async () => {
     const saved: any[] = [];
     const { svc, manager } = makeService(saved, {
-      ChartOfAccount: { id: 'exp-acc-2', isPostable: true, type: AccountType.EXPENSE },
+      ChartOfAccount: {
+        id: 'exp-acc-2',
+        isPostable: true,
+        type: AccountType.EXPENSE,
+      },
     });
-    const res = await svc.postExpenseRefund({
-      expenseId: 'exp1', sourceRef: 'EXP-26-001', refundRowId: 'rr1',
-      expenseAccountId: 'exp-acc-2', channel: 'BANK', amount: '300.0000',
-      entryDate: '2026-07-16',
-    }, manager);
+    const res = await svc.postExpenseRefund(
+      {
+        expenseId: 'exp1',
+        sourceRef: 'EXP-26-001',
+        refundRowId: 'rr1',
+        expenseAccountId: 'exp-acc-2',
+        channel: 'BANK',
+        amount: '300.0000',
+        entryDate: '2026-07-16',
+      },
+      manager,
+    );
     expect(res.journalEntryId).toBe('je-1');
     const entry = saved.find((s) => s.entity === 'JournalEntry')!.value as any;
     expect(entry.postingType).toBe(PostingType.EXPENSE_REFUND);
@@ -115,14 +156,25 @@ describe('AccountingPostingService', () => {
   it('returns existing JE when expense payment already posted (find-or-return)', async () => {
     const saved: any[] = [];
     const { svc, manager } = makeService(saved, {
-      ChartOfAccount: { id: 'exp-acc-1', isPostable: true, type: AccountType.EXPENSE },
+      ChartOfAccount: {
+        id: 'exp-acc-1',
+        isPostable: true,
+        type: AccountType.EXPENSE,
+      },
       JournalEntry: { id: 'existing-je-42' },
     });
-    const res = await svc.postExpensePayment({
-      expenseId: 'exp1', sourceRef: 'EXP-26-001', paymentRowId: 'pr1',
-      expenseAccountId: 'exp-acc-1', channel: 'BANK', amount: '1250.0000',
-      entryDate: '2026-07-15',
-    }, manager);
+    const res = await svc.postExpensePayment(
+      {
+        expenseId: 'exp1',
+        sourceRef: 'EXP-26-001',
+        paymentRowId: 'pr1',
+        expenseAccountId: 'exp-acc-1',
+        channel: 'BANK',
+        amount: '1250.0000',
+        entryDate: '2026-07-15',
+      },
+      manager,
+    );
     expect(res.journalEntryId).toBe('existing-je-42');
     // No new JournalEntry should be saved
     expect(saved.find((s) => s.entity === 'JournalEntry')).toBeUndefined();
@@ -132,12 +184,24 @@ describe('AccountingPostingService', () => {
     const saved: any[] = [];
     const { svc, manager, lookup } = makeService(saved);
     lookup.resolvePaymentAccount = jest.fn(async () => acc('mapped-acct'));
-    await svc.postSalesPayment({
-      salesOrderId: 'so-1', paymentRowId: 'row-1', sourceRef: 'SO-001',
-      channel: 'BANK', paymentMethodId: 'pm-maybank', amount: '10.0000',
-      entryDate: '2026-09-14', createdBy: 'tester',
-    } as any, manager);
-    expect(lookup.resolvePaymentAccount).toHaveBeenCalledWith('BANK', 'pm-maybank', expect.anything());
+    await svc.postSalesPayment(
+      {
+        salesOrderId: 'so-1',
+        paymentRowId: 'row-1',
+        sourceRef: 'SO-001',
+        channel: 'BANK',
+        paymentMethodId: 'pm-maybank',
+        amount: '10.0000',
+        entryDate: '2026-09-14',
+        createdBy: 'tester',
+      } as any,
+      manager,
+    );
+    expect(lookup.resolvePaymentAccount).toHaveBeenCalledWith(
+      'BANK',
+      'pm-maybank',
+      expect.anything(),
+    );
   });
 
   it('posts a provider settlement as exactly Dr bank / Cr clearing', async () => {
@@ -148,21 +212,30 @@ describe('AccountingPostingService', () => {
     });
     const result = await svc.postProviderSettlement(
       {
-        settlementId: 'ps-1', sourceRef: 'PS-26-001',
-        bankAccountId: 'bank-acc', clearingAccountId: 'clearing-acc',
-        amount: '98.00', entryDate: '2026-09-20', createdBy: 'tester',
+        settlementId: 'ps-1',
+        sourceRef: 'PS-26-001',
+        bankAccountId: 'bank-acc',
+        clearingAccountId: 'clearing-acc',
+        amount: '98.00',
+        entryDate: '2026-09-20',
+        createdBy: 'tester',
       },
       manager,
     );
     expect(result.journalEntryId).toBeDefined();
-    const savedEntry = saved.find((s) => s.entity === 'JournalEntry')!.value as any;
+    const savedEntry = saved.find((s) => s.entity === 'JournalEntry')!
+      .value as any;
     const lines = savedEntry.lines;
     expect(lines).toHaveLength(2); // never a provider-fee line
     expect(lines.find((l: any) => l.accountId === 'bank-acc')).toMatchObject({
-      debit: '98.0000', credit: '0.0000',
+      debit: '98.0000',
+      credit: '0.0000',
     });
-    expect(lines.find((l: any) => l.accountId === 'clearing-acc')).toMatchObject({
-      debit: '0.0000', credit: '98.0000',
+    expect(
+      lines.find((l: any) => l.accountId === 'clearing-acc'),
+    ).toMatchObject({
+      debit: '0.0000',
+      credit: '98.0000',
     });
   });
 
@@ -176,13 +249,18 @@ describe('AccountingPostingService', () => {
     });
     await svc.postProviderSettlement(
       {
-        settlementId: 'ps-uuid-10', sourceRef: 'PS-26-010',
-        bankAccountId: 'bank-acc', clearingAccountId: 'clearing-acc',
-        amount: '200.00', entryDate: '2026-10-02', createdBy: 'tester',
+        settlementId: 'ps-uuid-10',
+        sourceRef: 'PS-26-010',
+        bankAccountId: 'bank-acc',
+        clearingAccountId: 'clearing-acc',
+        amount: '200.00',
+        entryDate: '2026-10-02',
+        createdBy: 'tester',
       },
       manager,
     );
-    const entry = saved.find((s) => s.entity === 'JournalEntry')!.value as JournalEntry;
+    const entry = saved.find((s) => s.entity === 'JournalEntry')!
+      .value as JournalEntry;
     expect(entry.sourceType).toBe('PROVIDER_SETTLEMENT');
     expect(entry.sourceDocumentId).toBe('ps-uuid-10');
     expect(entry.sourceRef).toBe('PS-26-010');
@@ -191,9 +269,12 @@ describe('AccountingPostingService', () => {
   it('carries the settlement source metadata onto the reversal entry', async () => {
     const saved: any[] = [];
     const original = Object.assign(new JournalEntry(), {
-      id: 'je-154', journalNo: 'JE-26-154',
+      id: 'je-154',
+      journalNo: 'JE-26-154',
       sourceType: AccountingSourceType.PROVIDER_SETTLEMENT,
-      sourceDocumentId: 'ps-uuid-10', sourceEventId: 'ps-uuid-10', sourceRef: 'PS-26-010',
+      sourceDocumentId: 'ps-uuid-10',
+      sourceEventId: 'ps-uuid-10',
+      sourceRef: 'PS-26-010',
       postingType: PostingType.PROVIDER_SETTLEMENT,
       lines: [
         { accountId: 'bank-acc', debit: '200.0000', credit: '0.0000' },
@@ -206,10 +287,15 @@ describe('AccountingPostingService', () => {
       'clearing-acc': acc('clearing-acc'),
     });
     await svc.reverseEntry(
-      { originalEntryId: 'je-154', entryDate: '2026-10-02', createdBy: 'tester' } as any,
+      {
+        originalEntryId: 'je-154',
+        entryDate: '2026-10-02',
+        createdBy: 'tester',
+      } as any,
       manager,
     );
-    const reversal = saved.find((s) => s.entity === 'JournalEntry')!.value as JournalEntry;
+    const reversal = saved.find((s) => s.entity === 'JournalEntry')!
+      .value as JournalEntry;
     expect(reversal.reversalOfEntryId).toBe('je-154');
     expect(reversal.sourceType).toBe('PROVIDER_SETTLEMENT');
     expect(reversal.sourceDocumentId).toBe('ps-uuid-10');

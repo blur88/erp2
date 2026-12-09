@@ -31,15 +31,60 @@ export const STANDARD_COA_CHILDREN: ReadonlyArray<StandardCoaChild> = [
   // two disagree safely. Do NOT add a name comparison there without first
   // reconciling every migrated database.
   { code: '1200', name: 'Bank', type: AccountType.ASSET, parentCode: '1000' },
-  { code: '1300', name: 'Inventory', type: AccountType.ASSET, parentCode: '1000' },
-  { code: '1400', name: 'Supplier Deposit', type: AccountType.ASSET, parentCode: '1000' },
-  { code: '2100', name: 'Customer Deposit', type: AccountType.LIABILITY, parentCode: '2000' },
-  { code: '3100', name: 'Owner Capital', type: AccountType.EQUITY, parentCode: '3000' },
-  { code: '3200', name: 'Opening Balance Equity', type: AccountType.EQUITY, parentCode: '3000' },
-  { code: '3300', name: 'Owner Drawings', type: AccountType.EQUITY, parentCode: '3000' },
-  { code: '4100', name: 'Sales Revenue', type: AccountType.INCOME, parentCode: '4000' },
-  { code: '5100', name: 'Cost of Goods Sold', type: AccountType.EXPENSE, parentCode: '5000' },
-  { code: '6990', name: 'Other Expenses', type: AccountType.EXPENSE, parentCode: '6000' },
+  {
+    code: '1300',
+    name: 'Inventory',
+    type: AccountType.ASSET,
+    parentCode: '1000',
+  },
+  {
+    code: '1400',
+    name: 'Supplier Deposit',
+    type: AccountType.ASSET,
+    parentCode: '1000',
+  },
+  {
+    code: '2100',
+    name: 'Customer Deposit',
+    type: AccountType.LIABILITY,
+    parentCode: '2000',
+  },
+  {
+    code: '3100',
+    name: 'Owner Capital',
+    type: AccountType.EQUITY,
+    parentCode: '3000',
+  },
+  {
+    code: '3200',
+    name: 'Opening Balance Equity',
+    type: AccountType.EQUITY,
+    parentCode: '3000',
+  },
+  {
+    code: '3300',
+    name: 'Owner Drawings',
+    type: AccountType.EQUITY,
+    parentCode: '3000',
+  },
+  {
+    code: '4100',
+    name: 'Sales Revenue',
+    type: AccountType.INCOME,
+    parentCode: '4000',
+  },
+  {
+    code: '5100',
+    name: 'Cost of Goods Sold',
+    type: AccountType.EXPENSE,
+    parentCode: '5000',
+  },
+  {
+    code: '6990',
+    name: 'Other Expenses',
+    type: AccountType.EXPENSE,
+    parentCode: '6000',
+  },
 ];
 
 // settings column name -> COA code it must reference

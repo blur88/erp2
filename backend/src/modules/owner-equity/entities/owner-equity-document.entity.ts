@@ -1,4 +1,12 @@
-import { Entity, Column, Index, OneToMany, ManyToOne, JoinColumn, Check } from 'typeorm';
+import {
+  Entity,
+  Column,
+  Index,
+  OneToMany,
+  ManyToOne,
+  JoinColumn,
+  Check,
+} from 'typeorm';
 import { BaseEntity } from '../../../database/entities/base.entity';
 import type { Product } from '../../../database/entities/product.entity';
 import type { OwnerEquitySettlement } from './owner-equity-settlement.entity';
@@ -14,10 +22,15 @@ export enum OwnerEquityType {
   STOCK_DRAWING = 'STOCK_DRAWING',
 }
 export enum OwnerEquityDocumentStatus {
-  DRAFT = 'DRAFT', COMPLETED = 'COMPLETED', CANCELLED = 'CANCELLED',
+  DRAFT = 'DRAFT',
+  COMPLETED = 'COMPLETED',
+  CANCELLED = 'CANCELLED',
 }
 export enum OwnerEquitySettlementStatus {
-  UNSETTLED = 'UNSETTLED', PARTIAL = 'PARTIAL', SETTLED = 'SETTLED', OVERSETTLED = 'OVERSETTLED',
+  UNSETTLED = 'UNSETTLED',
+  PARTIAL = 'PARTIAL',
+  SETTLED = 'SETTLED',
+  OVERSETTLED = 'OVERSETTLED',
 }
 
 @Entity('owner_equity_documents')
@@ -62,7 +75,11 @@ export class OwnerEquityDocument extends BaseEntity {
   @Column({ type: 'text', nullable: true })
   notes: string | null;
 
-  @Column({ type: 'enum', enum: OwnerEquityDocumentStatus, default: OwnerEquityDocumentStatus.DRAFT })
+  @Column({
+    type: 'enum',
+    enum: OwnerEquityDocumentStatus,
+    default: OwnerEquityDocumentStatus.DRAFT,
+  })
   documentStatus: OwnerEquityDocumentStatus;
 
   @Column({ type: 'enum', enum: OwnerEquitySettlementStatus, nullable: true })

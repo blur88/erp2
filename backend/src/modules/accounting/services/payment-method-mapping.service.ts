@@ -5,7 +5,8 @@ import { PaymentMethodAccountMapping } from '../entities/payment-method-account-
 import { PaymentMethodEntity } from '../../../database/entities/payment-method.entity';
 import { ChartOfAccount } from '../entities/chart-of-account.entity';
 
-export type MappingInvalidReason = 'inactive' | 'not postable' | 'deleted' | 'missing';
+export type MappingInvalidReason =
+  'inactive' | 'not postable' | 'deleted' | 'missing';
 
 export interface PaymentMethodMappingRow {
   paymentMethodId: string;
@@ -31,7 +32,9 @@ export class PaymentMethodMappingService {
     @InjectDataSource() private readonly dataSource: DataSource,
   ) {}
 
-  private classify(account: ChartOfAccount | null | undefined): MappingInvalidReason | null {
+  private classify(
+    account: ChartOfAccount | null | undefined,
+  ): MappingInvalidReason | null {
     if (!account) return 'missing';
     if ((account as any).deletedAt) return 'deleted';
     if (!account.isActive) return 'inactive';
@@ -58,10 +61,15 @@ export class PaymentMethodMappingService {
     const mappingRepo = manager
       ? manager.getRepository(PaymentMethodAccountMapping)
       : this.mappingRepo;
-    const coaRepo = manager ? manager.getRepository(ChartOfAccount) : this.coaRepo;
+    const coaRepo = manager
+      ? manager.getRepository(ChartOfAccount)
+      : this.coaRepo;
 
     const [methods, mappings, accounts] = await Promise.all([
-      methodRepo.find({ where: { isActive: true } as any, order: { sortOrder: 'ASC' } as any }),
+      methodRepo.find({
+        where: { isActive: true } as any,
+        order: { sortOrder: 'ASC' } as any,
+      }),
       mappingRepo.find(),
       coaRepo.find({ withDeleted: true } as any),
     ]);
@@ -72,16 +80,23 @@ export class PaymentMethodMappingService {
       const mapping = mappingFor.get(m.id);
       if (!mapping) {
         return {
-          paymentMethodId: m.id, paymentMethodName: m.name, paymentMethodCode: m.code,
+          paymentMethodId: m.id,
+          paymentMethodName: m.name,
+          paymentMethodCode: m.code,
           accountingChannel: m.accountingChannel,
-          accountId: null, accountCode: null, accountName: null,
-          status: 'unmapped' as const, invalidReason: null,
+          accountId: null,
+          accountCode: null,
+          accountName: null,
+          status: 'unmapped' as const,
+          invalidReason: null,
         };
       }
       const account = byId.get(mapping.accountId) ?? null;
       const reason = this.classify(account);
       return {
-        paymentMethodId: m.id, paymentMethodName: m.name, paymentMethodCode: m.code,
+        paymentMethodId: m.id,
+        paymentMethodName: m.name,
+        paymentMethodCode: m.code,
         accountingChannel: m.accountingChannel,
         accountId: mapping.accountId,
         accountCode: account?.code ?? null,
@@ -138,7 +153,9 @@ export class PaymentMethodMappingService {
       const coaRepo = manager.getRepository(ChartOfAccount);
       const mappingRepo = manager.getRepository(PaymentMethodAccountMapping);
 
-      const methods = await methodRepo.find({ where: { isActive: true } as any });
+      const methods = await methodRepo.find({
+        where: { isActive: true } as any,
+      });
       const methodById = new Map((methods as any[]).map((m) => [m.id, m]));
 
       /*
@@ -156,7 +173,8 @@ export class PaymentMethodMappingService {
       const knownMethodIds = new Set((knownMethods as any[]).map((m) => m.id));
 
       // Phase 1 — validate every item against the transaction's own view.
-      const resolved: { paymentMethodId: string; accountId: string | null }[] = [];
+      const resolved: { paymentMethodId: string; accountId: string | null }[] =
+        [];
       for (const item of items) {
         const method = methodById.get(item.paymentMethodId);
 
@@ -173,7 +191,10 @@ export class PaymentMethodMappingService {
               `Payment method ${item.paymentMethodId} not found`,
             );
           }
-          resolved.push({ paymentMethodId: item.paymentMethodId, accountId: null });
+          resolved.push({
+            paymentMethodId: item.paymentMethodId,
+            accountId: null,
+          });
           continue;
         }
 
@@ -185,7 +206,9 @@ export class PaymentMethodMappingService {
             `Payment method ${item.paymentMethodId} not found or inactive`,
           );
         }
-        const account = await coaRepo.findOne({ where: { id: item.accountId } as any });
+        const account = await coaRepo.findOne({
+          where: { id: item.accountId } as any,
+        });
         const reason = this.classify(account);
         if (reason === 'missing') {
           throw new BadRequestException(
@@ -197,7 +220,10 @@ export class PaymentMethodMappingService {
             `Payment method '${method.name}' is mapped to account '${account!.code} ${account!.name}', which is ${reason}`,
           );
         }
-        resolved.push({ paymentMethodId: item.paymentMethodId, accountId: item.accountId });
+        resolved.push({
+          paymentMethodId: item.paymentMethodId,
+          accountId: item.accountId,
+        });
       }
 
       // Phase 2 — write.
@@ -212,9 +238,10 @@ export class PaymentMethodMappingService {
         // conflict target.
         await mappingRepo.delete({ paymentMethodId: r.paymentMethodId } as any);
         if (r.accountId !== null) {
-          await mappingRepo.insert(
-            { paymentMethodId: r.paymentMethodId, accountId: r.accountId } as any,
-          );
+          await mappingRepo.insert({
+            paymentMethodId: r.paymentMethodId,
+            accountId: r.accountId,
+          } as any);
         }
       }
     });

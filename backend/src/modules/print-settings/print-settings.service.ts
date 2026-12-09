@@ -57,7 +57,9 @@ export class PrintSettingsService {
   /**
    * Update print settings
    */
-  async updateSettings(updateDto: UpdatePrintSettingsDto): Promise<PrintSettingsResponseDto> {
+  async updateSettings(
+    updateDto: UpdatePrintSettingsDto,
+  ): Promise<PrintSettingsResponseDto> {
     let settings = await this.printSettingsRepository.findOne({
       where: {},
       order: { createdAt: 'ASC' },
@@ -80,7 +82,9 @@ export class PrintSettingsService {
   /**
    * Import settings from company settings
    */
-  async importFromCompanySettings(companySettings: any): Promise<PrintSettingsResponseDto> {
+  async importFromCompanySettings(
+    companySettings: any,
+  ): Promise<PrintSettingsResponseDto> {
     let settings = await this.printSettingsRepository.findOne({
       where: {},
       order: { createdAt: 'ASC' },

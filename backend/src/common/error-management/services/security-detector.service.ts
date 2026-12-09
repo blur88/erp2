@@ -6,6 +6,4 @@ export class SecurityDetectorService {
   isSecurityRelated(status: number, error: string): boolean {
     return isSecurityError(status, error);
   }
-
-
 }

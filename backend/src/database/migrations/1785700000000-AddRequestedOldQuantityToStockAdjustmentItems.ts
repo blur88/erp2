@@ -9,9 +9,7 @@ import { MigrationInterface, QueryRunner } from 'typeorm';
  * also stay NULL — they create no stock movement, so there are no real balances
  * to reconcile against.
  */
-export class AddRequestedOldQuantityToStockAdjustmentItems1785700000000
-  implements MigrationInterface
-{
+export class AddRequestedOldQuantityToStockAdjustmentItems1785700000000 implements MigrationInterface {
   name = 'AddRequestedOldQuantityToStockAdjustmentItems1785700000000';
 
   public async up(queryRunner: QueryRunner): Promise<void> {

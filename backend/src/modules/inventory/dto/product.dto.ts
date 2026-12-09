@@ -17,7 +17,6 @@ import { ApiProperty, ApiPropertyOptional, PartialType } from '@nestjs/swagger';
 import { ProductType } from '../../../database/entities/product.entity';
 import { BaseQueryDto } from '../../../common/dto/base-query.dto';
 
-
 export class CreateProductDto {
   @ApiProperty({ description: 'Product name', maxLength: 200 })
   @IsString()
@@ -29,13 +28,20 @@ export class CreateProductDto {
   @IsString()
   description?: string;
 
-  @ApiPropertyOptional({ description: 'Product barcode - unique product identifier', maxLength: 100 })
+  @ApiPropertyOptional({
+    description: 'Product barcode - unique product identifier',
+    maxLength: 100,
+  })
   @IsOptional()
   @IsString()
   @MaxLength(100)
   barcode?: string;
 
-  @ApiPropertyOptional({ description: 'Product type', enum: ProductType, default: ProductType.GOODS })
+  @ApiPropertyOptional({
+    description: 'Product type',
+    enum: ProductType,
+    default: ProductType.GOODS,
+  })
   @IsOptional()
   @IsEnum(ProductType)
   type?: ProductType;
@@ -49,7 +55,11 @@ export class CreateProductDto {
   @Min(0)
   baseCost: number;
 
-  @ApiPropertyOptional({ description: 'Current stock quantity', minimum: 0, default: 0 })
+  @ApiPropertyOptional({
+    description: 'Current stock quantity',
+    minimum: 0,
+    default: 0,
+  })
   @IsOptional()
   @IsNumber({ maxDecimalPlaces: 4 })
   @Min(0)
@@ -60,11 +70,13 @@ export class CreateProductDto {
   @IsString()
   notes?: string;
 
-  @ApiPropertyOptional({ description: 'Whether the product is active for sales', default: true })
+  @ApiPropertyOptional({
+    description: 'Whether the product is active for sales',
+    default: true,
+  })
   @IsOptional()
   @IsBoolean()
   isActive?: boolean;
-
 }
 
 export class UpdateProductDto extends PartialType(CreateProductDto) {}
@@ -75,11 +87,13 @@ export class QueryProductsDto extends BaseQueryDto {
   @IsUUID(4)
   categoryId?: string;
 
-  @ApiPropertyOptional({ description: 'Filter by product type', enum: ProductType })
+  @ApiPropertyOptional({
+    description: 'Filter by product type',
+    enum: ProductType,
+  })
   @IsOptional()
   @IsEnum(ProductType)
   type?: ProductType;
-
 
   @ApiPropertyOptional({ description: 'Filter by low stock items only' })
   @IsOptional()
@@ -186,7 +200,10 @@ export class ProductResponseDto {
   @ApiProperty({ description: 'Last update date' })
   updatedAt: Date;
 
-  @ApiProperty({ description: 'Price list items for this product', type: [Object] })
+  @ApiProperty({
+    description: 'Price list items for this product',
+    type: [Object],
+  })
   priceListItems: {
     id: string;
     priceListId: string;
@@ -204,7 +221,9 @@ export class ProductResponseDto {
     };
   }[];
 
-  @ApiPropertyOptional({ description: 'Deletion date (only for soft-deleted products)' })
+  @ApiPropertyOptional({
+    description: 'Deletion date (only for soft-deleted products)',
+  })
   deletedAt?: Date;
 }
 
@@ -219,7 +238,10 @@ export class ProductListResponseDto {
 }
 
 export class BulkUpdateProductPricesDto {
-  @ApiProperty({ description: 'List of product IDs and their new prices', type: 'array' })
+  @ApiProperty({
+    description: 'List of product IDs and their new prices',
+    type: 'array',
+  })
   @IsArray()
   @ArrayMinSize(1)
   @ValidateNested({ each: true })
@@ -237,7 +259,6 @@ export class ProductPriceUpdateDto {
   @IsNumber({ maxDecimalPlaces: 4 })
   @Min(0)
   baseCost?: number;
-
 }
 
 export class ProductStockSummaryDto {
@@ -279,14 +300,20 @@ export class ProductImportDto {
   @ApiProperty({ description: 'Import format', enum: ['csv', 'excel'] })
   @IsEnum(['csv', 'excel'])
   format: 'csv' | 'excel';
-  
-  @ApiPropertyOptional({ description: 'Skip duplicate products', default: false })
+
+  @ApiPropertyOptional({
+    description: 'Skip duplicate products',
+    default: false,
+  })
   @IsOptional()
   @Transform(({ value }) => value === 'true' || value === true)
   @IsBoolean()
   skipDuplicates?: boolean;
-  
-  @ApiPropertyOptional({ description: 'Update existing products', default: false })
+
+  @ApiPropertyOptional({
+    description: 'Update existing products',
+    default: false,
+  })
   @IsOptional()
   @Transform(({ value }) => value === 'true' || value === true)
   @IsBoolean()
@@ -296,13 +323,13 @@ export class ProductImportDto {
 export class ProductImportErrorDto {
   @ApiProperty({ description: 'Row number where error occurred' })
   row: number;
-  
+
   @ApiProperty({ description: 'Field that caused the error' })
   field: string;
-  
+
   @ApiProperty({ description: 'Error message' })
   message: string;
-  
+
   @ApiPropertyOptional({ description: 'Value that caused the error' })
   value?: any;
 }
@@ -310,7 +337,7 @@ export class ProductImportErrorDto {
 export class ProductImportWarningDto {
   @ApiProperty({ description: 'Row number where warning occurred' })
   row: number;
-  
+
   @ApiProperty({ description: 'Warning message' })
   message: string;
 }
@@ -318,25 +345,31 @@ export class ProductImportWarningDto {
 export class ProductImportResultDto {
   @ApiProperty({ description: 'Total rows processed' })
   totalRows: number;
-  
+
   @ApiProperty({ description: 'Successfully imported products' })
   successCount: number;
-  
+
   @ApiProperty({ description: 'Failed imports' })
   failureCount: number;
-  
+
   @ApiProperty({ description: 'Updated existing products' })
   updatedCount: number;
-  
+
   @ApiProperty({ description: 'Skipped duplicates' })
   skippedCount: number;
-  
-  @ApiProperty({ description: 'Validation errors by row', type: [ProductImportErrorDto] })
+
+  @ApiProperty({
+    description: 'Validation errors by row',
+    type: [ProductImportErrorDto],
+  })
   errors: ProductImportErrorDto[];
-  
-  @ApiProperty({ description: 'Import warnings', type: [ProductImportWarningDto] })
+
+  @ApiProperty({
+    description: 'Import warnings',
+    type: [ProductImportWarningDto],
+  })
   warnings: ProductImportWarningDto[];
-  
+
   @ApiProperty({ description: 'List of successfully imported product IDs' })
   importedProductIds: string[];
 }
@@ -371,7 +404,11 @@ class ProductImportRowDto {
   @Min(0)
   baseCost: number;
 
-  @ApiPropertyOptional({ description: 'Current stock quantity', minimum: 0, default: 0 })
+  @ApiPropertyOptional({
+    description: 'Current stock quantity',
+    minimum: 0,
+    default: 0,
+  })
   @IsOptional()
   @IsNumber({ maxDecimalPlaces: 4 })
   @Min(0)
@@ -382,7 +419,10 @@ class ProductImportRowDto {
   @IsString()
   notes?: string;
 
-  @ApiPropertyOptional({ description: 'Whether the product is active for sales', default: true })
+  @ApiPropertyOptional({
+    description: 'Whether the product is active for sales',
+    default: true,
+  })
   @IsOptional()
   @IsBoolean()
   isActive?: boolean;

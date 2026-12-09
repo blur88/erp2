@@ -34,14 +34,19 @@ export class OwnerEquityController {
   ) {}
 
   @Get()
-  @ApiOperation({ summary: 'List owner equity documents with filters and pagination' })
+  @ApiOperation({
+    summary: 'List owner equity documents with filters and pagination',
+  })
   async list(@Query() query: ListOwnerEquityQueryDto) {
     return this.service.list(query);
   }
 
   @Get(':referenceNumber')
   @ApiOperation({ summary: 'Get an owner equity document by reference number' })
-  @ApiParam({ name: 'referenceNumber', description: 'Owner equity reference number (e.g. EQ-26-001)' })
+  @ApiParam({
+    name: 'referenceNumber',
+    description: 'Owner equity reference number (e.g. EQ-26-001)',
+  })
   async findByReference(@Param('referenceNumber') referenceNumber: string) {
     const data = await this.service.findByReference(referenceNumber);
     return { data };
@@ -60,46 +65,77 @@ export class OwnerEquityController {
 
   @Patch(':referenceNumber')
   @ApiOperation({ summary: 'Update a draft owner equity document' })
-  @ApiParam({ name: 'referenceNumber', description: 'Owner equity reference number' })
+  @ApiParam({
+    name: 'referenceNumber',
+    description: 'Owner equity reference number',
+  })
   async update(
     @Param('referenceNumber') referenceNumber: string,
     @Body() dto: UpdateOwnerEquityDto,
     @CurrentUser('userId') userId: string,
     @CurrentUser('username') username: string,
   ) {
-    const data = await this.service.update(referenceNumber, dto, userId, username);
+    const data = await this.service.update(
+      referenceNumber,
+      dto,
+      userId,
+      username,
+    );
     return { data };
   }
 
   @Post(':referenceNumber/settle')
-  @ApiOperation({ summary: 'Record settlements on a monetary owner equity document' })
-  @ApiParam({ name: 'referenceNumber', description: 'Owner equity reference number' })
+  @ApiOperation({
+    summary: 'Record settlements on a monetary owner equity document',
+  })
+  @ApiParam({
+    name: 'referenceNumber',
+    description: 'Owner equity reference number',
+  })
   async settle(
     @Param('referenceNumber') referenceNumber: string,
     @Body() dto: SettleOwnerEquityDto,
     @CurrentUser('userId') userId: string,
     @CurrentUser('username') username: string,
   ) {
-    const data = await this.settlementService.settle(referenceNumber, dto, userId, username);
+    const data = await this.settlementService.settle(
+      referenceNumber,
+      dto,
+      userId,
+      username,
+    );
     return { data };
   }
 
   @Post(':referenceNumber/refund')
-  @ApiOperation({ summary: 'Refund settlements on a monetary owner equity document' })
-  @ApiParam({ name: 'referenceNumber', description: 'Owner equity reference number' })
+  @ApiOperation({
+    summary: 'Refund settlements on a monetary owner equity document',
+  })
+  @ApiParam({
+    name: 'referenceNumber',
+    description: 'Owner equity reference number',
+  })
   async refund(
     @Param('referenceNumber') referenceNumber: string,
     @Body() dto: RefundOwnerEquityDto,
     @CurrentUser('userId') userId: string,
     @CurrentUser('username') username: string,
   ) {
-    const data = await this.settlementService.refund(referenceNumber, dto, userId, username);
+    const data = await this.settlementService.refund(
+      referenceNumber,
+      dto,
+      userId,
+      username,
+    );
     return { data };
   }
 
   @Post(':referenceNumber/complete')
   @ApiOperation({ summary: 'Complete an owner equity document' })
-  @ApiParam({ name: 'referenceNumber', description: 'Owner equity reference number' })
+  @ApiParam({
+    name: 'referenceNumber',
+    description: 'Owner equity reference number',
+  })
   async complete(
     @Param('referenceNumber') referenceNumber: string,
     @CurrentUser('userId') userId: string,
@@ -124,7 +160,10 @@ export class OwnerEquityController {
 
   @Post(':referenceNumber/uncomplete')
   @ApiOperation({ summary: 'Uncomplete a completed owner equity document' })
-  @ApiParam({ name: 'referenceNumber', description: 'Owner equity reference number' })
+  @ApiParam({
+    name: 'referenceNumber',
+    description: 'Owner equity reference number',
+  })
   async uncomplete(
     @Param('referenceNumber') referenceNumber: string,
     @CurrentUser('userId') userId: string,
@@ -148,7 +187,10 @@ export class OwnerEquityController {
 
   @Post(':referenceNumber/cancel')
   @ApiOperation({ summary: 'Cancel a draft owner equity document' })
-  @ApiParam({ name: 'referenceNumber', description: 'Owner equity reference number' })
+  @ApiParam({
+    name: 'referenceNumber',
+    description: 'Owner equity reference number',
+  })
   async cancel(
     @Param('referenceNumber') referenceNumber: string,
     @CurrentUser('userId') userId: string,
@@ -160,7 +202,10 @@ export class OwnerEquityController {
 
   @Post(':referenceNumber/uncancel')
   @ApiOperation({ summary: 'Uncancel a cancelled owner equity document' })
-  @ApiParam({ name: 'referenceNumber', description: 'Owner equity reference number' })
+  @ApiParam({
+    name: 'referenceNumber',
+    description: 'Owner equity reference number',
+  })
   async uncancel(
     @Param('referenceNumber') referenceNumber: string,
     @CurrentUser('userId') userId: string,

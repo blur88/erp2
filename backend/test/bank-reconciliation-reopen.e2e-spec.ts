@@ -13,11 +13,18 @@ import {
   removeSuiteJournalEntries,
   removeSuiteAccounts,
 } from './utils/bank-reconciliation-fixture';
-import { E2E_ADMIN_PASSWORD, removeSuiteAdmin, seedSuiteAdmin } from './utils/shared-e2e-fixture';
+import {
+  E2E_ADMIN_PASSWORD,
+  removeSuiteAdmin,
+  seedSuiteAdmin,
+} from './utils/shared-e2e-fixture';
 import { removeSuiteTraces } from './utils/shared-e2e-traces-fixture';
 import { SetupClassification } from '../src/modules/bank-reconciliations/entities/bank-reconciliation.entity';
 
-async function journalFingerprint(ds: DataSource, entryIds: string[]): Promise<string> {
+async function journalFingerprint(
+  ds: DataSource,
+  entryIds: string[],
+): Promise<string> {
   if (entryIds.length === 0) return '';
   const entries = await ds.query(
     `SELECT id, "journalNo", "entryDate"::text, "sourceType"::text, description, "createdAt", "deletedAt"
@@ -36,9 +43,15 @@ async function journalFingerprint(ds: DataSource, entryIds: string[]): Promise<s
   return JSON.stringify({ entries, lines });
 }
 
-async function countJournalRows(ds: DataSource): Promise<{ entries: number; lines: number }> {
-  const [e] = await ds.query(`SELECT count(*)::int AS count FROM journal_entry`);
-  const [l] = await ds.query(`SELECT count(*)::int AS count FROM journal_entry_line`);
+async function countJournalRows(
+  ds: DataSource,
+): Promise<{ entries: number; lines: number }> {
+  const [e] = await ds.query(
+    `SELECT count(*)::int AS count FROM journal_entry`,
+  );
+  const [l] = await ds.query(
+    `SELECT count(*)::int AS count FROM journal_entry_line`,
+  );
   return { entries: e.count, lines: l.count };
 }
 
@@ -95,8 +108,10 @@ describe('Bank reconciliation reopen and cancel-reopen lifecycle (e2e)', () => {
 
     const server = app.getHttpServer();
     const auth = (r: request.Test) => r.set('Authorization', `Bearer ${token}`);
-    post = (path: string, body: any = {}) => auth(request(server).post(path).send(body));
-    patch = (path: string, body: any = {}) => auth(request(server).patch(path).send(body));
+    post = (path: string, body: any = {}) =>
+      auth(request(server).post(path).send(body));
+    patch = (path: string, body: any = {}) =>
+      auth(request(server).patch(path).send(body));
     del = (path: string) => auth(request(server).delete(path));
     get = (path: string) => auth(request(server).get(path));
 
@@ -143,20 +158,28 @@ describe('Bank reconciliation reopen and cancel-reopen lifecycle (e2e)', () => {
       }).expect(201);
       suiteReconciliationIds.push(draft.body.data.id);
 
-      await post(`/accounting/bank-reconciliations/${draft.body.data.id}/complete`, {
-        lockVersion: 1,
-      }).expect(200);
+      await post(
+        `/accounting/bank-reconciliations/${draft.body.data.id}/complete`,
+        {
+          lockVersion: 1,
+        },
+      ).expect(200);
 
       // Reopen
-      const reopenRes = await post(`/accounting/bank-reconciliations/${draft.body.data.id}/reopen`, {
-        lockVersion: 2,
-      }).expect(200);
+      const reopenRes = await post(
+        `/accounting/bank-reconciliations/${draft.body.data.id}/reopen`,
+        {
+          lockVersion: 2,
+        },
+      ).expect(200);
 
       expect(reopenRes.body.data.status).toBe('DRAFT');
       expect(reopenRes.body.data.reopened).toBe(true);
       expect(reopenRes.body.data.currentVersionNo).toBe(1);
       expect(reopenRes.body.data.lockVersion).toBe(3);
-      expect(reopenRes.body.data.matched.map((r: any) => r.journalEntryLineId)).toEqual([l.lineId]);
+      expect(
+        reopenRes.body.data.matched.map((r: any) => r.journalEntryLineId),
+      ).toEqual([l.lineId]);
 
       // Reservations kept: another reconciliation cannot create/tick l
       const otherAcct = await seedBankAccount(ds, `${runId}-rop-oth`);
@@ -187,9 +210,12 @@ describe('Bank reconciliation reopen and cancel-reopen lifecycle (e2e)', () => {
       }).expect(201);
       suiteReconciliationIds.push(draft1.body.data.id);
 
-      await post(`/accounting/bank-reconciliations/${draft1.body.data.id}/complete`, {
-        lockVersion: 1,
-      }).expect(200);
+      await post(
+        `/accounting/bank-reconciliations/${draft1.body.data.id}/complete`,
+        {
+          lockVersion: 1,
+        },
+      ).expect(200);
 
       // Sequence 2 completed
       const draft2 = await post('/accounting/bank-reconciliations', {
@@ -200,14 +226,20 @@ describe('Bank reconciliation reopen and cancel-reopen lifecycle (e2e)', () => {
       }).expect(201);
       suiteReconciliationIds.push(draft2.body.data.id);
 
-      await post(`/accounting/bank-reconciliations/${draft2.body.data.id}/complete`, {
-        lockVersion: 1,
-      }).expect(200);
+      await post(
+        `/accounting/bank-reconciliations/${draft2.body.data.id}/complete`,
+        {
+          lockVersion: 1,
+        },
+      ).expect(200);
 
       // Reopening sequence 1 -> 409
-      await post(`/accounting/bank-reconciliations/${draft1.body.data.id}/reopen`, {
-        lockVersion: 2,
-      }).expect(409);
+      await post(
+        `/accounting/bank-reconciliations/${draft1.body.data.id}/reopen`,
+        {
+          lockVersion: 2,
+        },
+      ).expect(409);
     });
 
     it('rejects reopening while a draft exists on the account', async () => {
@@ -225,9 +257,12 @@ describe('Bank reconciliation reopen and cancel-reopen lifecycle (e2e)', () => {
       }).expect(201);
       suiteReconciliationIds.push(draft1.body.data.id);
 
-      await post(`/accounting/bank-reconciliations/${draft1.body.data.id}/complete`, {
-        lockVersion: 1,
-      }).expect(200);
+      await post(
+        `/accounting/bank-reconciliations/${draft1.body.data.id}/complete`,
+        {
+          lockVersion: 1,
+        },
+      ).expect(200);
 
       // Sequence 2 in draft
       const draft2 = await post('/accounting/bank-reconciliations', {
@@ -239,9 +274,12 @@ describe('Bank reconciliation reopen and cancel-reopen lifecycle (e2e)', () => {
       suiteReconciliationIds.push(draft2.body.data.id);
 
       // Reopening sequence 1 while draft2 exists -> 409
-      await post(`/accounting/bank-reconciliations/${draft1.body.data.id}/reopen`, {
-        lockVersion: 2,
-      }).expect(409);
+      await post(
+        `/accounting/bank-reconciliations/${draft1.body.data.id}/reopen`,
+        {
+          lockVersion: 2,
+        },
+      ).expect(409);
     });
 
     it('re-completing appends version 2 and leaves version 1 byte-identical', async () => {
@@ -274,9 +312,12 @@ describe('Bank reconciliation reopen and cancel-reopen lifecycle (e2e)', () => {
       }).expect(201);
       suiteReconciliationIds.push(draft.body.data.id);
 
-      await post(`/accounting/bank-reconciliations/${draft.body.data.id}/complete`, {
-        lockVersion: 1,
-      }).expect(200);
+      await post(
+        `/accounting/bank-reconciliations/${draft.body.data.id}/complete`,
+        {
+          lockVersion: 1,
+        },
+      ).expect(200);
 
       const [v1] = await ds.query(
         `SELECT id FROM bank_statement_reconciliation_versions WHERE "reconciliationId" = $1 AND "versionNo" = 1`,
@@ -285,9 +326,12 @@ describe('Bank reconciliation reopen and cancel-reopen lifecycle (e2e)', () => {
       const v1HashBefore = await versionMd5(ds, v1.id);
 
       // Reopen
-      await post(`/accounting/bank-reconciliations/${draft.body.data.id}/reopen`, {
-        lockVersion: 2,
-      }).expect(200);
+      await post(
+        `/accounting/bank-reconciliations/${draft.body.data.id}/reopen`,
+        {
+          lockVersion: 2,
+        },
+      ).expect(200);
 
       // Modify: untick l1, tick l2, closing balance stays 50.00
       await patch(`/accounting/bank-reconciliations/${draft.body.data.id}`, {
@@ -296,9 +340,12 @@ describe('Bank reconciliation reopen and cancel-reopen lifecycle (e2e)', () => {
       }).expect(200);
 
       // Re-complete
-      const completeRes = await post(`/accounting/bank-reconciliations/${draft.body.data.id}/complete`, {
-        lockVersion: 4,
-      }).expect(200);
+      const completeRes = await post(
+        `/accounting/bank-reconciliations/${draft.body.data.id}/complete`,
+        {
+          lockVersion: 4,
+        },
+      ).expect(200);
 
       expect(completeRes.body.data.status).toBe('COMPLETED');
       expect(completeRes.body.data.currentVersionNo).toBe(2);
@@ -335,29 +382,50 @@ describe('Bank reconciliation reopen and cancel-reopen lifecycle (e2e)', () => {
         openingBalance: '30.00',
         closingBalance: '30.00',
         matchedLineIds: [],
-        setupChanges: [{ journalEntryLineId: lPre.lineId, classification: SetupClassification.CLEARED }],
+        setupChanges: [
+          {
+            journalEntryLineId: lPre.lineId,
+            classification: SetupClassification.CLEARED,
+          },
+        ],
       }).expect(201);
       suiteReconciliationIds.push(draft.body.data.id);
 
-      await post(`/accounting/bank-reconciliations/${draft.body.data.id}/complete`, {
-        lockVersion: 1,
-      }).expect(200);
+      await post(
+        `/accounting/bank-reconciliations/${draft.body.data.id}/complete`,
+        {
+          lockVersion: 1,
+        },
+      ).expect(200);
 
       // Reopen
-      await post(`/accounting/bank-reconciliations/${draft.body.data.id}/reopen`, {
-        lockVersion: 2,
-      }).expect(200);
+      await post(
+        `/accounting/bank-reconciliations/${draft.body.data.id}/reopen`,
+        {
+          lockVersion: 2,
+        },
+      ).expect(200);
 
       // Edit setup classification: change CLEARED to OUTSTANDING + ticked
-      const updateRes = await patch(`/accounting/bank-reconciliations/${draft.body.data.id}`, {
-        lockVersion: 3,
-        openingBalance: '0.00',
-        closingBalance: '30.00',
-        matchedLineIds: [lPre.lineId],
-        setupChanges: [{ journalEntryLineId: lPre.lineId, classification: SetupClassification.OUTSTANDING }],
-      }).expect(200);
+      const updateRes = await patch(
+        `/accounting/bank-reconciliations/${draft.body.data.id}`,
+        {
+          lockVersion: 3,
+          openingBalance: '0.00',
+          closingBalance: '30.00',
+          matchedLineIds: [lPre.lineId],
+          setupChanges: [
+            {
+              journalEntryLineId: lPre.lineId,
+              classification: SetupClassification.OUTSTANDING,
+            },
+          ],
+        },
+      ).expect(200);
 
-      expect(updateRes.body.data.matched.map((r: any) => r.journalEntryLineId)).toContain(lPre.lineId);
+      expect(
+        updateRes.body.data.matched.map((r: any) => r.journalEntryLineId),
+      ).toContain(lPre.lineId);
     });
   });
 
@@ -389,13 +457,21 @@ describe('Bank reconciliation reopen and cancel-reopen lifecycle (e2e)', () => {
         openingBalance: '20.00',
         closingBalance: '60.00',
         matchedLineIds: [lIn.lineId],
-        setupChanges: [{ journalEntryLineId: lPre.lineId, classification: SetupClassification.CLEARED }],
+        setupChanges: [
+          {
+            journalEntryLineId: lPre.lineId,
+            classification: SetupClassification.CLEARED,
+          },
+        ],
       }).expect(201);
       suiteReconciliationIds.push(draft.body.data.id);
 
-      await post(`/accounting/bank-reconciliations/${draft.body.data.id}/complete`, {
-        lockVersion: 1,
-      }).expect(200);
+      await post(
+        `/accounting/bank-reconciliations/${draft.body.data.id}/complete`,
+        {
+          lockVersion: 1,
+        },
+      ).expect(200);
 
       // Independent capture BEFORE reopen by raw SQL
       const beforeLines = await ds.query(
@@ -420,9 +496,12 @@ describe('Bank reconciliation reopen and cancel-reopen lifecycle (e2e)', () => {
       );
 
       // Reopen
-      await post(`/accounting/bank-reconciliations/${draft.body.data.id}/reopen`, {
-        lockVersion: 2,
-      }).expect(200);
+      await post(
+        `/accounting/bank-reconciliations/${draft.body.data.id}/reopen`,
+        {
+          lockVersion: 2,
+        },
+      ).expect(200);
 
       // Mutate during reopen: change closing balance, untick lIn
       await patch(`/accounting/bank-reconciliations/${draft.body.data.id}`, {
@@ -432,9 +511,12 @@ describe('Bank reconciliation reopen and cancel-reopen lifecycle (e2e)', () => {
       }).expect(200);
 
       // Cancel reopen
-      const cancelRes = await post(`/accounting/bank-reconciliations/${draft.body.data.id}/cancel-reopen`, {
-        lockVersion: 4,
-      }).expect(200);
+      const cancelRes = await post(
+        `/accounting/bank-reconciliations/${draft.body.data.id}/cancel-reopen`,
+        {
+          lockVersion: 4,
+        },
+      ).expect(200);
 
       expect(cancelRes.body.data.status).toBe('COMPLETED');
       expect(cancelRes.body.data.reopened).toBe(false);
@@ -485,19 +567,28 @@ describe('Bank reconciliation reopen and cancel-reopen lifecycle (e2e)', () => {
       }).expect(201);
       suiteReconciliationIds.push(draft.body.data.id);
 
-      await post(`/accounting/bank-reconciliations/${draft.body.data.id}/complete`, {
-        lockVersion: 1,
-      }).expect(200);
+      await post(
+        `/accounting/bank-reconciliations/${draft.body.data.id}/complete`,
+        {
+          lockVersion: 1,
+        },
+      ).expect(200);
 
       // Reopen: lockVersion -> 3
-      await post(`/accounting/bank-reconciliations/${draft.body.data.id}/reopen`, {
-        lockVersion: 2,
-      }).expect(200);
+      await post(
+        `/accounting/bank-reconciliations/${draft.body.data.id}/reopen`,
+        {
+          lockVersion: 2,
+        },
+      ).expect(200);
 
       // Cancel reopen: lockVersion -> 4
-      const res = await post(`/accounting/bank-reconciliations/${draft.body.data.id}/cancel-reopen`, {
-        lockVersion: 3,
-      }).expect(200);
+      const res = await post(
+        `/accounting/bank-reconciliations/${draft.body.data.id}/cancel-reopen`,
+        {
+          lockVersion: 3,
+        },
+      ).expect(200);
 
       expect(res.body.data.lockVersion).toBe(4);
     });
@@ -516,17 +607,26 @@ describe('Bank reconciliation reopen and cancel-reopen lifecycle (e2e)', () => {
       }).expect(201);
       suiteReconciliationIds.push(draft.body.data.id);
 
-      await post(`/accounting/bank-reconciliations/${draft.body.data.id}/complete`, {
-        lockVersion: 1,
-      }).expect(200);
+      await post(
+        `/accounting/bank-reconciliations/${draft.body.data.id}/complete`,
+        {
+          lockVersion: 1,
+        },
+      ).expect(200);
 
-      await post(`/accounting/bank-reconciliations/${draft.body.data.id}/reopen`, {
-        lockVersion: 2,
-      }).expect(200);
+      await post(
+        `/accounting/bank-reconciliations/${draft.body.data.id}/reopen`,
+        {
+          lockVersion: 2,
+        },
+      ).expect(200);
 
-      const res = await post(`/accounting/bank-reconciliations/${draft.body.data.id}/cancel-reopen`, {
-        lockVersion: 3,
-      }).expect(200);
+      const res = await post(
+        `/accounting/bank-reconciliations/${draft.body.data.id}/cancel-reopen`,
+        {
+          lockVersion: 3,
+        },
+      ).expect(200);
 
       expect(res.body.data.currentVersionNo).toBe(1);
 
@@ -551,17 +651,26 @@ describe('Bank reconciliation reopen and cancel-reopen lifecycle (e2e)', () => {
       }).expect(201);
       suiteReconciliationIds.push(draft.body.data.id);
 
-      await post(`/accounting/bank-reconciliations/${draft.body.data.id}/complete`, {
-        lockVersion: 1,
-      }).expect(200);
+      await post(
+        `/accounting/bank-reconciliations/${draft.body.data.id}/complete`,
+        {
+          lockVersion: 1,
+        },
+      ).expect(200);
 
-      await post(`/accounting/bank-reconciliations/${draft.body.data.id}/reopen`, {
-        lockVersion: 2,
-      }).expect(200);
+      await post(
+        `/accounting/bank-reconciliations/${draft.body.data.id}/reopen`,
+        {
+          lockVersion: 2,
+        },
+      ).expect(200);
 
-      await post(`/accounting/bank-reconciliations/${draft.body.data.id}/cancel-reopen`, {
-        lockVersion: 3,
-      }).expect(200);
+      await post(
+        `/accounting/bank-reconciliations/${draft.body.data.id}/cancel-reopen`,
+        {
+          lockVersion: 3,
+        },
+      ).expect(200);
 
       const logs = await ds.query(
         `SELECT action FROM audit_logs WHERE "entityType" = 'BankReconciliation' AND "entityId" = $1 ORDER BY "createdAt" ASC`,
@@ -603,14 +712,20 @@ describe('Bank reconciliation reopen and cancel-reopen lifecycle (e2e)', () => {
       }).expect(201);
       suiteReconciliationIds.push(draft.body.data.id);
 
-      await post(`/accounting/bank-reconciliations/${draft.body.data.id}/complete`, {
-        lockVersion: 1,
-      }).expect(200);
+      await post(
+        `/accounting/bank-reconciliations/${draft.body.data.id}/complete`,
+        {
+          lockVersion: 1,
+        },
+      ).expect(200);
 
       // Reopen and tick l2
-      await post(`/accounting/bank-reconciliations/${draft.body.data.id}/reopen`, {
-        lockVersion: 2,
-      }).expect(200);
+      await post(
+        `/accounting/bank-reconciliations/${draft.body.data.id}/reopen`,
+        {
+          lockVersion: 2,
+        },
+      ).expect(200);
 
       await patch(`/accounting/bank-reconciliations/${draft.body.data.id}`, {
         lockVersion: 3,
@@ -619,9 +734,12 @@ describe('Bank reconciliation reopen and cancel-reopen lifecycle (e2e)', () => {
       }).expect(200);
 
       // Cancel reopen -> l2 is released
-      await post(`/accounting/bank-reconciliations/${draft.body.data.id}/cancel-reopen`, {
-        lockVersion: 4,
-      }).expect(200);
+      await post(
+        `/accounting/bank-reconciliations/${draft.body.data.id}/cancel-reopen`,
+        {
+          lockVersion: 4,
+        },
+      ).expect(200);
 
       // Create period 2 -> l2 is eligible to be ticked
       const draft2 = await post('/accounting/bank-reconciliations', {
@@ -632,7 +750,9 @@ describe('Bank reconciliation reopen and cancel-reopen lifecycle (e2e)', () => {
       }).expect(201);
       suiteReconciliationIds.push(draft2.body.data.id);
 
-      expect(draft2.body.data.matched.map((r: any) => r.journalEntryLineId)).toEqual([l2.lineId]);
+      expect(
+        draft2.body.data.matched.map((r: any) => r.journalEntryLineId),
+      ).toEqual([l2.lineId]);
     });
 
     it('returns 409 and changes nothing when a reinsert conflicts', async () => {
@@ -658,14 +778,20 @@ describe('Bank reconciliation reopen and cancel-reopen lifecycle (e2e)', () => {
       }).expect(201);
       suiteReconciliationIds.push(draft.body.data.id);
 
-      await post(`/accounting/bank-reconciliations/${draft.body.data.id}/complete`, {
-        lockVersion: 1,
-      }).expect(200);
+      await post(
+        `/accounting/bank-reconciliations/${draft.body.data.id}/complete`,
+        {
+          lockVersion: 1,
+        },
+      ).expect(200);
 
       // Reopen
-      await post(`/accounting/bank-reconciliations/${draft.body.data.id}/reopen`, {
-        lockVersion: 2,
-      }).expect(200);
+      await post(
+        `/accounting/bank-reconciliations/${draft.body.data.id}/reopen`,
+        {
+          lockVersion: 2,
+        },
+      ).expect(200);
 
       // Untick l during reopen
       await patch(`/accounting/bank-reconciliations/${draft.body.data.id}`, {
@@ -696,9 +822,12 @@ describe('Bank reconciliation reopen and cancel-reopen lifecycle (e2e)', () => {
       );
 
       // Now cancel reopen on first draft -> fails with 409 because l is reserved elsewhere
-      const res = await post(`/accounting/bank-reconciliations/${draft.body.data.id}/cancel-reopen`, {
-        lockVersion: 4,
-      }).expect(409);
+      const res = await post(
+        `/accounting/bank-reconciliations/${draft.body.data.id}/cancel-reopen`,
+        {
+          lockVersion: 4,
+        },
+      ).expect(409);
 
       expect(res.body.message).toContain('Cancel Reopen could not restore');
 
@@ -725,21 +854,33 @@ describe('Bank reconciliation reopen and cancel-reopen lifecycle (e2e)', () => {
       }).expect(201);
       suiteReconciliationIds.push(draft.body.data.id);
 
-      await post(`/accounting/bank-reconciliations/${draft.body.data.id}/complete`, {
-        lockVersion: 1,
-      }).expect(200);
+      await post(
+        `/accounting/bank-reconciliations/${draft.body.data.id}/complete`,
+        {
+          lockVersion: 1,
+        },
+      ).expect(200);
 
-      await post(`/accounting/bank-reconciliations/${draft.body.data.id}/reopen`, {
-        lockVersion: 2,
-      }).expect(200);
+      await post(
+        `/accounting/bank-reconciliations/${draft.body.data.id}/reopen`,
+        {
+          lockVersion: 2,
+        },
+      ).expect(200);
 
       // Unflag bank account
-      await ds.query(`UPDATE chart_of_account SET "isBankAccount" = false WHERE id = $1`, [acct.id]);
+      await ds.query(
+        `UPDATE chart_of_account SET "isBankAccount" = false WHERE id = $1`,
+        [acct.id],
+      );
 
       // Cancel reopen succeeds even when unflagged
-      const res = await post(`/accounting/bank-reconciliations/${draft.body.data.id}/cancel-reopen`, {
-        lockVersion: 3,
-      }).expect(200);
+      const res = await post(
+        `/accounting/bank-reconciliations/${draft.body.data.id}/cancel-reopen`,
+        {
+          lockVersion: 3,
+        },
+      ).expect(200);
 
       expect(res.body.data.status).toBe('COMPLETED');
     });
@@ -758,16 +899,25 @@ describe('Bank reconciliation reopen and cancel-reopen lifecycle (e2e)', () => {
       }).expect(201);
       suiteReconciliationIds.push(draft.body.data.id);
 
-      await post(`/accounting/bank-reconciliations/${draft.body.data.id}/complete`, {
-        lockVersion: 1,
-      }).expect(200);
+      await post(
+        `/accounting/bank-reconciliations/${draft.body.data.id}/complete`,
+        {
+          lockVersion: 1,
+        },
+      ).expect(200);
 
-      await post(`/accounting/bank-reconciliations/${draft.body.data.id}/reopen`, {
-        lockVersion: 2,
-      }).expect(200);
+      await post(
+        `/accounting/bank-reconciliations/${draft.body.data.id}/reopen`,
+        {
+          lockVersion: 2,
+        },
+      ).expect(200);
 
       // Unflag bank account
-      await ds.query(`UPDATE chart_of_account SET "isBankAccount" = false WHERE id = $1`, [acct.id]);
+      await ds.query(
+        `UPDATE chart_of_account SET "isBankAccount" = false WHERE id = $1`,
+        [acct.id],
+      );
 
       // Save -> 409
       await patch(`/accounting/bank-reconciliations/${draft.body.data.id}`, {
@@ -776,9 +926,12 @@ describe('Bank reconciliation reopen and cancel-reopen lifecycle (e2e)', () => {
       }).expect(409);
 
       // Complete -> 409
-      await post(`/accounting/bank-reconciliations/${draft.body.data.id}/complete`, {
-        lockVersion: 3,
-      }).expect(409);
+      await post(
+        `/accounting/bank-reconciliations/${draft.body.data.id}/complete`,
+        {
+          lockVersion: 3,
+        },
+      ).expect(409);
     });
   });
 
@@ -806,11 +959,16 @@ describe('Bank reconciliation reopen and cancel-reopen lifecycle (e2e)', () => {
       }).expect(201);
       suiteReconciliationIds.push(draft.body.data.id);
 
-      await post(`/accounting/bank-reconciliations/${draft.body.data.id}/complete`, {
-        lockVersion: 1,
-      }).expect(200);
+      await post(
+        `/accounting/bank-reconciliations/${draft.body.data.id}/complete`,
+        {
+          lockVersion: 1,
+        },
+      ).expect(200);
 
-      const detailBefore = await get(`/accounting/bank-reconciliations/${draft.body.data.id}`).expect(200);
+      const detailBefore = await get(
+        `/accounting/bank-reconciliations/${draft.body.data.id}`,
+      ).expect(200);
 
       // Late posting backdated into period 1
       const late = await seedBankJournalLine(ds, {
@@ -822,9 +980,13 @@ describe('Bank reconciliation reopen and cancel-reopen lifecycle (e2e)', () => {
       });
       suiteEntryIds.push(late.entryId);
 
-      const detailAfter = await get(`/accounting/bank-reconciliations/${draft.body.data.id}`).expect(200);
+      const detailAfter = await get(
+        `/accounting/bank-reconciliations/${draft.body.data.id}`,
+      ).expect(200);
 
-      expect(detailAfter.body.data.summary).toEqual(detailBefore.body.data.summary);
+      expect(detailAfter.body.data.summary).toEqual(
+        detailBefore.body.data.summary,
+      );
       expect(detailAfter.body.data.status).toBe('COMPLETED');
     });
 
@@ -842,9 +1004,12 @@ describe('Bank reconciliation reopen and cancel-reopen lifecycle (e2e)', () => {
       }).expect(201);
       suiteReconciliationIds.push(draft1.body.data.id);
 
-      await post(`/accounting/bank-reconciliations/${draft1.body.data.id}/complete`, {
-        lockVersion: 1,
-      }).expect(200);
+      await post(
+        `/accounting/bank-reconciliations/${draft1.body.data.id}/complete`,
+        {
+          lockVersion: 1,
+        },
+      ).expect(200);
 
       // Backdated entry into period 1
       const late = await seedBankJournalLine(ds, {
@@ -865,12 +1030,15 @@ describe('Bank reconciliation reopen and cancel-reopen lifecycle (e2e)', () => {
       }).expect(201);
       suiteReconciliationIds.push(draft2.body.data.id);
 
-      const searchRes = await post('/accounting/bank-reconciliations/eligible-lines/search', {
-        bankAccountId: acct.id,
-        reconciliationId: draft2.body.data.id,
-        periodTo: '2026-02-28',
-        view: 'checklist',
-      }).expect(200);
+      const searchRes = await post(
+        '/accounting/bank-reconciliations/eligible-lines/search',
+        {
+          bankAccountId: acct.id,
+          reconciliationId: draft2.body.data.id,
+          periodTo: '2026-02-28',
+          view: 'checklist',
+        },
+      ).expect(200);
 
       const ids = searchRes.body.data.map((r: any) => r.journalEntryLineId);
       expect(ids).toContain(late.lineId);
@@ -890,14 +1058,20 @@ describe('Bank reconciliation reopen and cancel-reopen lifecycle (e2e)', () => {
       }).expect(201);
       suiteReconciliationIds.push(draft.body.data.id);
 
-      await post(`/accounting/bank-reconciliations/${draft.body.data.id}/complete`, {
-        lockVersion: 1,
-      }).expect(200);
+      await post(
+        `/accounting/bank-reconciliations/${draft.body.data.id}/complete`,
+        {
+          lockVersion: 1,
+        },
+      ).expect(200);
 
       // Reopen
-      await post(`/accounting/bank-reconciliations/${draft.body.data.id}/reopen`, {
-        lockVersion: 2,
-      }).expect(200);
+      await post(
+        `/accounting/bank-reconciliations/${draft.body.data.id}/reopen`,
+        {
+          lockVersion: 2,
+        },
+      ).expect(200);
 
       // Late pre-period posting
       const latePre = await seedBankJournalLine(ds, {
@@ -910,9 +1084,12 @@ describe('Bank reconciliation reopen and cancel-reopen lifecycle (e2e)', () => {
       suiteEntryIds.push(latePre.entryId);
 
       // Re-completing without classifying latePre -> 409 unclassifiedCount = 1
-      const res = await post(`/accounting/bank-reconciliations/${draft.body.data.id}/complete`, {
-        lockVersion: 3,
-      }).expect(409);
+      const res = await post(
+        `/accounting/bank-reconciliations/${draft.body.data.id}/complete`,
+        {
+          lockVersion: 3,
+        },
+      ).expect(409);
 
       expect(res.body.message.gates.unclassifiedCount).toBe(1);
     });
@@ -931,13 +1108,19 @@ describe('Bank reconciliation reopen and cancel-reopen lifecycle (e2e)', () => {
       }).expect(201);
       suiteReconciliationIds.push(draft.body.data.id);
 
-      await post(`/accounting/bank-reconciliations/${draft.body.data.id}/complete`, {
-        lockVersion: 1,
-      }).expect(200);
+      await post(
+        `/accounting/bank-reconciliations/${draft.body.data.id}/complete`,
+        {
+          lockVersion: 1,
+        },
+      ).expect(200);
 
-      await post(`/accounting/bank-reconciliations/${draft.body.data.id}/reopen`, {
-        lockVersion: 2,
-      }).expect(200);
+      await post(
+        `/accounting/bank-reconciliations/${draft.body.data.id}/reopen`,
+        {
+          lockVersion: 2,
+        },
+      ).expect(200);
 
       // Late posting
       const late = await seedBankJournalLine(ds, {
@@ -950,9 +1133,12 @@ describe('Bank reconciliation reopen and cancel-reopen lifecycle (e2e)', () => {
       suiteEntryIds.push(late.entryId);
 
       // Cancel reopen
-      await post(`/accounting/bank-reconciliations/${draft.body.data.id}/cancel-reopen`, {
-        lockVersion: 3,
-      }).expect(200);
+      await post(
+        `/accounting/bank-reconciliations/${draft.body.data.id}/cancel-reopen`,
+        {
+          lockVersion: 3,
+        },
+      ).expect(200);
 
       // Next draft can tick it
       const draft2 = await post('/accounting/bank-reconciliations', {
@@ -963,7 +1149,9 @@ describe('Bank reconciliation reopen and cancel-reopen lifecycle (e2e)', () => {
       }).expect(201);
       suiteReconciliationIds.push(draft2.body.data.id);
 
-      expect(draft2.body.data.matched.map((r: any) => r.journalEntryLineId)).toEqual([late.lineId]);
+      expect(
+        draft2.body.data.matched.map((r: any) => r.journalEntryLineId),
+      ).toEqual([late.lineId]);
     });
 
     it('is never auto-matched and never triggers a reopen', async () => {
@@ -980,9 +1168,12 @@ describe('Bank reconciliation reopen and cancel-reopen lifecycle (e2e)', () => {
       }).expect(201);
       suiteReconciliationIds.push(draft.body.data.id);
 
-      await post(`/accounting/bank-reconciliations/${draft.body.data.id}/complete`, {
-        lockVersion: 1,
-      }).expect(200);
+      await post(
+        `/accounting/bank-reconciliations/${draft.body.data.id}/complete`,
+        {
+          lockVersion: 1,
+        },
+      ).expect(200);
 
       // Seed late posting
       const late = await seedBankJournalLine(ds, {
@@ -995,7 +1186,9 @@ describe('Bank reconciliation reopen and cancel-reopen lifecycle (e2e)', () => {
       suiteEntryIds.push(late.entryId);
 
       // Status remains COMPLETED, not reopened
-      const detail = await get(`/accounting/bank-reconciliations/${draft.body.data.id}`).expect(200);
+      const detail = await get(
+        `/accounting/bank-reconciliations/${draft.body.data.id}`,
+      ).expect(200);
       expect(detail.body.data.status).toBe('COMPLETED');
       expect(detail.body.data.reopened).toBe(false);
     });
@@ -1037,32 +1230,49 @@ describe('Bank reconciliation reopen and cancel-reopen lifecycle (e2e)', () => {
       }).expect(200);
 
       // 3. Complete
-      await post(`/accounting/bank-reconciliations/${draft.body.data.id}/complete`, {
-        lockVersion: 2,
-      }).expect(200);
+      await post(
+        `/accounting/bank-reconciliations/${draft.body.data.id}/complete`,
+        {
+          lockVersion: 2,
+        },
+      ).expect(200);
 
       // 4. Reopen
-      await post(`/accounting/bank-reconciliations/${draft.body.data.id}/reopen`, {
-        lockVersion: 3,
-      }).expect(200);
+      await post(
+        `/accounting/bank-reconciliations/${draft.body.data.id}/reopen`,
+        {
+          lockVersion: 3,
+        },
+      ).expect(200);
 
       // 5. Cancel Reopen
-      await post(`/accounting/bank-reconciliations/${draft.body.data.id}/cancel-reopen`, {
-        lockVersion: 4,
-      }).expect(200);
+      await post(
+        `/accounting/bank-reconciliations/${draft.body.data.id}/cancel-reopen`,
+        {
+          lockVersion: 4,
+        },
+      ).expect(200);
 
       // 6. Reopen again
-      await post(`/accounting/bank-reconciliations/${draft.body.data.id}/reopen`, {
-        lockVersion: 5,
-      }).expect(200);
+      await post(
+        `/accounting/bank-reconciliations/${draft.body.data.id}/reopen`,
+        {
+          lockVersion: 5,
+        },
+      ).expect(200);
 
       // 7. Complete again
-      await post(`/accounting/bank-reconciliations/${draft.body.data.id}/complete`, {
-        lockVersion: 6,
-      }).expect(200);
+      await post(
+        `/accounting/bank-reconciliations/${draft.body.data.id}/complete`,
+        {
+          lockVersion: 6,
+        },
+      ).expect(200);
 
       // Discarding a completed draft is rejected (409)
-      await del(`/accounting/bank-reconciliations/${draft.body.data.id}?lockVersion=7`).expect(409);
+      await del(
+        `/accounting/bank-reconciliations/${draft.body.data.id}?lockVersion=7`,
+      ).expect(409);
 
       // 8. Create a fresh draft and discard it
       const freshDraft = await post('/accounting/bank-reconciliations', {
@@ -1073,7 +1283,9 @@ describe('Bank reconciliation reopen and cancel-reopen lifecycle (e2e)', () => {
       }).expect(201);
       suiteReconciliationIds.push(freshDraft.body.data.id);
 
-      await del(`/accounting/bank-reconciliations/${freshDraft.body.data.id}?lockVersion=1`).expect(204);
+      await del(
+        `/accounting/bank-reconciliations/${freshDraft.body.data.id}?lockVersion=1`,
+      ).expect(204);
 
       // Assert ledger is completely untouched
       const afterFingerprint = await journalFingerprint(ds, suiteEntryIds);

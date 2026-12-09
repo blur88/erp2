@@ -1,13 +1,21 @@
 import { afterEach, jest } from '@jest/globals';
 import * as fs from 'node:fs';
-import { type Harness, makeReadyHarness, settleAndCleanupHarnesses } from './backup-test-fixtures';
+import {
+  type Harness,
+  makeReadyHarness,
+  settleAndCleanupHarnesses,
+} from './backup-test-fixtures';
 
 let automaticallyOwned: string[] = [];
 let automaticAttempt: Harness | undefined;
 // Registered after the imported fixture's hook: verify completion and cleanup, without invoking it manually.
 afterEach(() => {
-  for (const root of automaticallyOwned) expect(fs.existsSync(root)).toBe(false);
-  if (automaticAttempt) expect(automaticAttempt.service.getStatus().lastAttempt?.result).toBe('succeeded');
+  for (const root of automaticallyOwned)
+    expect(fs.existsSync(root)).toBe(false);
+  if (automaticAttempt)
+    expect(automaticAttempt.service.getStatus().lastAttempt?.result).toBe(
+      'succeeded',
+    );
   automaticallyOwned = [];
   automaticAttempt = undefined;
 });

@@ -1,10 +1,20 @@
 import { DataSource, EntityManager, QueryDeepPartialEntity } from 'typeorm';
 import { Injectable, BadRequestException } from '@nestjs/common';
-import { Expense, ExpenseDocumentStatus, ExpensePaymentStatus } from '../entities/expense.entity';
+import {
+  Expense,
+  ExpenseDocumentStatus,
+  ExpensePaymentStatus,
+} from '../entities/expense.entity';
 import { ExpensePayment } from '../entities/expense-payment.entity';
 import { PaymentMethodEntity } from '../../../database/entities/payment-method.entity';
 import { lockRowForUpdate } from '../../../common/db/tx-helpers';
-import { toMinorUnits, formatMoney, formatScale4, quantizeToCents, sumMinor } from '@/common/utils/money';
+import {
+  toMinorUnits,
+  formatMoney,
+  formatScale4,
+  quantizeToCents,
+  sumMinor,
+} from '@/common/utils/money';
 import { ExpenseService } from './expense.service';
 import { AccountingPostingService } from './accounting-posting.service';
 import { AuditLogService } from '../../audit-logs/services';
@@ -19,13 +29,20 @@ export class ExpensePaymentService {
     private readonly auditLogService: AuditLogService,
   ) {}
 
-  async pay(expenseId: string, dto: PayExpenseDto, userId?: string, username?: string): Promise<Expense> {
+  async pay(
+    expenseId: string,
+    dto: PayExpenseDto,
+    userId?: string,
+    username?: string,
+  ): Promise<Expense> {
     if (!dto.payments?.length) {
       throw new BadRequestException('At least one payment row is required');
     }
     for (const p of dto.payments) {
       if (toMinorUnits(p.amount) <= 0n) {
-        throw new BadRequestException('Payment amount must be greater than zero');
+        throw new BadRequestException(
+          'Payment amount must be greater than zero',
+        );
       }
     }
 
@@ -35,10 +52,14 @@ export class ExpensePaymentService {
         notFoundMessage: 'Expense not found',
       });
       if (expense.documentStatus === ExpenseDocumentStatus.CANCELLED) {
-        throw new BadRequestException('Cancelled expenses cannot receive payments');
+        throw new BadRequestException(
+          'Cancelled expenses cannot receive payments',
+        );
       }
       if (expense.documentStatus === ExpenseDocumentStatus.COMPLETED) {
-        throw new BadRequestException('Settled expenses cannot receive further payments');
+        throw new BadRequestException(
+          'Settled expenses cannot receive further payments',
+        );
       }
       expenseNumber = expense.expenseNumber;
 
@@ -46,7 +67,11 @@ export class ExpensePaymentService {
       for (const p of dto.payments) {
         if (!methods.has(p.paymentMethodId)) {
           const m = await manager.getRepository(PaymentMethodEntity).findOne({
-            where: { id: p.paymentMethodId, isActive: true, useForPurchases: true } as any,
+            where: {
+              id: p.paymentMethodId,
+              isActive: true,
+              useForPurchases: true,
+            } as any,
           });
           if (!m) {
             throw new BadRequestException(
@@ -87,7 +112,10 @@ export class ExpensePaymentService {
       }
 
       const allRows = await payRepo.find({ where: { expenseId } as any });
-      const agg = ExpenseService.computeAggregates(expense.totalAmount, allRows);
+      const agg = ExpenseService.computeAggregates(
+        expense.totalAmount,
+        allRows,
+      );
       const documentStatus = ExpenseService.deriveDocumentStatus(
         expense.documentStatus,
         agg.paymentStatus,
@@ -97,23 +125,35 @@ export class ExpensePaymentService {
       return expenseId;
     });
 
-    await this.auditLogService.log('PAYMENT', 'Expense', `Payment recorded for expense: ${expenseNumber}`, {
-      entityId: expenseId,
-      userId: userId || 'system',
-      username,
-      newValues: { payments: dto.payments },
-    });
+    await this.auditLogService.log(
+      'PAYMENT',
+      'Expense',
+      `Payment recorded for expense: ${expenseNumber}`,
+      {
+        entityId: expenseId,
+        userId: userId || 'system',
+        username,
+        newValues: { payments: dto.payments },
+      },
+    );
 
     return this.expenseService.findOne(updatedId);
   }
 
-  async refund(expenseId: string, dto: RefundExpenseDto, userId?: string, username?: string): Promise<Expense> {
+  async refund(
+    expenseId: string,
+    dto: RefundExpenseDto,
+    userId?: string,
+    username?: string,
+  ): Promise<Expense> {
     if (!dto.refunds?.length) {
       throw new BadRequestException('At least one refund row is required');
     }
     for (const r of dto.refunds) {
       if (toMinorUnits(r.amount) <= 0n) {
-        throw new BadRequestException('Refund amount must be greater than zero');
+        throw new BadRequestException(
+          'Refund amount must be greater than zero',
+        );
       }
     }
 
@@ -146,9 +186,11 @@ export class ExpensePaymentService {
       const methodCache = new Map<string, PaymentMethodEntity>();
       for (const r of dto.refunds) {
         if (methodCache.has(r.paymentMethodId)) continue;
-        const method = await manager.getRepository(PaymentMethodEntity).findOne({
-          where: { id: r.paymentMethodId, isActive: true } as any,
-        } as any);
+        const method = await manager
+          .getRepository(PaymentMethodEntity)
+          .findOne({
+            where: { id: r.paymentMethodId, isActive: true } as any,
+          } as any);
         if (!method) {
           throw new BadRequestException(
             `Payment method ${r.paymentMethodId} not found or inactive`,
@@ -188,7 +230,10 @@ export class ExpensePaymentService {
       }
 
       const allRows = await payRepo.find({ where: { expenseId } as any });
-      const agg = ExpenseService.computeAggregates(expense.totalAmount, allRows);
+      const agg = ExpenseService.computeAggregates(
+        expense.totalAmount,
+        allRows,
+      );
       const documentStatus = ExpenseService.deriveDocumentStatus(
         expense.documentStatus,
         agg.paymentStatus,
@@ -198,12 +243,17 @@ export class ExpensePaymentService {
       return expenseId;
     });
 
-    await this.auditLogService.log('REFUND', 'Expense', `Refund recorded for expense: ${expenseNumber}`, {
-      entityId: expenseId,
-      userId: userId || 'system',
-      username,
-      newValues: { refunds: dto.refunds },
-    });
+    await this.auditLogService.log(
+      'REFUND',
+      'Expense',
+      `Refund recorded for expense: ${expenseNumber}`,
+      {
+        entityId: expenseId,
+        userId: userId || 'system',
+        username,
+        newValues: { refunds: dto.refunds },
+      },
+    );
 
     return this.expenseService.findOne(updatedId);
   }

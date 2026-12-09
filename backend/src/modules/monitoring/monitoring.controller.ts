@@ -42,29 +42,43 @@ export class MonitoringController {
   @Auth(UserRole.ADMIN)
   @ApiOperation({ summary: 'Acknowledge the observed Redis OOM counter value' })
   @ApiResponse({ status: 201, description: 'Updated alert state' })
-  @ApiResponse({ status: 409, description: 'Counter changed, or no active alert' })
+  @ApiResponse({
+    status: 409,
+    description: 'Counter changed, or no active alert',
+  })
   async acknowledgeOom(
     @Body() dto: AcknowledgeOomDto,
     @CurrentUser('userId') userId: string,
-    @CurrentUser() user: { username?: string; firstName?: string; lastName?: string },
+    @CurrentUser()
+    user: { username?: string; firstName?: string; lastName?: string },
   ): Promise<RedisAlertView> {
     const { runId } = this.sampler.getIdentity();
-    return this.alerts.acknowledgeOom(dto.observedValue, userId, this.labelFor(user), runId);
+    return this.alerts.acknowledgeOom(
+      dto.observedValue,
+      userId,
+      this.labelFor(user),
+      runId,
+    );
   }
 
   /**
    * The display name is captured here, from the already-authenticated
    * principal, so rendering an acknowledgement never needs a user lookup.
    */
-  private labelFor(user: {
-    username?: string;
-    firstName?: string;
-    lastName?: string;
-  } | null): string | null {
+  private labelFor(
+    user: {
+      username?: string;
+      firstName?: string;
+      lastName?: string;
+    } | null,
+  ): string | null {
     if (!user) {
       return null;
     }
-    const fullName = [user.firstName, user.lastName].filter(Boolean).join(' ').trim();
+    const fullName = [user.firstName, user.lastName]
+      .filter(Boolean)
+      .join(' ')
+      .trim();
     return fullName || user.username || null;
   }
 }

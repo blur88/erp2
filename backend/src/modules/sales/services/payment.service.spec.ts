@@ -3,7 +3,10 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { PaymentService } from './payment.service';
-import { Payment, PaymentStatus } from '../../../database/entities/payment.entity';
+import {
+  Payment,
+  PaymentStatus,
+} from '../../../database/entities/payment.entity';
 import { Customer } from '../../../database/entities/customer.entity';
 import { PaymentMethodEntity } from '../../../database/entities/payment-method.entity';
 import { AuditLogService } from '../../audit-logs/services';
@@ -74,7 +77,9 @@ describe('PaymentService', () => {
     service = module.get<PaymentService>(PaymentService);
     paymentRepository = module.get(getRepositoryToken(Payment));
     customerRepository = module.get(getRepositoryToken(Customer));
-    paymentMethodRepository = module.get(getRepositoryToken(PaymentMethodEntity));
+    paymentMethodRepository = module.get(
+      getRepositoryToken(PaymentMethodEntity),
+    );
     auditLogService = module.get(AuditLogService);
   });
 
@@ -90,7 +95,10 @@ describe('PaymentService', () => {
         where: (jest.fn as unknown as any)().mockReturnThis(),
         orderBy: (jest.fn as unknown as any)().mockReturnThis(),
         andWhere: (jest.fn as unknown as any)().mockReturnThis(),
-        getManyAndCount: (jest.fn as unknown as any)().mockResolvedValue([mockPayments, 1]),
+        getManyAndCount: (jest.fn as unknown as any)().mockResolvedValue([
+          mockPayments,
+          1,
+        ]),
       } as any);
 
       const result = await service.findAll({ status: 'completed' as any });
@@ -108,7 +116,10 @@ describe('PaymentService', () => {
         andWhere: (jest.fn as unknown as any)().mockReturnThis(),
         skip,
         take,
-        getManyAndCount: (jest.fn as unknown as any)().mockResolvedValue([[], 100]),
+        getManyAndCount: (jest.fn as unknown as any)().mockResolvedValue([
+          [],
+          100,
+        ]),
       } as any);
 
       const result = await service.findAll({ page: 3, limit: 20 } as any);
@@ -128,7 +139,10 @@ describe('PaymentService', () => {
         andWhere: (jest.fn as unknown as any)().mockReturnThis(),
         skip,
         take,
-        getManyAndCount: (jest.fn as unknown as any)().mockResolvedValue([[], 5]),
+        getManyAndCount: (jest.fn as unknown as any)().mockResolvedValue([
+          [],
+          5,
+        ]),
       } as any);
 
       await service.findAll({} as any);
@@ -153,7 +167,10 @@ describe('PaymentService', () => {
       const qb = makeQb();
       paymentRepository.createQueryBuilder.mockReturnValue(qb as any);
 
-      await service.findAll({ sortBy: 'paymentNumber', sortOrder: 'ASC' } as any);
+      await service.findAll({
+        sortBy: 'paymentNumber',
+        sortOrder: 'ASC',
+      } as any);
 
       expect(qb.orderBy).toHaveBeenCalledWith('payment.paymentDate', 'ASC');
     });
@@ -173,7 +190,10 @@ describe('PaymentService', () => {
       const mockCustomer = createMockCustomer();
       const mockPayment = createMockPayment();
       customerRepository.findOne.mockResolvedValue(mockCustomer as Customer);
-      paymentMethodRepository.findOne.mockResolvedValue({ id: 'pm-1', code: 'CASH' } as any);
+      paymentMethodRepository.findOne.mockResolvedValue({
+        id: 'pm-1',
+        code: 'CASH',
+      } as any);
       customerRepository.save.mockResolvedValue(mockCustomer as Customer);
       paymentRepository.create.mockReturnValue(mockPayment as Payment);
       paymentRepository.save.mockResolvedValue(mockPayment as Payment);
@@ -205,13 +225,20 @@ describe('PaymentService', () => {
       };
       paymentRepository.findOne.mockResolvedValue(original as any);
       paymentRepository.create.mockImplementation((v) => v as Payment);
-      paymentRepository.save.mockImplementation((v) => Promise.resolve(v as Payment));
+      paymentRepository.save.mockImplementation((v) =>
+        Promise.resolve(v as Payment),
+      );
       auditLogService.log.mockResolvedValue(undefined);
 
-      await service.refund({ paymentId: original.id, amount: '100.0000' } as any);
+      await service.refund({
+        paymentId: original.id,
+        amount: '100.0000',
+      } as any);
 
       const created = paymentRepository.create.mock.calls[0][0] as any;
-      expect(created.notes).toBe('Refund of 5000.0000 payment dated 2026-07-27');
+      expect(created.notes).toBe(
+        'Refund of 5000.0000 payment dated 2026-07-27',
+      );
       expect(created.notes).not.toMatch(/PAY-/);
       expect(created).not.toHaveProperty('paymentNumber');
     });
@@ -227,10 +254,15 @@ describe('PaymentService', () => {
       };
       paymentRepository.findOne.mockResolvedValue(original as any);
       paymentRepository.create.mockImplementation((v) => v as Payment);
-      paymentRepository.save.mockImplementation((v) => Promise.resolve(v as Payment));
+      paymentRepository.save.mockImplementation((v) =>
+        Promise.resolve(v as Payment),
+      );
       auditLogService.log.mockResolvedValue(undefined);
 
-      await service.refund({ paymentId: original.id, amount: '50.0000' } as any);
+      await service.refund({
+        paymentId: original.id,
+        amount: '50.0000',
+      } as any);
 
       const created = paymentRepository.create.mock.calls[0][0] as any;
       expect(created.notes).toBe('Refund of 250.0000 payment dated 2026-01-01');
@@ -268,13 +300,17 @@ describe('PaymentService', () => {
     });
 
     it('returns customer payment summaries without paymentNumber', async () => {
-      paymentRepository.find.mockResolvedValue([createMockPayment() as Payment]);
+      paymentRepository.find.mockResolvedValue([
+        createMockPayment() as Payment,
+      ]);
       const result = await service.getPaymentsByCustomer('customer-1');
       expect(result[0]).not.toHaveProperty('paymentNumber');
     });
 
     it('returns sales-order payment summaries without paymentNumber', async () => {
-      paymentRepository.find.mockResolvedValue([createMockPayment() as Payment]);
+      paymentRepository.find.mockResolvedValue([
+        createMockPayment() as Payment,
+      ]);
       const result = await service.getPaymentsBySalesOrder('so-1');
       expect(result[0]).not.toHaveProperty('paymentNumber');
     });
@@ -365,7 +401,9 @@ describe('PaymentService', () => {
       customerRepository.findOne.mockResolvedValue(null);
 
       // Act & Assert
-      await expect(service.create(createDto)).rejects.toThrow(NotFoundException);
+      await expect(service.create(createDto)).rejects.toThrow(
+        NotFoundException,
+      );
     });
   });
 
@@ -377,10 +415,15 @@ describe('PaymentService', () => {
       };
       paymentRepository.findOne.mockResolvedValue(original as any);
       paymentRepository.create.mockImplementation((v) => v as Payment);
-      paymentRepository.save.mockImplementation((v) => Promise.resolve(v as Payment));
+      paymentRepository.save.mockImplementation((v) =>
+        Promise.resolve(v as Payment),
+      );
       auditLogService.log.mockResolvedValue(undefined);
 
-      await service.refund({ paymentId: original.id as string, amount: '1000.0000' });
+      await service.refund({
+        paymentId: original.id as string,
+        amount: '1000.0000',
+      });
 
       const created = paymentRepository.create.mock.calls[0][0] as any;
       expect(created.amount).toBe('-1000.0000');
@@ -395,7 +438,10 @@ describe('PaymentService', () => {
       paymentRepository.findOne.mockResolvedValue(original as any);
 
       await expect(
-        service.refund({ paymentId: original.id as string, amount: '1000.0001' }),
+        service.refund({
+          paymentId: original.id as string,
+          amount: '1000.0001',
+        }),
       ).rejects.toThrow('Refund amount cannot exceed original payment amount');
     });
 
@@ -428,7 +474,9 @@ describe('PaymentService', () => {
           salesOrderId: 'so-1',
         },
       ];
-      jest.spyOn(paymentRepository, 'find').mockResolvedValue(mockPayments as any);
+      jest
+        .spyOn(paymentRepository, 'find')
+        .mockResolvedValue(mockPayments as any);
 
       const total = await service.getPaidTotalForSalesOrder('so-1');
 
@@ -447,8 +495,18 @@ describe('PaymentService', () => {
       // A refund flips the original payment to REFUNDED and adds a negative row,
       // both REFUNDED. Net paid must be the remaining amount, not 0.
       const mockPayments = [
-        { id: 'orig', amount: '100.0000', status: PaymentStatus.REFUNDED, salesOrderId: 'so-1' },
-        { id: 'refund', amount: '-30.0000', status: PaymentStatus.REFUNDED, salesOrderId: 'so-1' },
+        {
+          id: 'orig',
+          amount: '100.0000',
+          status: PaymentStatus.REFUNDED,
+          salesOrderId: 'so-1',
+        },
+        {
+          id: 'refund',
+          amount: '-30.0000',
+          status: PaymentStatus.REFUNDED,
+          salesOrderId: 'so-1',
+        },
       ];
       const findSpy = jest
         .spyOn(paymentRepository, 'find')
@@ -465,5 +523,4 @@ describe('PaymentService', () => {
       ]);
     });
   });
-
 });

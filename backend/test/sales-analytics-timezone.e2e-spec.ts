@@ -61,7 +61,9 @@ describe('Sales Analytics business calendar (PostgreSQL)', () => {
       runner.manager.getRepository(Payment),
       runner.manager.getRepository(Customer),
       runner.manager.getRepository(SalesOrderItem),
-      { getRegionalSettings: async () => ({ timezone: 'Asia/Kuala_Lumpur' }) } as SettingsService,
+      {
+        getRegionalSettings: async () => ({ timezone: 'Asia/Kuala_Lumpur' }),
+      } as SettingsService,
     );
     const result = await service.getSalesPipeline({
       startDate: new Date('2026-03-01T00:00:00Z'),
@@ -69,7 +71,9 @@ describe('Sales Analytics business calendar (PostgreSQL)', () => {
     });
     expect({
       ...result,
-      stages: [...result.stages].sort((a, b) => a.status.localeCompare(b.status)),
+      stages: [...result.stages].sort((a, b) =>
+        a.status.localeCompare(b.status),
+      ),
     }).toEqual({
       stages: [
         {
@@ -143,7 +147,9 @@ describe('Sales Analytics business calendar (PostgreSQL)', () => {
       }
       // 03:00 on March 2 in each business zone, a period with no orders.
       const customerInstant =
-        timezone === 'Asia/Kuala_Lumpur' ? '2026-03-01T19:00:00Z' : '2026-03-02T08:00:00Z';
+        timezone === 'Asia/Kuala_Lumpur'
+          ? '2026-03-01T19:00:00Z'
+          : '2026-03-02T08:00:00Z';
       await runner.query(
         `INSERT INTO customers (name, "createdAt") VALUES ('Customer only day', $1)`,
         [customerInstant],
@@ -218,13 +224,24 @@ describe('Sales Analytics business calendar (PostgreSQL)', () => {
       expect(paymentCounts).toEqual([2, 1, 2, 1]);
       expect(result.comparison!.metrics.totalRevenue).toBe(1);
       expect(result.comparison!.metrics.totalOrders).toBe(1);
-      expect(result.comparison!.periodData.find((p) => p.period === '2026-02-28')?.revenue).toBe(1);
+      expect(
+        result.comparison!.periodData.find((p) => p.period === '2026-02-28')
+          ?.revenue,
+      ).toBe(1);
       expect(result.current.metrics.totalRevenue).toBe(110);
       expect(result.current.metrics.totalOrders).toBe(2);
       expect(result.current.metrics.newCustomers).toBe(1);
-      expect(result.current.periodData.find((p) => p.period === '2026-03-01')?.revenue).toBe(10);
-      expect(result.current.periodData.find((p) => p.period === '2026-03-15')?.revenue).toBe(100);
-      expect(result.current.periodData.find((p) => p.period === '2026-03-02')).toEqual({
+      expect(
+        result.current.periodData.find((p) => p.period === '2026-03-01')
+          ?.revenue,
+      ).toBe(10);
+      expect(
+        result.current.periodData.find((p) => p.period === '2026-03-15')
+          ?.revenue,
+      ).toBe(100);
+      expect(
+        result.current.periodData.find((p) => p.period === '2026-03-02'),
+      ).toEqual({
         period: '2026-03-02',
         newCustomers: 1,
         revenue: 0,
@@ -232,7 +249,9 @@ describe('Sales Analytics business calendar (PostgreSQL)', () => {
         averageOrderValue: 0,
       });
       expect(result.topCustomers[0].totalRevenue).toBe(110);
-      expect(result.topCustomers[0].lastOrderDate.toISOString()).toBe('2026-03-15T00:00:00.000Z');
+      expect(result.topCustomers[0].lastOrderDate.toISOString()).toBe(
+        '2026-03-15T00:00:00.000Z',
+      );
       expect(result.topProducts[0].totalRevenue).toBe(110);
       for (const [groupBy, label] of [
         [GroupByPeriod.WEEK, '2026-10'],
@@ -241,8 +260,16 @@ describe('Sales Analytics business calendar (PostgreSQL)', () => {
         [GroupByPeriod.YEAR, '2026'],
       ] as const) {
         const grouped = await service.getSalesAnalytics({ ...query, groupBy });
-        expect(grouped.current.periodData.find((p) => p.period === label)?.newCustomers).toBe(1);
-        expect(grouped.current.periodData.reduce((sum, p) => sum + p.newCustomers, 0)).toBe(1);
+        expect(
+          grouped.current.periodData.find((p) => p.period === label)
+            ?.newCustomers,
+        ).toBe(1);
+        expect(
+          grouped.current.periodData.reduce(
+            (sum, p) => sum + p.newCustomers,
+            0,
+          ),
+        ).toBe(1);
       }
       const pipeline = await service.getSalesPipeline(query);
       expect(pipeline.totalOrders).toBe(2);
@@ -253,8 +280,12 @@ describe('Sales Analytics business calendar (PostgreSQL)', () => {
       });
       expect(customerResult.totalRevenue).toBe(110);
       expect(customerResult.totalOrders).toBe(2);
-      expect(customerResult.firstOrderDate.toISOString()).toBe('2026-03-01T00:00:00.000Z');
-      expect(customerResult.lastOrderDate.toISOString()).toBe('2026-03-15T00:00:00.000Z');
+      expect(customerResult.firstOrderDate.toISOString()).toBe(
+        '2026-03-01T00:00:00.000Z',
+      );
+      expect(customerResult.lastOrderDate.toISOString()).toBe(
+        '2026-03-15T00:00:00.000Z',
+      );
       console.info(
         'Business calendar response',
         timezone,

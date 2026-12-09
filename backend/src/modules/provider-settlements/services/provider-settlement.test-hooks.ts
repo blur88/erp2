@@ -12,7 +12,9 @@ import type { EntityManager } from 'typeorm';
  * `manager` is the settlement's transaction manager, so a test can read
  * pg_backend_pid() of the exact session holding the locks.
  */
-export const SETTLEMENT_TEST_HOOK: unique symbol = Symbol('providerSettlementTestHook');
+export const SETTLEMENT_TEST_HOOK: unique symbol = Symbol(
+  'providerSettlementTestHook',
+);
 export type SettlementTestPhase = 'afterSalesOrderLock' | 'afterRecompute';
 export type SettlementTestHook = (
   phase: SettlementTestPhase,

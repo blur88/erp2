@@ -51,24 +51,24 @@ describe('Drop application backup tables Migration', () => {
       createDependency: `CREATE TABLE dependent (id integer REFERENCES "${retentionTable}" (id));
         INSERT INTO dependent VALUES (1), (2)`,
     },
-  ])('preserves all tables and rows when $dependency blocks the Migration', async ({
-    createDependency,
-  }) => {
-    await runner.query(createDependency);
-    await runner.query('SAVEPOINT before_migration');
+  ])(
+    'preserves all tables and rows when $dependency blocks the Migration',
+    async ({ createDependency }) => {
+      await runner.query(createDependency);
+      await runner.query('SAVEPOINT before_migration');
 
-    await expect(migration.up(runner)).rejects.toMatchObject({
-      driverError: { code: '2BP01' },
-    });
-    await runner.query('ROLLBACK TO SAVEPOINT before_migration');
+      await expect(migration.up(runner)).rejects.toMatchObject({
+        driverError: { code: '2BP01' },
+      });
+      await runner.query('ROLLBACK TO SAVEPOINT before_migration');
 
-    for (const table of [...removedTables, 'unrelated', 'dependent']) {
-      await expect(runner.query(`SELECT id FROM "${table}" ORDER BY id`)).resolves.toEqual([
-        { id: 1 },
-        { id: 2 },
-      ]);
-    }
-  });
+      for (const table of [...removedTables, 'unrelated', 'dependent']) {
+        await expect(
+          runner.query(`SELECT id FROM "${table}" ORDER BY id`),
+        ).resolves.toEqual([{ id: 1 }, { id: 2 }]);
+      }
+    },
+  );
 
   it('drops the three tables, preserves unrelated data and rejects reverting', async () => {
     await migration.up(runner);
@@ -82,9 +82,8 @@ describe('Drop application backup tables Migration', () => {
       [schema],
     );
     expect(tables).toEqual([{ tablename: 'unrelated' }]);
-    await expect(runner.query('SELECT id FROM unrelated ORDER BY id')).resolves.toEqual([
-      { id: 1 },
-      { id: 2 },
-    ]);
+    await expect(
+      runner.query('SELECT id FROM unrelated ORDER BY id'),
+    ).resolves.toEqual([{ id: 1 }, { id: 2 }]);
   });
 });

@@ -1,33 +1,55 @@
 import { Type } from 'class-transformer';
-import { IsEnum, IsIn, IsInt, IsOptional, IsString, Max, Min } from 'class-validator';
+import {
+  IsEnum,
+  IsIn,
+  IsInt,
+  IsOptional,
+  IsString,
+  Max,
+  Min,
+} from 'class-validator';
 import { IsCalendarDate } from '../../../common/validators/is-calendar-date.validator';
 import { AccountingSourceType } from '../entities/source-type.enum';
 
 export class ListJournalEntriesDto {
-  @IsOptional() @Type(() => Number) @IsInt() @Min(1)
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
   page?: number;
 
-  @IsOptional() @Type(() => Number) @IsInt() @Min(1) @Max(200)
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(200)
   limit?: number;
 
-  @IsOptional() @IsString()
+  @IsOptional()
+  @IsString()
   search?: string;
 
-  @IsOptional() @IsEnum(AccountingSourceType)
+  @IsOptional()
+  @IsEnum(AccountingSourceType)
   sourceType?: AccountingSourceType;
 
-  @IsOptional() @IsIn(['Posted', 'Reversed'])
+  @IsOptional()
+  @IsIn(['Posted', 'Reversed'])
   status?: 'Posted' | 'Reversed';
 
-  @IsOptional() @IsCalendarDate()
+  @IsOptional()
+  @IsCalendarDate()
   fromDate?: string;
 
-  @IsOptional() @IsCalendarDate()
+  @IsOptional()
+  @IsCalendarDate()
   toDate?: string;
 
-  @IsOptional() @IsIn(['journalNo'])
+  @IsOptional()
+  @IsIn(['journalNo'])
   sortBy?: 'journalNo';
 
-  @IsOptional() @IsIn(['ASC', 'DESC'])
+  @IsOptional()
+  @IsIn(['ASC', 'DESC'])
   sortOrder?: 'ASC' | 'DESC';
 }

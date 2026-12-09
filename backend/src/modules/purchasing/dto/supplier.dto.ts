@@ -48,7 +48,10 @@ export class CreateSupplierDto extends BaseContactDto {
 }
 
 export class UpdateSupplierDto extends PartialType(CreateSupplierDto) {
-  @ApiPropertyOptional({ description: 'Whether supplier is active', default: true })
+  @ApiPropertyOptional({
+    description: 'Whether supplier is active',
+    default: true,
+  })
   @IsOptional()
   @IsBoolean()
   isActive?: boolean;
@@ -150,7 +153,6 @@ export class SupplierResponseDto {
   deletedAt?: Date;
 }
 
-
 class UpdateSupplierBalanceDto {
   @ApiProperty({ description: 'Amount to add or subtract' })
   @IsDecimal({ decimal_digits: '0,4' })
@@ -158,18 +160,26 @@ class UpdateSupplierBalanceDto {
   @Transform(({ value }) => parseFloat(value))
   amount!: number;
 
-  @ApiProperty({ description: 'Balance operation type', enum: ['increase', 'decrease'] })
+  @ApiProperty({
+    description: 'Balance operation type',
+    enum: ['increase', 'decrease'],
+  })
   @IsEnum(['increase', 'decrease'])
   type!: 'increase' | 'decrease';
 
-  @ApiPropertyOptional({ description: 'Reference or notes for the balance change' })
+  @ApiPropertyOptional({
+    description: 'Reference or notes for the balance change',
+  })
   @IsOptional()
   @IsString()
   reference?: string;
 }
 
 export class SupplierListResponseDto {
-  @ApiProperty({ description: 'List of suppliers', type: [SupplierResponseDto] })
+  @ApiProperty({
+    description: 'List of suppliers',
+    type: [SupplierResponseDto],
+  })
   data!: SupplierResponseDto[];
 
   @ApiProperty({ description: 'Pagination metadata' })
@@ -187,7 +197,10 @@ class SupplierAnalyticsDto {
   @IsDateString()
   endDate?: string;
 
-  @ApiPropertyOptional({ description: 'Supplier IDs to include', type: [String] })
+  @ApiPropertyOptional({
+    description: 'Supplier IDs to include',
+    type: [String],
+  })
   @IsOptional()
   @IsArray()
   @IsUUID(4, { each: true })

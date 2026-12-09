@@ -1,4 +1,8 @@
-import { buildManifest, formatRecoveryPoint, parseManifest } from './backup-manifest';
+import {
+  buildManifest,
+  formatRecoveryPoint,
+  parseManifest,
+} from './backup-manifest';
 
 const RP = '20261128T101500123Z';
 const SHA = 'a'.repeat(64);
@@ -6,7 +10,9 @@ const SHA = 'a'.repeat(64);
 describe('backup manifest (#2111)', () => {
   it('formats the recovery point as fixed-width UTC that sorts by time', () => {
     expect(formatRecoveryPoint(new Date('2026-11-28T10:15:00.123Z'))).toBe(RP);
-    expect(formatRecoveryPoint(new Date('2026-11-28T10:15:00.124Z')) > RP).toBe(true);
+    expect(formatRecoveryPoint(new Date('2026-11-28T10:15:00.124Z')) > RP).toBe(
+      true,
+    );
   });
 
   it('holds only the v2 spec fields', () => {
@@ -19,7 +25,14 @@ describe('backup manifest (#2111)', () => {
       archiveSha256: SHA,
     });
     expect(Object.keys(manifest).sort()).toEqual(
-      ['archive', 'checks', 'format_version', 'postgres', 'recovery_point', 'release'].sort(),
+      [
+        'archive',
+        'checks',
+        'format_version',
+        'postgres',
+        'recovery_point',
+        'release',
+      ].sort(),
     );
   });
 
@@ -36,7 +49,9 @@ describe('backup manifest (#2111)', () => {
     expect(manifest.archive.name).toBe('backup.tar');
     expect(manifest).not.toHaveProperty('age_recipient_fingerprint');
     expect(manifest.checks).not.toHaveProperty('decryption');
-    expect(parseManifest(JSON.stringify({ ...manifest, format_version: 1 }), RP)).toEqual({
+    expect(
+      parseManifest(JSON.stringify({ ...manifest, format_version: 1 }), RP),
+    ).toEqual({
       manifest: null,
       reason: 'unsupported manifest format version',
     });
@@ -60,7 +75,11 @@ describe('backup manifest (#2111)', () => {
   it.each([
     ['not JSON', '{', 'manifest is not valid JSON'],
     ['an array', '[]', 'manifest is not an object'],
-    ['the wrong format version', JSON.stringify({ format_version: 1 }), 'unsupported manifest format version'],
+    [
+      'the wrong format version',
+      JSON.stringify({ format_version: 1 }),
+      'unsupported manifest format version',
+    ],
   ])('rejects %s as malformed', (_label, text, reason) => {
     expect(parseManifest(text, RP)).toEqual({ manifest: null, reason });
   });
@@ -74,7 +93,9 @@ describe('backup manifest (#2111)', () => {
       archiveSize: 1,
       archiveSha256: SHA,
     });
-    expect(parseManifest(JSON.stringify(manifest), RP).reason).toBe('recovery point does not match its prefix');
+    expect(parseManifest(JSON.stringify(manifest), RP).reason).toBe(
+      'recovery point does not match its prefix',
+    );
   });
 
   it('rejects a manifest whose dump check failed', () => {
@@ -87,6 +108,8 @@ describe('backup manifest (#2111)', () => {
       archiveSha256: SHA,
     });
     manifest.checks.dump_readable = 'failed';
-    expect(parseManifest(JSON.stringify(manifest), RP).reason).toBe('check results are invalid');
+    expect(parseManifest(JSON.stringify(manifest), RP).reason).toBe(
+      'check results are invalid',
+    );
   });
 });

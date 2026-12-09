@@ -9,7 +9,11 @@ import {
   allocate,
   reconcileToCents,
 } from './money';
-import { QUANTIZE_VECTORS, FORMAT_VECTORS, ALLOCATE_VECTORS } from './money-vectors';
+import {
+  QUANTIZE_VECTORS,
+  FORMAT_VECTORS,
+  ALLOCATE_VECTORS,
+} from './money-vectors';
 
 describe('money helpers', () => {
   it('parses decimal string to minor units', () => {
@@ -49,7 +53,9 @@ describe('money helpers', () => {
     // 3 × 2.5 = 7.5000
     expect(mulMinor(toMinorUnits('3'), toMinorUnits('2.5'))).toBe(75000n);
     // 1.0001 × 1.0001 = 1.00020001 → round to 1.0002
-    expect(mulMinor(toMinorUnits('1.0001'), toMinorUnits('1.0001'))).toBe(10002n);
+    expect(mulMinor(toMinorUnits('1.0001'), toMinorUnits('1.0001'))).toBe(
+      10002n,
+    );
     // 0.0001 × 0.0001 = 0.00000001 → rounds to 0.0000
     expect(mulMinor(toMinorUnits('0.0001'), toMinorUnits('0.0001'))).toBe(0n);
   });
@@ -90,12 +96,13 @@ describe('money helpers', () => {
 });
 
 describe('quantizeToCents', () => {
-  it.each(QUANTIZE_VECTORS.map((v) => [v.name, v.inputMinor, v.expectedMinor] as const))(
-    '%s',
-    (_name, input, expected) => {
-      expect(quantizeToCents(input)).toBe(expected);
-    },
-  );
+  it.each(
+    QUANTIZE_VECTORS.map(
+      (v) => [v.name, v.inputMinor, v.expectedMinor] as const,
+    ),
+  )('%s', (_name, input, expected) => {
+    expect(quantizeToCents(input)).toBe(expected);
+  });
 
   it('always returns a value divisible by 100 minor units', () => {
     for (const v of QUANTIZE_VECTORS) {
@@ -112,12 +119,11 @@ describe('quantizeToCents', () => {
 });
 
 describe('formatMoney', () => {
-  it.each(FORMAT_VECTORS.map((v) => [v.name, v.inputMinor, v.expected] as const))(
-    '%s',
-    (_name, input, expected) => {
-      expect(formatMoney(input)).toBe(expected);
-    },
-  );
+  it.each(
+    FORMAT_VECTORS.map((v) => [v.name, v.inputMinor, v.expected] as const),
+  )('%s', (_name, input, expected) => {
+    expect(formatMoney(input)).toBe(expected);
+  });
 
   it('never emits negative zero', () => {
     for (const minor of [-1n, -32n, -49n, 0n, 49n]) {
@@ -128,14 +134,19 @@ describe('formatMoney', () => {
 
 describe('allocate', () => {
   it.each(
-    ALLOCATE_VECTORS.map((v) => [v.name, v.targetMinor, v.weightsMinor, v.expectedMinor] as const),
+    ALLOCATE_VECTORS.map(
+      (v) => [v.name, v.targetMinor, v.weightsMinor, v.expectedMinor] as const,
+    ),
   )('%s', (_name, target, weights, expected) => {
     expect(allocate(target, weights)).toEqual([...expected]);
   });
 
   it('conserves the target exactly for every vector', () => {
     for (const v of ALLOCATE_VECTORS) {
-      const sum = allocate(v.targetMinor, v.weightsMinor).reduce((a, b) => a + b, 0n);
+      const sum = allocate(v.targetMinor, v.weightsMinor).reduce(
+        (a, b) => a + b,
+        0n,
+      );
       expect(sum).toBe(v.targetMinor);
     }
   });

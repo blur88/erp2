@@ -1,5 +1,14 @@
 import { Type } from 'class-transformer';
-import { IsDefined, IsEnum, IsInt, IsOptional, IsUUID, Max, Min, ValidateIf } from 'class-validator';
+import {
+  IsDefined,
+  IsEnum,
+  IsInt,
+  IsOptional,
+  IsUUID,
+  Max,
+  Min,
+  ValidateIf,
+} from 'class-validator';
 import { IsCalendarDate } from '../../../common/validators/is-calendar-date.validator';
 import { AccountingSourceType } from '../entities/source-type.enum';
 
@@ -16,22 +25,34 @@ export class GeneralLedgerQueryDto {
   @IsUUID()
   accountId: string;
 
-  @IsOptional() @IsCalendarDate()
+  @IsOptional()
+  @IsCalendarDate()
   fromDate?: string;
 
-  @IsOptional() @IsCalendarDate()
+  @IsOptional()
+  @IsCalendarDate()
   toDate?: string;
 
-  @IsOptional() @IsEnum(AccountingSourceType)
+  @IsOptional()
+  @IsEnum(AccountingSourceType)
   sourceType?: AccountingSourceType;
 
-  @ValidateIf((o: GeneralLedgerQueryDto) => o.limit !== undefined || o.page !== undefined)
+  @ValidateIf(
+    (o: GeneralLedgerQueryDto) => o.limit !== undefined || o.page !== undefined,
+  )
   @IsDefined({ message: 'page is required when limit is provided' })
-  @Type(() => Number) @IsInt() @Min(1)
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
   page?: number;
 
-  @ValidateIf((o: GeneralLedgerQueryDto) => o.page !== undefined || o.limit !== undefined)
+  @ValidateIf(
+    (o: GeneralLedgerQueryDto) => o.page !== undefined || o.limit !== undefined,
+  )
   @IsDefined({ message: 'limit is required when page is provided' })
-  @Type(() => Number) @IsInt() @Min(1) @Max(200)
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(200)
   limit?: number;
 }

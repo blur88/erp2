@@ -45,22 +45,32 @@ export class CreatePurchaseOrderItemDto {
   @Min(0)
   unitPrice: number;
 
-  @ApiPropertyOptional({ description: 'Discount type: percentage or fixed_amount', default: 'percentage' })
+  @ApiPropertyOptional({
+    description: 'Discount type: percentage or fixed_amount',
+    default: 'percentage',
+  })
   @IsOptional()
   @IsEnum(['percentage', 'fixed_amount'])
   discountType?: 'percentage' | 'fixed_amount';
 
-  @ApiPropertyOptional({ description: 'Discount percentage (used when discountType is percentage)', default: 0 })
+  @ApiPropertyOptional({
+    description: 'Discount percentage (used when discountType is percentage)',
+    default: 0,
+  })
   @IsOptional()
-  @Transform(({ value }) => value == null ? 0 : parseFloat(value))
+  @Transform(({ value }) => (value == null ? 0 : parseFloat(value)))
   @IsNumber()
   @Min(0)
   @Max(100)
   discountPercent?: number;
 
-  @ApiPropertyOptional({ description: 'Discount amount per unit (used when discountType is fixed_amount)', default: 0 })
+  @ApiPropertyOptional({
+    description:
+      'Discount amount per unit (used when discountType is fixed_amount)',
+    default: 0,
+  })
   @IsOptional()
-  @Transform(({ value }) => value == null ? 0 : parseFloat(value))
+  @Transform(({ value }) => (value == null ? 0 : parseFloat(value)))
   @IsNumber({ maxDecimalPlaces: 4 })
   @Min(0)
   discountAmount?: number;
@@ -75,9 +85,12 @@ export class CreatePurchaseOrderDto {
   @IsDateString()
   orderDate: string;
 
-  @ApiPropertyOptional({ description: 'Discount percentage for entire order', default: 0 })
+  @ApiPropertyOptional({
+    description: 'Discount percentage for entire order',
+    default: 0,
+  })
   @IsOptional()
-  @Transform(({ value }) => value == null ? 0 : parseFloat(value))
+  @Transform(({ value }) => (value == null ? 0 : parseFloat(value)))
   @IsNumber()
   @Min(0)
   @Max(100)
@@ -85,7 +98,7 @@ export class CreatePurchaseOrderDto {
 
   @ApiPropertyOptional({ description: 'Shipping/freight charges', default: 0 })
   @IsOptional()
-  @Transform(({ value }) => value == null ? 0 : parseFloat(value))
+  @Transform(({ value }) => (value == null ? 0 : parseFloat(value)))
   @IsNumber({ maxDecimalPlaces: 2 })
   @Min(0)
   shippingAmount?: number;
@@ -95,7 +108,10 @@ export class CreatePurchaseOrderDto {
   @IsString()
   notes?: string;
 
-  @ApiProperty({ description: 'Order items', type: [CreatePurchaseOrderItemDto] })
+  @ApiProperty({
+    description: 'Order items',
+    type: [CreatePurchaseOrderItemDto],
+  })
   @IsArray()
   @ArrayMinSize(1)
   @ValidateNested({ each: true })
@@ -103,7 +119,9 @@ export class CreatePurchaseOrderDto {
   items: CreatePurchaseOrderItemDto[];
 }
 
-export class UpdatePurchaseOrderDto extends PartialType(CreatePurchaseOrderDto) {}
+export class UpdatePurchaseOrderDto extends PartialType(
+  CreatePurchaseOrderDto,
+) {}
 
 export class PurchaseOrderQueryDto extends BaseQueryDto {
   @ApiPropertyOptional({ description: 'Filter by supplier ID' })
@@ -142,7 +160,11 @@ export class PurchaseOrderQueryDto extends BaseQueryDto {
   @IsString()
   sortBy?: string = 'orderNumber';
 
-  @ApiPropertyOptional({ description: 'Sort order', enum: ['ASC', 'DESC'], default: 'DESC' })
+  @ApiPropertyOptional({
+    description: 'Sort order',
+    enum: ['ASC', 'DESC'],
+    default: 'DESC',
+  })
   @IsOptional()
   @IsString()
   sortOrder?: 'ASC' | 'DESC' = 'DESC';
@@ -168,7 +190,10 @@ export class PurchaseOrderItemResponseDto {
   @ApiProperty({ description: 'Unit price' })
   unitPrice: number;
 
-  @ApiPropertyOptional({ description: 'Discount type', enum: ['percentage', 'fixed_amount'] })
+  @ApiPropertyOptional({
+    description: 'Discount type',
+    enum: ['percentage', 'fixed_amount'],
+  })
   discountType?: 'percentage' | 'fixed_amount';
 
   @ApiProperty({ description: 'Discount percentage' })
@@ -258,10 +283,15 @@ export class PurchaseOrderResponseDto {
   @ApiProperty({ description: 'Total ordered quantity' })
   totalOrderedQuantity: number;
 
-  @ApiProperty({ description: 'Order items', type: [PurchaseOrderItemResponseDto] })
+  @ApiProperty({
+    description: 'Order items',
+    type: [PurchaseOrderItemResponseDto],
+  })
   items: PurchaseOrderItemResponseDto[];
 
-  @ApiPropertyOptional({ description: 'Vendor Payments associated with this order' })
+  @ApiPropertyOptional({
+    description: 'Vendor Payments associated with this order',
+  })
   vendorPayments?: Array<{
     id: string;
     amount: string;
@@ -276,7 +306,9 @@ export class PurchaseOrderResponseDto {
   @ApiProperty({ description: 'Updated date' })
   updatedAt: Date;
 
-  @ApiPropertyOptional({ description: 'Deleted date (for soft-deleted records)' })
+  @ApiPropertyOptional({
+    description: 'Deleted date (for soft-deleted records)',
+  })
   deletedAt?: Date;
 }
 
@@ -303,7 +335,10 @@ class CancelPurchaseOrderDto {
 }
 
 export class PurchaseOrderListResponseDto {
-  @ApiProperty({ description: 'List of purchase orders', type: [PurchaseOrderResponseDto] })
+  @ApiProperty({
+    description: 'List of purchase orders',
+    type: [PurchaseOrderResponseDto],
+  })
   orders: PurchaseOrderResponseDto[];
 
   @ApiProperty({ description: 'Total count' })
@@ -336,7 +371,10 @@ class PurchaseOrderAnalyticsDto {
   @IsDateString()
   endDate?: string;
 
-  @ApiPropertyOptional({ description: 'Supplier IDs to include', type: [String] })
+  @ApiPropertyOptional({
+    description: 'Supplier IDs to include',
+    type: [String],
+  })
   @IsOptional()
   @IsArray()
   @IsUUID(4, { each: true })
@@ -382,13 +420,17 @@ export class RecordOrderPaymentLineDto {
   @IsNotEmpty()
   paymentMethodId: string;
 
-  @ApiProperty({ description: 'Payment date (YYYY-MM-DD)', example: '2026-08-05' })
+  @ApiProperty({
+    description: 'Payment date (YYYY-MM-DD)',
+    example: '2026-08-05',
+  })
   @IsCalendarDate()
   paymentDate: string;
 
   @ApiProperty({ description: 'Payment amount', example: '500.00' })
   @Matches(/^\d+(\.\d{1,2})?$/, {
-    message: 'amount must be a positive decimal string with at most 2 decimal places',
+    message:
+      'amount must be a positive decimal string with at most 2 decimal places',
   })
   @IsMoneyAtLeast('0.0100')
   amount: string;
@@ -416,13 +458,17 @@ export class RefundLineDto {
 
   @ApiProperty({ description: 'Refund amount (positive)', example: '100.00' })
   @Matches(/^\d+(\.\d{1,2})?$/, {
-    message: 'amount must be a positive decimal string with at most 2 decimal places',
+    message:
+      'amount must be a positive decimal string with at most 2 decimal places',
   })
   @IsMoneyAtLeast('0.0100')
   amount: string;
 
   // Persisted to vendor_payments.referenceNumber, which is varchar(100).
-  @ApiPropertyOptional({ description: 'Refund reference / note', maxLength: 100 })
+  @ApiPropertyOptional({
+    description: 'Refund reference / note',
+    maxLength: 100,
+  })
   @IsOptional()
   @IsString()
   @MaxLength(100)

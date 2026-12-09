@@ -1,4 +1,7 @@
-import { SalesOrderPaymentStatus, SalesOrderStatus } from '../../../database/entities/sales-order.entity';
+import {
+  SalesOrderPaymentStatus,
+  SalesOrderStatus,
+} from '../../../database/entities/sales-order.entity';
 import { mapSalesOrderToResponseDto } from './sales-order.mapper';
 
 describe('mapSalesOrderToResponseDto', () => {
@@ -30,7 +33,9 @@ describe('mapSalesOrderToResponseDto', () => {
       },
     ];
 
-    expect(mapSalesOrderToResponseDto(order as any, payments as any)).toMatchObject({
+    expect(
+      mapSalesOrderToResponseDto(order as any, payments as any),
+    ).toMatchObject({
       id: 'order-1',
       status: SalesOrderStatus.DRAFT,
       paymentStatus: SalesOrderPaymentStatus.PARTIAL,

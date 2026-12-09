@@ -23,7 +23,10 @@ export class CreatePaymentMethodDto {
   @MaxLength(100)
   name: string;
 
-  @ApiPropertyOptional({ description: 'Whether this method is used for purchase orders', default: true })
+  @ApiPropertyOptional({
+    description: 'Whether this method is used for purchase orders',
+    default: true,
+  })
   @IsOptional()
   @IsBoolean()
   useForPurchases?: boolean;
@@ -33,13 +36,18 @@ export class CreatePaymentMethodDto {
   @IsInt()
   sortOrder?: number;
 
-  @ApiPropertyOptional({ description: 'Accounting channel (CASH or BANK)', default: 'BANK' })
+  @ApiPropertyOptional({
+    description: 'Accounting channel (CASH or BANK)',
+    default: 'BANK',
+  })
   @IsOptional()
   @IsIn(['CASH', 'BANK'])
   accountingChannel?: 'CASH' | 'BANK';
 }
 
-export class UpdatePaymentMethodDto extends PartialType(CreatePaymentMethodDto) {
+export class UpdatePaymentMethodDto extends PartialType(
+  CreatePaymentMethodDto,
+) {
   @ApiPropertyOptional({ description: 'Whether the method is active' })
   @IsOptional()
   @IsBoolean()

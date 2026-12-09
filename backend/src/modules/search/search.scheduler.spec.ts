@@ -18,14 +18,25 @@ describe('SearchScheduler', () => {
   beforeEach(async () => {
     mockQueryRunner = {
       connect: (jest.fn as unknown as any)().mockResolvedValue(undefined),
-      startTransaction: (jest.fn as unknown as any)().mockResolvedValue(undefined),
-      commitTransaction: (jest.fn as unknown as any)().mockResolvedValue(undefined),
-      rollbackTransaction: (jest.fn as unknown as any)().mockResolvedValue(undefined),
+      startTransaction: (jest.fn as unknown as any)().mockResolvedValue(
+        undefined,
+      ),
+      commitTransaction: (jest.fn as unknown as any)().mockResolvedValue(
+        undefined,
+      ),
+      rollbackTransaction: (jest.fn as unknown as any)().mockResolvedValue(
+        undefined,
+      ),
       release: (jest.fn as unknown as any)().mockResolvedValue(undefined),
-      query: (jest.fn as unknown as any)().mockResolvedValue([{ id: 'row-1' }, { id: 'row-2' }]),
+      query: (jest.fn as unknown as any)().mockResolvedValue([
+        { id: 'row-1' },
+        { id: 'row-2' },
+      ]),
     };
     mockDataSource = {
-      createQueryRunner: (jest.fn as unknown as any)().mockReturnValue(mockQueryRunner),
+      createQueryRunner: (jest.fn as unknown as any)().mockReturnValue(
+        mockQueryRunner,
+      ),
     };
 
     const module: TestingModule = await Test.createTestingModule({

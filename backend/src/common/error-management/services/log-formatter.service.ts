@@ -15,7 +15,8 @@ export interface ErrorLogData extends LogContext {
   status?: number;
   error?: string;
   message?: string;
-  type: 'SecurityError' | 'UnexpectedError' | 'ApplicationError' | 'DatabaseError';
+  type:
+    'SecurityError' | 'UnexpectedError' | 'ApplicationError' | 'DatabaseError';
 }
 
 @Injectable()
@@ -28,12 +29,19 @@ export class LogFormatterService {
       method: request.method,
       path: this.errorSanitizer.sanitizePath(request.url),
       timestamp: new Date().toISOString(),
-      userAgent: this.errorSanitizer.sanitizeUserAgent(request.get('User-Agent')),
+      userAgent: this.errorSanitizer.sanitizeUserAgent(
+        request.get('User-Agent'),
+      ),
       ip: this.errorSanitizer.sanitizeIP(request.ip),
     };
   }
 
-  formatSecurityError(status: number, error: string, request: Request, requestId?: string): ErrorLogData {
+  formatSecurityError(
+    status: number,
+    error: string,
+    request: Request,
+    requestId?: string,
+  ): ErrorLogData {
     return {
       ...this.createLogContext(request, requestId),
       type: 'SecurityError',
@@ -58,7 +66,9 @@ export class LogFormatterService {
     isProduction = false,
   ): ErrorLogData {
     const sanitizedMessage =
-      typeof message === 'string' ? this.errorSanitizer.sanitizeErrorMessage(message) : '[OBJECT_MESSAGE]';
+      typeof message === 'string'
+        ? this.errorSanitizer.sanitizeErrorMessage(message)
+        : '[OBJECT_MESSAGE]';
     return {
       ...this.createLogContext(request, requestId),
       type: 'ApplicationError',

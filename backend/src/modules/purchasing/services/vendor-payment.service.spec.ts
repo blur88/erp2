@@ -90,7 +90,9 @@ describe('VendorPaymentService', () => {
     service = module.get<VendorPaymentService>(VendorPaymentService);
     vendorPaymentRepository = module.get(getRepositoryToken(VendorPayment));
     purchaseOrderRepository = module.get(getRepositoryToken(PurchaseOrder));
-    paymentMethodRepository = module.get(getRepositoryToken(PaymentMethodEntity));
+    paymentMethodRepository = module.get(
+      getRepositoryToken(PaymentMethodEntity),
+    );
     auditLogService = module.get(AuditLogService);
 
     jest.spyOn(Logger.prototype, 'log').mockImplementation(() => {});
@@ -116,8 +118,12 @@ describe('VendorPaymentService', () => {
       paymentMethodRepository.findOne.mockResolvedValue({
         id: 'pm-bank-id',
       } as PaymentMethodEntity);
-      vendorPaymentRepository.create.mockReturnValue(mockVendorPayment as VendorPayment);
-      vendorPaymentRepository.save.mockResolvedValue(mockVendorPayment as VendorPayment);
+      vendorPaymentRepository.create.mockReturnValue(
+        mockVendorPayment as VendorPayment,
+      );
+      vendorPaymentRepository.save.mockResolvedValue(
+        mockVendorPayment as VendorPayment,
+      );
       purchaseOrderRepository.update.mockResolvedValue({} as any);
       auditLogService.log.mockResolvedValue(undefined);
 
@@ -195,7 +201,9 @@ describe('VendorPaymentService', () => {
 
     it('normalizes a shorter amount string to scale 4 on the created entity', async () => {
       const dto = { ...createDto, amount: '1000' };
-      vendorPaymentRepository.create.mockImplementation((row: any) => ({ ...row }) as any);
+      vendorPaymentRepository.create.mockImplementation(
+        (row: any) => ({ ...row }) as any,
+      );
       vendorPaymentRepository.save.mockImplementation(
         async (row: any) => ({ id: 'payment-123', ...row }) as any,
       );
@@ -210,7 +218,9 @@ describe('VendorPaymentService', () => {
 
     it('logs the normalized amount string in the audit trail', async () => {
       const dto = { ...createDto, amount: '1000' };
-      vendorPaymentRepository.create.mockImplementation((row: any) => ({ ...row }) as any);
+      vendorPaymentRepository.create.mockImplementation(
+        (row: any) => ({ ...row }) as any,
+      );
       vendorPaymentRepository.save.mockImplementation(
         async (row: any) => ({ id: 'payment-123', ...row }) as any,
       );
@@ -240,8 +250,14 @@ describe('VendorPaymentService', () => {
     });
 
     it('uses the manager repository when a manager is passed', async () => {
-      const managerRepo = { find: (jest.fn as unknown as any)().mockResolvedValue([]) };
-      const manager = { getRepository: (jest.fn as unknown as any)().mockReturnValue(managerRepo) } as any;
+      const managerRepo = {
+        find: (jest.fn as unknown as any)().mockResolvedValue([]),
+      };
+      const manager = {
+        getRepository: (jest.fn as unknown as any)().mockReturnValue(
+          managerRepo,
+        ),
+      } as any;
 
       await service.findAllByPurchaseOrder('po-1', manager);
 
@@ -260,7 +276,10 @@ describe('VendorPaymentService', () => {
       } as VendorPayment;
 
       vendorPaymentRepository.findOne.mockResolvedValue(mockPayment);
-      vendorPaymentRepository.save.mockResolvedValue({ ...mockPayment, isActive: false } as VendorPayment);
+      vendorPaymentRepository.save.mockResolvedValue({
+        ...mockPayment,
+        isActive: false,
+      } as VendorPayment);
       vendorPaymentRepository.softDelete.mockResolvedValue({} as any);
 
       await service.softDeleteForUnpay('vp-1');
@@ -292,7 +311,9 @@ describe('VendorPaymentService', () => {
     it('throws NotFoundException when the payment does not exist', async () => {
       vendorPaymentRepository.findOne.mockResolvedValue(null);
 
-      await expect(service.findOne('missing')).rejects.toThrow(NotFoundException);
+      await expect(service.findOne('missing')).rejects.toThrow(
+        NotFoundException,
+      );
     });
   });
 });

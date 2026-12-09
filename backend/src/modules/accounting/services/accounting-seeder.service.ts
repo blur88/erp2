@@ -31,7 +31,12 @@ export interface SeederManager {
   advisoryLock(key: number): Promise<void>;
   coaCount(): Promise<number>;
   findCoaRowsByCode(code: string): Promise<CoaRow[]>;
-  insertCoa(row: { code: string; name: string; type: string; parentId: string | null }): Promise<void>;
+  insertCoa(row: {
+    code: string;
+    name: string;
+    type: string;
+    parentId: string | null;
+  }): Promise<void>;
   getSettings(): Promise<Record<string, any> | null>;
   insertSettings(row: Record<string, any>): Promise<void>;
   flagBankAccount(id: string): Promise<void>;
@@ -49,7 +54,9 @@ export class AccountingSeederService implements OnModuleInit {
   private phase = 'init';
 
   // Production: a real DataSource. Test: a fake implementing SeederDb.
-  constructor(@InjectDataSource() private readonly source: DataSource | SeederDb) {}
+  constructor(
+    @InjectDataSource() private readonly source: DataSource | SeederDb,
+  ) {}
 
   async onModuleInit(): Promise<void> {
     await this.seed();
@@ -71,7 +78,9 @@ export class AccountingSeederService implements OnModuleInit {
     }
   }
 
-  private runInTransaction(body: (m: SeederManager) => Promise<void>): Promise<void> {
+  private runInTransaction(
+    body: (m: SeederManager) => Promise<void>,
+  ): Promise<void> {
     if (this.source instanceof DataSource) {
       return this.source.transaction(async (em) => body(this.adapter(em)));
     }
@@ -89,19 +98,37 @@ export class AccountingSeederService implements OnModuleInit {
       findCoaRowsByCode: async (code) => {
         const rows = await coa.find({ where: { code } as any });
         return rows.map((r) => ({
-          id: r.id, code: r.code, name: r.name, type: r.type as string,
-          parentId: r.parentId, isSystem: r.isSystem, isPostable: r.isPostable,
+          id: r.id,
+          code: r.code,
+          name: r.name,
+          type: r.type as string,
+          parentId: r.parentId,
+          isSystem: r.isSystem,
+          isPostable: r.isPostable,
           isProviderClearing: r.isProviderClearing,
         }));
       },
       insertCoa: async (row) => {
-        await coa.createQueryBuilder().insert()
-          .values({ ...row, isSystem: true, isPostable: row.parentId !== null } as any)
-          .orIgnore().execute();
+        await coa
+          .createQueryBuilder()
+          .insert()
+          .values({
+            ...row,
+            isSystem: true,
+            isPostable: row.parentId !== null,
+          } as any)
+          .orIgnore()
+          .execute();
       },
-      getSettings: async () => (await settingsRepo.findOne({ where: { id: true } as any })) as any,
+      getSettings: async () =>
+        (await settingsRepo.findOne({ where: { id: true } as any })) as any,
       insertSettings: async (row) => {
-        await settingsRepo.createQueryBuilder().insert().values(row as any).orIgnore().execute();
+        await settingsRepo
+          .createQueryBuilder()
+          .insert()
+          .values(row as any)
+          .orIgnore()
+          .execute();
       },
       flagBankAccount: async (id) => {
         await coa.update({ id } as any, { isBankAccount: true } as any);
@@ -148,13 +175,17 @@ export class AccountingSeederService implements OnModuleInit {
       this.phase = 'validate';
       await this.validateHierarchy(m);
       await this.validateSettings(m, resolved);
-      this.logger.log('Seeded standard chart of accounts and accounting settings.');
+      this.logger.log(
+        'Seeded standard chart of accounts and accounting settings.',
+      );
       return;
     }
 
     // Branch 3: empty COA but a settings row exists -> anomalous.
     if (count === 0 && settings) {
-      throw new Error('Accounting inconsistent: settings singleton present but chart_of_account is empty. Manual reset required.');
+      throw new Error(
+        'Accounting inconsistent: settings singleton present but chart_of_account is empty. Manual reset required.',
+      );
     }
 
     // COA is non-empty. Validate it is the healthy canonical hierarchy
@@ -181,28 +212,46 @@ export class AccountingSeederService implements OnModuleInit {
 
   private async seedCoa(m: SeederManager): Promise<void> {
     for (const g of STANDARD_COA_GROUPS) {
-      await m.insertCoa({ code: g.code, name: g.name, type: g.type, parentId: null });
+      await m.insertCoa({
+        code: g.code,
+        name: g.name,
+        type: g.type,
+        parentId: null,
+      });
     }
     for (const c of STANDARD_COA_CHILDREN) {
       const parentRows = await m.findCoaRowsByCode(c.parentCode);
       if (parentRows.length !== 1) {
-        throw new Error(`Accounting seed: parent code ${c.parentCode} for ${c.code} resolved to ${parentRows.length} rows.`);
+        throw new Error(
+          `Accounting seed: parent code ${c.parentCode} for ${c.code} resolved to ${parentRows.length} rows.`,
+        );
       }
-      await m.insertCoa({ code: c.code, name: c.name, type: c.type, parentId: parentRows[0].id });
+      await m.insertCoa({
+        code: c.code,
+        name: c.name,
+        type: c.type,
+        parentId: parentRows[0].id,
+      });
     }
   }
 
   // Resolve each required (settings-referenced) code to its single row id.
   // Throws on missing or duplicate -- the explicit duplicate-detection requirement.
-  private async resolveRequired(m: SeederManager): Promise<Record<string, string>> {
+  private async resolveRequired(
+    m: SeederManager,
+  ): Promise<Record<string, string>> {
     const resolved: Record<string, string> = {};
     for (const code of new Set(Object.values(SETTINGS_CODE_MAP))) {
       const rows = await m.findCoaRowsByCode(code);
       if (rows.length === 0) {
-        throw new Error(`Accounting inconsistent: chart_of_account missing required code ${code}. Manual reset required.`);
+        throw new Error(
+          `Accounting inconsistent: chart_of_account missing required code ${code}. Manual reset required.`,
+        );
       }
       if (rows.length > 1) {
-        throw new Error(`Accounting inconsistent: chart_of_account has duplicate rows for code ${code} (${rows.length}). Manual reset required.`);
+        throw new Error(
+          `Accounting inconsistent: chart_of_account has duplicate rows for code ${code} (${rows.length}). Manual reset required.`,
+        );
       }
       resolved[code] = rows[0].id;
     }
@@ -218,33 +267,63 @@ export class AccountingSeederService implements OnModuleInit {
   private async validateHierarchy(m: SeederManager): Promise<void> {
     const idByCode: Record<string, string> = {};
 
-    const checkOne = async (
-      expected: { code: string; type: string; isSystem: boolean; isPostable: boolean },
-    ): Promise<CoaRow> => {
+    const checkOne = async (expected: {
+      code: string;
+      type: string;
+      isSystem: boolean;
+      isPostable: boolean;
+    }): Promise<CoaRow> => {
       const rows = await m.findCoaRowsByCode(expected.code);
-      if (rows.length === 0) throw new Error(`Accounting inconsistent: missing account ${expected.code}. Manual reset required.`);
-      if (rows.length > 1) throw new Error(`Accounting inconsistent: duplicate account ${expected.code} (${rows.length} rows). Manual reset required.`);
+      if (rows.length === 0)
+        throw new Error(
+          `Accounting inconsistent: missing account ${expected.code}. Manual reset required.`,
+        );
+      if (rows.length > 1)
+        throw new Error(
+          `Accounting inconsistent: duplicate account ${expected.code} (${rows.length} rows). Manual reset required.`,
+        );
       const r = rows[0];
-      if (r.type !== expected.type || r.isSystem !== expected.isSystem || r.isPostable !== expected.isPostable) {
-        throw new Error(`Accounting inconsistent: account ${expected.code} has unexpected properties. Manual reset required.`);
+      if (
+        r.type !== expected.type ||
+        r.isSystem !== expected.isSystem ||
+        r.isPostable !== expected.isPostable
+      ) {
+        throw new Error(
+          `Accounting inconsistent: account ${expected.code} has unexpected properties. Manual reset required.`,
+        );
       }
       idByCode[expected.code] = r.id;
       return r;
     };
 
     for (const g of STANDARD_COA_GROUPS) {
-      await checkOne({ code: g.code, type: g.type as string, isSystem: true, isPostable: false });
+      await checkOne({
+        code: g.code,
+        type: g.type as string,
+        isSystem: true,
+        isPostable: false,
+      });
     }
     for (const c of STANDARD_COA_CHILDREN) {
-      const row = await checkOne({ code: c.code, type: c.type as string, isSystem: true, isPostable: true });
+      const row = await checkOne({
+        code: c.code,
+        type: c.type as string,
+        isSystem: true,
+        isPostable: true,
+      });
       const expectedParentId = idByCode[c.parentCode];
       if (!expectedParentId || row.parentId !== expectedParentId) {
-        throw new Error(`Accounting inconsistent: account ${c.code} parent should be ${c.parentCode} but parentId is ${row.parentId}. Manual reset required.`);
+        throw new Error(
+          `Accounting inconsistent: account ${c.code} parent should be ${c.parentCode} but parentId is ${row.parentId}. Manual reset required.`,
+        );
       }
     }
   }
 
-  private async seedSettings(m: SeederManager, resolved: Record<string, string>): Promise<void> {
+  private async seedSettings(
+    m: SeederManager,
+    resolved: Record<string, string>,
+  ): Promise<void> {
     const row: Record<string, any> = { id: true };
     for (const [col, code] of Object.entries(SETTINGS_CODE_MAP)) {
       row[col] = resolved[code];
@@ -259,7 +338,12 @@ export class AccountingSeederService implements OnModuleInit {
     const [bank] = await m.findCoaRowsByCode(bankCode);
     const violation = bank
       ? bankAccountViolation(
-          { id: bank.id, type: bank.type as AccountType, isPostable: bank.isPostable, isProviderClearing: bank.isProviderClearing ?? false },
+          {
+            id: bank.id,
+            type: bank.type as AccountType,
+            isPostable: bank.isPostable,
+            isProviderClearing: bank.isProviderClearing ?? false,
+          },
           row as any,
         )
       : 'account not found';
@@ -274,18 +358,29 @@ export class AccountingSeederService implements OnModuleInit {
   }
 
   // Post-insert validation (branches 1 and 4): re-read and assert wiring.
-  private async validateSettings(m: SeederManager, resolved: Record<string, string>): Promise<void> {
+  private async validateSettings(
+    m: SeederManager,
+    resolved: Record<string, string>,
+  ): Promise<void> {
     const settings = await m.getSettings();
-    if (!settings) throw new Error('Accounting seed validation failed: settings singleton missing after insert.');
+    if (!settings)
+      throw new Error(
+        'Accounting seed validation failed: settings singleton missing after insert.',
+      );
     this.assertWiring(settings, resolved);
   }
 
   // Assert the settings row references exactly the accounts SETTINGS_CODE_MAP demands.
-  private assertWiring(settings: Record<string, any>, resolved: Record<string, string>): void {
+  private assertWiring(
+    settings: Record<string, any>,
+    resolved: Record<string, string>,
+  ): void {
     for (const [col, code] of Object.entries(SETTINGS_CODE_MAP)) {
       const expected = resolved[code];
       if (!expected || settings[col] !== expected) {
-        throw new Error(`Accounting inconsistent: settings.${col} references ${settings[col]}, expected code ${code} (${expected}). No modification performed.`);
+        throw new Error(
+          `Accounting inconsistent: settings.${col} references ${settings[col]}, expected code ${code} (${expected}). No modification performed.`,
+        );
       }
     }
   }

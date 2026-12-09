@@ -63,7 +63,8 @@ export class CreatePaymentDto {
     example: '1500.50',
   })
   @Matches(/^\d+(\.\d{1,4})?$/, {
-    message: 'amount must be a positive decimal string with at most 4 decimal places',
+    message:
+      'amount must be a positive decimal string with at most 4 decimal places',
   })
   @IsMoneyAtLeast('0.0100')
   amount: string;
@@ -302,7 +303,8 @@ export class ProcessPaymentDto {
     example: '1500.50',
   })
   @Matches(/^\d+(\.\d{1,4})?$/, {
-    message: 'amount must be a positive decimal string with at most 4 decimal places',
+    message:
+      'amount must be a positive decimal string with at most 4 decimal places',
   })
   @IsMoneyAtLeast('0.0100')
   amount: string;
@@ -346,7 +348,8 @@ export class RefundPaymentDto {
     example: '1500.50',
   })
   @Matches(/^\d+(\.\d{1,4})?$/, {
-    message: 'amount must be a positive decimal string with at most 4 decimal places',
+    message:
+      'amount must be a positive decimal string with at most 4 decimal places',
   })
   @IsMoneyAtLeast('0.0100')
   amount: string;

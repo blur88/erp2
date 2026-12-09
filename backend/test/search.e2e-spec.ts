@@ -1,15 +1,15 @@
-import { Test, TestingModule } from "@nestjs/testing";
-import { INestApplication } from "@nestjs/common";
-import request from "supertest";
-import { configureTestAppValidation } from "./utils/configure-test-app-validation";
-import { DataSource, Repository } from "typeorm";
-import * as bcrypt from "bcrypt";
-import { AppModule } from "../src/app.module";
+import { Test, TestingModule } from '@nestjs/testing';
+import { INestApplication } from '@nestjs/common';
+import request from 'supertest';
+import { configureTestAppValidation } from './utils/configure-test-app-validation';
+import { DataSource, Repository } from 'typeorm';
+import * as bcrypt from 'bcrypt';
+import { AppModule } from '../src/app.module';
 import {
   User,
   UserRole,
   UserStatus,
-} from "../src/database/entities/user.entity";
+} from '../src/database/entities/user.entity';
 import {
   SEARCH_NS,
   SEARCH_TOKEN,
@@ -17,15 +17,15 @@ import {
   SEARCH_SUPPLIER_NAME,
   SEARCH_USERNAMES,
   resetSearchFixtures,
-} from "./utils/search-fixture";
-import { removeSuiteTraces } from "./utils/shared-e2e-traces-fixture";
+} from './utils/search-fixture';
+import { removeSuiteTraces } from './utils/shared-e2e-traces-fixture';
 
-describe("GET /search/global - role-based filtering (e2e)", () => {
+describe('GET /search/global - role-based filtering (e2e)', () => {
   let app: INestApplication;
   let dataSource: DataSource;
   let userRepository: Repository<User>;
 
-  const password = "Admin@123!";
+  const password = 'Admin@123!';
 
   // Suite-owned fixture ids, so assertions can name the exact row they mean
   // instead of asserting over whatever else happens to be in the shared DB.
@@ -80,7 +80,11 @@ describe("GET /search/global - role-based filtering (e2e)", () => {
         await removeSuiteTraces(dataSource, traceScope);
         const remaining = await dataSource.query(
           `SELECT count(*)::int AS n FROM search_queries WHERE "user_id" = ANY($1)`,
-          [ownedUserIds.length ? ownedUserIds : ["00000000-0000-0000-0000-000000000000"]],
+          [
+            ownedUserIds.length
+              ? ownedUserIds
+              : ['00000000-0000-0000-0000-000000000000'],
+          ],
         );
         if (remaining[0].n === 0 && i > 0) break;
         await new Promise((r) => setTimeout(r, 500));
@@ -96,7 +100,7 @@ describe("GET /search/global - role-based filtering (e2e)", () => {
       username: `${SEARCH_NS}_${role}`,
       email: `${SEARCH_NS}_${role}@test.example`,
       password: hashedPassword,
-      firstName: "Test",
+      firstName: 'Test',
       lastName: role,
       role,
       status: UserStatus.ACTIVE,
@@ -175,7 +179,7 @@ describe("GET /search/global - role-based filtering (e2e)", () => {
     if (cached) return cached;
 
     const response = await request(app.getHttpServer())
-      .post("/auth/login")
+      .post('/auth/login')
       .send({
         usernameOrEmail: `${SEARCH_NS}_${role}`,
         password,
@@ -191,51 +195,51 @@ describe("GET /search/global - role-based filtering (e2e)", () => {
     const token = await loginAs(role);
     return request(app.getHttpServer())
       .get(`/search/global?q=${encodeURIComponent(q)}`)
-      .set("Authorization", `Bearer ${token}`);
+      .set('Authorization', `Bearer ${token}`);
   }
 
   it('Admin sees Audit Logs page when searching "audit"', async () => {
-    const res = await searchAs(UserRole.ADMIN, "audit");
+    const res = await searchAs(UserRole.ADMIN, 'audit');
 
     expect(res.status).toBe(200);
-    expect(res.body.results.some((r: any) => r.route === "/audit-logs")).toBe(
+    expect(res.body.results.some((r: any) => r.route === '/audit-logs')).toBe(
       true,
     );
   });
 
   it('Sales Staff does not see Audit Logs page when searching "audit"', async () => {
-    const res = await searchAs(UserRole.SALES_STAFF, "audit");
+    const res = await searchAs(UserRole.SALES_STAFF, 'audit');
 
     expect(res.status).toBe(200);
-    expect(res.body.results.some((r: any) => r.route === "/audit-logs")).toBe(
+    expect(res.body.results.some((r: any) => r.route === '/audit-logs')).toBe(
       false,
     );
   });
 
   it('Sales Staff sees Customers page when searching "customer"', async () => {
-    const res = await searchAs(UserRole.SALES_STAFF, "customer");
+    const res = await searchAs(UserRole.SALES_STAFF, 'customer');
 
     expect(res.status).toBe(200);
     expect(
-      res.body.results.some((r: any) => r.route === "/sales/customers"),
+      res.body.results.some((r: any) => r.route === '/sales/customers'),
     ).toBe(true);
   });
 
   it('Inventory Staff does not see Customers page when searching "customer"', async () => {
-    const res = await searchAs(UserRole.INVENTORY_STAFF, "customer");
+    const res = await searchAs(UserRole.INVENTORY_STAFF, 'customer');
 
     expect(res.status).toBe(200);
     expect(
-      res.body.results.some((r: any) => r.route === "/sales/customers"),
+      res.body.results.some((r: any) => r.route === '/sales/customers'),
     ).toBe(false);
   });
 
   it('Procurement Staff sees Purchasing pages when searching "purchase"', async () => {
-    const res = await searchAs(UserRole.PROCUREMENT_STAFF, "purchase");
+    const res = await searchAs(UserRole.PROCUREMENT_STAFF, 'purchase');
 
     expect(res.status).toBe(200);
     expect(
-      res.body.results.some((r: any) => r.route?.startsWith("/purchasing")),
+      res.body.results.some((r: any) => r.route?.startsWith('/purchasing')),
     ).toBe(true);
   });
 
@@ -250,7 +254,7 @@ describe("GET /search/global - role-based filtering (e2e)", () => {
     expect(res.status).toBe(200);
     expect(
       res.body.results.some(
-        (r: any) => r.type === "customer" && r.id === customerId,
+        (r: any) => r.type === 'customer' && r.id === customerId,
       ),
     ).toBe(true);
   });
@@ -263,7 +267,7 @@ describe("GET /search/global - role-based filtering (e2e)", () => {
     // at all" would depend on the rest of the shared database being empty.
     expect(
       res.body.results.some(
-        (r: any) => r.type === "customer" && r.id === customerId,
+        (r: any) => r.type === 'customer' && r.id === customerId,
       ),
     ).toBe(false);
   });
@@ -286,15 +290,15 @@ describe("GET /search/global - role-based filtering (e2e)", () => {
     );
   });
 
-  it("all 5 roles can search products without authorization failures", async () => {
+  it('all 5 roles can search products without authorization failures', async () => {
     for (const role of Object.values(UserRole)) {
-      const res = await searchAs(role, "product");
+      const res = await searchAs(role, 'product');
       expect(res.status).toBe(200);
     }
   });
 
-  it("returns 401 for unauthenticated request", async () => {
-    const res = await request(app.getHttpServer()).get("/search/global?q=test");
+  it('returns 401 for unauthenticated request', async () => {
+    const res = await request(app.getHttpServer()).get('/search/global?q=test');
 
     expect(res.status).toBe(401);
   });

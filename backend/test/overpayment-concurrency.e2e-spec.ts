@@ -205,7 +205,11 @@ describe('Concurrent payments cannot jointly exceed the order total (e2e)', () =
   it('sales order: two concurrent 60.00 payments against a 100.00 total — exactly one succeeds', async () => {
     const order = await createSalesOrderWithTotal('100.00');
     const methodId = await methodIdByCode(ds, 'CASH');
-    const body = { amount: '60.00', paymentMethodId: methodId, paymentDate: '2026-09-17' };
+    const body = {
+      amount: '60.00',
+      paymentMethodId: methodId,
+      paymentDate: '2026-09-17',
+    };
 
     const results = await Promise.all([
       post(`/sales-orders/${order.id}/payments`, body),
@@ -226,7 +230,13 @@ describe('Concurrent payments cannot jointly exceed the order total (e2e)', () =
     const order = await createPurchaseOrderWithTotal('100.00');
     const methodId = await methodIdByCode(ds, 'CASH');
     const body = {
-      payments: [{ amount: '60.00', paymentMethodId: methodId, paymentDate: '2026-09-17' }],
+      payments: [
+        {
+          amount: '60.00',
+          paymentMethodId: methodId,
+          paymentDate: '2026-09-17',
+        },
+      ],
     };
 
     const results = await Promise.all([

@@ -14,13 +14,16 @@ export interface SettlementGroupKey {
   paymentMethodId: string;
 }
 
-export type ClaimedRowState = 'current' | 'changed' | 'zero' | 'ineligible' | 'not_provider_clearing';
+export type ClaimedRowState =
+  'current' | 'changed' | 'zero' | 'ineligible' | 'not_provider_clearing';
 
 export function groupKey(k: SettlementGroupKey): string {
   return `${k.salesOrderId}:${k.paymentMethodId}`;
 }
 
-export function groupPayments<T extends SettlementGroupKey>(rows: T[]): Map<string, T[]> {
+export function groupPayments<T extends SettlementGroupKey>(
+  rows: T[],
+): Map<string, T[]> {
   const out = new Map<string, T[]>();
   for (const row of rows) {
     const key = groupKey(row);
@@ -42,8 +45,12 @@ export function classifyClaimedGroup(
 ): ClaimedRowState {
   if (current.length === 0) return 'ineligible';
   const live = new Map(current.map((c) => [c.id, toMinorUnits(c.amount)]));
-  const sameSet = saved.length === current.length && saved.every((s) => live.has(s.id));
-  if (sameSet && saved.every((s) => toMinorUnits(s.amount) === live.get(s.id))) {
+  const sameSet =
+    saved.length === current.length && saved.every((s) => live.has(s.id));
+  if (
+    sameSet &&
+    saved.every((s) => toMinorUnits(s.amount) === live.get(s.id))
+  ) {
     return 'current';
   }
   return sumMinor(current.map((c) => c.amount)) === 0n ? 'zero' : 'changed';

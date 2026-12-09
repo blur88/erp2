@@ -14,7 +14,9 @@ const FROZEN_INSTANT = new Date('2026-08-24T16:30:00.000Z');
 
 const settingsServiceWith = (timezone: unknown): SettingsService =>
   ({
-    getRegionalSettings: (jest.fn as unknown as any)().mockResolvedValue({ timezone }),
+    getRegionalSettings: (jest.fn as unknown as any)().mockResolvedValue({
+      timezone,
+    }),
   }) as unknown as SettingsService;
 
 describe('app-calendar', () => {
@@ -26,7 +28,9 @@ describe('app-calendar', () => {
     });
 
     it('passes a null timezone through so the formatter can apply its fallback', async () => {
-      await expect(resolveAppTimezone(settingsServiceWith(null))).resolves.toBeNull();
+      await expect(
+        resolveAppTimezone(settingsServiceWith(null)),
+      ).resolves.toBeNull();
     });
   });
 
@@ -40,19 +44,23 @@ describe('app-calendar', () => {
     });
 
     it('derives today in the configured timezone, not UTC', async () => {
-      await expect(getAppToday(settingsServiceWith('Asia/Kuala_Lumpur'))).resolves.toBe(
-        '2026-08-25',
-      );
+      await expect(
+        getAppToday(settingsServiceWith('Asia/Kuala_Lumpur')),
+      ).resolves.toBe('2026-08-25');
     });
 
     it('derives the UTC date when UTC is the configured timezone', async () => {
-      await expect(getAppToday(settingsServiceWith('UTC'))).resolves.toBe('2026-08-24');
+      await expect(getAppToday(settingsServiceWith('UTC'))).resolves.toBe(
+        '2026-08-24',
+      );
     });
 
     it('falls back to the default timezone when none is configured', async () => {
       // The fallback is invisible at the call site: an unset timezone yields
       // app-local dates, not UTC.
-      await expect(getAppToday(settingsServiceWith(null))).resolves.toBe('2026-08-25');
+      await expect(getAppToday(settingsServiceWith(null))).resolves.toBe(
+        '2026-08-25',
+      );
     });
   });
 

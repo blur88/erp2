@@ -6,10 +6,22 @@ import {
   Logger,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { DataSource, EntityManager, Repository, FindOptionsWhere, In } from 'typeorm';
+import {
+  DataSource,
+  EntityManager,
+  Repository,
+  FindOptionsWhere,
+  In,
+} from 'typeorm';
 import { BaseCrudService } from '../../../common/services/base-crud.service';
-import { SalesOrder, SalesOrderStatus } from '../../../database/entities/sales-order.entity';
-import { SalesOrderItem, DiscountType } from '../../../database/entities/sales-order-item.entity';
+import {
+  SalesOrder,
+  SalesOrderStatus,
+} from '../../../database/entities/sales-order.entity';
+import {
+  SalesOrderItem,
+  DiscountType,
+} from '../../../database/entities/sales-order-item.entity';
 import { SalesOrderPayment } from '../../../database/entities/sales-order-payment.entity';
 import { Customer } from '../../../database/entities/customer.entity';
 import { Product } from '../../../database/entities/product.entity';
@@ -49,7 +61,11 @@ import { SalesOrderFulfillmentService } from './sales-order-fulfillment.service'
 import { SalesOrderLifecycleService } from './sales-order-lifecycle.service';
 import { SalesOrderPaymentService } from './sales-order-payment.service';
 import { SalesOrderQueryService } from './sales-order-query.service';
-import { toMinorUnits, quantizeToCents, formatScale4 } from '@common/utils/money';
+import {
+  toMinorUnits,
+  quantizeToCents,
+  formatScale4,
+} from '@common/utils/money';
 
 @Injectable()
 export class SalesOrderService extends BaseCrudService<
@@ -105,8 +121,12 @@ export class SalesOrderService extends BaseCrudService<
   private async generateSequentialOrderNumber(): Promise<string> {
     // Use document number settings to generate order number
     try {
-      const orderNumber = await this.settingsService.generateDocumentNumber('Sales Orders');
-      console.log('[generateSequentialOrderNumber] Generated order number:', orderNumber);
+      const orderNumber =
+        await this.settingsService.generateDocumentNumber('Sales Orders');
+      console.log(
+        '[generateSequentialOrderNumber] Generated order number:',
+        orderNumber,
+      );
       return orderNumber;
     } catch (error) {
       console.error(
@@ -132,7 +152,10 @@ export class SalesOrderService extends BaseCrudService<
       }
 
       const newOrderNumber = `SO-${nextNumber.toString().padStart(6, '0')}`;
-      console.log('[generateSequentialOrderNumber] Fallback order number:', newOrderNumber);
+      console.log(
+        '[generateSequentialOrderNumber] Fallback order number:',
+        newOrderNumber,
+      );
       return newOrderNumber;
     }
   }
@@ -204,7 +227,10 @@ export class SalesOrderService extends BaseCrudService<
       } catch (error) {
         lastError = error;
         // Check if it's a duplicate key error
-        if (error.code === '23505' && error.constraint === 'UQ_ea901f7691ec7f314f072d9dee8') {
+        if (
+          error.code === '23505' &&
+          error.constraint === 'UQ_ea901f7691ec7f314f072d9dee8'
+        ) {
           retries--;
           if (retries === 0) {
             throw new ConflictException(
@@ -212,7 +238,9 @@ export class SalesOrderService extends BaseCrudService<
             );
           }
           // Wait a longer random time before retrying (50-200ms) to reduce collision probability
-          await new Promise((resolve) => setTimeout(resolve, 50 + Math.random() * 150));
+          await new Promise((resolve) =>
+            setTimeout(resolve, 50 + Math.random() * 150),
+          );
           continue;
         }
         // If it's not a duplicate error, rethrow immediately
@@ -228,12 +256,18 @@ export class SalesOrderService extends BaseCrudService<
     // Create order items
     const createdItems = [];
     for (const itemData of orderItems) {
-      console.log('Creating order item with data:', JSON.stringify(itemData, null, 2));
+      console.log(
+        'Creating order item with data:',
+        JSON.stringify(itemData, null, 2),
+      );
       const orderItem = this.salesOrderItemRepository.create({
         ...itemData,
         salesOrderId: savedOrder.id,
       });
-      console.log('Created order item object:', JSON.stringify(orderItem, null, 2));
+      console.log(
+        'Created order item object:',
+        JSON.stringify(orderItem, null, 2),
+      );
       createdItems.push(await this.salesOrderItemRepository.save(orderItem));
     }
 
@@ -272,7 +306,10 @@ export class SalesOrderService extends BaseCrudService<
     return this.salesOrderQueryService.findAll(query);
   }
 
-  async searchGlobal(query: string, user: any): Promise<GlobalSearchResultDto[]> {
+  async searchGlobal(
+    query: string,
+    user: any,
+  ): Promise<GlobalSearchResultDto[]> {
     if (!canSearchSalesOrders(user.role)) return [];
 
     const trimmed = query.trim();
@@ -308,7 +345,11 @@ export class SalesOrderService extends BaseCrudService<
     return fuzzyOrders.map((order) => this.mapSalesOrder(order, q, true));
   }
 
-  private mapSalesOrder(order: SalesOrder, q: string, fuzzy: boolean): GlobalSearchResultDto {
+  private mapSalesOrder(
+    order: SalesOrder,
+    q: string,
+    fuzzy: boolean,
+  ): GlobalSearchResultDto {
     const orderNumber = order.orderNumber?.toLowerCase() ?? '';
     const baseScore = fuzzy
       ? SCORE_FUZZY
@@ -325,7 +366,9 @@ export class SalesOrderService extends BaseCrudService<
       description: order.customer?.name ?? '',
       route: `/sales/orders/${order.id}/edit`,
       score:
-        baseScore + BOOST_TRANSACTION + (baseScore === SCORE_EXACT_CODE ? BOOST_EXACT_MATCH : 0),
+        baseScore +
+        BOOST_TRANSACTION +
+        (baseScore === SCORE_EXACT_CODE ? BOOST_EXACT_MATCH : 0),
     };
   }
 
@@ -396,7 +439,8 @@ export class SalesOrderService extends BaseCrudService<
       // A supplied customerId changes pricing, so re-pricing is required whenever the
       // customer changes — even with no items in the DTO. Detect that here so the
       // customer-only path re-prices existing items rather than keeping stale totals.
-      const customerChanged = customerId !== undefined && customerId !== locked.customerId;
+      const customerChanged =
+        customerId !== undefined && customerId !== locked.customerId;
 
       // Resolve the pricing/validation customer inside the lock. A supplied customerId is
       // validated whenever present (even for customer-only edits); otherwise fall back to
@@ -443,9 +487,15 @@ export class SalesOrderService extends BaseCrudService<
       }
 
       if (itemsToPrice && itemsToPrice.length > 0) {
-        orderItems = await this.validateAndProcessItems(itemsToPrice, pricingCustomer!, manager);
+        orderItems = await this.validateAndProcessItems(
+          itemsToPrice,
+          pricingCustomer!,
+          manager,
+        );
 
-        await manager.getRepository(SalesOrderItem).delete({ salesOrderId: id });
+        await manager
+          .getRepository(SalesOrderItem)
+          .delete({ salesOrderId: id });
         for (const itemData of orderItems) {
           // Use direct repository insert instead of create/save to bypass entity hooks.
           await manager.getRepository(SalesOrderItem).insert({
@@ -491,7 +541,9 @@ export class SalesOrderService extends BaseCrudService<
         );
         updateData.shippingAmount = Number(formatScale4(newShippingMinor));
         updateData.subtotal = Number(formatScale4(currentSubtotalMinor));
-        updateData.totalAmount = formatScale4(currentSubtotalMinor + newShippingMinor);
+        updateData.totalAmount = formatScale4(
+          currentSubtotalMinor + newShippingMinor,
+        );
       }
 
       const hasChanges = Object.keys(updateData).length > 0;
@@ -504,7 +556,10 @@ export class SalesOrderService extends BaseCrudService<
       // reconciled order so we can snapshot it for the audit without re-reading.
       let reconciled: SalesOrder | null = null;
       if (updateData.totalAmount !== undefined) {
-        reconciled = await this.salesOrderPaymentService.reconcileOrderState(id, manager);
+        reconciled = await this.salesOrderPaymentService.reconcileOrderState(
+          id,
+          manager,
+        );
       }
 
       // Capture the post-edit row BEFORE the lock releases so the audit "after" reflects
@@ -513,7 +568,8 @@ export class SalesOrderService extends BaseCrudService<
       // with no priced items) that still mutated the row.
       if (hasChanges) {
         const after =
-          reconciled ?? (await manager.getRepository(SalesOrder).findOne({ where: { id } }));
+          reconciled ??
+          (await manager.getRepository(SalesOrder).findOne({ where: { id } }));
         if (after) {
           auditNewValues = SalesOrderService.snapshotOrderForAudit(after);
         }
@@ -539,7 +595,10 @@ export class SalesOrderService extends BaseCrudService<
     return this.findById(id);
   }
 
-  async duplicateOrder(id: string, userId: string): Promise<SalesOrderResponseDto> {
+  async duplicateOrder(
+    id: string,
+    userId: string,
+  ): Promise<SalesOrderResponseDto> {
     const originalOrder = await this.salesOrderRepository.findOne({
       where: { id },
       relations: { items: true },
@@ -580,7 +639,8 @@ export class SalesOrderService extends BaseCrudService<
       throw new NotFoundException('Sales order not found');
     }
 
-    const inventoryStatus = await this.inventoryIntegrationService.getOrderFulfillmentStatus(id);
+    const inventoryStatus =
+      await this.inventoryIntegrationService.getOrderFulfillmentStatus(id);
 
     return {
       orderId: id,
@@ -592,7 +652,10 @@ export class SalesOrderService extends BaseCrudService<
 
   // Helper methods
 
-  private async triggerMetricUpdate(customerId: string, context: string): Promise<void> {
+  private async triggerMetricUpdate(
+    customerId: string,
+    context: string,
+  ): Promise<void> {
     try {
       await this.customerService.updateCustomerMetrics(customerId);
     } catch (error) {
@@ -612,7 +675,9 @@ export class SalesOrderService extends BaseCrudService<
    * Build the normalized before/after value snapshot logged on an order edit. Kept in
    * one place so the audit "old" and "new" records always share the exact same shape.
    */
-  private static snapshotOrderForAudit(order: SalesOrder): Record<string, unknown> {
+  private static snapshotOrderForAudit(
+    order: SalesOrder,
+  ): Record<string, unknown> {
     return {
       customerId: order.customerId,
       notes: order.notes ?? null,
@@ -631,7 +696,9 @@ export class SalesOrderService extends BaseCrudService<
     customer?: Customer,
     manager?: EntityManager,
   ) {
-    const productRepo = manager ? manager.getRepository(Product) : this.productRepository;
+    const productRepo = manager
+      ? manager.getRepository(Product)
+      : this.productRepository;
     const priceListItemRepo = manager
       ? manager.getRepository(PriceListItem)
       : this.priceListItemRepository;
@@ -651,7 +718,8 @@ export class SalesOrderService extends BaseCrudService<
         relations: { priceList: true },
       });
       for (const pli of priceListItems) {
-        if (!pli.isActive || !pli.priceList || !pli.priceList.isActive) continue;
+        if (!pli.isActive || !pli.priceList || !pli.priceList.isActive)
+          continue;
         const list = itemsByProduct.get(pli.productId) ?? [];
         list.push(pli);
         itemsByProduct.set(pli.productId, list);
@@ -669,7 +737,9 @@ export class SalesOrderService extends BaseCrudService<
         });
       if (eligible.length === 0) return 0;
       if (customer?.priceListId) {
-        const match = eligible.find((i) => i.priceListId === customer.priceListId);
+        const match = eligible.find(
+          (i) => i.priceListId === customer.priceListId,
+        );
         if (match) return Number(match.price);
       }
       const defaultItem = eligible.find((i) => i.priceList.isDefault);
@@ -683,29 +753,41 @@ export class SalesOrderService extends BaseCrudService<
     for (const item of items) {
       const product = productById.get(item.productId);
       if (!product) {
-        throw new NotFoundException(`Product with ID ${item.productId} not found`);
+        throw new NotFoundException(
+          `Product with ID ${item.productId} not found`,
+        );
       }
 
       // Selling price: use the submitted value when present (including an explicit 0),
       // otherwise resolve from active price lists. No baseCost fallback for a sale.
       const unitPrice =
-        item.unitPrice != null ? Number(item.unitPrice) : resolveDefaultPrice(item.productId);
+        item.unitPrice != null
+          ? Number(item.unitPrice)
+          : resolveDefaultPrice(item.productId);
       const discountPercent = Number(item.discountPercent) || 0;
       const discountAmount = Number(item.discountAmount) || 0;
 
       // Kernel arithmetic: quantity × unitPrice − lineDiscount, then quantize to
       // cents (#1241). Quantity is a whole count, scaled back out of minor units.
-      const safeUnitPrice = Number.isFinite(Number(unitPrice)) ? Number(unitPrice) : 0;
+      const safeUnitPrice = Number.isFinite(Number(unitPrice))
+        ? Number(unitPrice)
+        : 0;
       const qtyMinor = toMinorUnits(String(item.quantity ?? 0));
       const priceMinor = toMinorUnits(String(safeUnitPrice));
       const lineTotalMinor = (qtyMinor * priceMinor) / 10000n;
 
       // Calculate total discount for the line (not per unit)
       let discountMinor = 0n;
-      if (item.discountType === DiscountType.PERCENTAGE && discountPercent > 0) {
+      if (
+        item.discountType === DiscountType.PERCENTAGE &&
+        discountPercent > 0
+      ) {
         const pctMinor = toMinorUnits(String(discountPercent));
         discountMinor = (lineTotalMinor * pctMinor) / 1000000n;
-      } else if (item.discountType === DiscountType.AMOUNT && discountAmount > 0) {
+      } else if (
+        item.discountType === DiscountType.AMOUNT &&
+        discountAmount > 0
+      ) {
         const rawMinor = toMinorUnits(String(discountAmount));
         discountMinor = rawMinor > lineTotalMinor ? lineTotalMinor : rawMinor;
       } else {
@@ -732,12 +814,20 @@ export class SalesOrderService extends BaseCrudService<
     return processedItems;
   }
 
-  async cancel(id: string, userId?: string, username?: string): Promise<SalesOrderResponseDto> {
+  async cancel(
+    id: string,
+    userId?: string,
+    username?: string,
+  ): Promise<SalesOrderResponseDto> {
     await this.salesOrderLifecycleService.cancel(id, userId, username);
     return this.salesOrderQueryService.findById(id);
   }
 
-  async uncancel(id: string, userId?: string, username?: string): Promise<SalesOrderResponseDto> {
+  async uncancel(
+    id: string,
+    userId?: string,
+    username?: string,
+  ): Promise<SalesOrderResponseDto> {
     await this.salesOrderLifecycleService.uncancel(id, userId, username);
     return this.salesOrderQueryService.findById(id);
   }
@@ -748,7 +838,12 @@ export class SalesOrderService extends BaseCrudService<
     userId?: string,
     username?: string,
   ): Promise<SalesOrderResponseDto> {
-    await this.salesOrderPaymentService.recordPayment(orderId, dto, userId, username);
+    await this.salesOrderPaymentService.recordPayment(
+      orderId,
+      dto,
+      userId,
+      username,
+    );
     return this.salesOrderQueryService.findById(orderId);
   }
 
@@ -758,7 +853,12 @@ export class SalesOrderService extends BaseCrudService<
     userId?: string,
     username?: string,
   ): Promise<SalesOrderResponseDto> {
-    await this.salesOrderPaymentService.recordRefund(orderId, dto, userId, username);
+    await this.salesOrderPaymentService.recordRefund(
+      orderId,
+      dto,
+      userId,
+      username,
+    );
     return this.salesOrderQueryService.findById(orderId);
   }
 
@@ -768,7 +868,12 @@ export class SalesOrderService extends BaseCrudService<
     userId?: string,
     username?: string,
   ): Promise<SalesOrderPayment[]> {
-    return this.salesOrderPaymentService.recordPayments(orderId, dtos, userId, username);
+    return this.salesOrderPaymentService.recordPayments(
+      orderId,
+      dtos,
+      userId,
+      username,
+    );
   }
 
   async recordRefunds(
@@ -777,7 +882,12 @@ export class SalesOrderService extends BaseCrudService<
     userId?: string,
     username?: string,
   ) {
-    return this.salesOrderPaymentService.recordRefunds(orderId, dtos, userId, username);
+    return this.salesOrderPaymentService.recordRefunds(
+      orderId,
+      dtos,
+      userId,
+      username,
+    );
   }
 
   async listPayments(orderId: string) {
@@ -798,7 +908,11 @@ export class SalesOrderService extends BaseCrudService<
     userId?: string,
     username?: string,
   ): Promise<SalesOrderResponseDto> {
-    await this.salesOrderFulfillmentService.unfulfillOrder(id, userId, username);
+    await this.salesOrderFulfillmentService.unfulfillOrder(
+      id,
+      userId,
+      username,
+    );
     return this.salesOrderQueryService.findById(id);
   }
 }

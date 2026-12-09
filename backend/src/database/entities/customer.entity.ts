@@ -1,4 +1,11 @@
-import { Entity, Column, Index, OneToMany, ManyToOne, JoinColumn } from 'typeorm';
+import {
+  Entity,
+  Column,
+  Index,
+  OneToMany,
+  ManyToOne,
+  JoinColumn,
+} from 'typeorm';
 import {
   IsString,
   IsBoolean,
@@ -308,7 +315,9 @@ export class Customer extends BaseEntity {
 
   // Computed properties
   get averageOrderValue(): number {
-    return this.totalOrders > 0 ? Number(this.totalSales) / this.totalOrders : 0;
+    return this.totalOrders > 0
+      ? Number(this.totalSales) / this.totalOrders
+      : 0;
   }
 
   /**

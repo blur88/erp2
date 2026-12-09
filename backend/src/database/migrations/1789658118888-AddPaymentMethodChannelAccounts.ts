@@ -12,9 +12,7 @@ import { MigrationInterface, QueryRunner } from 'typeorm';
  *
  * Deliberately irreversible: see down().
  */
-export class AddPaymentMethodChannelAccounts1789658118888
-  implements MigrationInterface
-{
+export class AddPaymentMethodChannelAccounts1789658118888 implements MigrationInterface {
   name = 'AddPaymentMethodChannelAccounts1789658118888';
 
   private static readonly NEW_ACCOUNTS: ReadonlyArray<[string, string]> = [
@@ -31,8 +29,9 @@ export class AddPaymentMethodChannelAccounts1789658118888
     // postable, child of 1000) is a weak signal shared by most asset
     // accounts, so adopting it would risk mapping real payments into an
     // unrelated account. Abort and let a human decide.
-    for (const [code] of AddPaymentMethodChannelAccounts1789658118888
-      .NEW_ACCOUNTS) {
+    for (const [
+      code,
+    ] of AddPaymentMethodChannelAccounts1789658118888.NEW_ACCOUNTS) {
       const rows = await queryRunner.query(
         `SELECT code, name FROM chart_of_account WHERE code = $1`,
         [code],
@@ -84,10 +83,7 @@ export class AddPaymentMethodChannelAccounts1789658118888
       (row: { deletedAt: Date | null }) => row.deletedAt === null,
     );
     const liveName = live.length === 1 ? live[0].name : null;
-    if (
-      live.length !== 1 ||
-      (liveName !== 'Bank' && liveName !== 'CIMB')
-    ) {
+    if (live.length !== 1 || (liveName !== 'Bank' && liveName !== 'CIMB')) {
       throw new Error(
         `AddPaymentMethodChannelAccounts: account 1200 must be exactly one ` +
           `live account named "Bank" or "CIMB" (found ${bank.length} ` +
@@ -115,8 +111,10 @@ export class AddPaymentMethodChannelAccounts1789658118888
           `found ${assets.length}. Manual reset required.`,
       );
     }
-    for (const [code, name] of AddPaymentMethodChannelAccounts1789658118888
-      .NEW_ACCOUNTS) {
+    for (const [
+      code,
+      name,
+    ] of AddPaymentMethodChannelAccounts1789658118888.NEW_ACCOUNTS) {
       await queryRunner.query(
         `INSERT INTO chart_of_account
            ("code", "name", "type", "parentId", "isSystem", "isPostable")

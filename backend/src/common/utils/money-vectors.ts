@@ -23,9 +23,17 @@ export const QUANTIZE_VECTORS: readonly QuantizeVector[] = [
   { name: '-1.005 -> -1.01', inputMinor: -10050n, expectedMinor: -10100n },
   { name: '-0.0032 -> 0.00', inputMinor: -32n, expectedMinor: 0n },
   { name: '0.0000 -> 0.00', inputMinor: 0n, expectedMinor: 0n },
-  { name: '-0.005 -> -0.01 (real negative cent)', inputMinor: -50n, expectedMinor: -100n },
+  {
+    name: '-0.005 -> -0.01 (real negative cent)',
+    inputMinor: -50n,
+    expectedMinor: -100n,
+  },
   { name: '0.005 -> 0.01', inputMinor: 50n, expectedMinor: 100n },
-  { name: 'already-quantized value is unchanged', inputMinor: 12300n, expectedMinor: 12300n },
+  {
+    name: 'already-quantized value is unchanged',
+    inputMinor: 12300n,
+    expectedMinor: 12300n,
+  },
   {
     name: 'NUMERIC(18,4) magnitude survives',
     inputMinor: 999999999999990000n,
@@ -42,11 +50,27 @@ export interface FormatVector {
 /** Always exactly two fraction digits; never "-0.00". */
 export const FORMAT_VECTORS: readonly FormatVector[] = [
   { name: 'zero', inputMinor: 0n, expected: '0.00' },
-  { name: 'negative residual formats as positive zero', inputMinor: -32n, expected: '0.00' },
-  { name: 'real negative cent keeps its sign', inputMinor: -100n, expected: '-0.01' },
-  { name: 'whole number pads to two digits', inputMinor: 1000000n, expected: '100.00' },
+  {
+    name: 'negative residual formats as positive zero',
+    inputMinor: -32n,
+    expected: '0.00',
+  },
+  {
+    name: 'real negative cent keeps its sign',
+    inputMinor: -100n,
+    expected: '-0.01',
+  },
+  {
+    name: 'whole number pads to two digits',
+    inputMinor: 1000000n,
+    expected: '100.00',
+  },
   { name: 'tie rounds away from zero', inputMinor: 10050n, expected: '1.01' },
-  { name: 'negative tie rounds away from zero', inputMinor: -10050n, expected: '-1.01' },
+  {
+    name: 'negative tie rounds away from zero',
+    inputMinor: -10050n,
+    expected: '-1.01',
+  },
 ];
 
 export interface AllocateVector {

@@ -45,7 +45,10 @@ import { SalesOrderItem } from '../database/entities/sales-order-item.entity';
 import { SalesOrderPayment } from '../database/entities/sales-order-payment.entity';
 import { SearchClick } from '../database/entities/search-click.entity';
 import { SearchQuery } from '../database/entities/search-query.entity';
-import { StockAdjustment, StockAdjustmentItem } from '../database/entities/stock-adjustment.entity';
+import {
+  StockAdjustment,
+  StockAdjustmentItem,
+} from '../database/entities/stock-adjustment.entity';
 import { StockMovement } from '../database/entities/stock-movement.entity';
 import { Supplier } from '../database/entities/supplier.entity';
 import { User } from '../database/entities/user.entity';
@@ -97,7 +100,9 @@ export function createDatabaseConfig(
   const isDevelopment = configService.get('NODE_ENV') === 'development';
 
   // Get configuration values with proper validation
-  const host = configService.get<string>('DB_HOST') || (allowDefaults ? 'postgres' : undefined);
+  const host =
+    configService.get<string>('DB_HOST') ||
+    (allowDefaults ? 'postgres' : undefined);
   const port = validateAndParseInt(
     configService.get<string>('DB_PORT'),
     '5432',
@@ -106,15 +111,20 @@ export function createDatabaseConfig(
     'DB_PORT',
   );
   const username =
-    configService.get<string>('DB_USERNAME') || (allowDefaults ? 'erp_user' : undefined);
+    configService.get<string>('DB_USERNAME') ||
+    (allowDefaults ? 'erp_user' : undefined);
   const password =
-    configService.get<string>('DB_PASSWORD') || (allowDefaults ? 'erp_password' : undefined);
+    configService.get<string>('DB_PASSWORD') ||
+    (allowDefaults ? 'erp_password' : undefined);
   const database =
-    configService.get<string>('DB_DATABASE') || (allowDefaults ? 'erp_db' : undefined);
+    configService.get<string>('DB_DATABASE') ||
+    (allowDefaults ? 'erp_db' : undefined);
 
   // Ensure all required values are present
   if (!host || !username || !password || !database) {
-    throw new Error('Database configuration incomplete - check environment variables');
+    throw new Error(
+      'Database configuration incomplete - check environment variables',
+    );
   }
 
   return {
@@ -186,7 +196,9 @@ export function createDatabaseConfig(
       configService.get<string>('DB_SYNCHRONIZE', 'false') === 'true',
 
     // Controlled logging without sensitive data
-    logging: isDevelopment && configService.get<string>('DB_LOGGING', 'false') === 'true',
+    logging:
+      isDevelopment &&
+      configService.get<string>('DB_LOGGING', 'false') === 'true',
 
     // Security-hardened SSL configuration
     ssl: createSSLConfig(configService),

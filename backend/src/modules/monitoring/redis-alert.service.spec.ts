@@ -6,7 +6,10 @@ import { RedisAlertStateRepository } from './redis-alert-state.repository';
 
 class FakeRepo {
   rows = new Map<string, AlertState>();
-  async mutate(runId: string, mutator: (s: AlertState, isNew: boolean) => AlertState) {
+  async mutate(
+    runId: string,
+    mutator: (s: AlertState, isNew: boolean) => AlertState,
+  ) {
     const isNew = !this.rows.has(runId);
     const next = mutator(this.rows.get(runId) ?? emptyAlertState(), isNew);
     this.rows.set(runId, next);
@@ -24,7 +27,9 @@ describe('RedisAlertService', () => {
 
   beforeEach(() => {
     repo = new FakeRepo();
-    service = new RedisAlertService(repo as unknown as RedisAlertStateRepository);
+    service = new RedisAlertService(
+      repo as unknown as RedisAlertStateRepository,
+    );
   });
 
   it('returns the unavailable variant when identity is unknown', async () => {
@@ -49,7 +54,11 @@ describe('RedisAlertService', () => {
   it('skips the transition entirely when identity is unavailable', async () => {
     await service.applySample(
       {
-        pressure: { state: 'healthy', utilizationPercent: 10, at: '2026-08-14T10:00:00.000Z' },
+        pressure: {
+          state: 'healthy',
+          utilizationPercent: 10,
+          at: '2026-08-14T10:00:00.000Z',
+        },
         rawOomCounter: 9,
         at: '2026-08-14T10:00:00.000Z',
       },
@@ -101,22 +110,22 @@ describe('RedisAlertService', () => {
   it('rejects an acknowledgement whose observed value is stale', async () => {
     await tick('2026-08-14T10:00:00.000Z', 7);
     await tick('2026-08-14T10:01:00.000Z', 9);
-    await expect(service.acknowledgeOom(8, 'user-1', 'Ada', RUN)).rejects.toBeInstanceOf(
-      ConflictException,
-    );
+    await expect(
+      service.acknowledgeOom(8, 'user-1', 'Ada', RUN),
+    ).rejects.toBeInstanceOf(ConflictException);
   });
 
   it('rejects an acknowledgement when there is no active alert', async () => {
     await tick('2026-08-14T10:00:00.000Z', 7);
-    await expect(service.acknowledgeOom(7, 'user-1', 'Ada', RUN)).rejects.toBeInstanceOf(
-      ConflictException,
-    );
+    await expect(
+      service.acknowledgeOom(7, 'user-1', 'Ada', RUN),
+    ).rejects.toBeInstanceOf(ConflictException);
   });
 
   it('rejects an acknowledgement while identity is unavailable', async () => {
-    await expect(service.acknowledgeOom(9, 'user-1', 'Ada', null)).rejects.toBeInstanceOf(
-      ConflictException,
-    );
+    await expect(
+      service.acknowledgeOom(9, 'user-1', 'Ada', null),
+    ).rejects.toBeInstanceOf(ConflictException);
   });
 
   it('marks an active episode stale when the state goes unknown', async () => {

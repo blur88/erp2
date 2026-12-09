@@ -22,9 +22,15 @@ const settings = (over: Record<string, string | null> = {}) => ({
 });
 
 const bank = (...ids: string[]): GroupAssignment[] =>
-  ids.map((accountId) => ({ accountId, group: BalanceSheetGroup.BANK_BALANCE }));
+  ids.map((accountId) => ({
+    accountId,
+    group: BalanceSheetGroup.BANK_BALANCE,
+  }));
 const other = (...ids: string[]): GroupAssignment[] =>
-  ids.map((accountId) => ({ accountId, group: BalanceSheetGroup.OTHER_CURRENT_ASSETS }));
+  ids.map((accountId) => ({
+    accountId,
+    group: BalanceSheetGroup.OTHER_CURRENT_ASSETS,
+  }));
 
 const linesFor = (groups: GroupAssignment[], over = {}) =>
   effectiveLines({ settingsAccountIds: settings(over), groups });
@@ -52,8 +58,10 @@ describe('effectiveLines', () => {
 });
 
 describe('assertNoLineConflicts', () => {
-  const check = (groups: GroupAssignment[], over = {}) => () =>
-    assertNoLineConflicts({ settingsAccountIds: settings(over), groups });
+  const check =
+    (groups: GroupAssignment[], over = {}) =>
+    () =>
+      assertNoLineConflicts({ settingsAccountIds: settings(over), groups });
 
   describe('same-line overlap is legal', () => {
     // The two cases the first-draft rule wrongly rejected. Keeping the default
@@ -83,7 +91,9 @@ describe('assertNoLineConflicts', () => {
     });
 
     it('rejects the bank default in N39 when the N38 group CONTAINS it', () => {
-      expect(check([...bank(BANK), ...other(BANK)])).toThrow(BadRequestException);
+      expect(check([...bank(BANK), ...other(BANK)])).toThrow(
+        BadRequestException,
+      );
     });
 
     it('ACCEPTS the supplier deposit in N38 when a non-empty N39 group excludes it', () => {
@@ -133,7 +143,9 @@ describe('assertNoLineConflicts', () => {
       // Legal before: ATOME is only in N39 and bankAccountId is elsewhere.
       expect(check(other(ATOME))).not.toThrow();
       // Emptying N38 is what re-arms the fallback onto ATOME.
-      expect(check(other(ATOME), { bankAccountId: ATOME })).toThrow(/N38 and N39/);
+      expect(check(other(ATOME), { bankAccountId: ATOME })).toThrow(
+        /N38 and N39/,
+      );
     });
 
     it('accepts pointing bankAccountId at an N39 account when N38 is non-empty', () => {
@@ -143,7 +155,9 @@ describe('assertNoLineConflicts', () => {
     });
 
     it('rejects pointing cashAccountId at a grouped account', () => {
-      expect(check(bank(MAYBANK), { cashAccountId: MAYBANK })).toThrow(/N37 and N38/);
+      expect(check(bank(MAYBANK), { cashAccountId: MAYBANK })).toThrow(
+        /N37 and N38/,
+      );
     });
   });
 

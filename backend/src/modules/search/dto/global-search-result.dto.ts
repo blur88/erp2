@@ -1,10 +1,5 @@
 export type GlobalSearchResultType =
-  | 'page'
-  | 'customer'
-  | 'product'
-  | 'transaction'
-  | 'supplier'
-  | 'invoice';
+  'page' | 'customer' | 'product' | 'transaction' | 'supplier' | 'invoice';
 
 export class GlobalSearchResultDto {
   type: GlobalSearchResultType;

@@ -54,12 +54,16 @@ export function foldInstanceWindowStats(
     if (sample.maxBytes !== null) {
       caps.add(sample.maxBytes);
     }
-    if (sample.usedBytes !== null && (peakUsedBytes === null || sample.usedBytes > peakUsedBytes)) {
+    if (
+      sample.usedBytes !== null &&
+      (peakUsedBytes === null || sample.usedBytes > peakUsedBytes)
+    ) {
       peakUsedBytes = sample.usedBytes;
     }
     if (
       sample.utilizationPercent !== null &&
-      (peakUtilizationPercent === null || sample.utilizationPercent > peakUtilizationPercent)
+      (peakUtilizationPercent === null ||
+        sample.utilizationPercent > peakUtilizationPercent)
     ) {
       peakUtilizationPercent = sample.utilizationPercent;
     }

@@ -6,40 +6,70 @@ import {
 import { InjectEntityManager } from '@nestjs/typeorm';
 import { EntityManager, SelectQueryBuilder } from 'typeorm';
 import { SalesOrderPayment } from '../../../database/entities/sales-order-payment.entity';
-import { ProviderSettlement, ProviderSettlementStatus } from '../entities/provider-settlement.entity';
-import { PostingType, AccountingSourceType } from '../../../common/accounting-posting/enums';
+import {
+  ProviderSettlement,
+  ProviderSettlementStatus,
+} from '../entities/provider-settlement.entity';
+import {
+  PostingType,
+  AccountingSourceType,
+} from '../../../common/accounting-posting/enums';
 import { AccountingLookupService } from '../../accounting/services/accounting-lookup.service';
 import { ProviderSettlementDerivationService } from './provider-settlement-derivation.service';
 import { derivedClearingAccountSql } from './derived-clearing-account.sql';
 import { ChartOfAccount } from '../../accounting/entities/chart-of-account.entity';
 import {
-  EligiblePayment, groupKey, groupPayments, classifyClaimedGroup, withProviderClearing, ClaimedRowState,
+  EligiblePayment,
+  groupKey,
+  groupPayments,
+  classifyClaimedGroup,
+  withProviderClearing,
+  ClaimedRowState,
 } from './settlement-groups';
 import { formatScale4, sumMinor } from '../../../common/utils/money';
 
-export interface EligibilityScope { settlementDate: string; settlementId?: string }
+export interface EligibilityScope {
+  settlementDate: string;
+  settlementId?: string;
+}
 export interface SettlementPaymentDetail {
-  id: string; paymentDate: string; amount: string; referenceNumber: string | null;
+  id: string;
+  paymentDate: string;
+  amount: string;
+  referenceNumber: string | null;
 }
 export interface EligibleSettlementRow {
-  salesOrderId: string; orderNumber: string;
-  paymentMethodId: string; paymentMethodName: string;
-  netAmount: string; payments: SettlementPaymentDetail[];
+  salesOrderId: string;
+  orderNumber: string;
+  paymentMethodId: string;
+  paymentMethodName: string;
+  netAmount: string;
+  payments: SettlementPaymentDetail[];
 }
 export interface EligibleRowsParams extends EligibilityScope {
-  search?: string; page?: number; limit?: number; salesOrderIds?: string[];
+  search?: string;
+  page?: number;
+  limit?: number;
+  salesOrderIds?: string[];
   /** Display filter over the listed groups (#1335). */
   paymentMethodId?: string;
 }
 /** A picker filter option (#1335): a method with at least one listable group. */
 export interface EligibleSettlementMethod {
-  id: string; name: string; isActive: boolean; deleted: boolean;
+  id: string;
+  name: string;
+  isActive: boolean;
+  deleted: boolean;
 }
 export interface ClaimedSettlementRow {
-  salesOrderId: string; orderNumber: string;
-  paymentMethodId: string; paymentMethodName: string;
-  savedNetAmount: string; currentNetAmount: string | null;
-  savedPayments: SettlementPaymentDetail[]; currentPayments: SettlementPaymentDetail[];
+  salesOrderId: string;
+  orderNumber: string;
+  paymentMethodId: string;
+  paymentMethodName: string;
+  savedNetAmount: string;
+  currentNetAmount: string | null;
+  savedPayments: SettlementPaymentDetail[];
+  currentPayments: SettlementPaymentDetail[];
   state: ClaimedRowState;
 }
 
@@ -52,15 +82,27 @@ export class ProviderSettlementEligibilityService {
   ) {}
 
   /** SQL-derived clearing account per payment (#1285). Absent ⇒ TS derivation rejects it. */
-  async derivedClearingAccounts(paymentIds: string[], manager: EntityManager): Promise<Map<string, string>> {
+  async derivedClearingAccounts(
+    paymentIds: string[],
+    manager: EntityManager,
+  ): Promise<Map<string, string>> {
     if (paymentIds.length === 0) return new Map();
-    const deposit = await this.lookup.resolveAccount('customerDeposit', manager);
+    const deposit = await this.lookup.resolveAccount(
+      'customerDeposit',
+      manager,
+    );
     const args: unknown[] = [];
-    const bind = (v: unknown) => { args.push(v); return `$${args.length}`; };
+    const bind = (v: unknown) => {
+      args.push(v);
+      return `$${args.length}`;
+    };
     const source = `(SELECT id, "salesOrderId", amount FROM sales_order_payments
                        WHERE id = ANY(${bind(paymentIds)}::uuid[]))`;
     const rows: Array<{ paymentId: string; clearingAccountId: string }> =
-      await manager.query(derivedClearingAccountSql(source, bind, deposit.id), args);
+      await manager.query(
+        derivedClearingAccountSql(source, bind, deposit.id),
+        args,
+      );
     return new Map(rows.map((r) => [r.paymentId, r.clearingAccountId]));
   }
 
@@ -105,7 +147,9 @@ export class ProviderSettlementEligibilityService {
       .getRepository(SalesOrderPayment)
       .createQueryBuilder('p')
       .innerJoin('sales_orders', 'so', 'so.id = p."salesOrderId"')
-      .where('p."paymentDate" <= :settlementDate', { settlementDate: scope.settlementDate });
+      .where('p."paymentDate" <= :settlementDate', {
+        settlementDate: scope.settlementDate,
+      });
     this.applyClaimFilter(qb, scope.settlementId);
     qb.andWhere(
       `EXISTS (SELECT 1 FROM journal_entry je
@@ -159,8 +203,15 @@ export class ProviderSettlementEligibilityService {
    * reference match has to be aggregated inside the CTE, but the predicate that
    * uses it belongs to the caller.
    */
-  private async groupedCte(m: EntityManager, scope: EligibilityScope, searchTerm?: string): Promise<{
-    cteSql: string; args: unknown[]; bind: (v: unknown) => string; search: string | null;
+  private async groupedCte(
+    m: EntityManager,
+    scope: EligibilityScope,
+    searchTerm?: string,
+  ): Promise<{
+    cteSql: string;
+    args: unknown[];
+    bind: (v: unknown) => string;
+    search: string | null;
   }> {
     // Embed the shared builder as a CTE so grouping sits ON TOP of it, never
     // inside it. TypeORM emits $1..$n; our own parameters continue from n+1.
@@ -168,7 +219,10 @@ export class ProviderSettlementEligibilityService {
       .select(ProviderSettlementEligibilityService.PAYMENT_COLUMNS)
       .getQueryAndParameters();
     const args: unknown[] = [...eligibleParams];
-    const bind = (v: unknown) => { args.push(v); return `$${args.length}`; };
+    const bind = (v: unknown) => {
+      args.push(v);
+      return `$${args.length}`;
+    };
 
     const deposit = await this.lookup.resolveAccount('customerDeposit', m);
     const derivedSql = derivedClearingAccountSql('eligible', bind, deposit.id);
@@ -178,7 +232,9 @@ export class ProviderSettlementEligibilityService {
     // counts toward a matching group's net. The per-group reference match is an
     // aggregate below, never a correlated subquery.
     const search = searchTerm ? bind(`%${searchTerm}%`) : null;
-    const refMatch = search ? `bool_or(e."referenceNumber" ILIKE ${search})` : 'false';
+    const refMatch = search
+      ? `bool_or(e."referenceNumber" ILIKE ${search})`
+      : 'false';
 
     // Journal gate (spec §6): EVERY eligible payment of the group derives (by the
     // SQL mirror of the TS derivation) to ONE flagged, live account. This gate
@@ -224,22 +280,34 @@ export class ProviderSettlementEligibilityService {
     data: EligibleSettlementRow[];
     meta: { total: number; page: number; limit: number };
   }> {
-    return this.defaultManager.transaction('REPEATABLE READ', (m) => this.listEligibleRowsIn(m, params));
+    return this.defaultManager.transaction('REPEATABLE READ', (m) =>
+      this.listEligibleRowsIn(m, params),
+    );
   }
 
-  private async listEligibleRowsIn(m: EntityManager, params: EligibleRowsParams): Promise<{
+  private async listEligibleRowsIn(
+    m: EntityManager,
+    params: EligibleRowsParams,
+  ): Promise<{
     data: EligibleSettlementRow[];
     meta: { total: number; page: number; limit: number };
   }> {
     if (params.settlementId) await this.assertOwnDraft(params.settlementId, m);
 
-    const { cteSql, args, bind, search } = await this.groupedCte(m, params, params.search);
+    const { cteSql, args, bind, search } = await this.groupedCte(
+      m,
+      params,
+      params.search,
+    );
 
     const filters: string[] = [];
     if (params.salesOrderIds?.length) {
-      filters.push(`g."salesOrderId" = ANY(${bind(params.salesOrderIds)}::uuid[])`);
+      filters.push(
+        `g."salesOrderId" = ANY(${bind(params.salesOrderIds)}::uuid[])`,
+      );
     }
-    if (search) filters.push(`(so."orderNumber" ILIKE ${search} OR g."refMatch")`);
+    if (search)
+      filters.push(`(so."orderNumber" ILIKE ${search} OR g."refMatch")`);
     // #1335: a filter on the group KEY, like search — never on the payment rows
     // being summed, so the group's net and its journal gate are unaffected.
     if (params.paymentMethodId) {
@@ -255,20 +323,25 @@ export class ProviderSettlementEligibilityService {
        ${filters.length ? `WHERE ${filters.join(' AND ')}` : ''}`;
 
     const [{ total }] = await m.query(
-      `SELECT count(*)::int AS total FROM (${groupsSql}) t`, args,
+      `SELECT count(*)::int AS total FROM (${groupsSql}) t`,
+      args,
     );
 
-    const unpaginated = Boolean(params.salesOrderIds?.length) || !(params.page && params.limit);
+    const unpaginated =
+      Boolean(params.salesOrderIds?.length) || !(params.page && params.limit);
     let pageSql = `${groupsSql} ORDER BY so."orderNumber" ASC, pm.name ASC, g."paymentMethodId" ASC`;
     const pageArgs = [...args];
     if (!unpaginated) {
       pageArgs.push(params.limit, (params.page! - 1) * params.limit!);
       pageSql += ` LIMIT $${pageArgs.length - 1} OFFSET $${pageArgs.length}`;
     }
-    const groups: Array<Omit<EligibleSettlementRow, 'payments'>> = await m.query(pageSql, pageArgs);
+    const groups: Array<Omit<EligibleSettlementRow, 'payments'>> =
+      await m.query(pageSql, pageArgs);
 
     const payments = await this.eligiblePaymentsForOrders(
-      [...new Set(groups.map((g) => g.salesOrderId))], params, m,
+      [...new Set(groups.map((g) => g.salesOrderId))],
+      params,
+      m,
     );
     const byGroup = groupPayments(payments);
     const data = groups.map((g) => {
@@ -278,9 +351,14 @@ export class ProviderSettlementEligibilityService {
         // Derived from the details returned alongside it — never the separately
         // read SQL sum — so a row can never show a net its payments don't add to.
         netAmount: formatScale4(sumMinor(details.map((d) => d.amount))),
-        payments: details.map(({ id, paymentDate, amount, referenceNumber }) => ({
-          id, paymentDate, amount: formatScale4(amount), referenceNumber,
-        })),
+        payments: details.map(
+          ({ id, paymentDate, amount, referenceNumber }) => ({
+            id,
+            paymentDate,
+            amount: formatScale4(amount),
+            referenceNumber,
+          }),
+        ),
       };
     });
     return {
@@ -302,7 +380,9 @@ export class ProviderSettlementEligibilityService {
    * the scope: options that shrank as the user typed could not be used to
    * broaden the view again.
    */
-  async listEligibleMethods(scope: EligibilityScope): Promise<EligibleSettlementMethod[]> {
+  async listEligibleMethods(
+    scope: EligibilityScope,
+  ): Promise<EligibleSettlementMethod[]> {
     return this.defaultManager.transaction('REPEATABLE READ', async (m) => {
       if (scope.settlementId) await this.assertOwnDraft(scope.settlementId, m);
       const { cteSql, args } = await this.groupedCte(m, scope);
@@ -314,7 +394,12 @@ export class ProviderSettlementEligibilityService {
           ORDER BY pm."sortOrder" ASC, pm.name ASC, pm.id ASC`,
         args,
       );
-      return rows.map((r) => ({ id: r.id, name: r.name, isActive: r.isActive, deleted: r.deleted }));
+      return rows.map((r) => ({
+        id: r.id,
+        name: r.name,
+        isActive: r.isActive,
+        deleted: r.deleted,
+      }));
     });
   }
 
@@ -323,7 +408,10 @@ export class ProviderSettlementEligibilityService {
    * draft touches must surface even if it now nets to zero or its payments have
    * dropped out, so the form can say why the draft changed.
    */
-  async listClaimedRows(settlementId: string, settlementDate: string): Promise<{ data: ClaimedSettlementRow[] }> {
+  async listClaimedRows(
+    settlementId: string,
+    settlementDate: string,
+  ): Promise<{ data: ClaimedSettlementRow[] }> {
     // Same single-snapshot rule as listEligibleRows: the saved lines and the
     // current eligibility they are classified against must be one point in time,
     // or a refund committing between the two reads misclassifies the group.
@@ -333,12 +421,20 @@ export class ProviderSettlementEligibilityService {
   }
 
   private async listClaimedRowsIn(
-    m: EntityManager, settlementId: string, settlementDate: string,
+    m: EntityManager,
+    settlementId: string,
+    settlementDate: string,
   ): Promise<{ data: ClaimedSettlementRow[] }> {
     await this.assertOwnDraft(settlementId, m);
-    const saved: Array<SettlementPaymentDetail & { salesOrderId: string; paymentMethodId: string; orderNumber: string; paymentMethodName: string }> =
-      await m.query(
-        `SELECT p.id, p."salesOrderId", p."paymentMethodId", p."paymentDate",
+    const saved: Array<
+      SettlementPaymentDetail & {
+        salesOrderId: string;
+        paymentMethodId: string;
+        orderNumber: string;
+        paymentMethodName: string;
+      }
+    > = await m.query(
+      `SELECT p.id, p."salesOrderId", p."paymentMethodId", p."paymentDate",
                 l.amount::text AS amount, p."referenceNumber",
                 so."orderNumber", pm.name AS "paymentMethodName"
            FROM provider_settlement_lines l
@@ -347,14 +443,25 @@ export class ProviderSettlementEligibilityService {
            JOIN payment_methods pm ON pm.id = p."paymentMethodId"
           WHERE l."settlementId" = $1 AND l."releasedAt" IS NULL
           ORDER BY so."orderNumber", pm.name, p."paymentDate", p.id`,
-        [settlementId],
-      );
+      [settlementId],
+    );
     const current = await this.eligiblePaymentsForOrders(
-      [...new Set(saved.map((s) => s.salesOrderId))], { settlementDate, settlementId }, m,
+      [...new Set(saved.map((s) => s.salesOrderId))],
+      { settlementDate, settlementId },
+      m,
     );
     const currentByGroup = groupPayments(current);
-    const detail = ({ id, paymentDate, amount, referenceNumber }: SettlementPaymentDetail) =>
-      ({ id, paymentDate, amount: formatScale4(amount), referenceNumber });
+    const detail = ({
+      id,
+      paymentDate,
+      amount,
+      referenceNumber,
+    }: SettlementPaymentDetail) => ({
+      id,
+      paymentDate,
+      amount: formatScale4(amount),
+      referenceNumber,
+    });
 
     const data: ClaimedSettlementRow[] = [];
     for (const [key, savedRows] of groupPayments(saved)) {
@@ -364,16 +471,19 @@ export class ProviderSettlementEligibilityService {
       // preserved and never reclassified (spec §8), so it must not pay for — or be
       // affected by — a derivation at all.
       const base = classifyClaimedGroup(savedRows, cur);
-      const state = base === 'ineligible'
-        ? base
-        : withProviderClearing(base, await this.deriveSaved(savedRows, m));
+      const state =
+        base === 'ineligible'
+          ? base
+          : withProviderClearing(base, await this.deriveSaved(savedRows, m));
       data.push({
         salesOrderId: first.salesOrderId,
         orderNumber: first.orderNumber,
         paymentMethodId: first.paymentMethodId,
         paymentMethodName: first.paymentMethodName,
         savedNetAmount: formatScale4(sumMinor(savedRows.map((r) => r.amount))),
-        currentNetAmount: cur.length ? formatScale4(sumMinor(cur.map((r) => r.amount))) : null,
+        currentNetAmount: cur.length
+          ? formatScale4(sumMinor(cur.map((r) => r.amount)))
+          : null,
         savedPayments: savedRows.map(detail),
         currentPayments: cur.map(detail),
         state,
@@ -384,26 +494,41 @@ export class ProviderSettlementEligibilityService {
 
   /** TS derivation (authoritative) over the group's SAVED lines; a 400 means "failed", never "unflagged". */
   private async deriveSaved(
-    saved: Array<{ id: string; salesOrderId: string; amount: string }>, m: EntityManager,
+    saved: Array<{ id: string; salesOrderId: string; amount: string }>,
+    m: EntityManager,
   ): Promise<{ ok: true; flagged: boolean } | { ok: false }> {
     let accountId: string;
     try {
       accountId = await this.derivation.deriveClearingAccountId(
-        saved.map(({ id, salesOrderId, amount }) => ({ id, salesOrderId, amount })), m,
+        saved.map(({ id, salesOrderId, amount }) => ({
+          id,
+          salesOrderId,
+          amount,
+        })),
+        m,
       );
     } catch (err) {
       if (err instanceof BadRequestException) return { ok: false };
       throw err;
     }
-    const account = await m.getRepository(ChartOfAccount).findOne({ where: { id: accountId } as any });
+    const account = await m
+      .getRepository(ChartOfAccount)
+      .findOne({ where: { id: accountId } as any });
     return { ok: true, flagged: Boolean(account?.isProviderClearing) };
   }
 
-  async assertOwnDraft(settlementId: string, manager: EntityManager = this.defaultManager): Promise<ProviderSettlement> {
-    const settlement = await manager.getRepository(ProviderSettlement).findOne({ where: { id: settlementId } as any });
+  async assertOwnDraft(
+    settlementId: string,
+    manager: EntityManager = this.defaultManager,
+  ): Promise<ProviderSettlement> {
+    const settlement = await manager
+      .getRepository(ProviderSettlement)
+      .findOne({ where: { id: settlementId } as any });
     if (!settlement) throw new NotFoundException('Settlement not found');
     if (settlement.status !== ProviderSettlementStatus.DRAFT) {
-      throw new BadRequestException('Only a draft settlement can widen eligibility');
+      throw new BadRequestException(
+        'Only a draft settlement can widen eligibility',
+      );
     }
     return settlement;
   }

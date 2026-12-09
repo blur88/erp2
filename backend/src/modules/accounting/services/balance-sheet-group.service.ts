@@ -18,7 +18,8 @@ export interface BalanceSheetGroupRow {
   accountName: string | null;
   /** 'invalid' when the account no longer satisfies the eligibility rules. */
   status: 'ok' | 'invalid';
-  invalidReason: 'inactive' | 'not postable' | 'deleted' | 'missing' | 'wrong type' | null;
+  invalidReason:
+    'inactive' | 'not postable' | 'deleted' | 'missing' | 'wrong type' | null;
 }
 
 /**
@@ -167,10 +168,14 @@ export class BalanceSheetGroupService {
 
       // The settings half of the post-write state. Read INSIDE the lock so a
       // concurrent settings update cannot slip between this read and the write.
-      const settings = await settingsRepo.findOne({ where: { id: true } as any });
+      const settings = await settingsRepo.findOne({
+        where: { id: true } as any,
+      });
       assertNoLineConflicts(
         {
-          settingsAccountIds: settingsAccountIdsOf(settings as AccountingSettings),
+          settingsAccountIds: settingsAccountIdsOf(
+            settings as AccountingSettings,
+          ),
           groups: items,
         },
         (id) => {
@@ -183,14 +188,17 @@ export class BalanceSheetGroupService {
       // between groups keeps its primary key, so an insert alone would collide
       // and a partial update would depend on statement order.
       // `delete({})` is REJECTED by TypeORM ("Empty criteria(s) are not
-       // allowed"), a guard against accidentally deleting a whole table by
-       // passing an empty filter. Here clearing the table is the intent, so it
-       // is stated explicitly through the query builder. A mocked repository
-       // accepts `delete({})` happily, which is why this only surfaced in e2e.
+      // allowed"), a guard against accidentally deleting a whole table by
+      // passing an empty filter. Here clearing the table is the intent, so it
+      // is stated explicitly through the query builder. A mocked repository
+      // accepts `delete({})` happily, which is why this only surfaced in e2e.
       await groupRepo.createQueryBuilder().delete().execute();
       if (items.length > 0) {
         await groupRepo.insert(
-          items.map((i) => ({ accountId: i.accountId, groupLine: i.group })) as any,
+          items.map((i) => ({
+            accountId: i.accountId,
+            groupLine: i.group,
+          })) as any,
         );
       }
     });
@@ -249,7 +257,9 @@ export class BalanceSheetGroupService {
           'Accounting settings row is missing (migration not applied?)',
         );
       }
-      const groups = await manager.getRepository(BalanceSheetAccountGroup).find();
+      const groups = await manager
+        .getRepository(BalanceSheetAccountGroup)
+        .find();
       return { settings, groupedAccountIds: this.partition(groups) };
     });
   }

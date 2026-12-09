@@ -51,29 +51,54 @@ export class StockAdjustmentController {
     @CurrentUser('userId') currentUserId: string,
     @CurrentUser('username') currentUsername: string,
   ): Promise<StockAdjustmentResponseDto> {
-    return this.stockAdjustmentService.create(createDto, currentUserId, currentUsername);
+    return this.stockAdjustmentService.create(
+      createDto,
+      currentUserId,
+      currentUsername,
+    );
   }
 
   @Get()
-  @ApiOperation({ summary: 'Get all stock adjustments with filtering (no pagination)' })
+  @ApiOperation({
+    summary: 'Get all stock adjustments with filtering (no pagination)',
+  })
   @ApiResponse({
     status: 200,
     description: 'Stock adjustments retrieved successfully',
   })
-  @ApiQuery({ name: 'status', required: false, description: 'Filter by status' })
-  @ApiQuery({ name: 'fromDate', required: false, description: 'Filter from date' })
+  @ApiQuery({
+    name: 'status',
+    required: false,
+    description: 'Filter by status',
+  })
+  @ApiQuery({
+    name: 'fromDate',
+    required: false,
+    description: 'Filter from date',
+  })
   @ApiQuery({ name: 'toDate', required: false, description: 'Filter to date' })
   @ApiQuery({ name: 'search', required: false, description: 'Search term' })
   @ApiQuery({ name: 'sortBy', required: false, description: 'Sort field' })
-  @ApiQuery({ name: 'sortOrder', required: false, description: 'Sort order (ASC/DESC)' })
+  @ApiQuery({
+    name: 'sortOrder',
+    required: false,
+    description: 'Sort order (ASC/DESC)',
+  })
   async findAll(@Query() query: QueryStockAdjustmentsDto) {
     return this.stockAdjustmentService.findAll(query);
   }
 
   @Get('by-number/:adjustmentNumber')
   @ApiOperation({ summary: 'Get stock adjustment by adjustment number' })
-  @ApiParam({ name: 'adjustmentNumber', description: 'Adjustment number (e.g. SA-001)', type: 'string' })
-  @ApiResponse({ status: 200, description: 'Stock adjustment retrieved successfully' })
+  @ApiParam({
+    name: 'adjustmentNumber',
+    description: 'Adjustment number (e.g. SA-001)',
+    type: 'string',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Stock adjustment retrieved successfully',
+  })
   @ApiResponse({ status: 404, description: 'Stock adjustment not found' })
   async findByAdjustmentNumber(
     @Param('adjustmentNumber') adjustmentNumber: string,
@@ -103,7 +128,10 @@ export class StockAdjustmentController {
     description: 'Stock adjustment updated successfully',
     type: StockAdjustmentResponseDto,
   })
-  @ApiResponse({ status: 400, description: 'Invalid input data or adjustment not editable' })
+  @ApiResponse({
+    status: 400,
+    description: 'Invalid input data or adjustment not editable',
+  })
   @ApiResponse({ status: 404, description: 'Stock adjustment not found' })
   @ApiParam({ name: 'id', description: 'Stock adjustment ID' })
   @ApiBody({ type: UpdateStockAdjustmentDto })
@@ -113,11 +141,18 @@ export class StockAdjustmentController {
     @CurrentUser('userId') currentUserId: string,
     @CurrentUser('username') currentUsername: string,
   ): Promise<StockAdjustmentResponseDto> {
-    return this.stockAdjustmentService.update(id, updateDto, currentUserId, currentUsername);
+    return this.stockAdjustmentService.update(
+      id,
+      updateDto,
+      currentUserId,
+      currentUsername,
+    );
   }
 
   @Post(':id/complete')
-  @ApiOperation({ summary: 'Complete a stock adjustment (post to stock movements)' })
+  @ApiOperation({
+    summary: 'Complete a stock adjustment (post to stock movements)',
+  })
   @ApiResponse({
     status: 200,
     description: 'Stock adjustment completed successfully',
@@ -147,32 +182,54 @@ export class StockAdjustmentController {
     @CurrentUser('userId') currentUserId: string,
     @CurrentUser('username') currentUsername: string,
   ): Promise<StockAdjustmentResponseDto> {
-    return this.stockAdjustmentService.revert(id, currentUserId, currentUsername);
+    return this.stockAdjustmentService.revert(
+      id,
+      currentUserId,
+      currentUsername,
+    );
   }
 
   @Patch(':id/notes')
-  @ApiOperation({ summary: 'Update only the notes of a stock adjustment (any status)' })
-  @ApiResponse({ status: 200, description: 'Notes updated successfully', type: StockAdjustmentResponseDto })
+  @ApiOperation({
+    summary: 'Update only the notes of a stock adjustment (any status)',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Notes updated successfully',
+    type: StockAdjustmentResponseDto,
+  })
   @ApiResponse({ status: 404, description: 'Stock adjustment not found' })
   @ApiParam({ name: 'id', description: 'Stock adjustment ID' })
-  @ApiBody({ schema: { type: 'object', properties: { notes: { type: 'string' } } } })
+  @ApiBody({
+    schema: { type: 'object', properties: { notes: { type: 'string' } } },
+  })
   async updateNotes(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() body: { notes?: string },
     @CurrentUser('userId') currentUserId: string,
     @CurrentUser('username') currentUsername: string,
   ): Promise<StockAdjustmentResponseDto> {
-    return this.stockAdjustmentService.updateNotes(id, body.notes, currentUserId, currentUsername);
+    return this.stockAdjustmentService.updateNotes(
+      id,
+      body.notes,
+      currentUserId,
+      currentUsername,
+    );
   }
 
   @Delete(':id')
   @HttpCode(HttpStatus.NO_CONTENT)
-  @ApiOperation({ summary: 'Delete a stock adjustment (soft delete, draft only)' })
+  @ApiOperation({
+    summary: 'Delete a stock adjustment (soft delete, draft only)',
+  })
   @ApiResponse({
     status: 204,
     description: 'Stock adjustment deleted successfully',
   })
-  @ApiResponse({ status: 400, description: 'Only draft adjustments can be deleted' })
+  @ApiResponse({
+    status: 400,
+    description: 'Only draft adjustments can be deleted',
+  })
   @ApiResponse({ status: 404, description: 'Stock adjustment not found' })
   @ApiParam({ name: 'id', description: 'Stock adjustment ID' })
   async remove(
@@ -180,6 +237,10 @@ export class StockAdjustmentController {
     @CurrentUser('userId') currentUserId: string,
     @CurrentUser('username') currentUsername: string,
   ): Promise<void> {
-    return this.stockAdjustmentService.softDelete(id, currentUserId, currentUsername);
+    return this.stockAdjustmentService.softDelete(
+      id,
+      currentUserId,
+      currentUsername,
+    );
   }
 }

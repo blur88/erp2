@@ -20,10 +20,10 @@ beforeAll(async () => {
   const mod = await import('./redis-memory-sampler.service');
   RedisMemorySamplerService = mod.RedisMemorySamplerService;
 });
-import { REDIS_COMMAND_TIMEOUT_MS, RedisMemorySample } from './redis-memory.types';
-
-
-
+import {
+  REDIS_COMMAND_TIMEOUT_MS,
+  RedisMemorySample,
+} from './redis-memory.types';
 
 const infoMemory = (used: number, max: number): string =>
   `used_memory:${used}\r\nmaxmemory:${max}\r\n`;
@@ -44,7 +44,11 @@ describe('RedisMemorySamplerService', () => {
 
     store = new InMemoryRedisMemoryHistoryStore();
     evaluator = new RedisMemoryPressureEvaluator();
-    logger = { warn: (jest.fn as unknown as any)(), error: (jest.fn as unknown as any)(), log: (jest.fn as unknown as any)() };
+    logger = {
+      warn: (jest.fn as unknown as any)(),
+      error: (jest.fn as unknown as any)(),
+      log: (jest.fn as unknown as any)(),
+    };
     service = new RedisMemorySamplerService(
       store,
       logger as unknown as Logger,
@@ -67,8 +71,10 @@ describe('RedisMemorySamplerService', () => {
   it('records a valid memory sample with partial counter availability', async () => {
     await service.onModuleInit();
     redisMock.info.mockImplementation((section: string) => {
-      if (section === 'memory') return Promise.resolve('used_memory:80\r\nmaxmemory:100\r\n');
-      if (section === 'stats') return Promise.resolve('# Stats\r\nevicted_keys:0\r\n');
+      if (section === 'memory')
+        return Promise.resolve('used_memory:80\r\nmaxmemory:100\r\n');
+      if (section === 'stats')
+        return Promise.resolve('# Stats\r\nevicted_keys:0\r\n');
       return Promise.resolve('# Stats\r\n');
     });
 
@@ -102,7 +108,8 @@ describe('RedisMemorySamplerService', () => {
     await service.onModuleInit();
     jest.useFakeTimers();
     redisMock.info.mockImplementation((section: string) => {
-      if (section === 'memory') return Promise.resolve('used_memory:80\r\nmaxmemory:100\r\n');
+      if (section === 'memory')
+        return Promise.resolve('used_memory:80\r\nmaxmemory:100\r\n');
       if (section === 'stats') return new Promise(() => {});
       return Promise.resolve('# Errorstats\r\nerrorstat_ERR:count=2\r\n');
     });
@@ -123,8 +130,10 @@ describe('RedisMemorySamplerService', () => {
   it('appends an overlap-skipped record only after the in-flight sample settles', async () => {
     await service.onModuleInit();
     redisMock.info.mockImplementation((section: string) => {
-      if (section === 'memory') return Promise.resolve('used_memory:80\r\nmaxmemory:100\r\n');
-      if (section === 'stats') return Promise.resolve('# Stats\r\nevicted_keys:0\r\n');
+      if (section === 'memory')
+        return Promise.resolve('used_memory:80\r\nmaxmemory:100\r\n');
+      if (section === 'stats')
+        return Promise.resolve('# Stats\r\nevicted_keys:0\r\n');
       return Promise.resolve('# Stats\r\n');
     });
     await service.sampleNow();
@@ -150,14 +159,18 @@ describe('RedisMemorySamplerService', () => {
       ok: false,
       failureReason: 'overlap-skipped',
     });
-    expect(Date.parse(overlapRecord.at)).toBeGreaterThanOrEqual(Date.parse(inFlight.at));
+    expect(Date.parse(overlapRecord.at)).toBeGreaterThanOrEqual(
+      Date.parse(inFlight.at),
+    );
   });
 
   it('records a timeout sample when INFO hangs', async () => {
     await service.onModuleInit();
     jest.useFakeTimers();
     redisMock.info.mockImplementation((section: string) =>
-      section === 'memory' ? new Promise(() => {}) : Promise.resolve('used_memory:10\r\nmaxmemory:100\r\n'),
+      section === 'memory'
+        ? new Promise(() => {})
+        : Promise.resolve('used_memory:10\r\nmaxmemory:100\r\n'),
     ); // memory never settles
 
     const pending = service.sampleNow();
@@ -181,7 +194,9 @@ describe('RedisMemorySamplerService', () => {
       ok: false,
       failureReason: 'connection-failed',
     });
-    expect(JSON.stringify(await service.getLatestSample())).not.toContain('ECONNREFUSED');
+    expect(JSON.stringify(await service.getLatestSample())).not.toContain(
+      'ECONNREFUSED',
+    );
 
     redisMock.info.mockImplementation((section: string) =>
       section === 'memory'
@@ -193,14 +208,18 @@ describe('RedisMemorySamplerService', () => {
       ok: false,
       failureReason: 'connection-failed',
     });
-    expect(JSON.stringify(await service.getLatestSample())).not.toContain('OOM command');
+    expect(JSON.stringify(await service.getLatestSample())).not.toContain(
+      'OOM command',
+    );
   });
 
   it('marks a sample parse-failed when INFO memory is malformed', async () => {
     await service.onModuleInit();
     redisMock.info.mockImplementation((section: string) =>
       Promise.resolve(
-        section === 'memory' ? '# Memory\r\nused_memory:x\r\nmaxmemory:100\r\n' : '# Stats\r\n',
+        section === 'memory'
+          ? '# Memory\r\nused_memory:x\r\nmaxmemory:100\r\n'
+          : '# Stats\r\n',
       ),
     );
 
@@ -214,8 +233,10 @@ describe('RedisMemorySamplerService', () => {
   it('warns once per state transition, not per sample', async () => {
     await service.onModuleInit();
     redisMock.info.mockImplementation((section: string) => {
-      if (section === 'memory') return Promise.resolve('used_memory:90\r\nmaxmemory:100\r\n');
-      if (section === 'stats') return Promise.resolve('# Stats\r\nevicted_keys:0\r\n');
+      if (section === 'memory')
+        return Promise.resolve('used_memory:90\r\nmaxmemory:100\r\n');
+      if (section === 'stats')
+        return Promise.resolve('# Stats\r\nevicted_keys:0\r\n');
       return Promise.resolve('# Stats\r\n');
     });
 
@@ -224,8 +245,10 @@ describe('RedisMemorySamplerService', () => {
     }
     expect(logger.warn).toHaveBeenCalledTimes(1);
     redisMock.info.mockImplementation((section: string) => {
-      if (section === 'memory') return Promise.resolve('used_memory:20\r\nmaxmemory:100\r\n');
-      if (section === 'stats') return Promise.resolve('# Stats\r\nevicted_keys:0\r\n');
+      if (section === 'memory')
+        return Promise.resolve('used_memory:20\r\nmaxmemory:100\r\n');
+      if (section === 'stats')
+        return Promise.resolve('# Stats\r\nevicted_keys:0\r\n');
       return Promise.resolve('# Stats\r\n');
     });
     for (let i = 0; i < 10; i++) {
@@ -239,8 +262,10 @@ describe('RedisMemorySamplerService', () => {
     let evicted = 0;
     let oom = 0;
     redisMock.info.mockImplementation((section: string) => {
-      if (section === 'memory') return Promise.resolve('used_memory:20\r\nmaxmemory:100\r\n');
-      if (section === 'stats') return Promise.resolve(`# Stats\r\nevicted_keys:${evicted}\r\n`);
+      if (section === 'memory')
+        return Promise.resolve('used_memory:20\r\nmaxmemory:100\r\n');
+      if (section === 'stats')
+        return Promise.resolve(`# Stats\r\nevicted_keys:${evicted}\r\n`);
       return Promise.resolve(`# Errorstats\r\nerrorstat_OOM:count=${oom}\r\n`);
     });
 
@@ -289,7 +314,9 @@ describe('RedisMemorySamplerService', () => {
   };
 
   it('reports truncation when more rows match than are returned', async () => {
-    store.recent = (jest.fn as unknown as any)().mockResolvedValue([sampleFixture]);
+    store.recent = (jest.fn as unknown as any)().mockResolvedValue([
+      sampleFixture,
+    ]);
     store.countMatching = (jest.fn as unknown as any)().mockResolvedValue(4200);
     const detail = await service.getDetail({});
     expect(detail.truncated).toBe(true);
@@ -297,19 +324,26 @@ describe('RedisMemorySamplerService', () => {
   });
 
   it('reports no truncation when the window fits', async () => {
-    store.recent = (jest.fn as unknown as any)().mockResolvedValue([sampleFixture]);
+    store.recent = (jest.fn as unknown as any)().mockResolvedValue([
+      sampleFixture,
+    ]);
     store.countMatching = (jest.fn as unknown as any)().mockResolvedValue(1);
     const detail = await service.getDetail({});
     expect(detail.truncated).toBe(false);
   });
 
   it('echoes allInstances precedence over instanceId', async () => {
-    const detail = await service.getDetail({ allInstances: true, instanceId: 'other' });
+    const detail = await service.getDetail({
+      allInstances: true,
+      instanceId: 'other',
+    });
     expect(detail.appliedInstanceFilter).toBe('all');
   });
 
   it('degrades to historyAvailable false when the store throws', async () => {
-    store.recent = (jest.fn as unknown as any)().mockRejectedValue(new Error('db down'));
+    store.recent = (jest.fn as unknown as any)().mockRejectedValue(
+      new Error('db down'),
+    );
     const detail = await service.getDetail({});
     expect(detail.historyAvailable).toBe(false);
     expect(detail.samples).toEqual([]);
@@ -320,10 +354,12 @@ describe('RedisMemorySamplerService', () => {
   it('keeps latestSample scoped to the current instance under allInstances', async () => {
     // latestSample feeds the health view; widening the query must not change
     // which instance's reading /health reports.
-    store.recent = (jest.fn as unknown as any)()
-      .mockImplementation(async (q: SampleQuery | number | undefined) =>
-        typeof q === 'object' && q?.allInstances ? [otherInstanceSample] : [sampleFixture],
-      );
+    store.recent = (jest.fn as unknown as any)().mockImplementation(
+      async (q: SampleQuery | number | undefined) =>
+        typeof q === 'object' && q?.allInstances
+          ? [otherInstanceSample]
+          : [sampleFixture],
+    );
     const detail = await service.getDetail({ allInstances: true });
     expect(detail.samples).toEqual([otherInstanceSample]);
     expect(detail.latestSample).toEqual(sampleFixture);
@@ -331,11 +367,20 @@ describe('RedisMemorySamplerService', () => {
 
   describe('getDetail windowStats', () => {
     it('passes the same filter to the aggregate as to the sample read', async () => {
-      store.windowStats = (jest.fn as unknown as any)().mockResolvedValue({ from: null, to: null, perInstance: [] });
+      store.windowStats = (jest.fn as unknown as any)().mockResolvedValue({
+        from: null,
+        to: null,
+        perInstance: [],
+      });
       const from = new Date('2026-08-01T00:00:00.000Z');
       const to = new Date('2026-08-08T00:00:00.000Z');
 
-      await service.getDetail({ from, to, instanceId: 'erp_backend', limit: 10 });
+      await service.getDetail({
+        from,
+        to,
+        instanceId: 'erp_backend',
+        limit: 10,
+      });
 
       expect(store.windowStats).toHaveBeenCalledWith(
         expect.objectContaining({ from, to, instanceId: 'erp_backend' }),
@@ -368,11 +413,17 @@ describe('RedisMemorySamplerService', () => {
     });
 
     it('still returns a windowStats shape when the aggregate read fails', async () => {
-      store.windowStats = (jest.fn as unknown as any)().mockRejectedValue(new Error('db down'));
+      store.windowStats = (jest.fn as unknown as any)().mockRejectedValue(
+        new Error('db down'),
+      );
 
       const detail = await service.getDetail({});
 
-      expect(detail.windowStats).toEqual({ from: null, to: null, perInstance: [] });
+      expect(detail.windowStats).toEqual({
+        from: null,
+        to: null,
+        perInstance: [],
+      });
     });
   });
 });
@@ -394,14 +445,21 @@ describe('RedisMemorySamplerService alert wiring', () => {
     redisMock.ping.mockResolvedValue('PONG');
     redisMock.disconnect.mockReturnValue(undefined);
     redisMock.info.mockImplementation((section: string) => {
-      if (section === 'server') return Promise.resolve('# Server\r\nrun_id:abc123\r\n');
+      if (section === 'server')
+        return Promise.resolve('# Server\r\nrun_id:abc123\r\n');
       return Promise.resolve(infoWithOom(100, 1000, 0));
     });
 
     store = new InMemoryRedisMemoryHistoryStore();
     evaluator = new RedisMemoryPressureEvaluator();
-    logger = { warn: (jest.fn as unknown as any)(), error: (jest.fn as unknown as any)(), log: (jest.fn as unknown as any)() };
-    alerts = { applySample: (jest.fn as unknown as any)().mockResolvedValue(undefined) };
+    logger = {
+      warn: (jest.fn as unknown as any)(),
+      error: (jest.fn as unknown as any)(),
+      log: (jest.fn as unknown as any)(),
+    };
+    alerts = {
+      applySample: (jest.fn as unknown as any)().mockResolvedValue(undefined),
+    };
     service = new RedisMemorySamplerService(
       store,
       logger as unknown as Logger,
@@ -412,8 +470,10 @@ describe('RedisMemorySamplerService alert wiring', () => {
 
   const mockInfo = (used: number, max: number, oom: number | null) => {
     redisMock.info.mockImplementation((section: string) => {
-      if (section === 'server') return Promise.resolve('# Server\r\nrun_id:abc123\r\n');
-      if (section === 'memory') return Promise.resolve(infoWithOom(used, max, 0));
+      if (section === 'server')
+        return Promise.resolve('# Server\r\nrun_id:abc123\r\n');
+      if (section === 'memory')
+        return Promise.resolve(infoWithOom(used, max, 0));
       if (section === 'stats') return Promise.resolve('evicted_keys:0\r\n');
       if (section === 'errorstats') {
         return Promise.resolve(
@@ -446,7 +506,8 @@ describe('RedisMemorySamplerService alert wiring', () => {
     await service.sampleNow();
     redisMock.info.mockImplementation((section: string) => {
       if (section === 'server') return Promise.reject(new Error('down'));
-      if (section === 'memory') return Promise.resolve(infoWithOom(100, 1000, 0));
+      if (section === 'memory')
+        return Promise.resolve(infoWithOom(100, 1000, 0));
       return Promise.resolve('');
     });
     await service.sampleNow();
@@ -476,7 +537,9 @@ describe('RedisMemorySamplerService alert wiring', () => {
   });
 
   it('never lets a failed persist escape a sample', async () => {
-    store.append = (jest.fn as unknown as any)().mockRejectedValue(new Error('db down'));
+    store.append = (jest.fn as unknown as any)().mockRejectedValue(
+      new Error('db down'),
+    );
     await expect(service.sampleNow()).resolves.toBeUndefined();
   });
 });

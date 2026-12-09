@@ -11,11 +11,15 @@ describe('normalizeSampleQuery', () => {
   });
 
   it('clamps a limit above the cap', () => {
-    expect(normalizeSampleQuery({ limit: 999_999 }).limit).toBe(REDIS_DETAIL_MAX_ROWS);
+    expect(normalizeSampleQuery({ limit: 999_999 }).limit).toBe(
+      REDIS_DETAIL_MAX_ROWS,
+    );
   });
 
   it('falls back to the cap for a limit below 1', () => {
-    expect(normalizeSampleQuery({ limit: 0 }).limit).toBe(REDIS_DETAIL_MAX_ROWS);
+    expect(normalizeSampleQuery({ limit: 0 }).limit).toBe(
+      REDIS_DETAIL_MAX_ROWS,
+    );
   });
 
   it('truncates a fractional limit', () => {
@@ -23,7 +27,9 @@ describe('normalizeSampleQuery', () => {
   });
 
   it('falls back to the cap for a non-finite limit', () => {
-    expect(normalizeSampleQuery({ limit: Number.NaN }).limit).toBe(REDIS_DETAIL_MAX_ROWS);
+    expect(normalizeSampleQuery({ limit: Number.NaN }).limit).toBe(
+      REDIS_DETAIL_MAX_ROWS,
+    );
   });
 
   it('preserves the range bounds it was given', () => {
@@ -39,7 +45,10 @@ describe('normalizeSampleQuery', () => {
   });
 
   it('keeps instanceId alongside allInstances so the caller decides precedence', () => {
-    const result = normalizeSampleQuery({ instanceId: 'other', allInstances: true });
+    const result = normalizeSampleQuery({
+      instanceId: 'other',
+      allInstances: true,
+    });
     expect(result.allInstances).toBe(true);
     expect(result.instanceId).toBe('other');
   });

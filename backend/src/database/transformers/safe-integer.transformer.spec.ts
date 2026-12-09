@@ -15,7 +15,9 @@ describe('safeIntegerTransformer', () => {
     });
 
     it('passes undefined through as null', () => {
-      expect(safeIntegerTransformer.from(undefined as unknown as null)).toBeNull();
+      expect(
+        safeIntegerTransformer.from(undefined as unknown as null),
+      ).toBeNull();
     });
 
     it('accepts a value already returned as a number', () => {
@@ -45,7 +47,9 @@ describe('safeIntegerTransformer', () => {
     });
 
     it('passes undefined through as null', () => {
-      expect(safeIntegerTransformer.to(undefined as unknown as null)).toBeNull();
+      expect(
+        safeIntegerTransformer.to(undefined as unknown as null),
+      ).toBeNull();
     });
 
     it('throws rather than persisting a value beyond MAX_SAFE_INTEGER', () => {
@@ -55,11 +59,15 @@ describe('safeIntegerTransformer', () => {
     });
 
     it('throws on a non-integer', () => {
-      expect(() => safeIntegerTransformer.to(1.5)).toThrow(/exceeds safe integer range/);
+      expect(() => safeIntegerTransformer.to(1.5)).toThrow(
+        /exceeds safe integer range/,
+      );
     });
 
     it('accepts a value exactly at MAX_SAFE_INTEGER', () => {
-      expect(safeIntegerTransformer.to(Number.MAX_SAFE_INTEGER)).toBe('9007199254740991');
+      expect(safeIntegerTransformer.to(Number.MAX_SAFE_INTEGER)).toBe(
+        '9007199254740991',
+      );
     });
   });
 });

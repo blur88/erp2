@@ -73,7 +73,10 @@ describe('BaseCrudService', () => {
       orderBy: (jest.fn as unknown as any)().mockReturnThis(),
       skip: (jest.fn as unknown as any)().mockReturnThis(),
       take: (jest.fn as unknown as any)().mockReturnThis(),
-      getManyAndCount: (jest.fn as unknown as any)().mockResolvedValue([rows, total]),
+      getManyAndCount: (jest.fn as unknown as any)().mockResolvedValue([
+        rows,
+        total,
+      ]),
       getMany: (jest.fn as unknown as any)().mockResolvedValue(rows),
     };
     return qb;
@@ -102,8 +105,10 @@ describe('BaseCrudService', () => {
         },
         {
           provide: TestCrudService,
-          useFactory: (repository: Repository<TestEntity>, auditLog: AuditLogService) =>
-            new TestCrudService(repository, auditLog),
+          useFactory: (
+            repository: Repository<TestEntity>,
+            auditLog: AuditLogService,
+          ) => new TestCrudService(repository, auditLog),
           inject: [getRepositoryToken(TestEntity), AuditLogService],
         },
       ],
@@ -117,7 +122,9 @@ describe('BaseCrudService', () => {
   it('findOne throws NotFoundException when entity missing', async () => {
     (repo.findOne as any).mockResolvedValue(null);
 
-    await expect(service.findOne('missing-id')).rejects.toThrow(NotFoundException);
+    await expect(service.findOne('missing-id')).rejects.toThrow(
+      NotFoundException,
+    );
   });
 
   it('findOne returns entity when found', async () => {
@@ -150,7 +157,10 @@ describe('BaseCrudService', () => {
   it('restore calls repo.restore and logs audit', async () => {
     (repo.findOne as any).mockResolvedValueOnce(mockEntity);
     (repo.restore as any).mockResolvedValue(undefined);
-    (repo.findOne as any).mockResolvedValueOnce({ ...mockEntity, isActive: true });
+    (repo.findOne as any).mockResolvedValueOnce({
+      ...mockEntity,
+      isActive: true,
+    });
 
     await service.restore('uuid-1', 'user-1', 'admin');
 
@@ -170,7 +180,11 @@ describe('BaseCrudService', () => {
       .mockResolvedValueOnce(null);
     (repo.restore as any).mockResolvedValue(undefined);
 
-    const result = await service.bulkRestore(['uuid-1', 'uuid-missing'], 'user-1', 'admin');
+    const result = await service.bulkRestore(
+      ['uuid-1', 'uuid-missing'],
+      'user-1',
+      'admin',
+    );
 
     expect(result.successCount).toBe(1);
     expect(result.failedItems).toHaveLength(1);
@@ -206,7 +220,10 @@ describe('BaseCrudService', () => {
 
     await joinedService.findDeleted({});
 
-    expect(qb.leftJoinAndSelect).toHaveBeenCalledWith('testentity.related', 'related');
+    expect(qb.leftJoinAndSelect).toHaveBeenCalledWith(
+      'testentity.related',
+      'related',
+    );
   });
 
   it('permanentDelete calls repo.delete and logs audit', async () => {
@@ -301,7 +318,9 @@ describe('BaseCrudService', () => {
   it('findAll calls applySearch when search term provided', async () => {
     const qb = makeQb([mockEntity], 1);
     (repo.createQueryBuilder as any).mockReturnValue(qb);
-    const applySearchSpy = jest.spyOn(service as any, 'applySearch').mockReturnValue(qb);
+    const applySearchSpy = jest
+      .spyOn(service as any, 'applySearch')
+      .mockReturnValue(qb);
 
     await service.findAll({ search: 'test' });
 
@@ -312,7 +331,10 @@ describe('BaseCrudService', () => {
     const qb = makeQb([mockEntity], 1);
     (repo.createQueryBuilder as any).mockReturnValue(qb);
 
-    await service.findAll({ sortBy: 'injected; DROP TABLE--', sortOrder: 'ASC' });
+    await service.findAll({
+      sortBy: 'injected; DROP TABLE--',
+      sortOrder: 'ASC',
+    });
 
     expect(qb.orderBy).toHaveBeenCalledWith('testentity.createdAt', 'ASC');
   });

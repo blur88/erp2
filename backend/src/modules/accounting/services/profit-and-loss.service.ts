@@ -8,7 +8,10 @@ import { AccountingSettingsService } from './accounting-settings.service';
 import { classify, assembleSections } from './profit-and-loss.classify';
 import { formatScale4, toMinorUnits } from '@/common/utils/money';
 import type {
-  AccountMovement, PlAccount, PlSection, ProfitAndLossResponse,
+  AccountMovement,
+  PlAccount,
+  PlSection,
+  ProfitAndLossResponse,
 } from './profit-and-loss.types';
 
 const INVENTORY_ADJUSTMENTS_ROW_ID = 'cogs.adjustments';
@@ -16,8 +19,10 @@ const INVENTORY_ADJUSTMENTS_ROW_ID = 'cogs.adjustments';
 @Injectable()
 export class ProfitAndLossService {
   constructor(
-    @InjectRepository(ChartOfAccount) private readonly coaRepo: Repository<ChartOfAccount>,
-    @InjectRepository(JournalEntryLine) private readonly lineRepo: Repository<JournalEntryLine>,
+    @InjectRepository(ChartOfAccount)
+    private readonly coaRepo: Repository<ChartOfAccount>,
+    @InjectRepository(JournalEntryLine)
+    private readonly lineRepo: Repository<JournalEntryLine>,
     private readonly balance: AccountBalanceService,
     private readonly settings: AccountingSettingsService,
   ) {}
@@ -41,7 +46,8 @@ export class ProfitAndLossService {
     // adjustments, so displaying it would contradict Gross Profit.
     const totalCostOfSales = totalOf('cogs') + inventoryAdjustments;
     const grossProfit = totalOf('revenue') - totalCostOfSales;
-    const netProfit = grossProfit + totalOf('otherIncome') - totalOf('expenses');
+    const netProfit =
+      grossProfit + totalOf('otherIncome') - totalOf('expenses');
     return { totalCostOfSales, grossProfit, netProfit };
   }
 
@@ -50,27 +56,55 @@ export class ProfitAndLossService {
    * STOCK_ADJUSTMENT-sourced. ONE query with FILTER, not two: deriving both
    * halves from a single pass is what stops the split drifting (spec §6).
    */
-  private async getMovements(from: string, to: string): Promise<Map<string, {
-    ordinaryRaw: bigint; adjustmentRaw: bigint;
-  }>> {
-    const rows = await this.lineRepo.createQueryBuilder('l')
+  private async getMovements(
+    from: string,
+    to: string,
+  ): Promise<
+    Map<
+      string,
+      {
+        ordinaryRaw: bigint;
+        adjustmentRaw: bigint;
+      }
+    >
+  > {
+    const rows = await this.lineRepo
+      .createQueryBuilder('l')
       .innerJoin('journal_entry', 'e', 'e.id = l."entryId"')
       .select('l."accountId"', 'accountId')
-      .addSelect(`COALESCE(SUM(l.debit) FILTER (WHERE e."sourceType" <> 'STOCK_ADJUSTMENT'),0)`, 'ordDebit')
-      .addSelect(`COALESCE(SUM(l.credit) FILTER (WHERE e."sourceType" <> 'STOCK_ADJUSTMENT'),0)`, 'ordCredit')
-      .addSelect(`COALESCE(SUM(l.debit) FILTER (WHERE e."sourceType" = 'STOCK_ADJUSTMENT'),0)`, 'adjDebit')
-      .addSelect(`COALESCE(SUM(l.credit) FILTER (WHERE e."sourceType" = 'STOCK_ADJUSTMENT'),0)`, 'adjCredit')
+      .addSelect(
+        `COALESCE(SUM(l.debit) FILTER (WHERE e."sourceType" <> 'STOCK_ADJUSTMENT'),0)`,
+        'ordDebit',
+      )
+      .addSelect(
+        `COALESCE(SUM(l.credit) FILTER (WHERE e."sourceType" <> 'STOCK_ADJUSTMENT'),0)`,
+        'ordCredit',
+      )
+      .addSelect(
+        `COALESCE(SUM(l.debit) FILTER (WHERE e."sourceType" = 'STOCK_ADJUSTMENT'),0)`,
+        'adjDebit',
+      )
+      .addSelect(
+        `COALESCE(SUM(l.credit) FILTER (WHERE e."sourceType" = 'STOCK_ADJUSTMENT'),0)`,
+        'adjCredit',
+      )
       .where('l."deletedAt" IS NULL')
       .andWhere('e."deletedAt" IS NULL')
       .andWhere('e."entryDate" >= :from', { from })
       .andWhere('e."entryDate" <= :to', { to })
       .groupBy('l."accountId"')
       .getRawMany<{
-        accountId: string; ordDebit: string; ordCredit: string;
-        adjDebit: string; adjCredit: string;
+        accountId: string;
+        ordDebit: string;
+        ordCredit: string;
+        adjDebit: string;
+        adjCredit: string;
       }>();
 
-    const map = new Map<string, { ordinaryRaw: bigint; adjustmentRaw: bigint }>();
+    const map = new Map<
+      string,
+      { ordinaryRaw: bigint; adjustmentRaw: bigint }
+    >();
     for (const r of rows) {
       map.set(r.accountId, {
         ordinaryRaw: toMinorUnits(r.ordDebit) - toMinorUnits(r.ordCredit),
@@ -82,7 +116,8 @@ export class ProfitAndLossService {
 
   /** Earliest posted year through the current year, newest first (spec §3). */
   private async getAvailableYears(): Promise<number[]> {
-    const row = await this.lineRepo.createQueryBuilder('l')
+    const row = await this.lineRepo
+      .createQueryBuilder('l')
       .innerJoin('journal_entry', 'e', 'e.id = l."entryId"')
       .select('MIN(e."entryDate")', 'earliest')
       .where('l."deletedAt" IS NULL')
@@ -107,20 +142,28 @@ export class ProfitAndLossService {
    * are bounded at today would include future-dated entries on one side of the
    * accounting equation only.
    */
-  async getProfitAndLoss(params: { year: number; to?: string }): Promise<ProfitAndLossResponse> {
+  async getProfitAndLoss(params: {
+    year: number;
+    to?: string;
+  }): Promise<ProfitAndLossResponse> {
     const from = `${params.year}-01-01`;
     const to = params.to ?? `${params.year}-12-31`;
 
-    const [accountEntities, movementMap, availableYears, settings] = await Promise.all([
-      this.coaRepo.find({ order: { code: 'ASC' } }),
-      this.getMovements(from, to),
-      this.getAvailableYears(),
-      this.settings.get(),
-    ]);
+    const [accountEntities, movementMap, availableYears, settings] =
+      await Promise.all([
+        this.coaRepo.find({ order: { code: 'ASC' } }),
+        this.getMovements(from, to),
+        this.getAvailableYears(),
+        this.settings.get(),
+      ]);
 
     const accounts: PlAccount[] = accountEntities.map((a) => ({
-      id: a.id, code: a.code, name: a.name, type: a.type as string,
-      parentId: a.parentId, isPostable: a.isPostable,
+      id: a.id,
+      code: a.code,
+      name: a.name,
+      type: a.type as string,
+      parentId: a.parentId,
+      isPostable: a.isPostable,
     }));
     const typeById = new Map(accounts.map((a) => [a.id, a.type]));
 
@@ -142,7 +185,8 @@ export class ProfitAndLossService {
     // Bound once: classification and assembly must resolve section membership
     // from the SAME configured accounts, or a zero-seeded row could land in a
     // different section than a moved one.
-    const salesRevenueAccountId = (settings as any)?.salesRevenueAccountId ?? null;
+    const salesRevenueAccountId =
+      (settings as any)?.salesRevenueAccountId ?? null;
     const cogsAccountId = (settings as any)?.cogsAccountId ?? null;
 
     const result = classify({
@@ -158,8 +202,10 @@ export class ProfitAndLossService {
       salesRevenueAccountId,
       cogsAccountId,
     );
-    const { totalCostOfSales, grossProfit, netProfit } =
-      this.computeTotals(sections, result.inventoryAdjustments);
+    const { totalCostOfSales, grossProfit, netProfit } = this.computeTotals(
+      sections,
+      result.inventoryAdjustments,
+    );
 
     // Independent tie-out (spec §2): sum Income and Expense SEPARATELY and
     // subtract. naturalBalance returns positive for both families, so adding

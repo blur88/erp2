@@ -111,20 +111,33 @@ describe('DataSanitizationInterceptor response exclusions without a query', () =
     jest.restoreAllMocks();
   });
 
-  it.each(['/api/health', '/api/users', '/api/upload', '/api/download', '/api/inventory/products'])(
-    'keeps response bodies excluded for %s', async (url) => {
-      process.env.NODE_ENV = 'development';
-      const debug = jest.spyOn(Logger.prototype, 'debug').mockImplementation(() => undefined);
-      jest.spyOn(Logger.prototype, 'log').mockImplementation(() => undefined);
-      const interceptor = new DataSanitizationInterceptor(new BusinessContextMapperService(), new DataSanitizerService());
-      const context = {
-        switchToHttp: () => ({
-          getRequest: () => ({ method: 'GET', url, headers: {} }),
-          getResponse: () => ({ statusCode: 200 }),
-        }),
-      } as unknown as ExecutionContext;
-      await lastValueFrom(interceptor.intercept(context, { handle: () => of({ privateData: 'excluded' }) }));
-      expect(debug).not.toHaveBeenCalled();
-    },
-  );
+  it.each([
+    '/api/health',
+    '/api/users',
+    '/api/upload',
+    '/api/download',
+    '/api/inventory/products',
+  ])('keeps response bodies excluded for %s', async (url) => {
+    process.env.NODE_ENV = 'development';
+    const debug = jest
+      .spyOn(Logger.prototype, 'debug')
+      .mockImplementation(() => undefined);
+    jest.spyOn(Logger.prototype, 'log').mockImplementation(() => undefined);
+    const interceptor = new DataSanitizationInterceptor(
+      new BusinessContextMapperService(),
+      new DataSanitizerService(),
+    );
+    const context = {
+      switchToHttp: () => ({
+        getRequest: () => ({ method: 'GET', url, headers: {} }),
+        getResponse: () => ({ statusCode: 200 }),
+      }),
+    } as unknown as ExecutionContext;
+    await lastValueFrom(
+      interceptor.intercept(context, {
+        handle: () => of({ privateData: 'excluded' }),
+      }),
+    );
+    expect(debug).not.toHaveBeenCalled();
+  });
 });

@@ -27,6 +27,11 @@ import { SecurityDetectorService } from './services/security-detector.service';
       useClass: HttpExceptionFilter,
     },
   ],
-  exports: [ErrorLoggerService, ErrorSanitizerService, ErrorClassifierService, SecurityDetectorService],
+  exports: [
+    ErrorLoggerService,
+    ErrorSanitizerService,
+    ErrorClassifierService,
+    SecurityDetectorService,
+  ],
 })
 export class ErrorManagementModule {}

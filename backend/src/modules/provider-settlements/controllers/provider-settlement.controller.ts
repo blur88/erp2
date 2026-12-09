@@ -1,5 +1,14 @@
 import {
-  Controller, Get, Post, Patch, Delete, Body, Param, Query, HttpCode, BadRequestException,
+  Controller,
+  Get,
+  Post,
+  Patch,
+  Delete,
+  Body,
+  Param,
+  Query,
+  HttpCode,
+  BadRequestException,
 } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiParam } from '@nestjs/swagger';
 import { Auth } from '../../auth/decorators/auth.decorator';
@@ -7,8 +16,11 @@ import { CurrentUser } from '../../auth/decorators/current-user.decorator';
 import { ProviderSettlementService } from '../services/provider-settlement.service';
 import { ProviderSettlementEligibilityService } from '../services/provider-settlement-eligibility.service';
 import {
-  CreateProviderSettlementDto, UpdateProviderSettlementDto,
-  ListProviderSettlementsQueryDto, EligibleRowsQueryDto, EligibleMethodsQueryDto,
+  CreateProviderSettlementDto,
+  UpdateProviderSettlementDto,
+  ListProviderSettlementsQueryDto,
+  EligibleRowsQueryDto,
+  EligibleMethodsQueryDto,
 } from '../dto/provider-settlement.dto';
 
 @Auth()
@@ -29,11 +41,17 @@ export class ProviderSettlementController {
   // MUST precede @Get(':id') — NestJS would otherwise treat "eligible-rows" as
   // a uuid parameter.
   @Get('eligible-rows')
-  @ApiOperation({ summary: 'List Sales Order + Payment Method rows eligible for settlement' })
+  @ApiOperation({
+    summary: 'List Sales Order + Payment Method rows eligible for settlement',
+  })
   async eligibleRows(@Query() query: EligibleRowsQueryDto) {
     if (query.scope === 'claimed') {
-      if (!query.settlementId) throw new BadRequestException('scope=claimed requires settlementId');
-      return this.eligibility.listClaimedRows(query.settlementId, query.settlementDate);
+      if (!query.settlementId)
+        throw new BadRequestException('scope=claimed requires settlementId');
+      return this.eligibility.listClaimedRows(
+        query.settlementId,
+        query.settlementDate,
+      );
     }
     return this.eligibility.listEligibleRows(query);
   }
@@ -41,7 +59,10 @@ export class ProviderSettlementController {
   // MUST precede @Get(':id'), like eligible-rows. A plain array, like
   // /providers: at most one row per payment method (#1335).
   @Get('eligible-methods')
-  @ApiOperation({ summary: 'List the payment methods that have rows eligible for settlement, for the picker filter' })
+  @ApiOperation({
+    summary:
+      'List the payment methods that have rows eligible for settlement, for the picker filter',
+  })
   async eligibleMethods(@Query() query: EligibleMethodsQueryDto) {
     return this.eligibility.listEligibleMethods(query);
   }
@@ -49,7 +70,10 @@ export class ProviderSettlementController {
   // MUST precede @Get(':id'), like eligible-rows. A plain array: at most one
   // row per payment method, so no pagination (#1289).
   @Get('providers')
-  @ApiOperation({ summary: 'List the payment methods that own a settlement, for the Provider filter' })
+  @ApiOperation({
+    summary:
+      'List the payment methods that own a settlement, for the Provider filter',
+  })
   async providers() {
     return this.service.listProviders();
   }

@@ -8,7 +8,9 @@ describe('PaymentController', () => {
 
   beforeEach(() => {
     paymentService = {
-      getPaymentStatistics: (jest.fn as unknown as any)().mockResolvedValue({ totalPayments: 0 }),
+      getPaymentStatistics: (jest.fn as unknown as any)().mockResolvedValue({
+        totalPayments: 0,
+      }),
     } as any;
 
     controller = new PaymentController(paymentService as PaymentService);

@@ -8,25 +8,36 @@ import { ProfitAndLossService } from './profit-and-loss.service';
 import { SettingsService } from '../../settings/settings.service';
 import { getAppToday } from '@/common/utils/app-calendar';
 import { toMinorUnits } from '@/common/utils/money';
-import { assembleBalanceSheet, type AssembleAccount } from './balance-sheet.assemble';
+import {
+  assembleBalanceSheet,
+  type AssembleAccount,
+} from './balance-sheet.assemble';
 import { SETTINGS_KEY_LINE } from './balance-sheet.lines';
 import { BalanceSheetGroupService } from './balance-sheet-group.service';
-import { BALANCE_SHEET_GROUP_LINE, BalanceSheetGroup } from './balance-sheet-groups.resolve';
+import {
+  BALANCE_SHEET_GROUP_LINE,
+  BalanceSheetGroup,
+} from './balance-sheet-groups.resolve';
 import type {
-  BalanceSheetAccountRef, BalanceSheetFinding, BalanceSheetResponse,
+  BalanceSheetAccountRef,
+  BalanceSheetFinding,
+  BalanceSheetResponse,
 } from './balance-sheet.types';
 
 @Injectable()
 export class BalanceSheetService {
   constructor(
-    @InjectRepository(ChartOfAccount) private readonly coaRepo: Repository<ChartOfAccount>,
+    @InjectRepository(ChartOfAccount)
+    private readonly coaRepo: Repository<ChartOfAccount>,
     private readonly balance: AccountBalanceService,
     private readonly pl: ProfitAndLossService,
     private readonly appSettings: SettingsService,
     private readonly groups: BalanceSheetGroupService,
   ) {}
 
-  async getBalanceSheet(params: { year: number }): Promise<BalanceSheetResponse> {
+  async getBalanceSheet(params: {
+    year: number;
+  }): Promise<BalanceSheetResponse> {
     // Contextual validation lives HERE, not in the DTO: a class-validator
     // constraint is synchronous with no database access, so it cannot read
     // Regional Settings. Enforcing the bound against the same business date the
@@ -52,17 +63,22 @@ export class BalanceSheetService {
     // concurrency with the other five is unaffected.
     const [accountEntities, atDate, preYear, configuration, plResult] =
       await Promise.all([
-      this.coaRepo.find({ order: { code: 'ASC' } }),
-      this.balance.getLeafBalances(asOfDate),
-      this.balance.getLeafBalances(preYearDate),
-      this.groups.getConfiguration(),
-      // The SAME cutoff, so N48 and the asset rows are bounded identically.
-      this.pl.getProfitAndLoss({ year: params.year, to: asOfDate }),
-    ]);
-    const { settings: acctSettings, groupedAccountIds: groupedIds } = configuration;
+        this.coaRepo.find({ order: { code: 'ASC' } }),
+        this.balance.getLeafBalances(asOfDate),
+        this.balance.getLeafBalances(preYearDate),
+        this.groups.getConfiguration(),
+        // The SAME cutoff, so N48 and the asset rows are bounded identically.
+        this.pl.getProfitAndLoss({ year: params.year, to: asOfDate }),
+      ]);
+    const { settings: acctSettings, groupedAccountIds: groupedIds } =
+      configuration;
 
     const accounts: AssembleAccount[] = accountEntities.map((a: any) => ({
-      id: a.id, code: a.code, name: a.name, type: a.type as string, isPostable: a.isPostable,
+      id: a.id,
+      code: a.code,
+      name: a.name,
+      type: a.type as string,
+      isPostable: a.isPostable,
     }));
 
     const integrity = (plResult as any).integrity ?? {};
@@ -91,7 +107,8 @@ export class BalanceSheetService {
     );
     const hasGraphFaults = graphFaults.length > 0;
     const priorProfitValid = !hasGraphFaults;
-    const netProfit = hasFaults || !tieOutOk ? null : toMinorUnits(plResult.netProfit);
+    const netProfit =
+      hasFaults || !tieOutOk ? null : toMinorUnits(plResult.netProfit);
 
     // Carry account identities through from the P&L integrity block. A finding
     // that says "the chart of accounts has faults" without naming the accounts
@@ -149,11 +166,16 @@ export class BalanceSheetService {
         : (['selectedYear'] as const);
       for (const scope of scopes) {
         profitFindings.push({
-          code: 'PROFIT_STRUCTURAL_FAULTS', severity: 'integrity', scope,
-          affectedLines: scope === 'priorPeriod' ? ['N47', 'N50'] : ['N48', 'N50'],
+          code: 'PROFIT_STRUCTURAL_FAULTS',
+          severity: 'integrity',
+          scope,
+          affectedLines:
+            scope === 'priorPeriod' ? ['N47', 'N50'] : ['N48', 'N50'],
           message:
             'The chart of accounts has structural faults, so ' +
-            (scope === 'priorPeriod' ? 'the brought-forward balance' : 'selected-year profit') +
+            (scope === 'priorPeriod'
+              ? 'the brought-forward balance'
+              : 'selected-year profit') +
             ' cannot be determined.',
           accounts: faultRefs,
         });
@@ -161,15 +183,20 @@ export class BalanceSheetService {
     }
     if (!tieOutOk) {
       profitFindings.push({
-        code: 'PROFIT_TIE_OUT_FAILED', severity: 'integrity', scope: 'selectedYear',
+        code: 'PROFIT_TIE_OUT_FAILED',
+        severity: 'integrity',
+        scope: 'selectedYear',
         affectedLines: ['N48', 'N50'],
-        message: 'Two independent profit computations disagree for the selected year.',
+        message:
+          'Two independent profit computations disagree for the selected year.',
         accounts: [],
       });
     }
     if (anomalies.length > 0) {
       profitFindings.push({
-        code: 'PROFIT_ANOMALIES', severity: 'warning', scope: 'selectedYear',
+        code: 'PROFIT_ANOMALIES',
+        severity: 'warning',
+        scope: 'selectedYear',
         affectedLines: ['N48'],
         message: `${anomalies.length} account classification anomaly(ies) were detected.`,
         accounts: toRefs(anomalies),
@@ -186,21 +213,23 @@ export class BalanceSheetService {
     // has exactly one definition (#1239).
     const groupedAccountIds: Record<string, string[]> = {};
     for (const group of Object.values(BalanceSheetGroup)) {
-      groupedAccountIds[BALANCE_SHEET_GROUP_LINE[group]] = groupedIds[group] ?? [];
+      groupedAccountIds[BALANCE_SHEET_GROUP_LINE[group]] =
+        groupedIds[group] ?? [];
     }
 
-    const { rows, derivedTotals, balanceCheck, findings } = assembleBalanceSheet({
-      accounts,
-      atDate,
-      preYear,
-      settingsAccountIds,
-      groupedAccountIds,
-      openingBalanceEquityAccountId:
-        (acctSettings as any)?.openingBalanceEquityAccountId ?? null,
-      netProfit,
-      priorProfitValid,
-      profitFindings,
-    });
+    const { rows, derivedTotals, balanceCheck, findings } =
+      assembleBalanceSheet({
+        accounts,
+        atDate,
+        preYear,
+        settingsAccountIds,
+        groupedAccountIds,
+        openingBalanceEquityAccountId:
+          (acctSettings as any)?.openingBalanceEquityAccountId ?? null,
+        netProfit,
+        priorProfitValid,
+        profitFindings,
+      });
 
     return {
       year: params.year,

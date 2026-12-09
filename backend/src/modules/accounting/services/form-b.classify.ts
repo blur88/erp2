@@ -2,13 +2,20 @@ import { formatScale4 } from '@/common/utils/money';
 import type { GraphNode } from './profit-and-loss.graph';
 import type { AccountMovement } from './profit-and-loss.types';
 import {
-  checkEligibility, type CategoryFamily, type EligibilityAccount,
+  checkEligibility,
+  type CategoryFamily,
+  type EligibilityAccount,
 } from './form-b.eligibility';
 import {
-  EXPENSE_CATEGORY_LINE, INCOME_CATEGORY_LINE,
-  EXPENSE_FALLBACK_LINE, INCOME_FALLBACK_LINE,
+  EXPENSE_CATEGORY_LINE,
+  INCOME_CATEGORY_LINE,
+  EXPENSE_FALLBACK_LINE,
+  INCOME_FALLBACK_LINE,
 } from './form-b.categories';
-import type { FormBExpenseCategory, FormBIncomeCategory } from '../entities/form-b-category.enum';
+import type {
+  FormBExpenseCategory,
+  FormBIncomeCategory,
+} from '../entities/form-b-category.enum';
 import type { FormBAccountRef, FormBFindingAccount } from './form-b.types';
 
 export interface ClassifiableAccount extends EligibilityAccount {
@@ -48,8 +55,13 @@ export function classifyFormB(input: {
   danglingIds: ReadonlySet<string>;
 }): FormBClassifyResult {
   const {
-    accounts, movements, graph, cogsAccountId, salesRevenueAccountId,
-    cyclicIds, danglingIds,
+    accounts,
+    movements,
+    graph,
+    cogsAccountId,
+    salesRevenueAccountId,
+    cyclicIds,
+    danglingIds,
   } = input;
 
   const byLine = new Map<string, FormBAccountRef[]>();
@@ -87,14 +99,18 @@ export function classifyFormB(input: {
     const mapped = expenseMapping ?? incomeMapping;
 
     const typeFamily: CategoryFamily | null =
-      account.type === 'Expense' ? 'expense'
-      : account.type === 'Income' ? 'income'
-      : null;
+      account.type === 'Expense'
+        ? 'expense'
+        : account.type === 'Income'
+          ? 'income'
+          : null;
 
     const mappingFamily: CategoryFamily | null =
-      expenseMapping !== null ? 'expense'
-      : incomeMapping !== null ? 'income'
-      : null;
+      expenseMapping !== null
+        ? 'expense'
+        : incomeMapping !== null
+          ? 'income'
+          : null;
 
     // A stored mapping is what must be adjudicated; only an unmapped account
     // falls back to its type. An account that is neither a P&L type nor mapped
@@ -107,7 +123,8 @@ export function classifyFormB(input: {
       family,
       mode: 'report',
       graph,
-      excludedRootId: family === 'expense' ? cogsAccountId : salesRevenueAccountId,
+      excludedRootId:
+        family === 'expense' ? cogsAccountId : salesRevenueAccountId,
       cyclicIds,
       danglingIds,
     });
@@ -119,7 +136,9 @@ export function classifyFormB(input: {
       // View skips Asset and Equity movements.
       if (mapped !== null) {
         ineligible.push({
-          accountId: account.id, code: account.code, name: account.name,
+          accountId: account.id,
+          code: account.code,
+          name: account.name,
           reason: verdict.reason,
         });
       }
@@ -142,13 +161,15 @@ export function classifyFormB(input: {
     };
 
     if (mapped === null) {
-      const line = family === 'expense' ? EXPENSE_FALLBACK_LINE : INCOME_FALLBACK_LINE;
+      const line =
+        family === 'expense' ? EXPENSE_FALLBACK_LINE : INCOME_FALLBACK_LINE;
       push(line, ref);
       (family === 'expense' ? fallbackExpense : fallbackIncome).push(ref);
     } else {
-      const line = family === 'expense'
-        ? EXPENSE_CATEGORY_LINE[mapped as FormBExpenseCategory]
-        : INCOME_CATEGORY_LINE[mapped as FormBIncomeCategory];
+      const line =
+        family === 'expense'
+          ? EXPENSE_CATEGORY_LINE[mapped as FormBExpenseCategory]
+          : INCOME_CATEGORY_LINE[mapped as FormBIncomeCategory];
       push(line, ref);
     }
   }

@@ -1,9 +1,5 @@
 import { ApiProperty, PartialType, OmitType } from '@nestjs/swagger';
-import {
-  IsEnum,
-  IsOptional,
-  IsBoolean,
-} from 'class-validator';
+import { IsEnum, IsOptional, IsBoolean } from 'class-validator';
 import { CreateUserDto } from './create-user.dto';
 import { UserStatus } from '../../../database/entities/user.entity';
 
@@ -11,7 +7,7 @@ import { UserStatus } from '../../../database/entities/user.entity';
  * Update user DTO - excludes password which should be changed separately
  */
 export class UpdateUserDto extends PartialType(
-  OmitType(CreateUserDto, ['password'] as const)
+  OmitType(CreateUserDto, ['password'] as const),
 ) {
   @ApiProperty({
     description: 'User account status',

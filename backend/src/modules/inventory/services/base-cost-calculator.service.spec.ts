@@ -30,13 +30,31 @@ describe('BaseCostCalculatorService', () => {
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         BaseCostCalculatorService,
-        { provide: getRepositoryToken(Product), useValue: { findOne: (jest.fn as unknown as any)(), update: (jest.fn as unknown as any)() } },
-        { provide: getRepositoryToken(PurchaseCostHistory), useValue: costHistoryRepository },
+        {
+          provide: getRepositoryToken(Product),
+          useValue: {
+            findOne: (jest.fn as unknown as any)(),
+            update: (jest.fn as unknown as any)(),
+          },
+        },
+        {
+          provide: getRepositoryToken(PurchaseCostHistory),
+          useValue: costHistoryRepository,
+        },
         {
           provide: CostingStrategyFactory,
           useValue: {
-            getActiveStrategy: (jest.fn as unknown as any)().mockResolvedValue({ determineBatchReduction: (jest.fn as unknown as any)().mockReturnValue([]), calculateBaseCost: (jest.fn as unknown as any)().mockResolvedValue(0) }),
-            getCurrentCostingMethod: (jest.fn as unknown as any)().mockResolvedValue('FIFO'),
+            getActiveStrategy: (jest.fn as unknown as any)().mockResolvedValue({
+              determineBatchReduction: (
+                jest.fn as unknown as any
+              )().mockReturnValue([]),
+              calculateBaseCost: (
+                jest.fn as unknown as any
+              )().mockResolvedValue(0),
+            }),
+            getCurrentCostingMethod: (
+              jest.fn as unknown as any
+            )().mockResolvedValue('FIFO'),
           },
         },
       ],
@@ -46,7 +64,12 @@ describe('BaseCostCalculatorService', () => {
 
   it('reduceStock reads cost-history batches through the supplied manager', async () => {
     const find = (jest.fn as unknown as any)().mockResolvedValue([]); // empty → early return after find
-    const manager = { getRepository: (jest.fn as unknown as any)().mockReturnValue({ find, update: (jest.fn as unknown as any)() }) } as any;
+    const manager = {
+      getRepository: (jest.fn as unknown as any)().mockReturnValue({
+        find,
+        update: (jest.fn as unknown as any)(),
+      }),
+    } as any;
 
     await service.reduceStock('product-1', 5, manager);
 
@@ -55,12 +78,25 @@ describe('BaseCostCalculatorService', () => {
   });
 
   it('keys addStock batches by purchaseOrderId and returns persisted values', async () => {
-    jest.spyOn(service as any, 'updateProductBaseCost').mockResolvedValue(undefined);
+    jest
+      .spyOn(service as any, 'updateProductBaseCost')
+      .mockResolvedValue(undefined);
     costHistoryRepository.create.mockReturnValue({ id: 'batch-1' });
     costHistoryRepository.save.mockResolvedValue({ id: 'batch-1' });
-    costHistoryRepository.findOne.mockResolvedValue({ id: 'batch-1', landedCost: 6, receivedQuantity: 10 });
+    costHistoryRepository.findOne.mockResolvedValue({
+      id: 'batch-1',
+      landedCost: 6,
+      receivedQuantity: 10,
+    });
 
-    const result = await service.addStock('product-1', 'po-1', 10, 5, 1, new Date('2026-06-10'));
+    const result = await service.addStock(
+      'product-1',
+      'po-1',
+      10,
+      5,
+      1,
+      new Date('2026-06-10'),
+    );
 
     expect(costHistoryRepository.create).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -72,7 +108,9 @@ describe('BaseCostCalculatorService', () => {
   });
 
   it('removes stock batches through the supplied manager using purchaseOrderId', async () => {
-    jest.spyOn(service as any, 'updateProductBaseCost').mockResolvedValue(undefined);
+    jest
+      .spyOn(service as any, 'updateProductBaseCost')
+      .mockResolvedValue(undefined);
     const find = (jest.fn as unknown as any)().mockResolvedValue([
       {
         id: 'batch-1',
@@ -83,8 +121,16 @@ describe('BaseCostCalculatorService', () => {
         landedCost: 6,
       },
     ]);
-    const deleteFn = (jest.fn as unknown as any)().mockResolvedValue({ affected: 1 });
-    const manager = { getRepository: (jest.fn as unknown as any)().mockReturnValue({ find, delete: deleteFn, update: (jest.fn as unknown as any)() }) } as any;
+    const deleteFn = (jest.fn as unknown as any)().mockResolvedValue({
+      affected: 1,
+    });
+    const manager = {
+      getRepository: (jest.fn as unknown as any)().mockReturnValue({
+        find,
+        delete: deleteFn,
+        update: (jest.fn as unknown as any)(),
+      }),
+    } as any;
 
     await service.removeStock('product-1', 'po-1', manager);
 
@@ -103,17 +149,29 @@ describe('BaseCostCalculatorService', () => {
   describe('landed-cost allocation (#1241)', () => {
     it('conserves the PO shipping total across items that do not divide evenly', () => {
       // RM10 shipping across 3 equally-valued items
-      const shares = service.allocateShippingByValue(toMinorUnits('10.0000'), [1n, 1n, 1n]);
+      const shares = service.allocateShippingByValue(toMinorUnits('10.0000'), [
+        1n,
+        1n,
+        1n,
+      ]);
       expect(shares.reduce((a, b) => a + b, 0n)).toBe(toMinorUnits('10.0000'));
     });
 
     it('keeps four internal decimals for per-unit allocation', () => {
-      const shares = service.allocateShippingByValue(toMinorUnits('10.0000'), [1n, 1n, 1n]);
+      const shares = service.allocateShippingByValue(toMinorUnits('10.0000'), [
+        1n,
+        1n,
+        1n,
+      ]);
       expect(shares[0]).toBe(33333n); // 3.3333, not 3.33
     });
 
     it('conserves the total again after cent reconciliation for posting', () => {
-      const shares = service.allocateShippingByValue(toMinorUnits('10.0000'), [1n, 1n, 1n]);
+      const shares = service.allocateShippingByValue(toMinorUnits('10.0000'), [
+        1n,
+        1n,
+        1n,
+      ]);
       const cents = reconcileToCents(shares, toMinorUnits('10.0000'));
       expect(cents.reduce((a, b) => a + b, 0n)).toBe(toMinorUnits('10.0000'));
       for (const c of cents) expect(c % 100n).toBe(0n);
@@ -124,7 +182,10 @@ describe('BaseCostCalculatorService', () => {
         toMinorUnits('1000.0000'),
         toMinorUnits('3000.0000'),
       ]);
-      expect(shares).toEqual([toMinorUnits('25.0000'), toMinorUnits('75.0000')]);
+      expect(shares).toEqual([
+        toMinorUnits('25.0000'),
+        toMinorUnits('75.0000'),
+      ]);
     });
   });
 });

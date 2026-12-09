@@ -21,7 +21,11 @@ import { BaseEntity } from './base.entity';
 import type { Supplier } from './supplier.entity';
 import type { PurchaseOrderItem } from './purchase-order-item.entity';
 import type { VendorPayment } from './vendor-payment.entity';
-import { toMinorUnits, quantizeToCents, formatScale4 } from '../../common/utils/money';
+import {
+  toMinorUnits,
+  quantizeToCents,
+  formatScale4,
+} from '../../common/utils/money';
 
 export enum PurchaseOrderStatus {
   DRAFT = 'DRAFT',
@@ -49,7 +53,9 @@ export enum PurchaseOrderPaymentStatus {
 @Index(['paymentStatus'])
 // Trigram index for fuzzy search (#960) — see product.entity.ts for why
 // synchronize:false and the `as any` cast are required.
-@Index('idx_purchase_orders_ordernumber_trgm', ['orderNumber'], { synchronize: false } as any)
+@Index('idx_purchase_orders_ordernumber_trgm', ['orderNumber'], {
+  synchronize: false,
+} as any)
 export class PurchaseOrder extends BaseEntity {
   @Column({
     type: 'varchar',
@@ -224,29 +230,47 @@ export class PurchaseOrder extends BaseEntity {
 
     // Only recalculate subtotal from items if items have totalAmount already set
     // (i.e., items were loaded from database, not newly created)
-    if (this.items && this.items.length > 0 && this.items[0].totalAmount !== undefined && this.items[0].totalAmount !== 0) {
+    if (
+      this.items &&
+      this.items.length > 0 &&
+      this.items[0].totalAmount !== undefined &&
+      this.items[0].totalAmount !== 0
+    ) {
       const subtotalMinor = this.items
-        .map((item) => quantizeToCents(toMinorUnits(String(item.totalAmount || 0))))
+        .map((item) =>
+          quantizeToCents(toMinorUnits(String(item.totalAmount || 0))),
+        )
         .reduce((a, b) => a + b, 0n);
       this.subtotal = Number(formatScale4(subtotalMinor)) as any;
     }
 
-    const subtotalMinor = quantizeToCents(toMinorUnits(String(this.subtotal || 0)));
+    const subtotalMinor = quantizeToCents(
+      toMinorUnits(String(this.subtotal || 0)),
+    );
     const discountMinor =
       this.discountPercent > 0
-        ? quantizeToCents((subtotalMinor * toMinorUnits(String(this.discountPercent))) / 1000000n)
+        ? quantizeToCents(
+            (subtotalMinor * toMinorUnits(String(this.discountPercent))) /
+              1000000n,
+          )
         : 0n;
-    const shippingMinor = quantizeToCents(toMinorUnits(String(this.shippingAmount || 0)));
+    const shippingMinor = quantizeToCents(
+      toMinorUnits(String(this.shippingAmount || 0)),
+    );
 
     this.discountAmount = Number(formatScale4(discountMinor)) as any;
-    this.totalAmount = formatScale4(subtotalMinor - discountMinor + shippingMinor) as any;
+    this.totalAmount = formatScale4(
+      subtotalMinor - discountMinor + shippingMinor,
+    ) as any;
   }
-
 
   // Get total received quantities for all items
   getTotalReceivedQuantity(): number {
     if (!this.items) return 0;
-    return this.items.reduce((sum, item) => sum + Number(item.receivedQuantity), 0);
+    return this.items.reduce(
+      (sum, item) => sum + Number(item.receivedQuantity),
+      0,
+    );
   }
 
   // Get total ordered quantities for all items
@@ -258,6 +282,6 @@ export class PurchaseOrder extends BaseEntity {
   // Check if all items are fully received
   isFullyReceived(): boolean {
     if (!this.items || this.items.length === 0) return false;
-    return this.items.every(item => item.isFullyReceived);
+    return this.items.every((item) => item.isFullyReceived);
   }
 }

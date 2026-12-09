@@ -10,7 +10,9 @@ describe('ErrorSanitizerService', () => {
   describe('sanitizeUserAgent', () => {
     it('replaces three-part version numbers', () => {
       const ua = 'Mozilla/5.0 AppleWebKit/537.36.0 Chrome/120.0.6099';
-      expect(service.sanitizeUserAgent(ua)).toBe('Mozilla/5.0 AppleWebKit/x.x.x Chrome/x.x.x');
+      expect(service.sanitizeUserAgent(ua)).toBe(
+        'Mozilla/5.0 AppleWebKit/x.x.x Chrome/x.x.x',
+      );
     });
 
     it('returns [UNKNOWN] for empty string', () => {
@@ -18,7 +20,9 @@ describe('ErrorSanitizerService', () => {
     });
 
     it('returns [USER_AGENT_TOO_LONG] for string over 1000 chars', () => {
-      expect(service.sanitizeUserAgent('a'.repeat(1001))).toBe('[USER_AGENT_TOO_LONG]');
+      expect(service.sanitizeUserAgent('a'.repeat(1001))).toBe(
+        '[USER_AGENT_TOO_LONG]',
+      );
     });
 
     it('returns [UNKNOWN] for null input', () => {
@@ -52,7 +56,10 @@ describe('ErrorSanitizerService', () => {
       ['/api?search=QUERY_MARKER&access_token=TOKEN_MARKER', '/api'],
       ['/api?', '/api'],
       ['/api?search=QUERY_MARKER?more', '/api'],
-      ['/api/items%3Fsearch=PATH_DATA?search=QUERY_MARKER', '/api/items%3Fsearch=PATH_DATA'],
+      [
+        '/api/items%3Fsearch=PATH_DATA?search=QUERY_MARKER',
+        '/api/items%3Fsearch=PATH_DATA',
+      ],
       ['http://host/api?search=QUERY_MARKER', 'http://host/api'],
       [undefined, '[UNKNOWN_PATH]'],
     ])('returns path only for %s', (input, expected) => {
@@ -76,29 +83,39 @@ describe('ErrorSanitizerService', () => {
 
   describe('sanitizeErrorMessage', () => {
     it('redacts auth credential fields', () => {
-      expect(service.sanitizeErrorMessage('password=secret123')).toBe('password=[REDACTED]');
-    });
-
-    it('redacts DB table names', () => {
-      expect(service.sanitizeErrorMessage('table "users" violates')).toBe('table "[TABLE]" violates');
-    });
-
-    it('redacts DB column names', () => {
-      expect(service.sanitizeErrorMessage('column "email" of')).toBe('column "[COLUMN]" of');
-    });
-
-    it('redacts DB constraint names', () => {
-      expect(service.sanitizeErrorMessage('constraint "uq_email" violated')).toBe(
-        'constraint "[CONSTRAINT]" violated',
+      expect(service.sanitizeErrorMessage('password=secret123')).toBe(
+        'password=[REDACTED]',
       );
     });
 
+    it('redacts DB table names', () => {
+      expect(service.sanitizeErrorMessage('table "users" violates')).toBe(
+        'table "[TABLE]" violates',
+      );
+    });
+
+    it('redacts DB column names', () => {
+      expect(service.sanitizeErrorMessage('column "email" of')).toBe(
+        'column "[COLUMN]" of',
+      );
+    });
+
+    it('redacts DB constraint names', () => {
+      expect(
+        service.sanitizeErrorMessage('constraint "uq_email" violated'),
+      ).toBe('constraint "[CONSTRAINT]" violated');
+    });
+
     it('returns [INVALID_MESSAGE] for non-string input', () => {
-      expect(service.sanitizeErrorMessage(null as any)).toBe('[INVALID_MESSAGE]');
+      expect(service.sanitizeErrorMessage(null as any)).toBe(
+        '[INVALID_MESSAGE]',
+      );
     });
 
     it('returns [MESSAGE_TOO_LONG] for messages over 5000 chars', () => {
-      expect(service.sanitizeErrorMessage('a'.repeat(5001))).toBe('[MESSAGE_TOO_LONG]');
+      expect(service.sanitizeErrorMessage('a'.repeat(5001))).toBe(
+        '[MESSAGE_TOO_LONG]',
+      );
     });
   });
 

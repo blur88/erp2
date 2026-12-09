@@ -61,7 +61,8 @@ export class StandardCostingStrategy implements IBaseCostingStrategy {
 
     // Sort by received date (oldest first)
     const sortedBatches = [...batches].sort(
-      (a, b) => new Date(a.receivedDate).getTime() - new Date(b.receivedDate).getTime(),
+      (a, b) =>
+        new Date(a.receivedDate).getTime() - new Date(b.receivedDate).getTime(),
     );
 
     for (const batch of sortedBatches) {

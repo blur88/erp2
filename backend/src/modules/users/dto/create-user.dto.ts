@@ -27,7 +27,8 @@ export class CreateUserDto {
   @MinLength(3, { message: 'Username must be at least 3 characters long' })
   @MaxLength(50, { message: 'Username must not exceed 50 characters' })
   @Matches(/^[a-zA-Z0-9._-]+$/, {
-    message: 'Username can only contain letters, numbers, dots, underscores, and hyphens',
+    message:
+      'Username can only contain letters, numbers, dots, underscores, and hyphens',
   })
   @Transform(({ value }) => value?.trim().toLowerCase())
   username: string;
@@ -56,7 +57,8 @@ export class CreateUserDto {
   @Matches(
     /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@$!%*?&.])[A-Za-z\d@$!%*?&.]/,
     {
-      message: 'Password must contain at least one uppercase letter, one lowercase letter, one number, and one special character (@$!%*?&.)',
+      message:
+        'Password must contain at least one uppercase letter, one lowercase letter, one number, and one special character (@$!%*?&.)',
     },
   )
   password: string;
@@ -95,7 +97,8 @@ export class CreateUserDto {
   phoneNumber?: string;
 
   @ApiPropertyOptional({
-    description: 'User role for access control (defaults to sales staff if omitted)',
+    description:
+      'User role for access control (defaults to sales staff if omitted)',
     enum: UserRole,
     example: UserRole.SALES_STAFF,
   })

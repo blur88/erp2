@@ -68,7 +68,9 @@ async function main(): Promise<void> {
 }
 
 main().catch((error) => {
-  console.error('[check-baseline] Failed to determine migration baseline state.');
+  console.error(
+    '[check-baseline] Failed to determine migration baseline state.',
+  );
   console.error(error);
   process.exit(1);
 });

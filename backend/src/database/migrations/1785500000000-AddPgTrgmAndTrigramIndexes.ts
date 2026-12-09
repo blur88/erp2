@@ -38,8 +38,12 @@ export class AddPgTrgmAndTrigramIndexes1785500000000 implements MigrationInterfa
     // it created the extension. Dropping a pre-existing database-level extension
     // would destroy state this migration never owned. The genesis migration
     // likewise leaves uuid-ossp installed on rollback.
-    await queryRunner.query(`DROP INDEX "idx_vendor_payments_referencenumber_trgm"`);
-    await queryRunner.query(`DROP INDEX "idx_purchase_orders_ordernumber_trgm"`);
+    await queryRunner.query(
+      `DROP INDEX "idx_vendor_payments_referencenumber_trgm"`,
+    );
+    await queryRunner.query(
+      `DROP INDEX "idx_purchase_orders_ordernumber_trgm"`,
+    );
     await queryRunner.query(`DROP INDEX "idx_sales_orders_ordernumber_trgm"`);
     await queryRunner.query(`DROP INDEX "idx_suppliers_companyname_trgm"`);
     await queryRunner.query(`DROP INDEX "idx_customers_phone_trgm"`);

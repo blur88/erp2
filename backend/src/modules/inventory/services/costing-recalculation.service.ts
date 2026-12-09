@@ -38,9 +38,12 @@ export class CostingRecalculationService {
     }>;
   }> {
     const startTime = Date.now();
-    const costingMethod = await this.costingStrategyFactory.getCurrentCostingMethod();
+    const costingMethod =
+      await this.costingStrategyFactory.getCurrentCostingMethod();
 
-    this.logger.log(`Starting cost recalculation for all products using ${costingMethod} method`);
+    this.logger.log(
+      `Starting cost recalculation for all products using ${costingMethod} method`,
+    );
 
     // Get all active products
     const products = await this.productRepository.find({
@@ -62,7 +65,9 @@ export class CostingRecalculationService {
     for (const product of products) {
       try {
         const oldCost = Number(product.baseCost || 0);
-        const newCost = await this.baseCostCalculator.updateProductBaseCost(product.id);
+        const newCost = await this.baseCostCalculator.updateProductBaseCost(
+          product.id,
+        );
 
         results.push({
           productId: product.id,
@@ -75,7 +80,7 @@ export class CostingRecalculationService {
         updated++;
 
         this.logger.debug(
-          `Updated ${product.name}: RM ${oldCost.toFixed(4)} → RM ${newCost.toFixed(4)}`
+          `Updated ${product.name}: RM ${oldCost.toFixed(4)} → RM ${newCost.toFixed(4)}`,
         );
       } catch (error) {
         this.logger.error(
@@ -99,7 +104,7 @@ export class CostingRecalculationService {
     const duration = Date.now() - startTime;
 
     this.logger.log(
-      `Cost recalculation completed in ${duration}ms: ${updated} updated, ${errors} errors using ${costingMethod} method`
+      `Cost recalculation completed in ${duration}ms: ${updated} updated, ${errors} errors using ${costingMethod} method`,
     );
 
     return {
@@ -129,12 +134,14 @@ export class CostingRecalculationService {
       throw new Error(`Product ${productId} not found`);
     }
 
-    const costingMethod = await this.costingStrategyFactory.getCurrentCostingMethod();
+    const costingMethod =
+      await this.costingStrategyFactory.getCurrentCostingMethod();
     const oldCost = Number(product.baseCost || 0);
-    const newCost = await this.baseCostCalculator.updateProductBaseCost(productId);
+    const newCost =
+      await this.baseCostCalculator.updateProductBaseCost(productId);
 
     this.logger.log(
-      `Recalculated cost for ${product.name} using ${costingMethod}: RM ${oldCost.toFixed(4)} → RM ${newCost.toFixed(4)}`
+      `Recalculated cost for ${product.name} using ${costingMethod}: RM ${oldCost.toFixed(4)} → RM ${newCost.toFixed(4)}`,
     );
 
     return {

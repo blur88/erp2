@@ -45,10 +45,18 @@ export async function findDanglingLogoReferences(
   baseDir: string,
 ): Promise<DanglingLogoReference[]> {
   const uploadsRoot = path.resolve(baseDir, 'uploads');
-  const companyRows = await (dataSource.getRepository(CompanySettings) as unknown as ReadableRepository<LogoRow>).find({
+  const companyRows = await (
+    dataSource.getRepository(
+      CompanySettings,
+    ) as unknown as ReadableRepository<LogoRow>
+  ).find({
     withDeleted: true,
   });
-  const printRows = await (dataSource.getRepository(PrintSettings) as unknown as ReadableRepository<LogoRow>).find({
+  const printRows = await (
+    dataSource.getRepository(
+      PrintSettings,
+    ) as unknown as ReadableRepository<LogoRow>
+  ).find({
     withDeleted: true,
   });
 
@@ -84,16 +92,23 @@ function isFile(filePath: string): boolean {
 async function main(): Promise<number> {
   await connectionSource.initialize();
   try {
-    const dangling = await findDanglingLogoReferences(connectionSource, process.cwd());
+    const dangling = await findDanglingLogoReferences(
+      connectionSource,
+      process.cwd(),
+    );
     if (dangling.length === 0) {
       console.log('All local logo references resolve to files on disk.');
       return 0;
     }
     console.log(`${dangling.length} logo reference(s) point at missing files:`);
     for (const ref of dangling) {
-      console.log(`  ${ref.table} id=${ref.id} logoUrl=${ref.logoUrl} expected=${ref.resolvedPath}`);
+      console.log(
+        `  ${ref.table} id=${ref.id} logoUrl=${ref.logoUrl} expected=${ref.resolvedPath}`,
+      );
     }
-    console.log('Nothing was changed. Resolve these references deliberately before enabling Backups.');
+    console.log(
+      'Nothing was changed. Resolve these references deliberately before enabling Backups.',
+    );
     return 1;
   } finally {
     await connectionSource.destroy();

@@ -1,4 +1,7 @@
-import { InMemoryRedisMemoryHistoryStore, IN_MEMORY_INSTANCE_ID } from './in-memory-redis-memory-history.store';
+import {
+  InMemoryRedisMemoryHistoryStore,
+  IN_MEMORY_INSTANCE_ID,
+} from './in-memory-redis-memory-history.store';
 import { RedisMemorySample } from './redis-memory.types';
 
 const sample = (minute: number, ok = true): RedisMemorySample => ({
@@ -17,7 +20,9 @@ const withInstanceId = (s: RedisMemorySample): RedisMemorySample => ({
   instanceId: IN_MEMORY_INSTANCE_ID,
 });
 
-function makeSample(overrides: Partial<RedisMemorySample> = {}): RedisMemorySample {
+function makeSample(
+  overrides: Partial<RedisMemorySample> = {},
+): RedisMemorySample {
   return {
     at: '2026-08-01T00:00:00.000Z',
     ok: true,
@@ -78,8 +83,20 @@ describe('InMemoryRedisMemoryHistoryStore', () => {
 
     it('reports the peak from outside the newest slice', async () => {
       const store = new InMemoryRedisMemoryHistoryStore();
-      await store.append(makeSample({ at: '2026-08-01T00:00:00.000Z', usedBytes: 9_000, utilizationPercent: 90 }));
-      await store.append(makeSample({ at: '2026-08-02T00:00:00.000Z', usedBytes: 1_000, utilizationPercent: 10 }));
+      await store.append(
+        makeSample({
+          at: '2026-08-01T00:00:00.000Z',
+          usedBytes: 9_000,
+          utilizationPercent: 90,
+        }),
+      );
+      await store.append(
+        makeSample({
+          at: '2026-08-02T00:00:00.000Z',
+          usedBytes: 1_000,
+          utilizationPercent: 10,
+        }),
+      );
 
       const stats = await store.windowStats();
       expect(stats.perInstance).toHaveLength(1);
@@ -90,8 +107,12 @@ describe('InMemoryRedisMemoryHistoryStore', () => {
 
     it('honours the range filter and reports the resolved bounds', async () => {
       const store = new InMemoryRedisMemoryHistoryStore();
-      await store.append(makeSample({ at: '2026-08-01T00:00:00.000Z', usedBytes: 9_000 }));
-      await store.append(makeSample({ at: '2026-08-05T00:00:00.000Z', usedBytes: 2_000 }));
+      await store.append(
+        makeSample({ at: '2026-08-01T00:00:00.000Z', usedBytes: 9_000 }),
+      );
+      await store.append(
+        makeSample({ at: '2026-08-05T00:00:00.000Z', usedBytes: 2_000 }),
+      );
 
       const from = new Date('2026-08-03T00:00:00.000Z');
       const stats = await store.windowStats({ from });
@@ -103,8 +124,12 @@ describe('InMemoryRedisMemoryHistoryStore', () => {
 
     it('ignores limit — the aggregate covers the whole window', async () => {
       const store = new InMemoryRedisMemoryHistoryStore();
-      await store.append(makeSample({ at: '2026-08-01T00:00:00.000Z', usedBytes: 9_000 }));
-      await store.append(makeSample({ at: '2026-08-02T00:00:00.000Z', usedBytes: 1_000 }));
+      await store.append(
+        makeSample({ at: '2026-08-01T00:00:00.000Z', usedBytes: 9_000 }),
+      );
+      await store.append(
+        makeSample({ at: '2026-08-02T00:00:00.000Z', usedBytes: 1_000 }),
+      );
 
       const stats = await store.windowStats({ limit: 1 });
       expect(stats.perInstance[0].peakUsedBytes).toBe(9_000);
@@ -114,7 +139,9 @@ describe('InMemoryRedisMemoryHistoryStore', () => {
     it('returns no instances when filtered to a different instance id', async () => {
       const store = new InMemoryRedisMemoryHistoryStore();
       await store.append(makeSample({}));
-      await expect(store.windowStats({ instanceId: 'somewhere-else' })).resolves.toEqual({
+      await expect(
+        store.windowStats({ instanceId: 'somewhere-else' }),
+      ).resolves.toEqual({
         from: null,
         to: null,
         perInstance: [],
@@ -144,8 +171,14 @@ describe('async contract', () => {
     const store = new InMemoryRedisMemoryHistoryStore(3);
     for (const at of ['2026-08-14T10:00:00.000Z', '2026-08-14T10:01:00.000Z']) {
       await store.append({
-        at, ok: true, failureReason: null, usedBytes: 1, maxBytes: 2,
-        utilizationPercent: 50, evictedKeys: 0, oomErrors: 0,
+        at,
+        ok: true,
+        failureReason: null,
+        usedBytes: 1,
+        maxBytes: 2,
+        utilizationPercent: 50,
+        evictedKeys: 0,
+        oomErrors: 0,
       });
     }
     const latest = await store.recent(1);

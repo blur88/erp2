@@ -30,7 +30,11 @@ import {
 import { ProductService } from '../services/product.service';
 import { PricingService } from '../services/pricing.service';
 import { ExportService } from '../../../common/services/export.service';
-import { toMinorUnits, quantizeToCents, formatMoney } from '../../../common/utils/money';
+import {
+  toMinorUnits,
+  quantizeToCents,
+  formatMoney,
+} from '../../../common/utils/money';
 import {
   CreateProductDto,
   UpdateProductDto,
@@ -78,7 +82,11 @@ export class ProductController {
     @CurrentUser('userId') currentUserId: string,
     @CurrentUser('username') currentUsername: string,
   ): Promise<ProductResponseDto> {
-    return this.productService.create(createProductDto, currentUserId, currentUsername);
+    return this.productService.create(
+      createProductDto,
+      currentUserId,
+      currentUsername,
+    );
   }
 
   @Get()
@@ -89,15 +97,41 @@ export class ProductController {
     type: ProductListResponseDto,
   })
   @ApiQuery({ name: 'search', required: false, description: 'Search term' })
-  @ApiQuery({ name: 'categoryId', required: false, description: 'Filter by category' })
-  @ApiQuery({ name: 'type', required: false, description: 'Filter by product type' })
-  @ApiQuery({ name: 'status', required: false, description: 'Filter by status' })
-  @ApiQuery({ name: 'isActive', required: false, description: 'Filter by active status' })
-  @ApiQuery({ name: 'lowStock', required: false, description: 'Filter low stock items' })
-  @ApiQuery({ name: 'outOfStock', required: false, description: 'Filter out of stock items' })
+  @ApiQuery({
+    name: 'categoryId',
+    required: false,
+    description: 'Filter by category',
+  })
+  @ApiQuery({
+    name: 'type',
+    required: false,
+    description: 'Filter by product type',
+  })
+  @ApiQuery({
+    name: 'status',
+    required: false,
+    description: 'Filter by status',
+  })
+  @ApiQuery({
+    name: 'isActive',
+    required: false,
+    description: 'Filter by active status',
+  })
+  @ApiQuery({
+    name: 'lowStock',
+    required: false,
+    description: 'Filter low stock items',
+  })
+  @ApiQuery({
+    name: 'outOfStock',
+    required: false,
+    description: 'Filter out of stock items',
+  })
   @ApiQuery({ name: 'sortBy', required: false, description: 'Sort field' })
   @ApiQuery({ name: 'sortOrder', required: false, description: 'Sort order' })
-  async findAll(@Query() query: QueryProductsDto): Promise<ProductListResponseDto> {
+  async findAll(
+    @Query() query: QueryProductsDto,
+  ): Promise<ProductListResponseDto> {
     return this.productService.findAll(query);
   }
 
@@ -124,14 +158,29 @@ export class ProductController {
   }
 
   @Get('check-duplicate')
-  @ApiOperation({ summary: 'Check if product name or barcode already exists (including soft-deleted)' })
+  @ApiOperation({
+    summary:
+      'Check if product name or barcode already exists (including soft-deleted)',
+  })
   @ApiResponse({
     status: 200,
     description: 'Duplicate check completed',
   })
-  @ApiQuery({ name: 'name', required: false, description: 'Product name to check' })
-  @ApiQuery({ name: 'barcode', required: false, description: 'Product barcode to check' })
-  @ApiQuery({ name: 'excludeId', required: false, description: 'Product ID to exclude from check (for updates)' })
+  @ApiQuery({
+    name: 'name',
+    required: false,
+    description: 'Product name to check',
+  })
+  @ApiQuery({
+    name: 'barcode',
+    required: false,
+    description: 'Product barcode to check',
+  })
+  @ApiQuery({
+    name: 'excludeId',
+    required: false,
+    description: 'Product ID to exclude from check (for updates)',
+  })
   async checkDuplicate(
     @Query('name') name?: string,
     @Query('barcode') barcode?: string,
@@ -148,16 +197,24 @@ export class ProductController {
     type: ProductListResponseDto,
   })
   @ApiQuery({ name: 'search', required: false, description: 'Search term' })
-  async findDeleted(@Query() query: QueryProductsDto): Promise<ProductListResponseDto> {
+  async findDeleted(
+    @Query() query: QueryProductsDto,
+  ): Promise<ProductListResponseDto> {
     return this.productService.findDeleted(query);
   }
 
   @Get('slug/:slug')
   @ApiOperation({ summary: 'Get product by slug' })
   @ApiParam({ name: 'slug', description: 'Product slug', type: 'string' })
-  @ApiResponse({ status: 200, description: 'Product retrieved successfully', type: ProductResponseDto })
+  @ApiResponse({
+    status: 200,
+    description: 'Product retrieved successfully',
+    type: ProductResponseDto,
+  })
   @ApiResponse({ status: 404, description: 'Product not found' })
-  async getProductBySlug(@Param('slug') slug: string): Promise<ProductResponseDto> {
+  async getProductBySlug(
+    @Param('slug') slug: string,
+  ): Promise<ProductResponseDto> {
     return this.productService.findBySlug(slug);
   }
 
@@ -168,7 +225,10 @@ export class ProductController {
     description: 'CSV template downloaded successfully',
   })
   @Header('Content-Type', 'text/csv')
-  @Header('Content-Disposition', 'attachment; filename="product-import-template.csv"')
+  @Header(
+    'Content-Disposition',
+    'attachment; filename="product-import-template.csv"',
+  )
   async downloadImportTemplate(): Promise<StreamableFile> {
     return this.productService.generateImportTemplate();
   }
@@ -183,7 +243,7 @@ export class ProductController {
 
     // Collect all price lists seen across products, sorted by name
     const priceListMap = new Map<string, string>(); // id -> name
-    (products as any[]).forEach(p => {
+    (products as any[]).forEach((p) => {
       (p.priceListItems || []).forEach((item: any) => {
         if (item.priceList?.id && item.priceList?.name) {
           priceListMap.set(item.priceList.id, item.priceList.name);
@@ -195,24 +255,64 @@ export class ProductController {
     );
 
     const columns = [
-      { key: 'name', header: 'Product Name', type: 'string' as const, width: 30 },
+      {
+        key: 'name',
+        header: 'Product Name',
+        type: 'string' as const,
+        width: 30,
+      },
       { key: 'barcode', header: 'Barcode', type: 'string' as const, width: 18 },
       { key: 'type', header: 'Type', type: 'string' as const, width: 15 },
-      { key: 'categoryName', header: 'Category', type: 'string' as const, width: 20 },
-      { key: 'description', header: 'Description', type: 'string' as const, width: 30 },
-      { key: 'baseCost', header: 'Base Cost', type: 'currency' as const, width: 15 },
+      {
+        key: 'categoryName',
+        header: 'Category',
+        type: 'string' as const,
+        width: 20,
+      },
+      {
+        key: 'description',
+        header: 'Description',
+        type: 'string' as const,
+        width: 30,
+      },
+      {
+        key: 'baseCost',
+        header: 'Base Cost',
+        type: 'currency' as const,
+        width: 15,
+      },
       ...sortedPriceLists.map(([id, name]) => ({
         key: `pl_${id}`,
         header: `${name} Price`,
         type: 'currency' as const,
         width: 15,
       })),
-      { key: 'stockQuantity', header: 'Current Stock', type: 'number' as const, width: 14 },
-      { key: 'stockStatus', header: 'Stock Status', type: 'string' as const, width: 14 },
+      {
+        key: 'stockQuantity',
+        header: 'Current Stock',
+        type: 'number' as const,
+        width: 14,
+      },
+      {
+        key: 'stockStatus',
+        header: 'Stock Status',
+        type: 'string' as const,
+        width: 14,
+      },
       { key: 'isActive', header: 'Status', type: 'string' as const, width: 10 },
       { key: 'notes', header: 'Notes', type: 'string' as const, width: 25 },
-      { key: 'createdAt', header: 'Created Date', type: 'string' as const, width: 14 },
-      { key: 'updatedAt', header: 'Updated Date', type: 'string' as const, width: 14 },
+      {
+        key: 'createdAt',
+        header: 'Created Date',
+        type: 'string' as const,
+        width: 14,
+      },
+      {
+        key: 'updatedAt',
+        header: 'Updated Date',
+        type: 'string' as const,
+        width: 14,
+      },
     ];
 
     const LOW_STOCK_THRESHOLD = 10;
@@ -234,21 +334,30 @@ export class ProductController {
     const toCurrencyCell = (value: unknown): number => {
       if (value === null || value === undefined || value === '') return 0;
       try {
-        return Number(formatMoney(quantizeToCents(toMinorUnits(String(value)))));
+        return Number(
+          formatMoney(quantizeToCents(toMinorUnits(String(value)))),
+        );
       } catch {
         return 0;
       }
     };
 
-    const mappedProducts = (products as any[]).map(p => {
+    const mappedProducts = (products as any[]).map((p) => {
       const pricesByListId: Record<string, number> = {};
       (p.priceListItems || []).forEach((item: any) => {
         if (item.priceList?.id) {
-          pricesByListId[`pl_${item.priceList.id}`] = toCurrencyCell(item.price);
+          pricesByListId[`pl_${item.priceList.id}`] = toCurrencyCell(
+            item.price,
+          );
         }
       });
       const stock = Number(p.stockQuantity || 0);
-      const stockStatus = stock <= 0 ? 'Out of Stock' : stock <= LOW_STOCK_THRESHOLD ? 'Low Stock' : 'In Stock';
+      const stockStatus =
+        stock <= 0
+          ? 'Out of Stock'
+          : stock <= LOW_STOCK_THRESHOLD
+            ? 'Low Stock'
+            : 'In Stock';
       return {
         ...p,
         // Must come after the spread: baseCost is stored NUMERIC(_,4) and would
@@ -257,8 +366,12 @@ export class ProductController {
         categoryName: p.category?.name ?? '',
         isActive: p.isActive ? 'Active' : 'Inactive',
         stockStatus,
-        createdAt: p.createdAt ? new Date(p.createdAt).toISOString().split('T')[0] : '',
-        updatedAt: p.updatedAt ? new Date(p.updatedAt).toISOString().split('T')[0] : '',
+        createdAt: p.createdAt
+          ? new Date(p.createdAt).toISOString().split('T')[0]
+          : '',
+        updatedAt: p.updatedAt
+          ? new Date(p.updatedAt).toISOString().split('T')[0]
+          : '',
         ...pricesByListId,
       };
     });
@@ -285,20 +398,34 @@ export class ProductController {
   })
   @ApiResponse({ status: 404, description: 'Product not found' })
   @ApiParam({ name: 'id', description: 'Product ID' })
-  async findOne(@Param('id', ParseUUIDPipe) id: string): Promise<ProductResponseDto> {
+  async findOne(
+    @Param('id', ParseUUIDPipe) id: string,
+  ): Promise<ProductResponseDto> {
     return this.productService.findOne(id);
   }
 
   @Get(':id/order-history')
-  @ApiOperation({ summary: 'Get order history for a product (sales and purchase orders)' })
+  @ApiOperation({
+    summary: 'Get order history for a product (sales and purchase orders)',
+  })
   @ApiResponse({
     status: 200,
     description: 'Order history retrieved successfully',
   })
   @ApiResponse({ status: 404, description: 'Product not found' })
   @ApiParam({ name: 'id', description: 'Product ID' })
-  @ApiQuery({ name: 'page', required: false, description: 'Page number', type: Number })
-  @ApiQuery({ name: 'limit', required: false, description: 'Items per page', type: Number })
+  @ApiQuery({
+    name: 'page',
+    required: false,
+    description: 'Page number',
+    type: Number,
+  })
+  @ApiQuery({
+    name: 'limit',
+    required: false,
+    description: 'Items per page',
+    type: Number,
+  })
   async getOrderHistory(
     @Param('id', ParseUUIDPipe) id: string,
     @Query('page') page?: number,
@@ -329,7 +456,12 @@ export class ProductController {
     @CurrentUser('userId') currentUserId: string,
     @CurrentUser('username') currentUsername: string,
   ): Promise<ProductResponseDto> {
-    return this.productService.update(id, updateProductDto, currentUserId, currentUsername);
+    return this.productService.update(
+      id,
+      updateProductDto,
+      currentUserId,
+      currentUsername,
+    );
   }
 
   @Post('bulk-update-prices')
@@ -346,7 +478,9 @@ export class ProductController {
     @Body() bulkUpdateDto: BulkUpdateProductPricesDto,
   ): Promise<{ message: string }> {
     await this.productService.bulkUpdatePrices(bulkUpdateDto);
-    return { message: `Successfully updated prices for ${bulkUpdateDto.products.length} products` };
+    return {
+      message: `Successfully updated prices for ${bulkUpdateDto.products.length} products`,
+    };
   }
 
   @Post('bulk-restore')
@@ -355,7 +489,10 @@ export class ProductController {
     status: 200,
     description: 'Products restored successfully',
   })
-  @ApiResponse({ status: 400, description: 'Invalid product IDs or products are not deleted' })
+  @ApiResponse({
+    status: 400,
+    description: 'Invalid product IDs or products are not deleted',
+  })
   @ApiBody({
     schema: {
       type: 'object',
@@ -363,11 +500,11 @@ export class ProductController {
         productIds: {
           type: 'array',
           items: { type: 'string', format: 'uuid' },
-          description: 'Array of product IDs to restore'
-        }
+          description: 'Array of product IDs to restore',
+        },
       },
-      required: ['productIds']
-    }
+      required: ['productIds'],
+    },
   })
   @HttpCode(HttpStatus.OK)
   async bulkRestore(
@@ -383,7 +520,7 @@ export class ProductController {
     return {
       message: `Successfully restored ${result.successCount} of ${body.productIds.length} products`,
       restoredCount: result.successCount,
-      failedIds: result.failedItems.map(item => item.id),
+      failedIds: result.failedItems.map((item) => item.id),
     };
   }
 
@@ -413,7 +550,10 @@ export class ProductController {
     description: 'Products imported successfully',
     type: ProductImportResultDto,
   })
-  @ApiResponse({ status: 400, description: 'Invalid file format or validation errors' })
+  @ApiResponse({
+    status: 400,
+    description: 'Invalid file format or validation errors',
+  })
   @ApiConsumes('multipart/form-data')
   @ApiBody({
     schema: {
@@ -422,32 +562,32 @@ export class ProductController {
         file: {
           type: 'string',
           format: 'binary',
-          description: 'CSV or Excel file containing products'
+          description: 'CSV or Excel file containing products',
         },
         format: {
           type: 'string',
           enum: ['csv', 'excel'],
-          description: 'File format'
+          description: 'File format',
         },
         skipDuplicates: {
           type: 'boolean',
           default: false,
-          description: 'Skip products with duplicate names/barcodes'
+          description: 'Skip products with duplicate names/barcodes',
         },
         updateExisting: {
-          type: 'boolean', 
+          type: 'boolean',
           default: false,
-          description: 'Update existing products if duplicates found'
-        }
+          description: 'Update existing products if duplicates found',
+        },
       },
-      required: ['file', 'format']
-    }
+      required: ['file', 'format'],
+    },
   })
   @UseInterceptors(FileInterceptor('file'))
   @HttpCode(HttpStatus.OK)
   async importProducts(
     @UploadedFile() file: Express.Multer.File,
-    @Body() importDto: ProductImportDto
+    @Body() importDto: ProductImportDto,
   ): Promise<ProductImportResultDto> {
     return this.productService.importProducts(file, importDto);
   }
@@ -458,7 +598,10 @@ export class ProductController {
     status: 200,
     description: 'Products permanently deleted successfully',
   })
-  @ApiResponse({ status: 400, description: 'Invalid product IDs or products have active references' })
+  @ApiResponse({
+    status: 400,
+    description: 'Invalid product IDs or products have active references',
+  })
   @ApiBody({
     schema: {
       type: 'object',
@@ -466,11 +609,11 @@ export class ProductController {
         productIds: {
           type: 'array',
           items: { type: 'string', format: 'uuid' },
-          description: 'Array of product IDs to permanently delete'
-        }
+          description: 'Array of product IDs to permanently delete',
+        },
       },
-      required: ['productIds']
-    }
+      required: ['productIds'],
+    },
   })
   @HttpCode(HttpStatus.OK)
   async bulkPermanentDelete(
@@ -486,7 +629,7 @@ export class ProductController {
     return {
       message: `Successfully permanently deleted ${result.successCount} of ${body.productIds.length} products`,
       deletedCount: result.successCount,
-      failedIds: result.failedItems.map(item => item.id),
+      failedIds: result.failedItems.map((item) => item.id),
     };
   }
 
@@ -497,9 +640,9 @@ export class ProductController {
     description: 'Product permanently deleted successfully',
   })
   @ApiResponse({ status: 404, description: 'Product not found' })
-  @ApiResponse({ 
-    status: 400, 
-    description: 'Product must be soft-deleted first or has active references' 
+  @ApiResponse({
+    status: 400,
+    description: 'Product must be soft-deleted first or has active references',
   })
   @ApiParam({ name: 'id', description: 'Product ID' })
   @HttpCode(HttpStatus.NO_CONTENT)
@@ -508,19 +651,25 @@ export class ProductController {
     @CurrentUser('userId') currentUserId: string,
     @CurrentUser('username') currentUsername: string,
   ): Promise<void> {
-    await this.productService.permanentDelete(id, currentUserId, currentUsername);
+    await this.productService.permanentDelete(
+      id,
+      currentUserId,
+      currentUsername,
+    );
   }
 
   @Delete(':id')
-  @ApiOperation({ summary: 'Delete a product (soft delete - sets status to DISCONTINUED)' })
+  @ApiOperation({
+    summary: 'Delete a product (soft delete - sets status to DISCONTINUED)',
+  })
   @ApiResponse({
     status: 204,
     description: 'Product deleted successfully',
   })
   @ApiResponse({ status: 404, description: 'Product not found' })
-  @ApiResponse({ 
-    status: 400, 
-    description: 'Cannot delete product with active orders' 
+  @ApiResponse({
+    status: 400,
+    description: 'Cannot delete product with active orders',
   })
   @ApiParam({ name: 'id', description: 'Product ID' })
   @HttpCode(HttpStatus.NO_CONTENT)

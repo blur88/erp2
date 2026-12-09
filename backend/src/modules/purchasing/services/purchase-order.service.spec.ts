@@ -25,7 +25,11 @@ import { AuditLogService } from '../../audit-logs/services';
 import { PurchaseOrderLifecycleService } from './purchase-order-lifecycle.service';
 import { ACCOUNTING_POSTING_PORT } from '../../../common/accounting-posting/accounting-posting.port';
 import type { AccountingPostingPort } from '../../../common/accounting-posting/accounting-posting.port';
-import { quantizeToCents, formatMoney, toMinorUnits } from '@common/utils/money';
+import {
+  quantizeToCents,
+  formatMoney,
+  toMinorUnits,
+} from '@common/utils/money';
 
 describe('PurchaseOrderService', () => {
   let module: TestingModule;
@@ -38,7 +42,7 @@ describe('PurchaseOrderService', () => {
   let stockMovementService: any;
   let vendorPaymentService: any;
   let paymentMethodRepository: any;
-  let dataSource: any
+  let dataSource: any;
   let appTimezone: string;
   const adminUser = { role: UserRole.ADMIN } as any;
 
@@ -66,9 +70,15 @@ describe('PurchaseOrderService', () => {
     orderNumber: 'PO-000001',
   } as any;
 
-  function mockTxManager(opts: { lockedPO?: any; existing?: any[]; conditionalUpdateAffected?: number } = {}) {
-    const { lockedPO, existing } = opts
-    const saved = []
+  function mockTxManager(
+    opts: {
+      lockedPO?: any;
+      existing?: any[];
+      conditionalUpdateAffected?: number;
+    } = {},
+  ) {
+    const { lockedPO, existing } = opts;
+    const saved = [];
     const vpRepo = {
       find: (jest.fn as unknown as any)().mockResolvedValue(existing ?? []),
       findOne: (jest.fn as unknown as any)().mockResolvedValue(undefined),
@@ -76,31 +86,46 @@ describe('PurchaseOrderService', () => {
       restore: (jest.fn as unknown as any)().mockResolvedValue(undefined),
       update: (jest.fn as unknown as any)().mockResolvedValue({ affected: 1 }),
       save: (jest.fn as unknown as any)(async (row) => {
-        const persisted = { id: `refund-${saved.length + 1}`, ...row }
-        saved.push(persisted)
-        return persisted
+        const persisted = { id: `refund-${saved.length + 1}`, ...row };
+        saved.push(persisted);
+        return persisted;
       }),
-    }
+    };
     const poRepo = {
       findOne: (jest.fn as unknown as any)().mockResolvedValue(lockedPO),
       save: (jest.fn as unknown as any)(async (row) => row),
-    }
+    };
     const manager = {
-      getRepository: (jest.fn as unknown as any)((entity) => (entity === PurchaseOrder ? poRepo : vpRepo)),
-    }
-    return { manager, vpRepo, poRepo, saved }
+      getRepository: (jest.fn as unknown as any)((entity) =>
+        entity === PurchaseOrder ? poRepo : vpRepo,
+      ),
+    };
+    return { manager, vpRepo, poRepo, saved };
   }
 
   function wireTx(opts: { lockedPO: any; existing?: any[] }) {
-    const { lockedPO, existing } = opts
-    const ctx = mockTxManager({ lockedPO, existing: existing ?? [{ id: 'vp-1', amount: '100.0000', paymentMethodId: 'pm-1', status: 'completed', isActive: true }] })
-    ;(dataSource.transaction as any).mockImplementation(async (cb) => cb(ctx.manager))
-    return ctx
+    const { lockedPO, existing } = opts;
+    const ctx = mockTxManager({
+      lockedPO,
+      existing: existing ?? [
+        {
+          id: 'vp-1',
+          amount: '100.0000',
+          paymentMethodId: 'pm-1',
+          status: 'completed',
+          isActive: true,
+        },
+      ],
+    });
+    (dataSource.transaction as any).mockImplementation(async (cb) =>
+      cb(ctx.manager),
+    );
+    return ctx;
   }
 
   beforeEach(async () => {
     appTimezone = 'Asia/Kuala_Lumpur';
-    dataSource = { transaction: (jest.fn as unknown as any)() } as any
+    dataSource = { transaction: (jest.fn as unknown as any)() } as any;
     module = await Test.createTestingModule({
       providers: [
         PurchaseOrderService,
@@ -175,7 +200,9 @@ describe('PurchaseOrderService', () => {
         {
           provide: SettingsService,
           useValue: {
-            getRegionalSettings: (jest.fn as unknown as any)(async () => ({ timezone: appTimezone })),
+            getRegionalSettings: (jest.fn as unknown as any)(async () => ({
+              timezone: appTimezone,
+            })),
           },
         },
         {
@@ -199,21 +226,29 @@ describe('PurchaseOrderService', () => {
         },
         {
           provide: ACCOUNTING_POSTING_PORT,
-          useValue: { postPurchasePayment: (jest.fn as unknown as any)(), postPurchaseRefund: (jest.fn as unknown as any)(), reverseEntriesForDocument: (jest.fn as unknown as any)() },
+          useValue: {
+            postPurchasePayment: (jest.fn as unknown as any)(),
+            postPurchaseRefund: (jest.fn as unknown as any)(),
+            reverseEntriesForDocument: (jest.fn as unknown as any)(),
+          },
         },
       ],
     }).compile();
 
     service = module.get<PurchaseOrderService>(PurchaseOrderService);
     purchaseOrderRepository = module.get(getRepositoryToken(PurchaseOrder));
-    purchaseOrderItemRepository = module.get(getRepositoryToken(PurchaseOrderItem));
+    purchaseOrderItemRepository = module.get(
+      getRepositoryToken(PurchaseOrderItem),
+    );
     productRepository = module.get(getRepositoryToken(Product));
     vendorPaymentRepository = module.get(getRepositoryToken(VendorPayment));
-    paymentMethodRepository = module.get(getRepositoryToken(PaymentMethodEntity));
+    paymentMethodRepository = module.get(
+      getRepositoryToken(PaymentMethodEntity),
+    );
     auditLogService = module.get(AuditLogService);
     stockMovementService = module.get(StockMovementService);
     vendorPaymentService = module.get(VendorPaymentService);
-    dataSource = module.get(DataSource)
+    dataSource = module.get(DataSource);
     jest.spyOn(Logger.prototype, 'log').mockImplementation(() => {});
     jest.spyOn(Logger.prototype, 'error').mockImplementation(() => {});
     jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => {});
@@ -225,7 +260,9 @@ describe('PurchaseOrderService', () => {
     purchaseOrderRepository.save.mockResolvedValue(mockPurchaseOrder);
     productRepository.findOne.mockResolvedValue({ id: 'product-1' } as Product);
     stockMovementService.create.mockResolvedValue({} as any);
-    stockMovementService.deleteByReference.mockResolvedValue({ deletedCount: 1 } as any);
+    stockMovementService.deleteByReference.mockResolvedValue({
+      deletedCount: 1,
+    } as any);
     purchaseOrderItemRepository.save.mockResolvedValue({} as any);
   });
 
@@ -239,7 +276,9 @@ describe('PurchaseOrderService', () => {
       orderNumber: string;
       supplier: { companyName: string };
     }) {
-      purchaseOrderRepository.createQueryBuilder = (jest.fn as unknown as any)().mockReturnValue({
+      purchaseOrderRepository.createQueryBuilder = (
+        jest.fn as unknown as any
+      )().mockReturnValue({
         leftJoinAndSelect: (jest.fn as unknown as any)().mockReturnThis(),
         where: (jest.fn as unknown as any)().mockReturnThis(),
         andWhere: (jest.fn as unknown as any)().mockReturnThis(),
@@ -255,7 +294,9 @@ describe('PurchaseOrderService', () => {
         supplier: { companyName: 'Acme Supplies' },
         deletedAt: null,
       };
-      purchaseOrderRepository.createQueryBuilder = (jest.fn as unknown as any)().mockReturnValue({
+      purchaseOrderRepository.createQueryBuilder = (
+        jest.fn as unknown as any
+      )().mockReturnValue({
         leftJoinAndSelect: (jest.fn as unknown as any)().mockReturnThis(),
         where: (jest.fn as unknown as any)().mockReturnThis(),
         andWhere: (jest.fn as unknown as any)().mockReturnThis(),
@@ -326,17 +367,21 @@ describe('PurchaseOrderService', () => {
       const savedOrders: PurchaseOrder[] = [];
       const poManagerRepo = {
         findOne: (jest.fn as unknown as any)(),
-        save: (jest.fn as unknown as any)().mockImplementation((o: PurchaseOrder) => {
-          savedOrders.push(Object.assign(new PurchaseOrder(), o));
-          return Promise.resolve(o);
-        }),
+        save: (jest.fn as unknown as any)().mockImplementation(
+          (o: PurchaseOrder) => {
+            savedOrders.push(Object.assign(new PurchaseOrder(), o));
+            return Promise.resolve(o);
+          },
+        ),
       };
       const itemManagerRepo = {
         delete: (jest.fn as unknown as any)().mockResolvedValue(undefined),
         save: (jest.fn as unknown as any)().mockResolvedValue([]),
       };
       const productManagerRepo = {
-        findOne: (jest.fn as unknown as any)().mockResolvedValue({ id: 'product-1' }),
+        findOne: (jest.fn as unknown as any)().mockResolvedValue({
+          id: 'product-1',
+        }),
       };
 
       const lockedOrder = Object.assign(new PurchaseOrder(), {
@@ -357,12 +402,18 @@ describe('PurchaseOrderService', () => {
       poManagerRepo.findOne.mockResolvedValue(lockedOrder);
 
       const manager = {
-        getRepository: (jest.fn as unknown as any)().mockImplementation((entity: any) => {
-          if (entity === PurchaseOrder) return poManagerRepo;
-          if (entity === PurchaseOrderItem) return itemManagerRepo;
-          if (entity === Product) return productManagerRepo;
-          return { save: (jest.fn as unknown as any)(), findOne: (jest.fn as unknown as any)(), delete: (jest.fn as unknown as any)() };
-        }),
+        getRepository: (jest.fn as unknown as any)().mockImplementation(
+          (entity: any) => {
+            if (entity === PurchaseOrder) return poManagerRepo;
+            if (entity === PurchaseOrderItem) return itemManagerRepo;
+            if (entity === Product) return productManagerRepo;
+            return {
+              save: (jest.fn as unknown as any)(),
+              findOne: (jest.fn as unknown as any)(),
+              delete: (jest.fn as unknown as any)(),
+            };
+          },
+        ),
       };
 
       dataSource.transaction.mockImplementation(async (cb: any) => cb(manager));
@@ -370,13 +421,20 @@ describe('PurchaseOrderService', () => {
         (opts.payments ?? []) as any,
       );
 
-      return { manager, poManagerRepo, itemManagerRepo, productManagerRepo, savedOrders };
+      return {
+        manager,
+        poManagerRepo,
+        itemManagerRepo,
+        productManagerRepo,
+        savedOrders,
+      };
     }
 
     it('all in-transaction data access uses the manager, not injected repos', async () => {
-      const { poManagerRepo, itemManagerRepo, productManagerRepo } = setupTxMocks({
-        lockedStatus: PurchaseOrderStatus.DRAFT,
-      });
+      const { poManagerRepo, itemManagerRepo, productManagerRepo } =
+        setupTxMocks({
+          lockedStatus: PurchaseOrderStatus.DRAFT,
+        });
       // After transaction entry there must be no injected-repo data access.
       purchaseOrderRepository.save.mockClear();
       purchaseOrderItemRepository.delete.mockClear();
@@ -388,7 +446,9 @@ describe('PurchaseOrderService', () => {
       } as any);
 
       expect(productManagerRepo.findOne).toHaveBeenCalled();
-      expect(itemManagerRepo.delete).toHaveBeenCalledWith({ purchaseOrderId: 'po-1' });
+      expect(itemManagerRepo.delete).toHaveBeenCalledWith({
+        purchaseOrderId: 'po-1',
+      });
       expect(itemManagerRepo.save).toHaveBeenCalled();
       expect(poManagerRepo.save).toHaveBeenCalled();
 
@@ -465,7 +525,9 @@ describe('PurchaseOrderService', () => {
         getTotalReceivedQuantity: () => 0,
         getTotalOrderedQuantity: () => 10,
       } as unknown as PurchaseOrder;
-      purchaseOrderRepository.createQueryBuilder = (jest.fn as unknown as any)().mockReturnValue({
+      purchaseOrderRepository.createQueryBuilder = (
+        jest.fn as unknown as any
+      )().mockReturnValue({
         leftJoinAndSelect: (jest.fn as unknown as any)().mockReturnThis(),
         where: (jest.fn as unknown as any)().mockReturnThis(),
         getOne: (jest.fn as unknown as any)().mockResolvedValue(entityLike),
@@ -487,12 +549,16 @@ describe('PurchaseOrderService', () => {
         addOrderBy: (jest.fn as unknown as any)().mockReturnThis(),
         skip: (jest.fn as unknown as any)().mockReturnThis(),
         take: (jest.fn as unknown as any)().mockReturnThis(),
-        getCount: (jest.fn as unknown as any)().mockResolvedValue(orders.length),
+        getCount: (jest.fn as unknown as any)().mockResolvedValue(
+          orders.length,
+        ),
         getMany: (jest.fn as unknown as any)().mockResolvedValue(orders),
       };
     }
 
-    function createFindAllOrder(overrides: Partial<PurchaseOrder> = {}): PurchaseOrder {
+    function createFindAllOrder(
+      overrides: Partial<PurchaseOrder> = {},
+    ): PurchaseOrder {
       return {
         id: 'po-findall-1',
         orderNumber: 'PO-000101',
@@ -513,8 +579,12 @@ describe('PurchaseOrderService', () => {
         items: [],
         vendorPayments: [],
         isFullyReceived: (jest.fn as unknown as any)().mockReturnValue(false),
-        getTotalReceivedQuantity: (jest.fn as unknown as any)().mockReturnValue(0),
-        getTotalOrderedQuantity: (jest.fn as unknown as any)().mockReturnValue(0),
+        getTotalReceivedQuantity: (jest.fn as unknown as any)().mockReturnValue(
+          0,
+        ),
+        getTotalOrderedQuantity: (jest.fn as unknown as any)().mockReturnValue(
+          0,
+        ),
         ...overrides,
       } as unknown as PurchaseOrder;
     }
@@ -523,9 +593,13 @@ describe('PurchaseOrderService', () => {
       const queryBuilder = createFindAllQueryBuilder([
         createFindAllOrder({ paidAmount: '0.0000', totalAmount: '100.0000' }),
       ]);
-      purchaseOrderRepository.createQueryBuilder.mockReturnValue(queryBuilder as any);
+      purchaseOrderRepository.createQueryBuilder.mockReturnValue(
+        queryBuilder as any,
+      );
 
-      const result = await service.findAll({ paymentStatus: PurchaseOrderPaymentStatus.UNPAID });
+      const result = await service.findAll({
+        paymentStatus: PurchaseOrderPaymentStatus.UNPAID,
+      });
 
       expect(queryBuilder.andWhere).toHaveBeenCalledWith(
         '(po.paidAmount = 0 OR po.paidAmount IS NULL)',
@@ -539,16 +613,22 @@ describe('PurchaseOrderService', () => {
       const queryBuilder = createFindAllQueryBuilder([
         createFindAllOrder({ paidAmount: '40.0000', totalAmount: '100.0000' }),
       ]);
-      purchaseOrderRepository.createQueryBuilder.mockReturnValue(queryBuilder as any);
+      purchaseOrderRepository.createQueryBuilder.mockReturnValue(
+        queryBuilder as any,
+      );
 
-      const result = await service.findAll({ paymentStatus: PurchaseOrderPaymentStatus.PARTIAL });
+      const result = await service.findAll({
+        paymentStatus: PurchaseOrderPaymentStatus.PARTIAL,
+      });
 
       expect(queryBuilder.andWhere).toHaveBeenCalledWith(
         'po.paidAmount > 0 AND po.paidAmount < po.totalAmount',
       );
       result.orders.forEach((order) => {
         expect(Number(order.paidAmount)).toBeGreaterThan(0);
-        expect(Number(order.paidAmount)).toBeLessThan(Number(order.totalAmount));
+        expect(Number(order.paidAmount)).toBeLessThan(
+          Number(order.totalAmount),
+        );
       });
     });
 
@@ -556,15 +636,21 @@ describe('PurchaseOrderService', () => {
       const queryBuilder = createFindAllQueryBuilder([
         createFindAllOrder({ paidAmount: '100.0000', totalAmount: '100.0000' }),
       ]);
-      purchaseOrderRepository.createQueryBuilder.mockReturnValue(queryBuilder as any);
+      purchaseOrderRepository.createQueryBuilder.mockReturnValue(
+        queryBuilder as any,
+      );
 
-      const result = await service.findAll({ paymentStatus: PurchaseOrderPaymentStatus.PAID });
+      const result = await service.findAll({
+        paymentStatus: PurchaseOrderPaymentStatus.PAID,
+      });
 
       expect(queryBuilder.andWhere).toHaveBeenCalledWith(
         'po.paidAmount >= po.totalAmount AND po.paidAmount > 0',
       );
       result.orders.forEach((order) => {
-        expect(Number(order.paidAmount)).toBeGreaterThanOrEqual(Number(order.totalAmount));
+        expect(Number(order.paidAmount)).toBeGreaterThanOrEqual(
+          Number(order.totalAmount),
+        );
       });
     });
 
@@ -572,13 +658,21 @@ describe('PurchaseOrderService', () => {
       const queryBuilder = createFindAllQueryBuilder([
         createFindAllOrder({ paidAmount: '120.0000', totalAmount: '100.0000' }),
       ]);
-      purchaseOrderRepository.createQueryBuilder.mockReturnValue(queryBuilder as any);
+      purchaseOrderRepository.createQueryBuilder.mockReturnValue(
+        queryBuilder as any,
+      );
 
-      const result = await service.findAll({ paymentStatus: PurchaseOrderPaymentStatus.OVERPAID });
+      const result = await service.findAll({
+        paymentStatus: PurchaseOrderPaymentStatus.OVERPAID,
+      });
 
-      expect(queryBuilder.andWhere).toHaveBeenCalledWith('po.paidAmount > po.totalAmount');
+      expect(queryBuilder.andWhere).toHaveBeenCalledWith(
+        'po.paidAmount > po.totalAmount',
+      );
       result.orders.forEach((order) => {
-        expect(Number(order.paidAmount)).toBeGreaterThan(Number(order.totalAmount));
+        expect(Number(order.paidAmount)).toBeGreaterThan(
+          Number(order.totalAmount),
+        );
       });
     });
 
@@ -586,13 +680,20 @@ describe('PurchaseOrderService', () => {
       const queryBuilder = createFindAllQueryBuilder([
         createFindAllOrder({ status: PurchaseOrderStatus.DRAFT }),
       ]);
-      purchaseOrderRepository.createQueryBuilder.mockReturnValue(queryBuilder as any);
+      purchaseOrderRepository.createQueryBuilder.mockReturnValue(
+        queryBuilder as any,
+      );
 
-      const result = await service.findAll({ status: PurchaseOrderStatus.DRAFT });
-
-      expect(queryBuilder.andWhere).toHaveBeenCalledWith('po.status = :status', {
+      const result = await service.findAll({
         status: PurchaseOrderStatus.DRAFT,
       });
+
+      expect(queryBuilder.andWhere).toHaveBeenCalledWith(
+        'po.status = :status',
+        {
+          status: PurchaseOrderStatus.DRAFT,
+        },
+      );
       result.orders.forEach((order) => {
         expect(order.status).toBe(PurchaseOrderStatus.DRAFT);
       });
@@ -602,13 +703,20 @@ describe('PurchaseOrderService', () => {
       const queryBuilder = createFindAllQueryBuilder([
         createFindAllOrder({ status: PurchaseOrderStatus.RECEIVED }),
       ]);
-      purchaseOrderRepository.createQueryBuilder.mockReturnValue(queryBuilder as any);
+      purchaseOrderRepository.createQueryBuilder.mockReturnValue(
+        queryBuilder as any,
+      );
 
-      const result = await service.findAll({ status: PurchaseOrderStatus.RECEIVED });
-
-      expect(queryBuilder.andWhere).toHaveBeenCalledWith('po.status = :status', {
+      const result = await service.findAll({
         status: PurchaseOrderStatus.RECEIVED,
       });
+
+      expect(queryBuilder.andWhere).toHaveBeenCalledWith(
+        'po.status = :status',
+        {
+          status: PurchaseOrderStatus.RECEIVED,
+        },
+      );
       result.orders.forEach((order) => {
         expect(order.status).toBe(PurchaseOrderStatus.RECEIVED);
       });
@@ -616,11 +724,16 @@ describe('PurchaseOrderService', () => {
 
     it('defaults to ordering by orderNumber DESC when no sort is supplied', async () => {
       const queryBuilder = createFindAllQueryBuilder([createFindAllOrder()]);
-      purchaseOrderRepository.createQueryBuilder.mockReturnValue(queryBuilder as any);
+      purchaseOrderRepository.createQueryBuilder.mockReturnValue(
+        queryBuilder as any,
+      );
 
       await service.findAll({});
 
-      expect(queryBuilder.orderBy).toHaveBeenCalledWith('po.orderNumber', 'DESC');
+      expect(queryBuilder.orderBy).toHaveBeenCalledWith(
+        'po.orderNumber',
+        'DESC',
+      );
       // sortField === 'orderNumber' so the secondary orderNumber tiebreaker is skipped
       expect(queryBuilder.addOrderBy).not.toHaveBeenCalled();
     });
@@ -630,7 +743,9 @@ describe('PurchaseOrderService', () => {
       const queryBuilder = createFindAllQueryBuilder([
         createFindAllOrder({ receivedDate: received } as any),
       ]);
-      purchaseOrderRepository.createQueryBuilder.mockReturnValue(queryBuilder as any);
+      purchaseOrderRepository.createQueryBuilder.mockReturnValue(
+        queryBuilder as any,
+      );
 
       const result = await service.findAll({});
 
@@ -641,14 +756,15 @@ describe('PurchaseOrderService', () => {
       const queryBuilder = createFindAllQueryBuilder([
         createFindAllOrder({ receivedDate: null } as any),
       ]);
-      purchaseOrderRepository.createQueryBuilder.mockReturnValue(queryBuilder as any);
+      purchaseOrderRepository.createQueryBuilder.mockReturnValue(
+        queryBuilder as any,
+      );
 
       const result = await service.findAll({});
 
       expect(result.orders[0].receivedDate).toBeNull();
     });
   });
-
 
   describe('recordOrderPayments', () => {
     const mockDeletedPayment = {
@@ -674,35 +790,66 @@ describe('PurchaseOrderService', () => {
     } as unknown as PurchaseOrder;
 
     beforeEach(() => {
-      purchaseOrderRepository.findOne.mockResolvedValue(mockPurchaseOrderForPayment);
-      purchaseOrderRepository.save.mockResolvedValue(mockPurchaseOrderForPayment);
+      purchaseOrderRepository.findOne.mockResolvedValue(
+        mockPurchaseOrderForPayment,
+      );
+      purchaseOrderRepository.save.mockResolvedValue(
+        mockPurchaseOrderForPayment,
+      );
       vendorPaymentService.findOne.mockResolvedValue(mockRestoredPayment);
-      paymentMethodRepository.findOne.mockResolvedValue({ id: 'pm-cash', isActive: true, accountingChannel: 'BANK' });
+      paymentMethodRepository.findOne.mockResolvedValue({
+        id: 'pm-cash',
+        isActive: true,
+        accountingChannel: 'BANK',
+      });
       // Fresh order: no persisted active payments. Tests that assert the
       // reconcile-derived state queue the guard's pre-write read back-to-back
       // with the reconcile's post-write read (mockResolvedValueOnce).
       vendorPaymentService.findAllByPurchaseOrder.mockResolvedValue([]);
       const vpFind = (jest.fn as unknown as any)().mockResolvedValue([]);
-      const vpFindOne = (jest.fn as unknown as any)().mockImplementation((...args) => (vendorPaymentRepository.findOne as any)(...args));
-      const vpRestore = (jest.fn as unknown as any)((...args) => (vendorPaymentRepository.restore as any)(...args));
-      const vpUpdate = (jest.fn as unknown as any)((...args) => (vendorPaymentRepository.update as any)(...args));
+      const vpFindOne = (jest.fn as unknown as any)().mockImplementation(
+        (...args) => (vendorPaymentRepository.findOne as any)(...args),
+      );
+      const vpRestore = (jest.fn as unknown as any)((...args) =>
+        (vendorPaymentRepository.restore as any)(...args),
+      );
+      const vpUpdate = (jest.fn as unknown as any)((...args) =>
+        (vendorPaymentRepository.update as any)(...args),
+      );
       const vpCreate = (jest.fn as unknown as any)((r) => r);
       const vpSave = (jest.fn as unknown as any)(async (r) => r);
       const manager = {
         getRepository: (jest.fn as unknown as any)((entity) => {
-          if (entity === PurchaseOrder) return {
-            findOne: (jest.fn as unknown as any)((...args) => (purchaseOrderRepository.findOne as any)(...args)),
-            save: (jest.fn as unknown as any)(async (row) => { await purchaseOrderRepository.save(row); return row; }),
+          if (entity === PurchaseOrder)
+            return {
+              findOne: (jest.fn as unknown as any)((...args) =>
+                (purchaseOrderRepository.findOne as any)(...args),
+              ),
+              save: (jest.fn as unknown as any)(async (row) => {
+                await purchaseOrderRepository.save(row);
+                return row;
+              }),
+            };
+          return {
+            find: vpFind,
+            findOne: vpFindOne,
+            restore: vpRestore,
+            update: vpUpdate,
+            create: vpCreate,
+            save: vpSave,
           };
-          return { find: vpFind, findOne: vpFindOne, restore: vpRestore, update: vpUpdate, create: vpCreate, save: vpSave };
         }),
       } as unknown as EntityManager;
-      (dataSource.transaction as any).mockImplementation(async (cb: any) => cb(manager));
+      (dataSource.transaction as any).mockImplementation(async (cb: any) =>
+        cb(manager),
+      );
     });
 
     it('derives paidAmount from the persisted active payments, not the in-memory total', async () => {
       vendorPaymentRepository.findOne.mockResolvedValue(null);
-      vendorPaymentService.create.mockResolvedValue({ id: 'vp-new' } as VendorPayment);
+      vendorPaymentService.create.mockResolvedValue({
+        id: 'vp-new',
+      } as VendorPayment);
       // DB reports two active payments (120 + 80 = 200) after the write, while
       // the single line written by this call is only 40 — paidAmount must
       // reflect the DB sum. The first read is the #1245 guard's pre-write
@@ -714,7 +861,13 @@ describe('PurchaseOrderService', () => {
           { id: 'vp-b', amount: '80.0000' } as unknown as VendorPayment,
         ]);
 
-      await service.recordOrderPayments('po-1', [{ paymentMethodId: 'pm-cash', amount: '40.0000', paymentDate: '2026-01-15' }]);
+      await service.recordOrderPayments('po-1', [
+        {
+          paymentMethodId: 'pm-cash',
+          amount: '40.0000',
+          paymentDate: '2026-01-15',
+        },
+      ]);
 
       const saved = purchaseOrderRepository.save.mock.calls.at(-1)?.[0];
       expect(Number(saved.paidAmount)).toBe(200);
@@ -722,11 +875,19 @@ describe('PurchaseOrderService', () => {
 
     it('threads the acting user into payment creation and accounting', async () => {
       vendorPaymentRepository.findOne.mockResolvedValue(null);
-      vendorPaymentService.create.mockResolvedValue({ id: 'vp-new' } as VendorPayment);
+      vendorPaymentService.create.mockResolvedValue({
+        id: 'vp-new',
+      } as VendorPayment);
 
       await service.recordOrderPayments(
         'po-1',
-        [{ paymentMethodId: 'pm-cash', amount: '40.0000', paymentDate: '2026-01-15' }],
+        [
+          {
+            paymentMethodId: 'pm-cash',
+            amount: '40.0000',
+            paymentDate: '2026-01-15',
+          },
+        ],
         'user-42',
         'alice',
       );
@@ -741,11 +902,19 @@ describe('PurchaseOrderService', () => {
 
     it('persists the supplied paymentDate instead of today', async () => {
       vendorPaymentRepository.findOne.mockResolvedValue(null);
-      vendorPaymentService.create.mockResolvedValue({ id: 'vp-new' } as VendorPayment);
+      vendorPaymentService.create.mockResolvedValue({
+        id: 'vp-new',
+      } as VendorPayment);
 
       await service.recordOrderPayments(
         'po-1',
-        [{ paymentMethodId: 'pm-cash', amount: '30.0000', paymentDate: '2026-01-15' }],
+        [
+          {
+            paymentMethodId: 'pm-cash',
+            amount: '30.0000',
+            paymentDate: '2026-01-15',
+          },
+        ],
         'user-1',
         'admin',
       );
@@ -760,12 +929,22 @@ describe('PurchaseOrderService', () => {
 
     it('posts the journal entry on the supplied paymentDate', async () => {
       vendorPaymentRepository.findOne.mockResolvedValue(null);
-      vendorPaymentService.create.mockResolvedValue({ id: 'vp-new' } as VendorPayment);
-      const accounting = module.get<{ postPurchasePayment: any }>(ACCOUNTING_POSTING_PORT);
+      vendorPaymentService.create.mockResolvedValue({
+        id: 'vp-new',
+      } as VendorPayment);
+      const accounting = module.get<{ postPurchasePayment: any }>(
+        ACCOUNTING_POSTING_PORT,
+      );
 
       await service.recordOrderPayments(
         'po-1',
-        [{ paymentMethodId: 'pm-cash', amount: '30.0000', paymentDate: '2026-01-15' }],
+        [
+          {
+            paymentMethodId: 'pm-cash',
+            amount: '30.0000',
+            paymentDate: '2026-01-15',
+          },
+        ],
         'user-1',
         'admin',
       );
@@ -778,9 +957,17 @@ describe('PurchaseOrderService', () => {
 
     it('creates a new vendor payment when no previous soft-deleted payment exists', async () => {
       vendorPaymentRepository.findOne.mockResolvedValue(null);
-      vendorPaymentService.create.mockResolvedValue({ id: 'vp-new' } as VendorPayment);
+      vendorPaymentService.create.mockResolvedValue({
+        id: 'vp-new',
+      } as VendorPayment);
 
-      await service.recordOrderPayments('po-1', [{ paymentMethodId: 'pm-cash', amount: '40.0000', paymentDate: '2026-01-15' }]);
+      await service.recordOrderPayments('po-1', [
+        {
+          paymentMethodId: 'pm-cash',
+          amount: '40.0000',
+          paymentDate: '2026-01-15',
+        },
+      ]);
 
       expect(vendorPaymentService.create).toHaveBeenCalled();
       expect(vendorPaymentRepository.restore).not.toHaveBeenCalled();
@@ -793,7 +980,13 @@ describe('PurchaseOrderService', () => {
       vendorPaymentRepository.restore.mockResolvedValue({} as any);
       vendorPaymentRepository.update.mockResolvedValue({} as any);
 
-      await service.recordOrderPayments('po-1', [{ paymentMethodId: 'pm-cash', amount: '40.0000', paymentDate: '2026-01-15' }]);
+      await service.recordOrderPayments('po-1', [
+        {
+          paymentMethodId: 'pm-cash',
+          amount: '40.0000',
+          paymentDate: '2026-01-15',
+        },
+      ]);
 
       expect(vendorPaymentRepository.restore).toHaveBeenCalledWith('vp-old-1');
     });
@@ -805,11 +998,21 @@ describe('PurchaseOrderService', () => {
       vendorPaymentRepository.restore.mockResolvedValue({} as any);
       vendorPaymentRepository.update.mockResolvedValue({} as any);
 
-      await service.recordOrderPayments('po-1', [{ paymentMethodId: 'pm-cash', amount: '40.0000', paymentDate: '2026-01-15' }]);
+      await service.recordOrderPayments('po-1', [
+        {
+          paymentMethodId: 'pm-cash',
+          amount: '40.0000',
+          paymentDate: '2026-01-15',
+        },
+      ]);
 
       expect(vendorPaymentRepository.update).toHaveBeenCalledWith(
         'vp-old-1',
-        expect.objectContaining({ paymentMethodId: 'pm-cash', amount: '40.0000', isActive: true }),
+        expect.objectContaining({
+          paymentMethodId: 'pm-cash',
+          amount: '40.0000',
+          isActive: true,
+        }),
       );
     });
 
@@ -820,7 +1023,13 @@ describe('PurchaseOrderService', () => {
       } as unknown as PurchaseOrder);
 
       await expect(
-        service.recordOrderPayments('po-1', [{ paymentMethodId: 'pm-cash', amount: '200.0000', paymentDate: '2026-01-15' }]),
+        service.recordOrderPayments('po-1', [
+          {
+            paymentMethodId: 'pm-cash',
+            amount: '200.0000',
+            paymentDate: '2026-01-15',
+          },
+        ]),
       ).rejects.toThrow(/CANCELLED/);
       expect(vendorPaymentService.create).not.toHaveBeenCalled();
     });
@@ -832,7 +1041,13 @@ describe('PurchaseOrderService', () => {
       } as unknown as PurchaseOrder);
 
       await expect(
-        service.recordOrderPayments('po-1', [{ paymentMethodId: 'pm-cash', amount: '200.0000', paymentDate: '2026-01-15' }]),
+        service.recordOrderPayments('po-1', [
+          {
+            paymentMethodId: 'pm-cash',
+            amount: '200.0000',
+            paymentDate: '2026-01-15',
+          },
+        ]),
       ).rejects.toThrow(/RECEIVED/);
     });
 
@@ -840,7 +1055,13 @@ describe('PurchaseOrderService', () => {
       vendorPaymentRepository.findOne.mockResolvedValue(null);
 
       await expect(
-        service.recordOrderPayments('po-1', [{ paymentMethodId: 'pm-cash', amount: '0.0000', paymentDate: '2026-01-15' }]),
+        service.recordOrderPayments('po-1', [
+          {
+            paymentMethodId: 'pm-cash',
+            amount: '0.0000',
+            paymentDate: '2026-01-15',
+          },
+        ]),
       ).rejects.toThrow(/greater than zero/);
     });
 
@@ -892,7 +1113,9 @@ describe('PurchaseOrderService', () => {
         status: PurchaseOrderStatus.DRAFT,
       } as unknown as PurchaseOrder);
       vendorPaymentRepository.findOne.mockResolvedValue(null);
-      vendorPaymentService.create.mockResolvedValue({ id: 'vp-new' } as VendorPayment);
+      vendorPaymentService.create.mockResolvedValue({
+        id: 'vp-new',
+      } as VendorPayment);
       // First read is the guard's pre-write snapshot (empty), the second is
       // reconcile reading a persisted set that sums to exactly 100 => PAID.
       vendorPaymentService.findAllByPurchaseOrder
@@ -901,7 +1124,13 @@ describe('PurchaseOrderService', () => {
           { id: 'vp-exact', amount: '100.0000' } as unknown as VendorPayment,
         ]);
 
-      await service.recordOrderPayments('po-1', [{ paymentMethodId: 'pm-cash', amount: '100.0000', paymentDate: '2026-01-15' }]);
+      await service.recordOrderPayments('po-1', [
+        {
+          paymentMethodId: 'pm-cash',
+          amount: '100.0000',
+          paymentDate: '2026-01-15',
+        },
+      ]);
 
       const saved = purchaseOrderRepository.save.mock.calls.at(-1)?.[0];
       expect(saved.paymentStatus).toBe(PurchaseOrderPaymentStatus.PAID);
@@ -950,7 +1179,9 @@ describe('PurchaseOrderService', () => {
         isActive: true,
         accountingChannel: 'BANK',
       } as any);
-      vendorPaymentService.create.mockResolvedValue({ id: 'vp-new' } as VendorPayment);
+      vendorPaymentService.create.mockResolvedValue({
+        id: 'vp-new',
+      } as VendorPayment);
     });
 
     it('rejects a payment one minor unit over the remaining balance', async () => {
@@ -962,11 +1193,17 @@ describe('PurchaseOrderService', () => {
 
       await expect(
         service.recordOrderPayments('po-1', [
-          { paymentMethodId: 'pm-cash', amount: '60.0001', paymentDate: '2026-09-17' },
+          {
+            paymentMethodId: 'pm-cash',
+            amount: '60.0001',
+            paymentDate: '2026-09-17',
+          },
         ]),
         // Pin both figures, not just the phrase: the reported "remaining
         // balance" is what the user acts on. 100.0000 total - 40.0000 persisted.
-      ).rejects.toThrow('Payment amount (60.0001) exceeds remaining balance (60.0000)');
+      ).rejects.toThrow(
+        'Payment amount (60.0001) exceeds remaining balance (60.0000)',
+      );
 
       expect(accountingPort.postPurchasePayment).not.toHaveBeenCalled();
       expect(vendorPaymentService.create).not.toHaveBeenCalled();
@@ -982,9 +1219,15 @@ describe('PurchaseOrderService', () => {
 
       await expect(
         service.recordOrderPayments('po-1', [
-          { paymentMethodId: 'pm-cash', amount: '0.0001', paymentDate: '2026-09-17' },
+          {
+            paymentMethodId: 'pm-cash',
+            amount: '0.0001',
+            paymentDate: '2026-09-17',
+          },
         ]),
-      ).rejects.toThrow('This order is already fully paid. No additional payment can be recorded.');
+      ).rejects.toThrow(
+        'This order is already fully paid. No additional payment can be recorded.',
+      );
 
       expect(accountingPort.postPurchasePayment).not.toHaveBeenCalled();
       expect(vendorPaymentService.create).not.toHaveBeenCalled();
@@ -1001,9 +1244,15 @@ describe('PurchaseOrderService', () => {
 
       await expect(
         service.recordOrderPayments('po-1', [
-          { paymentMethodId: 'pm-cash', amount: '10.0000', paymentDate: '2026-09-17' },
+          {
+            paymentMethodId: 'pm-cash',
+            amount: '10.0000',
+            paymentDate: '2026-09-17',
+          },
         ]),
-      ).rejects.toThrow('This order is already overpaid by 70.0000. No additional payment can be recorded.');
+      ).rejects.toThrow(
+        'This order is already overpaid by 70.0000. No additional payment can be recorded.',
+      );
 
       expect(accountingPort.postPurchasePayment).not.toHaveBeenCalled();
       expect(vendorPaymentService.create).not.toHaveBeenCalled();
@@ -1016,7 +1265,11 @@ describe('PurchaseOrderService', () => {
       wireTx({ lockedPO });
 
       await service.recordOrderPayments('po-1', [
-        { paymentMethodId: 'pm-cash', amount: '60.0000', paymentDate: '2026-09-17' },
+        {
+          paymentMethodId: 'pm-cash',
+          amount: '60.0000',
+          paymentDate: '2026-09-17',
+        },
       ]);
 
       expect(vendorPaymentService.create).toHaveBeenCalled();
@@ -1028,12 +1281,22 @@ describe('PurchaseOrderService', () => {
 
       await expect(
         service.recordOrderPayments('po-1', [
-          { paymentMethodId: 'pm-cash', amount: '60.0000', paymentDate: '2026-09-17' },
-          { paymentMethodId: 'pm-cash', amount: '60.0000', paymentDate: '2026-09-17' },
+          {
+            paymentMethodId: 'pm-cash',
+            amount: '60.0000',
+            paymentDate: '2026-09-17',
+          },
+          {
+            paymentMethodId: 'pm-cash',
+            amount: '60.0000',
+            paymentDate: '2026-09-17',
+          },
         ]),
         // The reported amount is the SUMMED incoming (120.0000), not a single
         // line — proof the batch is guarded as one unit rather than per-line.
-      ).rejects.toThrow('Payment amount (120.0000) exceeds remaining balance (100.0000)');
+      ).rejects.toThrow(
+        'Payment amount (120.0000) exceeds remaining balance (100.0000)',
+      );
 
       expect(accountingPort.postPurchasePayment).not.toHaveBeenCalled();
       expect(vendorPaymentService.create).not.toHaveBeenCalled();
@@ -1057,16 +1320,30 @@ describe('PurchaseOrderService', () => {
         .mockResolvedValue({ id: 'vp-old' });
 
       await service.recordOrderPayments('po-1', [
-        { paymentMethodId: 'pm-cash', amount: '70.0000', paymentDate: '2026-09-17' },
-        { paymentMethodId: 'pm-cash', amount: '30.0000', paymentDate: '2026-09-17' },
+        {
+          paymentMethodId: 'pm-cash',
+          amount: '70.0000',
+          paymentDate: '2026-09-17',
+        },
+        {
+          paymentMethodId: 'pm-cash',
+          amount: '30.0000',
+          paymentDate: '2026-09-17',
+        },
       ]);
 
       // payments[0] via restoration, payments.slice(1) as new rows: 2 rows, 100.00.
       expect(ctx.vpRepo.restore).toHaveBeenCalledWith('vp-old');
       expect(vendorPaymentService.create).toHaveBeenCalledTimes(1);
-      const posted = accountingPort.postPurchasePayment.mock.calls.map((c: any[]) => c[0].amount);
+      const posted = accountingPort.postPurchasePayment.mock.calls.map(
+        (c: any[]) => c[0].amount,
+      );
       expect(posted).toHaveLength(2);
-      expect(posted.map((a: string) => Number(a)).reduce((x: number, y: number) => x + y, 0)).toBe(100);
+      expect(
+        posted
+          .map((a: string) => Number(a))
+          .reduce((x: number, y: number) => x + y, 0),
+      ).toBe(100);
     });
   });
 
@@ -1087,7 +1364,11 @@ describe('PurchaseOrderService', () => {
 
       await expect(
         service.recordOrderPayments('po-1', [
-          { paymentMethodId: 'method-no-purchase', amount: '25.0000', paymentDate: '2026-09-17' },
+          {
+            paymentMethodId: 'method-no-purchase',
+            amount: '25.0000',
+            paymentDate: '2026-09-17',
+          },
         ]),
       ).rejects.toThrow(/not found, inactive, or not enabled for purchases/i);
 
@@ -1102,7 +1383,11 @@ describe('PurchaseOrderService', () => {
 
       await expect(
         service.recordOrderPayments('po-1', [
-          { paymentMethodId: 'method-1', amount: '25.0000', paymentDate: '2026-09-17' },
+          {
+            paymentMethodId: 'method-1',
+            amount: '25.0000',
+            paymentDate: '2026-09-17',
+          },
         ]),
       ).rejects.toThrow();
 
@@ -1129,16 +1414,24 @@ describe('PurchaseOrderService', () => {
       } as any);
       wireTx({ lockedPO });
       vendorPaymentService.findAllByPurchaseOrder.mockResolvedValue([] as any);
-      jest.spyOn(service as any, 'findOne').mockResolvedValue({ id: 'po-1' } as any);
+      jest
+        .spyOn(service as any, 'findOne')
+        .mockResolvedValue({ id: 'po-1' } as any);
       const accountingPort = module.get(ACCOUNTING_POSTING_PORT);
 
       await service.recordRefunds('po-1', [
-        { paymentMethodId: 'method-no-purchase', amount: '10.0000', paymentDate: '2026-09-17' },
+        {
+          paymentMethodId: 'method-no-purchase',
+          amount: '10.0000',
+          paymentDate: '2026-09-17',
+        },
       ] as any);
 
       expect(paymentMethodRepository.findOne).toHaveBeenCalledWith(
         expect.objectContaining({
-          where: expect.not.objectContaining({ useForPurchases: expect.anything() }),
+          where: expect.not.objectContaining({
+            useForPurchases: expect.anything(),
+          }),
         }),
       );
       expect(accountingPort.postPurchaseRefund).toHaveBeenCalled();
@@ -1162,18 +1455,18 @@ describe('PurchaseOrderService', () => {
             discountAmount: '1.5',
           },
         ],
-      }
-      purchaseOrderRepository.findOne.mockResolvedValueOnce(original as any)
+      };
+      purchaseOrderRepository.findOne.mockResolvedValueOnce(original as any);
       const createSpy = jest
         .spyOn(service, 'create')
-        .mockResolvedValue(mockReturnDto as any)
+        .mockResolvedValue(mockReturnDto as any);
 
-      await service.duplicateOrder('po-1', 'user-1')
+      await service.duplicateOrder('po-1', 'user-1');
 
-      expect(createSpy).toHaveBeenCalledTimes(1)
-      const dto = createSpy.mock.calls[0][0]
-      expect(dto.supplierId).toBe('sup-1')
-      expect(dto.notes).toBe('hello')
+      expect(createSpy).toHaveBeenCalledTimes(1);
+      const dto = createSpy.mock.calls[0][0];
+      expect(dto.supplierId).toBe('sup-1');
+      expect(dto.notes).toBe('hello');
       expect(dto.items[0]).toMatchObject({
         productId: 'p-1',
         quantity: 2,
@@ -1181,14 +1474,16 @@ describe('PurchaseOrderService', () => {
         discountType: 'fixed_amount',
         discountPercent: 0,
         discountAmount: 1.5,
-      })
-    })
+      });
+    });
 
     it('throws NotFoundException when the original does not exist', async () => {
-      purchaseOrderRepository.findOne.mockResolvedValueOnce(null as any)
-      await expect(service.duplicateOrder('missing', 'user-1')).rejects.toThrow('Purchase order not found')
-    })
-  })
+      purchaseOrderRepository.findOne.mockResolvedValueOnce(null as any);
+      await expect(service.duplicateOrder('missing', 'user-1')).rejects.toThrow(
+        'Purchase order not found',
+      );
+    });
+  });
 
   describe('markAsUnpaid business-calendar entryDate (issue #1134)', () => {
     // 16:30Z is past the UTC+8 rollover (16:00Z): UTC says the 24th,
@@ -1200,8 +1495,12 @@ describe('PurchaseOrderService', () => {
       vendorPaymentService.findAllByPurchaseOrder.mockResolvedValue([
         { id: 'vp-1' },
       ] as any);
-      vendorPaymentService.softDeleteForUnpay.mockResolvedValue(undefined as any);
-      jest.spyOn(service as any, 'findOne').mockResolvedValue({ id: 'po-1' } as any);
+      vendorPaymentService.softDeleteForUnpay.mockResolvedValue(
+        undefined as any,
+      );
+      jest
+        .spyOn(service as any, 'findOne')
+        .mockResolvedValue({ id: 'po-1' } as any);
     });
 
     afterEach(() => {
@@ -1213,14 +1512,17 @@ describe('PurchaseOrderService', () => {
       ['UTC', '2026-08-24'],
     ])('dates the reversal in %s as %s', async (timezone, expected) => {
       appTimezone = timezone;
-      wireTx({ lockedPO: { id: 'po-1', orderNumber: 'PO-001', status: 'DRAFT' } });
+      wireTx({
+        lockedPO: { id: 'po-1', orderNumber: 'PO-001', status: 'DRAFT' },
+      });
       const accounting = module.get<{ reverseEntriesForDocument: any }>(
         ACCOUNTING_POSTING_PORT,
       );
 
       await service.markAsUnpaid('po-1', 'user-1', 'admin');
 
-      const [, , , entryDate] = accounting.reverseEntriesForDocument.mock.calls[0];
+      const [, , , entryDate] =
+        accounting.reverseEntriesForDocument.mock.calls[0];
       expect(entryDate).toBe(expected);
     });
   });
@@ -1232,32 +1534,53 @@ describe('PurchaseOrderService', () => {
       status: 'DRAFT',
       supplierId: 'sup-1',
       totalAmount: '100.0000',
-    }
+    };
     let generateSpy: any;
 
     beforeEach(() => {
-      paymentMethodRepository.findOne.mockResolvedValue({ id: 'pm-1', isActive: true, accountingChannel: 'BANK' })
+      paymentMethodRepository.findOne.mockResolvedValue({
+        id: 'pm-1',
+        isActive: true,
+        accountingChannel: 'BANK',
+      });
       generateSpy = (jest.fn as unknown as any)();
-      ;(service as any).settingsService = {
+      (service as any).settingsService = {
         generateDocumentNumber: generateSpy,
-        getRegionalSettings: (jest.fn as unknown as any)(async () => ({ timezone: appTimezone })),
-      }
+        getRegionalSettings: (jest.fn as unknown as any)(async () => ({
+          timezone: appTimezone,
+        })),
+      };
       vendorPaymentRepository.findOne.mockResolvedValue({
         id: 'refund-1',
         amount: '-40.0000',
         supplier: { companyName: 'Acme' },
         paymentMethodEntity: { code: 'CASH' },
-      } as any)
-      jest.spyOn(service as any, 'findOne').mockResolvedValue({ id: 'po-1' } as any)
-    })
+      } as any);
+      jest
+        .spyOn(service as any, 'findOne')
+        .mockResolvedValue({ id: 'po-1' } as any);
+    });
 
     it('inserts a negative VP row (status completed) with paymentMethodId and reference->referenceNumber', async () => {
-      const ctx = wireTx({ lockedPO })
-      jest.spyOn(service as any, 'reconcilePaymentState').mockResolvedValue(undefined)
+      const ctx = wireTx({ lockedPO });
+      jest
+        .spyOn(service as any, 'reconcilePaymentState')
+        .mockResolvedValue(undefined);
 
-      await service.recordRefunds('po-1', [{ paymentMethodId: 'pm-1', amount: '40.0000', reference: 'damaged goods' }], 'user-1', 'admin')
+      await service.recordRefunds(
+        'po-1',
+        [
+          {
+            paymentMethodId: 'pm-1',
+            amount: '40.0000',
+            reference: 'damaged goods',
+          },
+        ],
+        'user-1',
+        'admin',
+      );
 
-      expect(ctx.saved).toHaveLength(1)
+      expect(ctx.saved).toHaveLength(1);
       expect(ctx.saved[0]).toMatchObject({
         supplierId: 'sup-1',
         purchaseOrderId: 'po-1',
@@ -1265,10 +1588,10 @@ describe('PurchaseOrderService', () => {
         amount: '-40.0000',
         status: 'completed',
         referenceNumber: 'damaged goods',
-      })
-      expect(ctx.saved[0].paymentDate).toBeDefined()
-      expect(generateSpy).not.toHaveBeenCalled()
-    })
+      });
+      expect(ctx.saved[0].paymentDate).toBeDefined();
+      expect(generateSpy).not.toHaveBeenCalled();
+    });
 
     describe('business-calendar entryDate (issue #1134)', () => {
       // 16:30Z is past the UTC+8 rollover (16:00Z): UTC says the 24th,
@@ -1287,55 +1610,88 @@ describe('PurchaseOrderService', () => {
         ['Asia/Kuala_Lumpur', '2026-08-25'],
         ['UTC', '2026-08-24'],
       ])('dates the refund JE in %s as %s', async (timezone, expected) => {
-        appTimezone = timezone
-        ;(service as any).settingsService.getRegionalSettings = (jest.fn as unknown as any)(async () => ({
+        appTimezone = timezone;
+        (service as any).settingsService.getRegionalSettings = (
+          jest.fn as unknown as any
+        )(async () => ({
           timezone,
-        }))
-        wireTx({ lockedPO })
-        jest.spyOn(service as any, 'reconcilePaymentState').mockResolvedValue(undefined)
-        const accounting = module.get<{ postPurchaseRefund: any }>(ACCOUNTING_POSTING_PORT)
+        }));
+        wireTx({ lockedPO });
+        jest
+          .spyOn(service as any, 'reconcilePaymentState')
+          .mockResolvedValue(undefined);
+        const accounting = module.get<{ postPurchaseRefund: any }>(
+          ACCOUNTING_POSTING_PORT,
+        );
 
-        await service.recordRefunds('po-1', [{ paymentMethodId: 'pm-1', amount: '40.0000' }], 'u', 'admin')
+        await service.recordRefunds(
+          'po-1',
+          [{ paymentMethodId: 'pm-1', amount: '40.0000' }],
+          'u',
+          'admin',
+        );
 
         expect(accounting.postPurchaseRefund).toHaveBeenCalledWith(
           expect.objectContaining({ entryDate: expected }),
           expect.anything(),
-        )
-      })
-    })
+        );
+      });
+    });
 
     it('rejects total refund exceeding net paid across ACTIVE rows (aggregate guard)', async () => {
-      wireTx({ lockedPO, existing: [{ amount: '100.0000', isActive: true }] })
+      wireTx({ lockedPO, existing: [{ amount: '100.0000', isActive: true }] });
       await expect(
-        service.recordRefunds('po-1', [{ paymentMethodId: 'pm-1', amount: '150.0000' }], 'u'),
-      ).rejects.toThrow(/exceeds net paid/i)
-    })
+        service.recordRefunds(
+          'po-1',
+          [{ paymentMethodId: 'pm-1', amount: '150.0000' }],
+          'u',
+        ),
+      ).rejects.toThrow(/exceeds net paid/i);
+    });
 
     it('computes netPaid from ACTIVE rows only (guard query filters isActive: true)', async () => {
-      const ctx = wireTx({ lockedPO })
-      jest.spyOn(service as any, 'reconcilePaymentState').mockResolvedValue(undefined)
+      const ctx = wireTx({ lockedPO });
+      jest
+        .spyOn(service as any, 'reconcilePaymentState')
+        .mockResolvedValue(undefined);
 
-      await service.recordRefunds('po-1', [{ paymentMethodId: 'pm-1', amount: '40.0000' }], 'u')
+      await service.recordRefunds(
+        'po-1',
+        [{ paymentMethodId: 'pm-1', amount: '40.0000' }],
+        'u',
+      );
 
       expect(ctx.vpRepo.find).toHaveBeenCalledWith({
         where: { purchaseOrderId: 'po-1', isActive: true },
-      })
-    })
+      });
+    });
 
     it('reconciles payment state INSIDE the transaction with the manager', async () => {
-      wireTx({ lockedPO })
-      const reconcileSpy = jest.spyOn(service as any, 'reconcilePaymentState').mockResolvedValue(undefined)
+      wireTx({ lockedPO });
+      const reconcileSpy = jest
+        .spyOn(service as any, 'reconcilePaymentState')
+        .mockResolvedValue(undefined);
 
-      await service.recordRefunds('po-1', [{ paymentMethodId: 'pm-1', amount: '40.0000' }], 'u')
+      await service.recordRefunds(
+        'po-1',
+        [{ paymentMethodId: 'pm-1', amount: '40.0000' }],
+        'u',
+      );
 
-      expect(reconcileSpy).toHaveBeenCalledWith(lockedPO, expect.anything())
-    })
+      expect(reconcileSpy).toHaveBeenCalledWith(lockedPO, expect.anything());
+    });
 
     it('audit-logs each refund row with its id and paymentMethodId', async () => {
-      wireTx({ lockedPO })
-      jest.spyOn(service as any, 'reconcilePaymentState').mockResolvedValue(undefined)
+      wireTx({ lockedPO });
+      jest
+        .spyOn(service as any, 'reconcilePaymentState')
+        .mockResolvedValue(undefined);
 
-      await service.recordRefunds('po-1', [{ paymentMethodId: 'pm-1', amount: '40.0000' }], 'u')
+      await service.recordRefunds(
+        'po-1',
+        [{ paymentMethodId: 'pm-1', amount: '40.0000' }],
+        'u',
+      );
 
       expect(auditLogService.log).toHaveBeenCalledWith(
         'CREATE',
@@ -1344,38 +1700,62 @@ describe('PurchaseOrderService', () => {
         expect.objectContaining({
           newValues: expect.objectContaining({ paymentMethodId: 'pm-1' }),
         }),
-      )
-    })
+      );
+    });
 
     it('rejects refund on a RECEIVED purchase order', async () => {
-      const ctx = mockTxManager({ lockedPO: { ...lockedPO, status: 'RECEIVED' } })
-      ;(dataSource.transaction as any).mockImplementation(async (cb) => cb(ctx.manager))
+      const ctx = mockTxManager({
+        lockedPO: { ...lockedPO, status: 'RECEIVED' },
+      });
+      (dataSource.transaction as any).mockImplementation(async (cb) =>
+        cb(ctx.manager),
+      );
       await expect(
-        service.recordRefunds('po-1', [{ paymentMethodId: 'pm-1', amount: '10.0000' }], 'u'),
-      ).rejects.toThrow('Cannot refund a RECEIVED purchase order.')
-    })
+        service.recordRefunds(
+          'po-1',
+          [{ paymentMethodId: 'pm-1', amount: '10.0000' }],
+          'u',
+        ),
+      ).rejects.toThrow('Cannot refund a RECEIVED purchase order.');
+    });
 
     it('rejects refund on a CANCELLED purchase order', async () => {
-      const ctx = mockTxManager({ lockedPO: { ...lockedPO, status: 'CANCELLED' } })
-      ;(dataSource.transaction as any).mockImplementation(async (cb) => cb(ctx.manager))
+      const ctx = mockTxManager({
+        lockedPO: { ...lockedPO, status: 'CANCELLED' },
+      });
+      (dataSource.transaction as any).mockImplementation(async (cb) =>
+        cb(ctx.manager),
+      );
       await expect(
-        service.recordRefunds('po-1', [{ paymentMethodId: 'pm-1', amount: '10.0000' }], 'u'),
-      ).rejects.toThrow('Cannot refund a CANCELLED purchase order.')
-    })
+        service.recordRefunds(
+          'po-1',
+          [{ paymentMethodId: 'pm-1', amount: '10.0000' }],
+          'u',
+        ),
+      ).rejects.toThrow('Cannot refund a CANCELLED purchase order.');
+    });
 
     it('rejects a non-positive amount', async () => {
       await expect(
-        service.recordRefunds('po-1', [{ paymentMethodId: 'pm-1', amount: '0.0000' }], 'u'),
-      ).rejects.toThrow('greater than zero')
-    })
+        service.recordRefunds(
+          'po-1',
+          [{ paymentMethodId: 'pm-1', amount: '0.0000' }],
+          'u',
+        ),
+      ).rejects.toThrow('greater than zero');
+    });
 
     it('rejects an inactive / unknown payment method', async () => {
-      paymentMethodRepository.findOne.mockResolvedValue(null)
+      paymentMethodRepository.findOne.mockResolvedValue(null);
       await expect(
-        service.recordRefunds('po-1', [{ paymentMethodId: 'bad', amount: '10.0000' }], 'u'),
-      ).rejects.toThrow(/not found or inactive/i)
-    })
-  })
+        service.recordRefunds(
+          'po-1',
+          [{ paymentMethodId: 'bad', amount: '10.0000' }],
+          'u',
+        ),
+      ).rejects.toThrow(/not found or inactive/i);
+    });
+  });
 
   describe('money exactness (scale-4 string amounts)', () => {
     const lockedPO = {
@@ -1384,7 +1764,7 @@ describe('PurchaseOrderService', () => {
       status: 'DRAFT',
       supplierId: 'sup-1',
       totalAmount: '100.0000',
-    }
+    };
     const mockPOForPayment = {
       ...mockPurchaseOrder,
       supplierId: 'supplier-1',
@@ -1394,40 +1774,80 @@ describe('PurchaseOrderService', () => {
     beforeEach(() => {
       purchaseOrderRepository.findOne.mockResolvedValue(mockPOForPayment);
       purchaseOrderRepository.save.mockResolvedValue(mockPOForPayment);
-      vendorPaymentService.findOne.mockResolvedValue({ id: 'vp-old-1' } as VendorPayment);
-      paymentMethodRepository.findOne.mockResolvedValue({ id: 'pm-cash', isActive: true, accountingChannel: 'BANK' });
+      vendorPaymentService.findOne.mockResolvedValue({
+        id: 'vp-old-1',
+      } as VendorPayment);
+      paymentMethodRepository.findOne.mockResolvedValue({
+        id: 'pm-cash',
+        isActive: true,
+        accountingChannel: 'BANK',
+      });
       // Fresh order: no persisted active payments. Guard-passing tests queue
       // their pre-write and post-write reads explicitly.
       vendorPaymentService.findAllByPurchaseOrder.mockResolvedValue([]);
       const vpFind = (jest.fn as unknown as any)().mockResolvedValue([]);
-      const vpFindOne = (jest.fn as unknown as any)().mockImplementation((...args) => (vendorPaymentRepository.findOne as any)(...args));
-      const vpRestore = (jest.fn as unknown as any)((...args) => (vendorPaymentRepository.restore as any)(...args));
-      const vpUpdate = (jest.fn as unknown as any)((...args) => (vendorPaymentRepository.update as any)(...args));
+      const vpFindOne = (jest.fn as unknown as any)().mockImplementation(
+        (...args) => (vendorPaymentRepository.findOne as any)(...args),
+      );
+      const vpRestore = (jest.fn as unknown as any)((...args) =>
+        (vendorPaymentRepository.restore as any)(...args),
+      );
+      const vpUpdate = (jest.fn as unknown as any)((...args) =>
+        (vendorPaymentRepository.update as any)(...args),
+      );
       const vpCreate = (jest.fn as unknown as any)((r) => r);
       const vpSave = (jest.fn as unknown as any)(async (r) => r);
       const manager = {
         getRepository: (jest.fn as unknown as any)((entity) => {
-          if (entity === PurchaseOrder) return {
-            findOne: (jest.fn as unknown as any)((...args) => (purchaseOrderRepository.findOne as any)(...args)),
-            save: (jest.fn as unknown as any)(async (row) => { await purchaseOrderRepository.save(row); return row; }),
+          if (entity === PurchaseOrder)
+            return {
+              findOne: (jest.fn as unknown as any)((...args) =>
+                (purchaseOrderRepository.findOne as any)(...args),
+              ),
+              save: (jest.fn as unknown as any)(async (row) => {
+                await purchaseOrderRepository.save(row);
+                return row;
+              }),
+            };
+          return {
+            find: vpFind,
+            findOne: vpFindOne,
+            restore: vpRestore,
+            update: vpUpdate,
+            create: vpCreate,
+            save: vpSave,
           };
-          return { find: vpFind, findOne: vpFindOne, restore: vpRestore, update: vpUpdate, create: vpCreate, save: vpSave };
         }),
       } as unknown as EntityManager;
-      (dataSource.transaction as any).mockImplementation(async (cb: any) => cb(manager));
-      jest.spyOn(service as any, 'findOne').mockResolvedValue({ id: 'po-1' } as any);
+      (dataSource.transaction as any).mockImplementation(async (cb: any) =>
+        cb(manager),
+      );
+      jest
+        .spyOn(service as any, 'findOne')
+        .mockResolvedValue({ id: 'po-1' } as any);
     });
 
     it('allows a refund exactly equal to net paid and resets the order to UNPAID', async () => {
-      paymentMethodRepository.findOne.mockResolvedValue({ id: 'pm-1', isActive: true, accountingChannel: 'BANK' });
-      const ctx = wireTx({ lockedPO, existing: [{ id: 'vp-paid', amount: '100.0000', isActive: true }] });
+      paymentMethodRepository.findOne.mockResolvedValue({
+        id: 'pm-1',
+        isActive: true,
+        accountingChannel: 'BANK',
+      });
+      const ctx = wireTx({
+        lockedPO,
+        existing: [{ id: 'vp-paid', amount: '100.0000', isActive: true }],
+      });
       // Net paid after the refund = 100.0000 - 100.0000 = 0.
       vendorPaymentService.findAllByPurchaseOrder.mockResolvedValue([
         { id: 'vp-paid', amount: '100.0000' } as unknown as VendorPayment,
         { id: 'vp-refund', amount: '-100.0000' } as unknown as VendorPayment,
       ]);
 
-      await service.recordRefunds('po-1', [{ paymentMethodId: 'pm-1', amount: '100.0000' }], 'u');
+      await service.recordRefunds(
+        'po-1',
+        [{ paymentMethodId: 'pm-1', amount: '100.0000' }],
+        'u',
+      );
 
       expect(ctx.saved[0]).toMatchObject({ amount: '-100.0000' });
       const saved = ctx.poRepo.save.mock.calls.at(-1)?.[0] as PurchaseOrder;
@@ -1436,11 +1856,22 @@ describe('PurchaseOrderService', () => {
     });
 
     it('rejects a refund that exceeds net paid by one minor unit', async () => {
-      paymentMethodRepository.findOne.mockResolvedValue({ id: 'pm-1', isActive: true, accountingChannel: 'BANK' });
-      wireTx({ lockedPO, existing: [{ id: 'vp-paid', amount: '100.0000', isActive: true }] });
+      paymentMethodRepository.findOne.mockResolvedValue({
+        id: 'pm-1',
+        isActive: true,
+        accountingChannel: 'BANK',
+      });
+      wireTx({
+        lockedPO,
+        existing: [{ id: 'vp-paid', amount: '100.0000', isActive: true }],
+      });
 
       await expect(
-        service.recordRefunds('po-1', [{ paymentMethodId: 'pm-1', amount: '100.0001' }], 'u'),
+        service.recordRefunds(
+          'po-1',
+          [{ paymentMethodId: 'pm-1', amount: '100.0001' }],
+          'u',
+        ),
       ).rejects.toThrow(BadRequestException);
     });
 
@@ -1451,7 +1882,9 @@ describe('PurchaseOrderService', () => {
         status: PurchaseOrderStatus.DRAFT,
       } as unknown as PurchaseOrder);
       vendorPaymentRepository.findOne.mockResolvedValue(null);
-      vendorPaymentService.create.mockResolvedValue({ id: 'vp-new' } as VendorPayment);
+      vendorPaymentService.create.mockResolvedValue({
+        id: 'vp-new',
+      } as VendorPayment);
       // Pre-write empty (guard passes), post-write exactly 100 => PAID.
       vendorPaymentService.findAllByPurchaseOrder
         .mockResolvedValueOnce([])
@@ -1459,7 +1892,13 @@ describe('PurchaseOrderService', () => {
           { id: 'vp-exact', amount: '100.0000' } as unknown as VendorPayment,
         ]);
 
-      await service.recordOrderPayments('po-1', [{ paymentMethodId: 'pm-cash', amount: '100.0000', paymentDate: '2026-01-15' }]);
+      await service.recordOrderPayments('po-1', [
+        {
+          paymentMethodId: 'pm-cash',
+          amount: '100.0000',
+          paymentDate: '2026-01-15',
+        },
+      ]);
 
       const saved = purchaseOrderRepository.save.mock.calls.at(-1)?.[0];
       expect(saved.paymentStatus).toBe(PurchaseOrderPaymentStatus.PAID);
@@ -1484,7 +1923,7 @@ describe('PurchaseOrderService', () => {
       expect(saved.paymentStatus).toBe(PurchaseOrderPaymentStatus.OVERPAID);
       expect(saved.status).toBe(PurchaseOrderStatus.DRAFT);
     });
-  })
+  });
 
   describe('payment reference persistence', () => {
     const lockedPO = {
@@ -1493,55 +1932,66 @@ describe('PurchaseOrderService', () => {
       status: 'DRAFT',
       supplierId: 'sup-1',
       totalAmount: '100.0000',
-    }
+    };
 
     beforeEach(() => {
       paymentMethodRepository.findOne.mockResolvedValue({
         id: 'pm-1',
         isActive: true,
         accountingChannel: 'BANK',
-      } as any)
-      ;(vendorPaymentService.create as any).mockResolvedValue({ id: 'vp-new' })
-      vendorPaymentService.findAllByPurchaseOrder.mockResolvedValue([])
-      jest.spyOn(service as any, 'reconcilePaymentState').mockResolvedValue(undefined)
-      jest.spyOn(service as any, 'findOne').mockResolvedValue({ id: 'po-1' } as any)
-    })
+      } as any);
+      (vendorPaymentService.create as any).mockResolvedValue({ id: 'vp-new' });
+      vendorPaymentService.findAllByPurchaseOrder.mockResolvedValue([]);
+      jest
+        .spyOn(service as any, 'reconcilePaymentState')
+        .mockResolvedValue(undefined);
+      jest
+        .spyOn(service as any, 'findOne')
+        .mockResolvedValue({ id: 'po-1' } as any);
+    });
 
     it('records a refund reference into referenceNumber, not notes (line 798)', async () => {
-      const ctx = wireTx({ lockedPO })
+      const ctx = wireTx({ lockedPO });
 
       await service.recordRefunds(
         'po-1',
         [{ paymentMethodId: 'pm-1', amount: '40.0000', reference: 'RFND-77' }],
         'user-1',
         'admin',
-      )
+      );
 
-      expect(ctx.saved).toHaveLength(1)
-      expect(ctx.saved[0]).toMatchObject({ referenceNumber: 'RFND-77' })
-      expect(ctx.saved[0].notes).toBeUndefined()
-    })
+      expect(ctx.saved).toHaveLength(1);
+      expect(ctx.saved[0]).toMatchObject({ referenceNumber: 'RFND-77' });
+      expect(ctx.saved[0].notes).toBeUndefined();
+    });
 
     it('records a fresh payment reference into referenceNumber (line 958)', async () => {
-      const ctx = wireTx({ lockedPO, existing: [] })
+      const ctx = wireTx({ lockedPO, existing: [] });
 
       await service.recordOrderPayments(
         'po-1',
-        [{ paymentMethodId: 'pm-1', amount: '100.0000', paymentDate: '2026-01-15', reference: 'WIRE-001' }],
+        [
+          {
+            paymentMethodId: 'pm-1',
+            amount: '100.0000',
+            paymentDate: '2026-01-15',
+            reference: 'WIRE-001',
+          },
+        ],
         'user-1',
         'admin',
-      )
+      );
 
       expect(vendorPaymentService.create).toHaveBeenCalledWith(
         expect.objectContaining({ referenceNumber: 'WIRE-001' }),
         'user-1',
         'admin',
         ctx.manager,
-      )
-    })
+      );
+    });
 
     it('records remaining-line references into referenceNumber (line 930)', async () => {
-      const ctx = wireTx({ lockedPO, existing: [] })
+      const ctx = wireTx({ lockedPO, existing: [] });
       ctx.vpRepo.findOne
         .mockResolvedValueOnce({
           id: 'vp-old',
@@ -1549,28 +1999,38 @@ describe('PurchaseOrderService', () => {
           referenceNumber: null,
           notes: null,
         })
-        .mockResolvedValue({ id: 'vp-old' })
+        .mockResolvedValue({ id: 'vp-old' });
 
       await service.recordOrderPayments(
         'po-1',
         [
-          { paymentMethodId: 'pm-1', amount: '60.0000', paymentDate: '2026-01-15', reference: 'FIRST-1' },
-          { paymentMethodId: 'pm-1', amount: '40.0000', paymentDate: '2026-01-15', reference: 'SECOND-2' },
+          {
+            paymentMethodId: 'pm-1',
+            amount: '60.0000',
+            paymentDate: '2026-01-15',
+            reference: 'FIRST-1',
+          },
+          {
+            paymentMethodId: 'pm-1',
+            amount: '40.0000',
+            paymentDate: '2026-01-15',
+            reference: 'SECOND-2',
+          },
         ],
         'user-1',
         'admin',
-      )
+      );
 
       expect(vendorPaymentService.create).toHaveBeenCalledWith(
         expect.objectContaining({ referenceNumber: 'SECOND-2' }),
         'user-1',
         'admin',
         ctx.manager,
-      )
-    })
+      );
+    });
 
     it('restores a payment writing referenceNumber (line 901)', async () => {
-      const ctx = wireTx({ lockedPO, existing: [] })
+      const ctx = wireTx({ lockedPO, existing: [] });
       ctx.vpRepo.findOne
         .mockResolvedValueOnce({
           id: 'vp-old',
@@ -1578,24 +2038,31 @@ describe('PurchaseOrderService', () => {
           referenceNumber: null,
           notes: null,
         })
-        .mockResolvedValue({ id: 'vp-old' })
+        .mockResolvedValue({ id: 'vp-old' });
 
       await service.recordOrderPayments(
         'po-1',
-        [{ paymentMethodId: 'pm-1', amount: '60.0000', paymentDate: '2026-01-15', reference: 'RESTORED-1' }],
+        [
+          {
+            paymentMethodId: 'pm-1',
+            amount: '60.0000',
+            paymentDate: '2026-01-15',
+            reference: 'RESTORED-1',
+          },
+        ],
         'user-1',
         'admin',
-      )
+      );
 
-      expect(ctx.vpRepo.restore).toHaveBeenCalledWith('vp-old')
+      expect(ctx.vpRepo.restore).toHaveBeenCalledWith('vp-old');
       expect(ctx.vpRepo.update).toHaveBeenCalledWith(
         'vp-old',
         expect.objectContaining({ referenceNumber: 'RESTORED-1' }),
-      )
-    })
+      );
+    });
 
     it('preserves the prior referenceNumber when a restore supplies none (line 901)', async () => {
-      const ctx = wireTx({ lockedPO, existing: [] })
+      const ctx = wireTx({ lockedPO, existing: [] });
       ctx.vpRepo.findOne
         .mockResolvedValueOnce({
           id: 'vp-old',
@@ -1603,21 +2070,27 @@ describe('PurchaseOrderService', () => {
           referenceNumber: 'OLD-REF',
           notes: 'some note',
         })
-        .mockResolvedValue({ id: 'vp-old' })
+        .mockResolvedValue({ id: 'vp-old' });
 
       await service.recordOrderPayments(
         'po-1',
-        [{ paymentMethodId: 'pm-1', amount: '60.0000', paymentDate: '2026-01-15' }],
+        [
+          {
+            paymentMethodId: 'pm-1',
+            amount: '60.0000',
+            paymentDate: '2026-01-15',
+          },
+        ],
         'user-1',
         'admin',
-      )
+      );
 
       expect(ctx.vpRepo.update).toHaveBeenCalledWith(
         'vp-old',
         expect.objectContaining({ referenceNumber: 'OLD-REF' }),
-      )
-    })
-  })
+      );
+    });
+  });
 
   // derivePaymentStatus decides PAID by exact equality. Under Number() a fully
   // paid order could miss that equality and stay PARTIAL, silently failing to
@@ -1627,7 +2100,9 @@ describe('PurchaseOrderService', () => {
       (service as any).reconcilePaymentState(order as PurchaseOrder);
 
     beforeEach(() => {
-      purchaseOrderRepository.save.mockImplementation((v: any) => Promise.resolve(v));
+      purchaseOrderRepository.save.mockImplementation((v: any) =>
+        Promise.resolve(v),
+      );
     });
 
     it('sums split payments exactly and promotes DRAFT to READY when fully paid', async () => {
@@ -1732,7 +2207,9 @@ describe('purchase order precision (#1241)', () => {
 
   it('reconciles subtotal - document discount + shipping = total', () => {
     const subtotal = quantizeToCents(toMinorUnits('100.0000'));
-    const discount = quantizeToCents((subtotal * toMinorUnits('10')) / 1000000n);
+    const discount = quantizeToCents(
+      (subtotal * toMinorUnits('10')) / 1000000n,
+    );
     const shipping = quantizeToCents(toMinorUnits('5.0000'));
     expect(formatMoney(subtotal - discount + shipping)).toBe('95.00');
   });

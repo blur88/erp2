@@ -4,10 +4,19 @@ import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
 import { DataSource, Repository } from 'typeorm';
 import { ChartOfAccount } from '../entities/chart-of-account.entity';
 import { AccountingSettingsService } from './accounting-settings.service';
-import { FormBExpenseCategory, FormBIncomeCategory } from '../entities/form-b-category.enum';
-import { detectCycles, detectDanglingParents, type GraphNode } from './profit-and-loss.graph';
 import {
-  checkEligibility, type CategoryFamily, type EligibilityResult,
+  FormBExpenseCategory,
+  FormBIncomeCategory,
+} from '../entities/form-b-category.enum';
+import {
+  detectCycles,
+  detectDanglingParents,
+  type GraphNode,
+} from './profit-and-loss.graph';
+import {
+  checkEligibility,
+  type CategoryFamily,
+  type EligibilityResult,
 } from './form-b.eligibility';
 import type { FormBCategory } from './form-b.types';
 
@@ -27,7 +36,8 @@ const INCOME_VALUES = new Set<string>(Object.values(FormBIncomeCategory));
 @Injectable()
 export class FormBMappingService {
   constructor(
-    @InjectRepository(ChartOfAccount) private readonly coaRepo: Repository<ChartOfAccount>,
+    @InjectRepository(ChartOfAccount)
+    private readonly coaRepo: Repository<ChartOfAccount>,
     private readonly settings: AccountingSettingsService,
     @InjectDataSource() private readonly dataSource: DataSource,
   ) {}
@@ -37,7 +47,10 @@ export class FormBMappingService {
       this.coaRepo.find({ order: { code: 'ASC' } }),
       this.settings.get(),
     ]);
-    const nodes: GraphNode[] = accounts.map((a: any) => ({ id: a.id, parentId: a.parentId }));
+    const nodes: GraphNode[] = accounts.map((a: any) => ({
+      id: a.id,
+      parentId: a.parentId,
+    }));
     return {
       accounts,
       graph: new Map(nodes.map((n) => [n.id, n])),
@@ -90,21 +103,27 @@ export class FormBMappingService {
        *
        * Matches form-b.classify.ts, which adjudicates the same way.
        */
-      const effectiveFamily: CategoryFamily =
-        account.formBExpenseCategory ? 'expense'
-        : account.formBIncomeCategory ? 'income'
-        : (this.familyOf(account.type) ?? 'expense');
+      const effectiveFamily: CategoryFamily = account.formBExpenseCategory
+        ? 'expense'
+        : account.formBIncomeCategory
+          ? 'income'
+          : (this.familyOf(account.type) ?? 'expense');
 
       const eligibility = checkEligibility({
         account: {
-          id: account.id, type: account.type, isPostable: account.isPostable,
-          isActive: account.isActive, parentId: account.parentId,
+          id: account.id,
+          type: account.type,
+          isPostable: account.isPostable,
+          isActive: account.isActive,
+          parentId: account.parentId,
         },
         family: effectiveFamily,
         mode: 'write',
         graph: ctx.graph,
-        excludedRootId: effectiveFamily === 'expense'
-          ? ctx.cogsAccountId : ctx.salesRevenueAccountId,
+        excludedRootId:
+          effectiveFamily === 'expense'
+            ? ctx.cogsAccountId
+            : ctx.salesRevenueAccountId,
         cyclicIds: ctx.cyclicIds,
         danglingIds: ctx.danglingIds,
       });
@@ -112,9 +131,13 @@ export class FormBMappingService {
       if (!eligibility.eligible && mapped === null) continue;
 
       rows.push({
-        accountId: account.id, code: account.code, name: account.name,
-        type: account.type, isActive: account.isActive,
-        category: mapped, eligibility,
+        accountId: account.id,
+        code: account.code,
+        name: account.name,
+        type: account.type,
+        isActive: account.isActive,
+        category: mapped,
+        eligibility,
       });
     }
 
@@ -134,10 +157,13 @@ export class FormBMappingService {
     ctx: Awaited<ReturnType<FormBMappingService['context']>>,
     item: { accountId: string; category: string | null },
   ): { accountId: string; patch: Record<string, string | null> } {
-    const account = (ctx.accounts as any[]).find((a) => a.id === item.accountId);
+    const account = (ctx.accounts as any[]).find(
+      (a) => a.id === item.accountId,
+    );
     // An unknown account has no code to name, so it is identified by the id
     // that was submitted — matching the single-row route's wording.
-    if (!account) throw new BadRequestException(`Account ${item.accountId} not found`);
+    if (!account)
+      throw new BadRequestException(`Account ${item.accountId} not found`);
 
     if (item.category === null) {
       return {
@@ -146,21 +172,30 @@ export class FormBMappingService {
       };
     }
 
-    const family: CategoryFamily | null = EXPENSE_VALUES.has(item.category) ? 'expense'
-      : INCOME_VALUES.has(item.category) ? 'income' : null;
+    const family: CategoryFamily | null = EXPENSE_VALUES.has(item.category)
+      ? 'expense'
+      : INCOME_VALUES.has(item.category)
+        ? 'income'
+        : null;
     if (family === null) {
-      throw new BadRequestException(`Unknown Form B category: ${item.category}`);
+      throw new BadRequestException(
+        `Unknown Form B category: ${item.category}`,
+      );
     }
 
     const verdict = checkEligibility({
       account: {
-        id: account.id, type: account.type, isPostable: account.isPostable,
-        isActive: account.isActive, parentId: account.parentId,
+        id: account.id,
+        type: account.type,
+        isPostable: account.isPostable,
+        isActive: account.isActive,
+        parentId: account.parentId,
       },
       family,
       mode: 'write',
       graph: ctx.graph,
-      excludedRootId: family === 'expense' ? ctx.cogsAccountId : ctx.salesRevenueAccountId,
+      excludedRootId:
+        family === 'expense' ? ctx.cogsAccountId : ctx.salesRevenueAccountId,
       cyclicIds: ctx.cyclicIds,
       danglingIds: ctx.danglingIds,
     });
@@ -173,9 +208,10 @@ export class FormBMappingService {
 
     return {
       accountId: item.accountId,
-      patch: family === 'expense'
-        ? { formBExpenseCategory: item.category, formBIncomeCategory: null }
-        : { formBIncomeCategory: item.category, formBExpenseCategory: null },
+      patch:
+        family === 'expense'
+          ? { formBExpenseCategory: item.category, formBIncomeCategory: null }
+          : { formBIncomeCategory: item.category, formBExpenseCategory: null },
     };
   }
 

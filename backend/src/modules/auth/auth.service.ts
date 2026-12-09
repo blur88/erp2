@@ -119,7 +119,9 @@ export class AuthService {
       userAgent,
     );
 
-    this.logger.log(`User ${user.username} logged in successfully from ${ipAddress}`);
+    this.logger.log(
+      `User ${user.username} logged in successfully from ${ipAddress}`,
+    );
 
     return {
       accessToken,
@@ -134,8 +136,15 @@ export class AuthService {
    * User registration
    */
   async register(registerDto: RegisterDto): Promise<AuthResponseDto> {
-    const { username, email, password, passwordConfirmation, firstName, lastName, role } =
-      registerDto;
+    const {
+      username,
+      email,
+      password,
+      passwordConfirmation,
+      firstName,
+      lastName,
+      role,
+    } = registerDto;
 
     // Validate password confirmation
     if (password !== passwordConfirmation) {
@@ -232,12 +241,8 @@ export class AuthService {
     await this.refreshTokenRepository.remove(refreshTokenRecord);
 
     // Generate new tokens
-    const { accessToken, refreshToken: newRefreshToken } = await this.generateTokens(
-      user,
-      false,
-      ipAddress,
-      userAgent,
-    );
+    const { accessToken, refreshToken: newRefreshToken } =
+      await this.generateTokens(user, false, ipAddress, userAgent);
 
     this.logger.log(`Access token refreshed for user ${user.username}`);
 
@@ -261,12 +266,18 @@ export class AuthService {
   /**
    * Change user password
    */
-  async changePassword(userId: string, changePasswordDto: ChangePasswordDto): Promise<void> {
-    const { currentPassword, newPassword, newPasswordConfirmation } = changePasswordDto;
+  async changePassword(
+    userId: string,
+    changePasswordDto: ChangePasswordDto,
+  ): Promise<void> {
+    const { currentPassword, newPassword, newPasswordConfirmation } =
+      changePasswordDto;
 
     // Validate new password confirmation
     if (newPassword !== newPasswordConfirmation) {
-      throw new BadRequestException('New password and confirmation do not match');
+      throw new BadRequestException(
+        'New password and confirmation do not match',
+      );
     }
 
     // Find user
@@ -277,7 +288,10 @@ export class AuthService {
     }
 
     // Verify current password
-    const isCurrentPasswordValid = await bcrypt.compare(currentPassword, user.password);
+    const isCurrentPasswordValid = await bcrypt.compare(
+      currentPassword,
+      user.password,
+    );
 
     if (!isCurrentPasswordValid) {
       throw new UnauthorizedException('Current password is incorrect');
@@ -287,7 +301,9 @@ export class AuthService {
     const isSamePassword = await bcrypt.compare(newPassword, user.password);
 
     if (isSamePassword) {
-      throw new BadRequestException('New password must be different from current password');
+      throw new BadRequestException(
+        'New password must be different from current password',
+      );
     }
 
     // Hash new password
@@ -301,7 +317,9 @@ export class AuthService {
     // Invalidate all refresh tokens (force re-login everywhere)
     await this.logout(userId);
 
-    this.logger.log(`Password changed for user ${user.username} - all sessions invalidated`);
+    this.logger.log(
+      `Password changed for user ${user.username} - all sessions invalidated`,
+    );
   }
 
   /**
@@ -337,7 +355,9 @@ export class AuthService {
     user.failedLoginAttempts += 1;
 
     if (user.failedLoginAttempts >= MAX_FAILED_ATTEMPTS) {
-      user.lockedUntil = new Date(Date.now() + LOCKOUT_DURATION_MINUTES * 60 * 1000);
+      user.lockedUntil = new Date(
+        Date.now() + LOCKOUT_DURATION_MINUTES * 60 * 1000,
+      );
       this.logger.warn(
         `Account ${user.username} locked due to ${MAX_FAILED_ATTEMPTS} failed login attempts`,
       );
@@ -385,7 +405,10 @@ export class AuthService {
     const refreshToken = this.jwtService.sign(
       { ...payload, jti: crypto.randomUUID() },
       {
-        expiresIn: this.configService.get('JWT_REFRESH_TOKEN_EXPIRY', refreshTokenExpiry),
+        expiresIn: this.configService.get(
+          'JWT_REFRESH_TOKEN_EXPIRY',
+          refreshTokenExpiry,
+        ),
       },
     );
 
@@ -420,7 +443,10 @@ export class AuthService {
    * Get access token expiry in seconds
    */
   private getAccessTokenExpiry(): number {
-    const expiry = this.configService.get<string>('JWT_ACCESS_TOKEN_EXPIRY', '15m');
+    const expiry = this.configService.get<string>(
+      'JWT_ACCESS_TOKEN_EXPIRY',
+      '15m',
+    );
     return this.parseExpiry(expiry);
   }
 

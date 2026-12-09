@@ -21,18 +21,34 @@ describe('AccountingModule port binding', () => {
     const repoMock = {};
     const moduleRef = await Test.createTestingModule({
       providers: [
-        AccountingLookupService, AccountingPostingService, AccountBalanceService,
-        ChartOfAccountService, AccountingSettingsService, JournalEntryService,
-        GeneralLedgerService, TrialBalanceService,
-        { provide: ACCOUNTING_POSTING_PORT, useExisting: AccountingPostingService },
-        { provide: SettingsService, useValue: { generateDocumentNumber: async () => 'JE-26-001' } },
-        { provide: DataSource, useValue: { transaction: async (cb: any) => cb({}) } },
+        AccountingLookupService,
+        AccountingPostingService,
+        AccountBalanceService,
+        ChartOfAccountService,
+        AccountingSettingsService,
+        JournalEntryService,
+        GeneralLedgerService,
+        TrialBalanceService,
+        {
+          provide: ACCOUNTING_POSTING_PORT,
+          useExisting: AccountingPostingService,
+        },
+        {
+          provide: SettingsService,
+          useValue: { generateDocumentNumber: async () => 'JE-26-001' },
+        },
+        {
+          provide: DataSource,
+          useValue: { transaction: async (cb: any) => cb({}) },
+        },
         { provide: getRepositoryToken(ChartOfAccount), useValue: repoMock },
         { provide: getRepositoryToken(AccountingSettings), useValue: repoMock },
         { provide: getRepositoryToken(JournalEntry), useValue: repoMock },
         { provide: getRepositoryToken(JournalEntryLine), useValue: repoMock },
       ],
     }).compile();
-    expect(moduleRef.get(ACCOUNTING_POSTING_PORT)).toBeInstanceOf(AccountingPostingService);
+    expect(moduleRef.get(ACCOUNTING_POSTING_PORT)).toBeInstanceOf(
+      AccountingPostingService,
+    );
   });
 });

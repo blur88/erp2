@@ -2,8 +2,14 @@ import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DateTime } from 'luxon';
 import { ObjectLiteral, Repository, SelectQueryBuilder } from 'typeorm';
-import { SalesOrder, SalesOrderStatus } from '../../../database/entities/sales-order.entity';
-import { Payment, PaymentStatus } from '../../../database/entities/payment.entity';
+import {
+  SalesOrder,
+  SalesOrderStatus,
+} from '../../../database/entities/sales-order.entity';
+import {
+  Payment,
+  PaymentStatus,
+} from '../../../database/entities/payment.entity';
 import { Customer } from '../../../database/entities/customer.entity';
 import { SalesOrderItem } from '../../../database/entities/sales-order-item.entity';
 import {
@@ -47,11 +53,15 @@ function applySalesOrderFilters<T extends ObjectLiteral>(
   alias: string,
 ): void {
   if (query.customerId) {
-    qb.andWhere(`${alias}.customerId = :customerId`, { customerId: query.customerId });
+    qb.andWhere(`${alias}.customerId = :customerId`, {
+      customerId: query.customerId,
+    });
   }
 
   if (query.salesRepId) {
-    qb.andWhere(`${alias}.createdByUserId = :salesRepId`, { salesRepId: query.salesRepId });
+    qb.andWhere(`${alias}.createdByUserId = :salesRepId`, {
+      salesRepId: query.salesRepId,
+    });
   }
 
   if (query.fulfillmentStatus !== undefined) {
@@ -81,7 +91,9 @@ export class SalesAnalyticsService {
     private readonly settingsService: SettingsService,
   ) {}
 
-  async getSalesAnalytics(query: SalesAnalyticsQueryDto): Promise<SalesAnalyticsResponseDto> {
+  async getSalesAnalytics(
+    query: SalesAnalyticsQueryDto,
+  ): Promise<SalesAnalyticsResponseDto> {
     const { timezone } = await this.settingsService.getRegionalSettings();
     const { startDate, endDate } = this.resolveSalesDateRange(
       timezone,
@@ -91,7 +103,12 @@ export class SalesAnalyticsService {
     );
     const groupBy = query.groupBy ?? GroupByPeriod.MONTH;
     const comparePeriod = query.compareWith
-      ? this.computeComparePeriod(startDate, endDate, query.compareWith, timezone)
+      ? this.computeComparePeriod(
+          startDate,
+          endDate,
+          query.compareWith,
+          timezone,
+        )
       : null;
 
     const [metrics, periodData, topCustomers, topProducts] = await Promise.all([
@@ -142,7 +159,9 @@ export class SalesAnalyticsService {
     };
   }
 
-  async getSalesPipeline(query: SalesPipelineQueryDto): Promise<SalesPipelineResponseDto> {
+  async getSalesPipeline(
+    query: SalesPipelineQueryDto,
+  ): Promise<SalesPipelineResponseDto> {
     const { timezone } = await this.settingsService.getRegionalSettings();
     const { startDate, endDate } = this.resolveSalesDateRange(
       timezone,
@@ -165,9 +184,12 @@ export class SalesAnalyticsService {
     }
 
     if (query.salesRepId) {
-      queryBuilder = queryBuilder.andWhere('order.createdByUserId = :salesRepId', {
-        salesRepId: query.salesRepId,
-      });
+      queryBuilder = queryBuilder.andWhere(
+        'order.createdByUserId = :salesRepId',
+        {
+          salesRepId: query.salesRepId,
+        },
+      );
     }
 
     // Group stored statuses into the existing fulfillment stages.
@@ -181,16 +203,25 @@ export class SalesAnalyticsService {
       .groupBy("(order.status = 'FULFILLED')")
       .getRawMany();
 
-    const totalOrders = stagesData.reduce((sum, stage) => sum + parseInt(stage.orderCount), 0);
-    const totalValue = stagesData.reduce((sum, stage) => sum + parseFloat(stage.totalValue), 0);
+    const totalOrders = stagesData.reduce(
+      (sum, stage) => sum + parseInt(stage.orderCount),
+      0,
+    );
+    const totalValue = stagesData.reduce(
+      (sum, stage) => sum + parseFloat(stage.totalValue),
+      0,
+    );
 
     const stages: PipelineStageDto[] = stagesData.map((stage) => ({
       status: stage.order_isFulfilled ? 'fulfilled' : 'pending',
-      statusLabel: stage.order_isFulfilled ? 'Fulfilled' : 'Pending Fulfillment',
+      statusLabel: stage.order_isFulfilled
+        ? 'Fulfilled'
+        : 'Pending Fulfillment',
       orderCount: parseInt(stage.orderCount),
       totalValue: parseFloat(stage.totalValue),
       averageValue: parseFloat(stage.averageValue),
-      percentage: totalOrders > 0 ? (parseInt(stage.orderCount) / totalOrders) * 100 : 0,
+      percentage:
+        totalOrders > 0 ? (parseInt(stage.orderCount) / totalOrders) * 100 : 0,
     }));
 
     // Calculate conversion rate (fulfilled orders / total orders)
@@ -198,7 +229,8 @@ export class SalesAnalyticsService {
       .filter((stage) => stage.order_isFulfilled === true)
       .reduce((sum, stage) => sum + parseInt(stage.orderCount), 0);
 
-    const conversionRate = totalOrders > 0 ? (fulfilledOrders / totalOrders) * 100 : 0;
+    const conversionRate =
+      totalOrders > 0 ? (fulfilledOrders / totalOrders) * 100 : 0;
 
     return {
       stages,
@@ -211,7 +243,9 @@ export class SalesAnalyticsService {
     };
   }
 
-  async getCustomerAnalytics(query: CustomerAnalyticsQueryDto): Promise<CustomerMetricsDto> {
+  async getCustomerAnalytics(
+    query: CustomerAnalyticsQueryDto,
+  ): Promise<CustomerMetricsDto> {
     if (!query.customerId) {
       throw new Error('Customer ID is required');
     }
@@ -252,7 +286,10 @@ export class SalesAnalyticsService {
       .getRawOne();
 
     const daysSinceLastOrder = customer.lastPurchaseDate
-      ? Math.floor((Date.now() - customer.lastPurchaseDate.getTime()) / (1000 * 60 * 60 * 24))
+      ? Math.floor(
+          (Date.now() - customer.lastPurchaseDate.getTime()) /
+            (1000 * 60 * 60 * 24),
+        )
       : 0;
 
     // Calculate payment score based on payment history (default 30 days, removed invoice-based computation)
@@ -260,7 +297,10 @@ export class SalesAnalyticsService {
     const standardPaymentTerms = 30; // Default payment terms
     let paymentScore = 100;
     if (avgPaymentDays > standardPaymentTerms) {
-      paymentScore = Math.max(0, 100 - (avgPaymentDays - standardPaymentTerms) * 2);
+      paymentScore = Math.max(
+        0,
+        100 - (avgPaymentDays - standardPaymentTerms) * 2,
+      );
     }
 
     return {
@@ -283,17 +323,28 @@ export class SalesAnalyticsService {
   }> {
     const { timezone } = await this.settingsService.getRegionalSettings();
     const today = DateTime.fromJSDate(new Date(), { zone: timezone });
-    const [todayMetrics, thisMonthMetrics, thisYearMetrics] = await Promise.all([
-      this.calculateSalesMetrics(
-        today.startOf('day').toJSDate(), today.endOf('day').toJSDate(), undefined, timezone,
-      ),
-      this.calculateSalesMetrics(
-        today.startOf('month').toJSDate(), today.endOf('month').toJSDate(), undefined, timezone,
-      ),
-      this.calculateSalesMetrics(
-        today.startOf('year').toJSDate(), today.endOf('year').toJSDate(), undefined, timezone,
-      ),
-    ]);
+    const [todayMetrics, thisMonthMetrics, thisYearMetrics] = await Promise.all(
+      [
+        this.calculateSalesMetrics(
+          today.startOf('day').toJSDate(),
+          today.endOf('day').toJSDate(),
+          undefined,
+          timezone,
+        ),
+        this.calculateSalesMetrics(
+          today.startOf('month').toJSDate(),
+          today.endOf('month').toJSDate(),
+          undefined,
+          timezone,
+        ),
+        this.calculateSalesMetrics(
+          today.startOf('year').toJSDate(),
+          today.endOf('year').toJSDate(),
+          undefined,
+          timezone,
+        ),
+      ],
+    );
 
     return {
       today: todayMetrics,
@@ -325,7 +376,11 @@ export class SalesAnalyticsService {
     return resolveDateRange(timezone, preset, start, end);
   }
 
-  private calendarDateParams(startDate: Date, endDate: Date, timezone?: string) {
+  private calendarDateParams(
+    startDate: Date,
+    endDate: Date,
+    timezone?: string,
+  ) {
     return timezone
       ? {
           startDate: DateTime.fromJSDate(startDate, {
@@ -369,55 +424,58 @@ export class SalesAnalyticsService {
       applySalesOrderFilters(fulfilledQuery, query, 'order');
     }
 
-    const [orderStats, fulfilledStats, customerStats, paymentStats] = await Promise.all([
-      // Order statistics (status column removed, using fulfillment status)
-      orderQuery
-        .select([
-          'COALESCE(SUM(order.totalAmount), 0) as "totalRevenue"',
-          'COUNT(*) as "totalOrders"',
-          'COALESCE(AVG(order.totalAmount), 0) as "averageOrderValue"',
-          `COUNT(CASE WHEN order.status = 'FULFILLED' THEN 1 END) as "completedOrders"`,
-          `COUNT(CASE WHEN order.status <> 'FULFILLED' THEN 1 END) as "confirmedOrders"`,
-          '0 as "draftOrders"',
-        ])
-        .getRawOne(),
+    const [orderStats, fulfilledStats, customerStats, paymentStats] =
+      await Promise.all([
+        // Order statistics (status column removed, using fulfillment status)
+        orderQuery
+          .select([
+            'COALESCE(SUM(order.totalAmount), 0) as "totalRevenue"',
+            'COUNT(*) as "totalOrders"',
+            'COALESCE(AVG(order.totalAmount), 0) as "averageOrderValue"',
+            `COUNT(CASE WHEN order.status = 'FULFILLED' THEN 1 END) as "completedOrders"`,
+            `COUNT(CASE WHEN order.status <> 'FULFILLED' THEN 1 END) as "confirmedOrders"`,
+            '0 as "draftOrders"',
+          ])
+          .getRawOne(),
 
-      // Fulfilled order statistics (replaces old invoice-based revenue)
-      fulfilledQuery
-        .select([
-          'COALESCE(SUM(order.totalAmount + order.shippingAmount), 0) as "paidInvoicesAmount"',
-          'COALESCE(SUM(CASE WHEN order.status = :status2 THEN order.balanceDue ELSE 0 END), 0) as "pendingInvoicesAmount"',
-          '0 as "overdueInvoicesAmount"',
-        ])
-        .setParameter('status2', SalesOrderStatus.FULFILLED)
-        .getRawOne(),
+        // Fulfilled order statistics (replaces old invoice-based revenue)
+        fulfilledQuery
+          .select([
+            'COALESCE(SUM(order.totalAmount + order.shippingAmount), 0) as "paidInvoicesAmount"',
+            'COALESCE(SUM(CASE WHEN order.status = :status2 THEN order.balanceDue ELSE 0 END), 0) as "pendingInvoicesAmount"',
+            '0 as "overdueInvoicesAmount"',
+          ])
+          .setParameter('status2', SalesOrderStatus.FULFILLED)
+          .getRawOne(),
 
-      // New customers in period
-      this.customerRepository
-        .createQueryBuilder('customer')
-        .where('customer.createdAt BETWEEN :startDate AND :endDate', {
-          startDate,
-          endDate,
-        })
-        .getCount(),
+        // New customers in period
+        this.customerRepository
+          .createQueryBuilder('customer')
+          .where('customer.createdAt BETWEEN :startDate AND :endDate', {
+            startDate,
+            endDate,
+          })
+          .getCount(),
 
-      // Payment statistics for conversion rate
-      this.paymentRepository
-        .createQueryBuilder('payment')
-        .where(
-          'payment.paymentDate BETWEEN :startDate AND :endDate',
-          this.calendarDateParams(startDate, endDate, timezone),
-        )
-        .andWhere('payment.status = :completed', {
-          completed: PaymentStatus.COMPLETED,
-        })
-        .getCount(),
-    ]);
+        // Payment statistics for conversion rate
+        this.paymentRepository
+          .createQueryBuilder('payment')
+          .where(
+            'payment.paymentDate BETWEEN :startDate AND :endDate',
+            this.calendarDateParams(startDate, endDate, timezone),
+          )
+          .andWhere('payment.status = :completed', {
+            completed: PaymentStatus.COMPLETED,
+          })
+          .getCount(),
+      ]);
 
     // Calculate conversion rate based on completed orders vs total orders
     const conversionRate =
       parseInt(orderStats.totalOrders) > 0
-        ? (parseInt(orderStats.completedOrders) / parseInt(orderStats.totalOrders)) * 100
+        ? (parseInt(orderStats.completedOrders) /
+            parseInt(orderStats.totalOrders)) *
+          100
         : 0;
 
     return {
@@ -427,8 +485,10 @@ export class SalesAnalyticsService {
       averageOrderValue: parseFloat(orderStats.averageOrderValue) || 0,
       conversionRate,
       paidInvoicesAmount: parseFloat(fulfilledStats.paidInvoicesAmount) || 0,
-      pendingInvoicesAmount: parseFloat(fulfilledStats.pendingInvoicesAmount) || 0,
-      overdueInvoicesAmount: parseFloat(fulfilledStats.overdueInvoicesAmount) || 0,
+      pendingInvoicesAmount:
+        parseFloat(fulfilledStats.pendingInvoicesAmount) || 0,
+      overdueInvoicesAmount:
+        parseFloat(fulfilledStats.overdueInvoicesAmount) || 0,
       completedOrders: parseInt(orderStats.completedOrders) || 0,
       confirmedOrders: parseInt(orderStats.confirmedOrders) || 0,
       draftOrders: parseInt(orderStats.draftOrders) || 0,
@@ -502,8 +562,13 @@ export class SalesAnalyticsService {
         `TO_CHAR(customer.createdAt AT TIME ZONE :timezone, '${dateFormat}') as period`,
         'COUNT(*) as "newCustomers"',
       ])
-      .groupBy(`TO_CHAR(customer.createdAt AT TIME ZONE :timezone, '${dateFormat}')`)
-      .orderBy(`TO_CHAR(customer.createdAt AT TIME ZONE :timezone, '${dateFormat}')`, 'ASC')
+      .groupBy(
+        `TO_CHAR(customer.createdAt AT TIME ZONE :timezone, '${dateFormat}')`,
+      )
+      .orderBy(
+        `TO_CHAR(customer.createdAt AT TIME ZONE :timezone, '${dateFormat}')`,
+        'ASC',
+      )
       .getRawMany();
 
     const customerMap = new Map(
@@ -646,7 +711,9 @@ export class SalesAnalyticsService {
             : groupBy === 'year'
               ? 'year'
               : 'month';
-    let cursor = DateTime.fromJSDate(startDate, { zone: timezone }).startOf(unit);
+    let cursor = DateTime.fromJSDate(startDate, { zone: timezone }).startOf(
+      unit,
+    );
     const end = DateTime.fromJSDate(endDate, { zone: timezone });
     while (cursor <= end) {
       labels.push(
@@ -654,7 +721,13 @@ export class SalesAnalyticsService {
           ? cursor.toFormat('kkkk-WW')
           : unit === 'quarter'
             ? `${cursor.year}-Q${cursor.quarter}`
-            : cursor.toFormat(unit === 'day' ? 'yyyy-MM-dd' : unit === 'year' ? 'yyyy' : 'yyyy-MM'),
+            : cursor.toFormat(
+                unit === 'day'
+                  ? 'yyyy-MM-dd'
+                  : unit === 'year'
+                    ? 'yyyy'
+                    : 'yyyy-MM',
+              ),
       );
       cursor = cursor.plus({ [unit]: 1 });
     }

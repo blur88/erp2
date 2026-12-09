@@ -29,7 +29,11 @@ export class RedisAlertStateRepository {
         .createQueryBuilder()
         .insert()
         .into(RedisAlertStateEntity)
-        .values({ redisRunId: runId, recentEpisodes: [], oomUnacknowledgedDelta: 0 })
+        .values({
+          redisRunId: runId,
+          recentEpisodes: [],
+          oomUnacknowledgedDelta: 0,
+        })
         .orIgnore()
         .execute();
 
@@ -47,7 +51,11 @@ export class RedisAlertStateRepository {
       }
 
       const next = mutator(toAlertState(row), isNewIdentity);
-      await manager.update(RedisAlertStateEntity, { id: row.id }, toEntityColumns(next));
+      await manager.update(
+        RedisAlertStateEntity,
+        { id: row.id },
+        toEntityColumns(next),
+      );
       return next;
     });
   }
@@ -61,7 +69,8 @@ export class RedisAlertStateRepository {
 }
 
 const iso = (value: Date | null): string | null => value?.toISOString() ?? null;
-const date = (value: string | null): Date | null => (value === null ? null : new Date(value));
+const date = (value: string | null): Date | null =>
+  value === null ? null : new Date(value);
 
 function toAlertState(row: RedisAlertStateEntity): AlertState {
   return {

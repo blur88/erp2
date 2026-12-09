@@ -51,7 +51,10 @@ export class RedisMemoryPressureEvaluator {
     }
 
     if (!sample.ok) {
-      this.discard(sample.at, SAMPLE_FAILURE_REASON_MAP[sample.failureReason ?? 'connection-failed']);
+      this.discard(
+        sample.at,
+        SAMPLE_FAILURE_REASON_MAP[sample.failureReason ?? 'connection-failed'],
+      );
       return;
     }
 
@@ -63,7 +66,8 @@ export class RedisMemoryPressureEvaluator {
     const side = sideOf(sample.utilizationPercent);
 
     if (this.state === 'healthy' || this.state === 'sustained-pressure') {
-      const establishedSide = this.state === 'sustained-pressure' ? 'high' : 'low';
+      const establishedSide =
+        this.state === 'sustained-pressure' ? 'high' : 'low';
       if (side === establishedSide) {
         this.candidateSide = null;
         this.candidateCount = 0;
@@ -72,7 +76,8 @@ export class RedisMemoryPressureEvaluator {
       this.candidateSide = side;
       this.candidateCount += 1;
       if (this.candidateCount >= REDIS_PRESSURE_WINDOW_SAMPLES) {
-        this.state = this.state === 'healthy' ? 'sustained-pressure' : 'healthy';
+        this.state =
+          this.state === 'healthy' ? 'sustained-pressure' : 'healthy';
         this.reason = null;
         this.stateSince = sample.at;
         this.candidateSide = null;

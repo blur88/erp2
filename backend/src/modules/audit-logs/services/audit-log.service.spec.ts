@@ -31,17 +31,21 @@ describe('AuditLogService', () => {
   });
 
   it('returns full set when page/limit absent', async () => {
-    const spy = jest.spyOn(repo, 'findAndCount').mockResolvedValue([[], 0] as any) as any;
+    const spy = jest
+      .spyOn(repo, 'findAndCount')
+      .mockResolvedValue([[], 0] as any) as any;
     await service.findAll({} as any);
-    const opts = (spy.mock.calls[0][0] as any);
+    const opts = spy.mock.calls[0][0] as any;
     expect(opts.skip).toBeUndefined();
     expect(opts.take).toBeUndefined();
   });
 
   it('paginates when page/limit present', async () => {
-    const spy = jest.spyOn(repo, 'findAndCount').mockResolvedValue([[], 0] as any) as any;
+    const spy = jest
+      .spyOn(repo, 'findAndCount')
+      .mockResolvedValue([[], 0] as any) as any;
     await service.findAll({ page: 2, limit: 20 } as any);
-    const opts = (spy.mock.calls[0][0] as any);
+    const opts = spy.mock.calls[0][0] as any;
     expect(opts.skip).toBe(20);
     expect(opts.take).toBe(20);
   });

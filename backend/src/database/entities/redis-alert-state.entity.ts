@@ -1,4 +1,10 @@
-import { Column, Entity, PrimaryGeneratedColumn, Unique, UpdateDateColumn } from 'typeorm';
+import {
+  Column,
+  Entity,
+  PrimaryGeneratedColumn,
+  Unique,
+  UpdateDateColumn,
+} from 'typeorm';
 import { safeIntegerTransformer } from '../transformers/safe-integer.transformer';
 
 /** Bounded episode history entry, stored as jsonb. */
@@ -36,13 +42,25 @@ export class RedisAlertStateEntity {
   @Column({ type: 'jsonb', default: () => "'[]'::jsonb" })
   recentEpisodes: PersistedPressureEpisode[];
 
-  @Column({ type: 'bigint', nullable: true, transformer: safeIntegerTransformer })
+  @Column({
+    type: 'bigint',
+    nullable: true,
+    transformer: safeIntegerTransformer,
+  })
   oomBaselineValue: number | null;
 
-  @Column({ type: 'bigint', nullable: true, transformer: safeIntegerTransformer })
+  @Column({
+    type: 'bigint',
+    nullable: true,
+    transformer: safeIntegerTransformer,
+  })
   oomObservedValue: number | null;
 
-  @Column({ type: 'bigint', nullable: true, transformer: safeIntegerTransformer })
+  @Column({
+    type: 'bigint',
+    nullable: true,
+    transformer: safeIntegerTransformer,
+  })
   oomAcknowledgedValue: number | null;
 
   @Column({ type: 'timestamptz', nullable: true })

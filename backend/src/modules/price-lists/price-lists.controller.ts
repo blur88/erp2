@@ -71,7 +71,10 @@ export class PriceListsController {
 
   @Get('product/:productId/items')
   @ApiOperation({ summary: 'Get all price list items for a specific product' })
-  @ApiResponse({ status: 200, description: 'Returns price list items for the product' })
+  @ApiResponse({
+    status: 200,
+    description: 'Returns price list items for the product',
+  })
   async getItemsForProduct(@Param('productId') productId: string) {
     return this.priceListsService.getItemsForProduct(productId);
   }
@@ -83,7 +86,10 @@ export class PriceListsController {
     @Param('id') id: string,
     @Param('productId') productId: string,
   ) {
-    const price = await this.priceListsService.getPriceForProduct(id, productId);
+    const price = await this.priceListsService.getPriceForProduct(
+      id,
+      productId,
+    );
     return { price };
   }
 
@@ -99,10 +105,7 @@ export class PriceListsController {
   @ApiOperation({ summary: 'Update a price list' })
   @ApiResponse({ status: 200, description: 'Price list updated successfully' })
   @ApiResponse({ status: 404, description: 'Price list not found' })
-  async update(
-    @Param('id') id: string,
-    @Body() updateDto: UpdatePriceListDto,
-  ) {
+  async update(@Param('id') id: string, @Body() updateDto: UpdatePriceListDto) {
     return this.priceListsService.update(id, updateDto);
   }
 

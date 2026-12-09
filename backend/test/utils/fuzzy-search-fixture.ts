@@ -1,4 +1,4 @@
-import { DataSource } from "typeorm";
+import { DataSource } from 'typeorm';
 
 /**
  * Suite-private fixture namespace for fuzzy-search.e2e-spec.ts.
@@ -22,7 +22,7 @@ import { DataSource } from "typeorm";
  * asserting the returned result IS the seeded fixture (by id), not merely that
  * something came back.
  */
-export const FUZZY_NS = "fuzzyspec";
+export const FUZZY_NS = 'fuzzyspec';
 
 /**
  * Single source of truth for fixture names AND cleanup predicates, so the two
@@ -32,7 +32,7 @@ export const FUZZY_NS = "fuzzyspec";
  * corruption of the name below, and pg_trgm's similarity limit (default 0.3)
  * has to still match. Renaming a fixture means re-checking its paired query.
  */
-export const FUZZY_TOKEN = "Qwentrix";
+export const FUZZY_TOKEN = 'Qwentrix';
 
 export const FUZZY_PRODUCT_NAME = `${FUZZY_TOKEN} Hydraulic Compressor`;
 export const FUZZY_CUSTOMER_NAME = `${FUZZY_TOKEN} Ferdinand Wholesale`;
@@ -48,8 +48,8 @@ export const FUZZY_NAME_PREFIX = `${FUZZY_TOKEN}%`;
  * rather than derived from the clock: a derived year would silently change the
  * string the paired misspelling test queries.
  */
-export const FUZZY_SALES_ORDER_NUMBER = "SO-2091-004417";
-export const FUZZY_PURCHASE_ORDER_NUMBER = "PO-2091-008852";
+export const FUZZY_SALES_ORDER_NUMBER = 'SO-2091-004417';
+export const FUZZY_PURCHASE_ORDER_NUMBER = 'PO-2091-008852';
 
 /**
  * The ONE destructive fixture operation fuzzy-search.e2e-spec.ts performs.

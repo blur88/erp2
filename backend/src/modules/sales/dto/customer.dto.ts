@@ -41,7 +41,6 @@ export class CreateCustomerDto extends BaseContactDto {
   @IsString()
   priceListId?: string;
 
-
   @ApiPropertyOptional({
     description: 'Internal notes about the customer',
     example: 'VIP customer, requires special handling',
@@ -70,7 +69,8 @@ export class UpdateCustomerDto {
   @IsString()
   @MaxLength(20)
   @Matches(/^[\+]?[\d\s\-\(\)]+$/, {
-    message: 'Phone number must contain only digits, spaces, hyphens, parentheses, and an optional plus sign'
+    message:
+      'Phone number must contain only digits, spaces, hyphens, parentheses, and an optional plus sign',
   })
   phone?: string;
 
@@ -233,7 +233,6 @@ export class QueryCustomersDto extends BaseQueryDto {
   @IsOptional()
   @IsString()
   priceListId?: string;
-
 }
 
 export class CustomerResponseDto {
@@ -297,7 +296,16 @@ export class CustomerResponseDto {
   @ApiProperty({ example: 'uuid-string', nullable: true })
   priceListId?: string;
 
-  @ApiProperty({ example: { id: 'uuid', name: 'Retail', code: 'RETAIL', isDefault: true, isActive: true }, nullable: true })
+  @ApiProperty({
+    example: {
+      id: 'uuid',
+      name: 'Retail',
+      code: 'RETAIL',
+      isDefault: true,
+      isActive: true,
+    },
+    nullable: true,
+  })
   priceList?: {
     id: string;
     name: string;
@@ -306,7 +314,7 @@ export class CustomerResponseDto {
     isActive: boolean;
   };
 
-  @ApiProperty({ example: 50000.00 })
+  @ApiProperty({ example: 50000.0 })
   totalSales: number;
 
   @ApiProperty({ example: 25 })
@@ -318,7 +326,10 @@ export class CustomerResponseDto {
   @ApiProperty({ example: '2023-01-15T00:00:00Z', nullable: true })
   firstPurchaseDate?: Date;
 
-  @ApiProperty({ example: 'VIP customer, requires special handling', nullable: true })
+  @ApiProperty({
+    example: 'VIP customer, requires special handling',
+    nullable: true,
+  })
   notes?: string;
 
   @ApiProperty({ example: '2023-01-01T00:00:00Z' })
@@ -331,7 +342,7 @@ export class CustomerResponseDto {
   deletedAt?: Date;
 
   // Computed properties
-  @ApiProperty({ example: 2000.00 })
+  @ApiProperty({ example: 2000.0 })
   averageOrderValue: number;
 }
 
@@ -344,7 +355,6 @@ export class CustomerSummaryDto {
 
   @ApiProperty({ example: '+1234567890', nullable: true })
   phone?: string;
-
 }
 
 /**

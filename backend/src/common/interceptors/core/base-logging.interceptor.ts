@@ -15,9 +15,7 @@ import { BusinessContextMapperService } from '../utils/context-mapper.service';
 export class BaseLoggingInterceptor implements NestInterceptor {
   protected readonly logger = new Logger(BaseLoggingInterceptor.name);
 
-  constructor(
-    protected readonly contextMapper: BusinessContextMapperService,
-  ) {}
+  constructor(protected readonly contextMapper: BusinessContextMapperService) {}
 
   intercept(context: ExecutionContext, next: CallHandler): Observable<any> {
     const request = context.switchToHttp().getRequest<Request>();

@@ -63,12 +63,27 @@ export type BalanceCheckReason =
  * leave even N41 incomplete.
  */
 export type BalanceCheck =
-  | { status: 'balanced'; totalAssets: string; totalLiabilitiesAndEquity: string;
-      difference: string; reasons: [] }
-  | { status: 'outOfBalance'; totalAssets: string; totalLiabilitiesAndEquity: string;
-      difference: string; reasons: [] }
-  | { status: 'unavailable'; totalAssets: Amount; totalLiabilitiesAndEquity: Amount;
-      difference: null; reasons: [BalanceCheckReason, ...BalanceCheckReason[]] };
+  | {
+      status: 'balanced';
+      totalAssets: string;
+      totalLiabilitiesAndEquity: string;
+      difference: string;
+      reasons: [];
+    }
+  | {
+      status: 'outOfBalance';
+      totalAssets: string;
+      totalLiabilitiesAndEquity: string;
+      difference: string;
+      reasons: [];
+    }
+  | {
+      status: 'unavailable';
+      totalAssets: Amount;
+      totalLiabilitiesAndEquity: Amount;
+      difference: null;
+      reasons: [BalanceCheckReason, ...BalanceCheckReason[]];
+    };
 
 export type BalanceSheetFinding =
   | {
@@ -80,7 +95,10 @@ export type BalanceSheetFinding =
       accounts: [BalanceSheetAccountAmount, ...BalanceSheetAccountAmount[]];
     }
   | {
-      code: 'PROFIT_STRUCTURAL_FAULTS' | 'PROFIT_TIE_OUT_FAILED' | 'PROFIT_ANOMALIES';
+      code:
+        | 'PROFIT_STRUCTURAL_FAULTS'
+        | 'PROFIT_TIE_OUT_FAILED'
+        | 'PROFIT_ANOMALIES';
       severity: 'integrity' | 'warning';
       scope: ProfitScope;
       affectedLines: string[];

@@ -360,9 +360,8 @@ describe('Payment method posting matrix (e2e)', () => {
         // (purchase-order.service.ts:1017-1021), and PAID means
         // paidAmount === totalAmount exactly (:231 derivePaymentStatus).
         // Outstanding is therefore total - paid, asserted as zero.
-        const got = (
-          await get(`/purchasing/orders/${order.id}`).expect(200)
-        ).body.data;
+        const got = (await get(`/purchasing/orders/${order.id}`).expect(200))
+          .body.data;
         expect(got.paymentStatus).toBe('PAID');
         expect(cents(got.paidAmount)).toBe(cents(got.totalAmount));
         expect(cents(got.totalAmount) - cents(got.paidAmount)).toBe(0);
@@ -497,7 +496,9 @@ describe('Payment method posting matrix (e2e)', () => {
       );
       expectBalanced(purchaseRefund);
 
-      const refundedRes = await get(`/purchasing/orders/${order.id}`).expect(200);
+      const refundedRes = await get(`/purchasing/orders/${order.id}`).expect(
+        200,
+      );
       const refunded = refundedRes.body.data ?? refundedRes.body;
       expect(refunded.paymentStatus).toBe('UNPAID');
       expect(cents(refunded.paidAmount)).toBe(0);
@@ -560,9 +561,13 @@ describe('Payment method posting matrix (e2e)', () => {
       expect(cents(got.balanceDue)).toBe(0);
 
       // Rollback evidence: no payment row and no journal lines were persisted.
-      const payments = await get(`/sales-orders/${order.id}/payments`).expect(200);
+      const payments = await get(`/sales-orders/${order.id}/payments`).expect(
+        200,
+      );
       expect(payments.body.data ?? payments.body).toHaveLength(0);
-      expect(await journalLinesFor(ds, order.orderNumber)).toHaveLength(before.length);
+      expect(await journalLinesFor(ds, order.orderNumber)).toHaveLength(
+        before.length,
+      );
     });
 
     it('accepts a payment exactly equal to the order total', async () => {
@@ -801,9 +806,13 @@ describe('Payment method posting matrix (e2e)', () => {
       expect(got.paymentStatus).toBe('UNPAID');
       expect(cents(got.paidAmount)).toBe(0);
 
-      const payments = await get(`/purchasing/orders/${order.id}/payments`).expect(200);
+      const payments = await get(
+        `/purchasing/orders/${order.id}/payments`,
+      ).expect(200);
       expect(payments.body.data ?? payments.body).toHaveLength(0);
-      expect(await journalLinesFor(ds, order.orderNumber)).toHaveLength(before.length);
+      expect(await journalLinesFor(ds, order.orderNumber)).toHaveLength(
+        before.length,
+      );
     });
 
     it('still accepts an eligible active purchase method on a purchase order', async () => {

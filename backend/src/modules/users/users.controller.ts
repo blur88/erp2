@@ -87,7 +87,8 @@ export class UsersController {
   @Auth(UserRole.ADMIN, UserRole.MANAGER)
   @ApiOperation({
     summary: 'Get all users',
-    description: 'Retrieve users with filtering, searching, and pagination (Admin/Manager only)',
+    description:
+      'Retrieve users with filtering, searching, and pagination (Admin/Manager only)',
   })
   @ApiResponse({
     status: 200,
@@ -100,7 +101,9 @@ export class UsersController {
     @CurrentUser('userId') currentUserId: string,
   ): Promise<PaginatedUsersResponseDto> {
     try {
-      this.logger.log(`Retrieving users with query: ${JSON.stringify(queryDto)}`);
+      this.logger.log(
+        `Retrieving users with query: ${JSON.stringify(queryDto)}`,
+      );
       return await this.usersService.findAll(queryDto, currentUserId);
     } catch (error) {
       this.logger.error(`User retrieval failed: ${error.message}`, error.stack);
@@ -135,7 +138,10 @@ export class UsersController {
             staff: { type: 'number', description: 'Number of staff users' },
           },
         },
-        activePercentage: { type: 'number', description: 'Percentage of active users' },
+        activePercentage: {
+          type: 'number',
+          description: 'Percentage of active users',
+        },
       },
     },
   })
@@ -144,7 +150,10 @@ export class UsersController {
       this.logger.log(`Retrieving user statistics`);
       return await this.usersService.getStatistics(currentUserId);
     } catch (error) {
-      this.logger.error(`Statistics retrieval failed: ${error.message}`, error.stack);
+      this.logger.error(
+        `Statistics retrieval failed: ${error.message}`,
+        error.stack,
+      );
       throw error;
     }
   }
@@ -170,7 +179,10 @@ export class UsersController {
       this.logger.log(`Profile requested for user: ${currentUserId}`);
       return await this.usersService.findOne(currentUserId, currentUserId);
     } catch (error) {
-      this.logger.error(`Profile retrieval failed: ${error.message}`, error.stack);
+      this.logger.error(
+        `Profile retrieval failed: ${error.message}`,
+        error.stack,
+      );
       throw error;
     }
   }
@@ -196,7 +208,11 @@ export class UsersController {
   ): Promise<UserResponseDto> {
     try {
       this.logger.log(`Profile update requested for user: ${currentUserId}`);
-      return await this.usersService.update(currentUserId, updateUserDto, currentUserId);
+      return await this.usersService.update(
+        currentUserId,
+        updateUserDto,
+        currentUserId,
+      );
     } catch (error) {
       this.logger.error(`Profile update failed: ${error.message}`, error.stack);
       throw error;
@@ -305,7 +321,10 @@ export class UsersController {
       this.logger.log(`Admin user update requested for ID: ${id}`);
       return await this.usersService.update(id, adminUpdateDto, currentUserId);
     } catch (error) {
-      this.logger.error(`Admin user update failed: ${error.message}`, error.stack);
+      this.logger.error(
+        `Admin user update failed: ${error.message}`,
+        error.stack,
+      );
       throw error;
     }
   }
@@ -347,7 +366,10 @@ export class UsersController {
       this.logger.log(`User deactivation requested for ID: ${id}`);
       return await this.usersService.remove(id, currentUserId);
     } catch (error) {
-      this.logger.error(`User deactivation failed: ${error.message}`, error.stack);
+      this.logger.error(
+        `User deactivation failed: ${error.message}`,
+        error.stack,
+      );
       throw error;
     }
   }

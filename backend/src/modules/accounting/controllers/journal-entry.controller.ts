@@ -10,5 +10,7 @@ export class JournalEntryController {
   @Get() list(@Query() query: ListJournalEntriesDto) {
     return this.service.list(query);
   }
-  @Get(':id') findOne(@Param('id') id: string) { return this.service.findOne(id); }
+  @Get(':id') findOne(@Param('id') id: string) {
+    return this.service.findOne(id);
+  }
 }

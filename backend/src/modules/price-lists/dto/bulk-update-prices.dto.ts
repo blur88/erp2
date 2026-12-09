@@ -1,5 +1,12 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { IsArray, IsString, IsNumber, ValidateNested, IsOptional, IsEnum } from 'class-validator';
+import {
+  IsArray,
+  IsString,
+  IsNumber,
+  ValidateNested,
+  IsOptional,
+  IsEnum,
+} from 'class-validator';
 import { Type } from 'class-transformer';
 
 export class PriceUpdateItem {
@@ -7,16 +14,16 @@ export class PriceUpdateItem {
   @IsString()
   productId: string;
 
-  @ApiProperty({ example: 100.00 })
+  @ApiProperty({ example: 100.0 })
   @IsNumber()
   price: number;
 
-  @ApiProperty({ example: 80.00, required: false })
+  @ApiProperty({ example: 80.0, required: false })
   @IsNumber()
   @IsOptional()
   costBasis?: number;
 
-  @ApiProperty({ example: 20.00, required: false })
+  @ApiProperty({ example: 20.0, required: false })
   @IsNumber()
   @IsOptional()
   margin?: number;
@@ -31,16 +38,27 @@ export class BulkUpdatePriceListPricesDto {
 }
 
 export class ApplyPercentageAdjustmentDto {
-  @ApiProperty({ example: 10, description: 'Percentage adjustment (positive or negative)' })
+  @ApiProperty({
+    example: 10,
+    description: 'Percentage adjustment (positive or negative)',
+  })
   @IsNumber()
   percentage: number;
 
-  @ApiProperty({ example: 'increase', enum: ['increase', 'decrease'], required: false })
+  @ApiProperty({
+    example: 'increase',
+    enum: ['increase', 'decrease'],
+    required: false,
+  })
   @IsEnum(['increase', 'decrease'])
   @IsOptional()
   type?: string;
 
-  @ApiProperty({ example: true, description: 'Round to nearest whole number', required: false })
+  @ApiProperty({
+    example: true,
+    description: 'Round to nearest whole number',
+    required: false,
+  })
   @IsOptional()
   roundToWhole?: boolean;
 }

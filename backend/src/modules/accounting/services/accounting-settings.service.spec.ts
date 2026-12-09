@@ -31,7 +31,9 @@ function makeDataSource(opts: {
   // The lock goes through createQueryBuilder on the settings repo.
   opts.settingsRepo.createQueryBuilder = () => ({
     setLock: () => ({
-      where: () => ({ getOne: async () => opts.settingsRepo.findOne({ where: { id: true } }) }),
+      where: () => ({
+        getOne: async () => opts.settingsRepo.findOne({ where: { id: true } }),
+      }),
     }),
   });
   return { transaction: async (work: any) => work(manager) };
@@ -44,46 +46,74 @@ function makeService(accounts: any[]) {
     create: (x: any) => x,
   };
   const coaRepo = {
-    findOne: async ({ where }: any) => accounts.find((a) => a.id === where.id) ?? null,
+    findOne: async ({ where }: any) =>
+      accounts.find((a) => a.id === where.id) ?? null,
     find: async () => accounts,
   };
   const dataSource = makeDataSource({ settingsRepo, coaRepo });
-  return new AccountingSettingsService(settingsRepo as any, coaRepo as any, dataSource as any);
+  return new AccountingSettingsService(
+    settingsRepo as any,
+    coaRepo as any,
+    dataSource as any,
+  );
 }
 
 describe('AccountingSettingsService.update', () => {
   it('rejects a cash mapping to a non-Asset account', async () => {
-    const svc = makeService([{ id: 'x', type: AccountType.INCOME, isActive: true, isPostable: true }]);
-    await expect(svc.update({ cashAccountId: 'x' } as any, 'admin')).rejects.toBeInstanceOf(BadRequestException);
+    const svc = makeService([
+      { id: 'x', type: AccountType.INCOME, isActive: true, isPostable: true },
+    ]);
+    await expect(
+      svc.update({ cashAccountId: 'x' } as any, 'admin'),
+    ).rejects.toBeInstanceOf(BadRequestException);
   });
   it('rejects a mapping to an inactive account', async () => {
-    const svc = makeService([{ id: 'x', type: AccountType.ASSET, isActive: false, isPostable: true }]);
-    await expect(svc.update({ cashAccountId: 'x' } as any, 'admin')).rejects.toBeInstanceOf(BadRequestException);
+    const svc = makeService([
+      { id: 'x', type: AccountType.ASSET, isActive: false, isPostable: true },
+    ]);
+    await expect(
+      svc.update({ cashAccountId: 'x' } as any, 'admin'),
+    ).rejects.toBeInstanceOf(BadRequestException);
   });
   it('accepts a valid Asset cash mapping', async () => {
-    const svc = makeService([{ id: 'x', type: AccountType.ASSET, isActive: true, isPostable: true }]);
-    await expect(svc.update({ cashAccountId: 'x' } as any, 'admin')).resolves.toBeDefined();
+    const svc = makeService([
+      { id: 'x', type: AccountType.ASSET, isActive: true, isPostable: true },
+    ]);
+    await expect(
+      svc.update({ cashAccountId: 'x' } as any, 'admin'),
+    ).resolves.toBeDefined();
   });
 });
 
 describe('AccountingSettingsService — Form B mapping capture guard', () => {
   const account = (over: any = {}) => ({
-    id: 'a1', code: '6100', name: 'Salaries', type: 'Expense',
-    isActive: true, isPostable: true, parentId: null,
-    formBExpenseCategory: null, formBIncomeCategory: null, ...over,
+    id: 'a1',
+    code: '6100',
+    name: 'Salaries',
+    type: 'Expense',
+    isActive: true,
+    isPostable: true,
+    parentId: null,
+    formBExpenseCategory: null,
+    formBIncomeCategory: null,
+    ...over,
   });
 
   const build = (accounts: any[]) => {
     const settingsRepo = {
       findOne: (jest.fn as any)().mockResolvedValue({
-        id: true, cogsAccountId: 'old-cogs', salesRevenueAccountId: 'old-rev',
+        id: true,
+        cogsAccountId: 'old-cogs',
+        salesRevenueAccountId: 'old-rev',
       }),
       create: (jest.fn as any)((v: any) => v),
       save: (jest.fn as any)((v: any) => Promise.resolve(v)),
     };
     const coaRepo = {
-      findOne: (jest.fn as any)(async ({ where }: any) =>
-        accounts.find((a) => a.id === where.id) ?? null),
+      findOne: (jest.fn as any)(
+        async ({ where }: any) =>
+          accounts.find((a) => a.id === where.id) ?? null,
+      ),
       find: (jest.fn as any)().mockResolvedValue(accounts),
     };
     // Static import — the suite runs under Jest ESM, where require() is not
@@ -105,23 +135,30 @@ describe('AccountingSettingsService — Form B mapping capture guard', () => {
   it('rejects a cogsAccountId change that would capture a mapped account', async () => {
     const newRoot = account({ id: 'new-cogs', code: '5000' });
     const mapped = account({
-      id: 'm1', code: '5150', parentId: 'new-cogs',
+      id: 'm1',
+      code: '5150',
+      parentId: 'new-cogs',
       formBExpenseCategory: 'RENT_LEASE',
     });
     const { service } = build([newRoot, mapped]);
-    await expect(service.update({ cogsAccountId: 'new-cogs' } as any, 'tester'))
-      .rejects.toThrow(/5150/);
+    await expect(
+      service.update({ cogsAccountId: 'new-cogs' } as any, 'tester'),
+    ).rejects.toThrow(/5150/);
   });
 
   it('rejects a salesRevenueAccountId change that would capture a mapped income account', async () => {
     const newRoot = account({ id: 'new-rev', code: '4000', type: 'Income' });
     const mapped = account({
-      id: 'm2', code: '4150', type: 'Income', parentId: 'new-rev',
+      id: 'm2',
+      code: '4150',
+      type: 'Income',
+      parentId: 'new-rev',
       formBIncomeCategory: 'DIVIDENDS',
     });
     const { service } = build([newRoot, mapped]);
-    await expect(service.update({ salesRevenueAccountId: 'new-rev' } as any, 'tester'))
-      .rejects.toThrow(/4150/);
+    await expect(
+      service.update({ salesRevenueAccountId: 'new-rev' } as any, 'tester'),
+    ).rejects.toThrow(/4150/);
   });
 
   it('allows a root change that captures only UNMAPPED accounts', async () => {
@@ -145,7 +182,9 @@ describe('AccountingSettingsService — Form B mapping capture guard', () => {
    */
   it('does not block an unrelated update when an unchanged root already holds a mapped account', async () => {
     const legacyMapped = account({
-      id: 'legacy', code: '5199', parentId: 'old-cogs',
+      id: 'legacy',
+      code: '5199',
+      parentId: 'old-cogs',
       formBExpenseCategory: 'RENT_LEASE',
     });
     const oldCogs = account({ id: 'old-cogs', code: '5000' });
@@ -154,7 +193,8 @@ describe('AccountingSettingsService — Form B mapping capture guard', () => {
 
     // A full-object save: cogsAccountId is resubmitted UNCHANGED.
     await service.update(
-      { cashAccountId: 'cash', cogsAccountId: 'old-cogs' } as any, 'tester',
+      { cashAccountId: 'cash', cogsAccountId: 'old-cogs' } as any,
+      'tester',
     );
     expect(settingsRepo.save).toHaveBeenCalled();
   });
@@ -163,10 +203,15 @@ describe('AccountingSettingsService — Form B mapping capture guard', () => {
   it('does not clear the mapping when it rejects', async () => {
     const newRoot = account({ id: 'new-cogs', code: '5000' });
     const mapped = account({
-      id: 'm1', code: '5150', parentId: 'new-cogs', formBExpenseCategory: 'RENT_LEASE',
+      id: 'm1',
+      code: '5150',
+      parentId: 'new-cogs',
+      formBExpenseCategory: 'RENT_LEASE',
     });
     const { service } = build([newRoot, mapped]);
-    await expect(service.update({ cogsAccountId: 'new-cogs' } as any, 'tester')).rejects.toThrow();
+    await expect(
+      service.update({ cogsAccountId: 'new-cogs' } as any, 'tester'),
+    ).rejects.toThrow();
     expect(mapped.formBExpenseCategory).toBe('RENT_LEASE');
   });
 });
@@ -181,9 +226,15 @@ describe('AccountingSettingsService — Form B mapping capture guard', () => {
  */
 describe('AccountingSettingsService — Balance Sheet grouping conflicts', () => {
   const asset = (id: string, code: string, name: string) => ({
-    id, code, name, type: AccountType.ASSET,
-    isActive: true, isPostable: true, parentId: null,
-    formBExpenseCategory: null, formBIncomeCategory: null,
+    id,
+    code,
+    name,
+    type: AccountType.ASSET,
+    isActive: true,
+    isPostable: true,
+    parentId: null,
+    formBExpenseCategory: null,
+    formBIncomeCategory: null,
   });
 
   const ACCOUNTS = [
@@ -196,8 +247,11 @@ describe('AccountingSettingsService — Balance Sheet grouping conflicts', () =>
   const build = (
     groups: { accountId: string; groupLine: string }[],
     current: any = {
-      id: true, cashAccountId: 'cash', bankAccountId: 'cimb',
-      inventoryAccountId: 'inv', supplierDepositAccountId: 'supdep',
+      id: true,
+      cashAccountId: 'cash',
+      bankAccountId: 'cimb',
+      inventoryAccountId: 'inv',
+      supplierDepositAccountId: 'supdep',
     },
   ) => {
     const settingsRepo = {
@@ -206,8 +260,10 @@ describe('AccountingSettingsService — Balance Sheet grouping conflicts', () =>
       save: (jest.fn as any)((v: any) => Promise.resolve(v)),
     };
     const coaRepo = {
-      findOne: (jest.fn as any)(async ({ where }: any) =>
-        ACCOUNTS.find((a) => a.id === where.id) ?? null),
+      findOne: (jest.fn as any)(
+        async ({ where }: any) =>
+          ACCOUNTS.find((a) => a.id === where.id) ?? null,
+      ),
       find: (jest.fn as any)().mockResolvedValue(ACCOUNTS),
     };
     const groupRepo = { find: (jest.fn as any)().mockResolvedValue(groups) };
@@ -243,7 +299,9 @@ describe('AccountingSettingsService — Balance Sheet grouping conflicts', () =>
 
   it('rejects pointing cashAccountId at a grouped account', async () => {
     // cashAccountId has no group to be displaced by, so N37 always stands.
-    const { service } = build([{ accountId: 'maybank', groupLine: 'BANK_BALANCE' }]);
+    const { service } = build([
+      { accountId: 'maybank', groupLine: 'BANK_BALANCE' },
+    ]);
     await expect(
       service.update({ cashAccountId: 'maybank' } as any, 'tester'),
     ).rejects.toThrow(/N37 and N38/);
@@ -261,9 +319,17 @@ describe('AccountingSettingsService — Balance Sheet grouping conflicts', () =>
 
 describe('AccountingSettingsService — provider clearing conflicts (#1285)', () => {
   const flaggedAccount = (over: any = {}) => ({
-    id: 'shopee', code: '1250', name: 'Shopee', type: AccountType.ASSET,
-    isActive: true, isPostable: true, isProviderClearing: true, parentId: null,
-    formBExpenseCategory: null, formBIncomeCategory: null, ...over,
+    id: 'shopee',
+    code: '1250',
+    name: 'Shopee',
+    type: AccountType.ASSET,
+    isActive: true,
+    isPostable: true,
+    isProviderClearing: true,
+    parentId: null,
+    formBExpenseCategory: null,
+    formBIncomeCategory: null,
+    ...over,
   });
 
   const build = (accounts: any[]) => {
@@ -273,8 +339,10 @@ describe('AccountingSettingsService — provider clearing conflicts (#1285)', ()
       save: (jest.fn as any)((v: any) => Promise.resolve(v)),
     };
     const coaRepo = {
-      findOne: (jest.fn as any)(async ({ where }: any) =>
-        accounts.find((a) => a.id === where.id) ?? null),
+      findOne: (jest.fn as any)(
+        async ({ where }: any) =>
+          accounts.find((a) => a.id === where.id) ?? null,
+      ),
       find: (jest.fn as any)().mockResolvedValue(accounts),
     };
     return {
@@ -291,24 +359,36 @@ describe('AccountingSettingsService — provider clearing conflicts (#1285)', ()
     'rejects pointing %s at a provider clearing account',
     async (field) => {
       const { service } = build([flaggedAccount()]);
-      await expect(service.update({ [field]: 'shopee' } as any, 'tester'))
-        .rejects.toThrow(`${field}: a provider clearing account cannot be used here`);
+      await expect(
+        service.update({ [field]: 'shopee' } as any, 'tester'),
+      ).rejects.toThrow(
+        `${field}: a provider clearing account cannot be used here`,
+      );
     },
   );
 
   it('rejects customerDepositAccountId pointing at a provider clearing Asset and saves nothing', async () => {
     const { service, settingsRepo } = build([flaggedAccount()]);
-    await expect(service.update({ customerDepositAccountId: 'shopee' } as any, 'tester'))
-      .rejects.toThrow(/customerDepositAccountId/);
+    await expect(
+      service.update({ customerDepositAccountId: 'shopee' } as any, 'tester'),
+    ).rejects.toThrow(/customerDepositAccountId/);
     expect(settingsRepo.save).not.toHaveBeenCalled();
   });
 });
 
 describe('AccountingSettingsService — bank account flag (#1298)', () => {
   const acct = (id: string, isBankAccount: boolean) => ({
-    id, code: id, name: id, type: AccountType.ASSET, isActive: true, isPostable: true,
-    isProviderClearing: false, isBankAccount, parentId: null,
-    formBExpenseCategory: null, formBIncomeCategory: null,
+    id,
+    code: id,
+    name: id,
+    type: AccountType.ASSET,
+    isActive: true,
+    isPostable: true,
+    isProviderClearing: false,
+    isBankAccount,
+    parentId: null,
+    formBExpenseCategory: null,
+    formBIncomeCategory: null,
   });
   const build = (accounts: any[]) => {
     const settingsRepo = {
@@ -317,19 +397,29 @@ describe('AccountingSettingsService — bank account flag (#1298)', () => {
       save: (jest.fn as any)((v: any) => Promise.resolve(v)),
     };
     const coaRepo = {
-      findOne: (jest.fn as any)(async ({ where }: any) => accounts.find((a) => a.id === where.id) ?? null),
+      findOne: (jest.fn as any)(
+        async ({ where }: any) =>
+          accounts.find((a) => a.id === where.id) ?? null,
+      ),
       find: (jest.fn as any)().mockResolvedValue(accounts),
     };
     return {
-      service: new AccountingSettingsService(settingsRepo as any, coaRepo as any, makeDataSource({ settingsRepo, coaRepo }) as any),
+      service: new AccountingSettingsService(
+        settingsRepo as any,
+        coaRepo as any,
+        makeDataSource({ settingsRepo, coaRepo }) as any,
+      ),
       settingsRepo,
     };
   };
 
   it('rejects an unflagged bankAccountId and saves nothing', async () => {
     const { service, settingsRepo } = build([acct('rhb', false)]);
-    await expect(service.update({ bankAccountId: 'rhb' } as any, 'tester'))
-      .rejects.toThrow('bankAccountId: must be a bank account (flag it in Chart of Accounts)');
+    await expect(
+      service.update({ bankAccountId: 'rhb' } as any, 'tester'),
+    ).rejects.toThrow(
+      'bankAccountId: must be a bank account (flag it in Chart of Accounts)',
+    );
     expect(settingsRepo.save).not.toHaveBeenCalled();
   });
 
@@ -343,10 +433,10 @@ describe('AccountingSettingsService — bank account flag (#1298)', () => {
     'rejects pointing %s at a flagged bank account',
     async (field) => {
       const { service, settingsRepo } = build([acct('maybank', true)]);
-      await expect(service.update({ [field]: 'maybank' } as any, 'tester'))
-        .rejects.toThrow(`${field}: a bank account cannot be used here`);
+      await expect(
+        service.update({ [field]: 'maybank' } as any, 'tester'),
+      ).rejects.toThrow(`${field}: a bank account cannot be used here`);
       expect(settingsRepo.save).not.toHaveBeenCalled();
     },
   );
 });
-

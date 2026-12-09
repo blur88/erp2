@@ -8,7 +8,9 @@ describe('BALANCE_SHEET_LINES', () => {
   });
 
   it('marks exactly N32, N40, N41, N45, N50 as totals', () => {
-    const totals = BALANCE_SHEET_LINES.filter((l) => l.isTotal).map((l) => l.line);
+    const totals = BALANCE_SHEET_LINES.filter((l) => l.isTotal).map(
+      (l) => l.line,
+    );
     expect(totals).toEqual(['N32', 'N40', 'N41', 'N45', 'N50']);
   });
 
@@ -20,7 +22,9 @@ describe('BALANCE_SHEET_LINES', () => {
   });
 
   it('routes N48 through derivedProfit, not mapped', () => {
-    expect(BALANCE_SHEET_LINES.find((l) => l.line === 'N48')!.kind).toBe('derivedProfit');
+    expect(BALANCE_SHEET_LINES.find((l) => l.line === 'N48')!.kind).toBe(
+      'derivedProfit',
+    );
   });
 
   it('maps the eight configured settings keys to their LHDN lines', () => {

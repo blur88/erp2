@@ -27,7 +27,11 @@ describe('PurchaseOrderLifecycleService', () => {
   let auditLogService: any;
   let dataSource: { transaction: any };
   let stockMovementService: { deleteByReference: any; create: any };
-  let baseCostCalculator: { addStock: any; removeStock: any; allocateShippingByValue: any };
+  let baseCostCalculator: {
+    addStock: any;
+    removeStock: any;
+    allocateShippingByValue: any;
+  };
   let accountingPort: any;
   let settingsService: { getRegionalSettings: any };
   let appTimezone: string;
@@ -64,11 +68,15 @@ describe('PurchaseOrderLifecycleService', () => {
   beforeEach(async () => {
     appTimezone = 'Asia/Kuala_Lumpur';
     settingsService = {
-      getRegionalSettings: (jest.fn as unknown as any)(async () => ({ timezone: appTimezone })),
+      getRegionalSettings: (jest.fn as unknown as any)(async () => ({
+        timezone: appTimezone,
+      })),
     };
     poRepository = {
       findOne: (jest.fn as unknown as any)(),
-      createQueryBuilder: (jest.fn as unknown as any)().mockReturnValue(poQueryBuilder),
+      createQueryBuilder: (jest.fn as unknown as any)().mockReturnValue(
+        poQueryBuilder,
+      ),
       manager: {
         getRepository: (jest.fn as unknown as any)().mockReturnValue({
           count: (jest.fn as unknown as any)().mockResolvedValue(0),
@@ -78,7 +86,9 @@ describe('PurchaseOrderLifecycleService', () => {
 
     vpRepository = {
       find: (jest.fn as unknown as any)(),
-      createQueryBuilder: (jest.fn as unknown as any)().mockReturnValue(vpQueryBuilder),
+      createQueryBuilder: (jest.fn as unknown as any)().mockReturnValue(
+        vpQueryBuilder,
+      ),
     } as unknown as any;
 
     dataSource = {
@@ -90,13 +100,20 @@ describe('PurchaseOrderLifecycleService', () => {
     } as unknown as any;
 
     stockMovementService = {
-      deleteByReference: (jest.fn as unknown as any)().mockResolvedValue({ deletedCount: 0 }),
+      deleteByReference: (jest.fn as unknown as any)().mockResolvedValue({
+        deletedCount: 0,
+      }),
       create: (jest.fn as unknown as any)().mockResolvedValue({}),
     };
     baseCostCalculator = {
-      addStock: (jest.fn as unknown as any)().mockResolvedValue({ landedCost: 5, receivedQuantity: 10 }),
+      addStock: (jest.fn as unknown as any)().mockResolvedValue({
+        landedCost: 5,
+        receivedQuantity: 10,
+      }),
       removeStock: (jest.fn as unknown as any)(),
-      allocateShippingByValue: (jest.fn as unknown as any)().mockReturnValue([0n]),
+      allocateShippingByValue: (jest.fn as unknown as any)().mockReturnValue([
+        0n,
+      ]),
     };
     accountingPort = {
       postSalesPayment: (jest.fn as unknown as any)(),
@@ -137,15 +154,22 @@ describe('PurchaseOrderLifecycleService', () => {
   describe('cancel and uncancel', () => {
     it('cancel sets status CANCELLED when order is draft and unpaid', async () => {
       const orderRepo = {
-        findOne: (jest.fn as unknown as any)().mockResolvedValue({ ...mockOrder }),
+        findOne: (jest.fn as unknown as any)().mockResolvedValue({
+          ...mockOrder,
+        }),
         update: (jest.fn as unknown as any)().mockResolvedValue(undefined),
       } as any;
-      dataSource.transaction.mockImplementation(async (cb: any) => cb({ getRepository: () => orderRepo }));
+      dataSource.transaction.mockImplementation(async (cb: any) =>
+        cb({ getRepository: () => orderRepo }),
+      );
 
       const result = await service.cancel('po-1', 'user-1', 'admin');
 
       expect(orderRepo.findOne).toHaveBeenCalled();
-      expect(orderRepo.update).toHaveBeenCalledWith('po-1', expect.objectContaining({ status: PurchaseOrderStatus.CANCELLED }));
+      expect(orderRepo.update).toHaveBeenCalledWith(
+        'po-1',
+        expect.objectContaining({ status: PurchaseOrderStatus.CANCELLED }),
+      );
       expect(result.status).toBe(PurchaseOrderStatus.CANCELLED);
     });
 
@@ -158,9 +182,13 @@ describe('PurchaseOrderLifecycleService', () => {
         }),
         update: (jest.fn as unknown as any)(),
       } as any;
-      dataSource.transaction.mockImplementation(async (cb: any) => cb({ getRepository: () => orderRepo }));
+      dataSource.transaction.mockImplementation(async (cb: any) =>
+        cb({ getRepository: () => orderRepo }),
+      );
 
-      await expect(service.cancel('po-1')).rejects.toThrow(/recorded payments/i);
+      await expect(service.cancel('po-1')).rejects.toThrow(
+        /recorded payments/i,
+      );
     });
 
     it('uncancel sets status DRAFT when order is cancelled', async () => {
@@ -171,11 +199,16 @@ describe('PurchaseOrderLifecycleService', () => {
         }),
         update: (jest.fn as unknown as any)().mockResolvedValue(undefined),
       } as any;
-      dataSource.transaction.mockImplementation(async (cb: any) => cb({ getRepository: () => orderRepo }));
+      dataSource.transaction.mockImplementation(async (cb: any) =>
+        cb({ getRepository: () => orderRepo }),
+      );
 
       const result = await service.uncancel('po-1', 'user-1', 'admin');
 
-      expect(orderRepo.update).toHaveBeenCalledWith('po-1', expect.objectContaining({ status: PurchaseOrderStatus.DRAFT }));
+      expect(orderRepo.update).toHaveBeenCalledWith(
+        'po-1',
+        expect.objectContaining({ status: PurchaseOrderStatus.DRAFT }),
+      );
       expect(result.status).toBe(PurchaseOrderStatus.DRAFT);
     });
   });
@@ -183,25 +216,33 @@ describe('PurchaseOrderLifecycleService', () => {
   describe('assertStatusEditable', () => {
     it('does not throw for DRAFT', () => {
       expect(() =>
-        PurchaseOrderLifecycleService.assertStatusEditable(PurchaseOrderStatus.DRAFT),
+        PurchaseOrderLifecycleService.assertStatusEditable(
+          PurchaseOrderStatus.DRAFT,
+        ),
       ).not.toThrow();
     });
 
     it('does not throw for READY', () => {
       expect(() =>
-        PurchaseOrderLifecycleService.assertStatusEditable(PurchaseOrderStatus.READY),
+        PurchaseOrderLifecycleService.assertStatusEditable(
+          PurchaseOrderStatus.READY,
+        ),
       ).not.toThrow();
     });
 
     it('throws "Return the goods first." for RECEIVED', () => {
       expect(() =>
-        PurchaseOrderLifecycleService.assertStatusEditable(PurchaseOrderStatus.RECEIVED),
+        PurchaseOrderLifecycleService.assertStatusEditable(
+          PurchaseOrderStatus.RECEIVED,
+        ),
       ).toThrow('Return the goods first.');
     });
 
     it('throws "Uncancel the order first." for CANCELLED', () => {
       expect(() =>
-        PurchaseOrderLifecycleService.assertStatusEditable(PurchaseOrderStatus.CANCELLED),
+        PurchaseOrderLifecycleService.assertStatusEditable(
+          PurchaseOrderStatus.CANCELLED,
+        ),
       ).toThrow('Uncancel the order first.');
     });
   });
@@ -223,7 +264,8 @@ describe('PurchaseOrderLifecycleService', () => {
               quantity: 10,
               unitCost: 5,
               totalAmount: 50,
-              receivedQuantity: status === PurchaseOrderStatus.RECEIVED ? 10 : 0,
+              receivedQuantity:
+                status === PurchaseOrderStatus.RECEIVED ? 10 : 0,
               product: { id: 'product-1' },
             },
           ],
@@ -235,7 +277,9 @@ describe('PurchaseOrderLifecycleService', () => {
           findOne: (jest.fn as unknown as any)().mockResolvedValue(order),
           update: (jest.fn as unknown as any)().mockResolvedValue(undefined),
         } as any;
-        const itemRepo = { update: (jest.fn as unknown as any)().mockResolvedValue(undefined) } as any;
+        const itemRepo = {
+          update: (jest.fn as unknown as any)().mockResolvedValue(undefined),
+        } as any;
         dataSource.transaction.mockImplementation(async (cb: any) =>
           cb({
             getRepository: (entity: any) => {
@@ -258,36 +302,44 @@ describe('PurchaseOrderLifecycleService', () => {
       it.each([
         ['Asia/Kuala_Lumpur', '2026-08-25'],
         ['UTC', '2026-08-24'],
-      ])('receive dates the JE by receiveDate in %s as %s', async (timezone, expected) => {
-        appTimezone = timezone;
-        wireOrder(PurchaseOrderStatus.READY);
+      ])(
+        'receive dates the JE by receiveDate in %s as %s',
+        async (timezone, expected) => {
+          appTimezone = timezone;
+          wireOrder(PurchaseOrderStatus.READY);
 
-        await service.receive('po-1', 'user-1', 'admin');
+          await service.receive('po-1', 'user-1', 'admin');
 
-        expect(accountingPort.postPurchaseReceive).toHaveBeenCalledWith(
-          expect.objectContaining({ entryDate: expected }),
-          expect.anything(),
-        );
-        // receiveDate is a meaningful instant persisted as receivedDate; #1134
-        // changes only the calendar it is resolved against.
-        const receiveDate = baseCostCalculator.addStock.mock.calls[0][5];
-        expect(receiveDate).toBeInstanceOf(Date);
-        expect((receiveDate as Date).toISOString()).toBe('2026-08-24T16:30:00.000Z');
-      });
+          expect(accountingPort.postPurchaseReceive).toHaveBeenCalledWith(
+            expect.objectContaining({ entryDate: expected }),
+            expect.anything(),
+          );
+          // receiveDate is a meaningful instant persisted as receivedDate; #1134
+          // changes only the calendar it is resolved against.
+          const receiveDate = baseCostCalculator.addStock.mock.calls[0][5];
+          expect(receiveDate).toBeInstanceOf(Date);
+          expect((receiveDate as Date).toISOString()).toBe(
+            '2026-08-24T16:30:00.000Z',
+          );
+        },
+      );
 
       it.each([
         ['Asia/Kuala_Lumpur', '2026-08-25'],
         ['UTC', '2026-08-24'],
-      ])('return dates the reversal in %s as %s', async (timezone, expected) => {
-        appTimezone = timezone;
-        wireOrder(PurchaseOrderStatus.RECEIVED);
+      ])(
+        'return dates the reversal in %s as %s',
+        async (timezone, expected) => {
+          appTimezone = timezone;
+          wireOrder(PurchaseOrderStatus.RECEIVED);
 
-        await service.return('po-1', 'user-1', 'admin');
+          await service.return('po-1', 'user-1', 'admin');
 
-        const [, , , entryDate] =
-          accountingPort.reverseEntriesForDocument.mock.calls[0];
-        expect(entryDate).toBe(expected);
-      });
+          const [, , , entryDate] =
+            accountingPort.reverseEntriesForDocument.mock.calls[0];
+          expect(entryDate).toBe(expected);
+        },
+      );
     });
 
     it('receive posts stock + cost + GL and sets RECEIVED', async () => {
@@ -393,10 +445,14 @@ describe('PurchaseOrderLifecycleService', () => {
       } as any;
 
       const poRepo = {
-        findOne: (jest.fn as unknown as any)().mockResolvedValueOnce(discountedOrder).mockResolvedValueOnce(discountedOrder),
+        findOne: (jest.fn as unknown as any)()
+          .mockResolvedValueOnce(discountedOrder)
+          .mockResolvedValueOnce(discountedOrder),
         update: (jest.fn as unknown as any)().mockResolvedValue(undefined),
       } as any;
-      const itemRepo = { update: (jest.fn as unknown as any)().mockResolvedValue(undefined) } as any;
+      const itemRepo = {
+        update: (jest.fn as unknown as any)().mockResolvedValue(undefined),
+      } as any;
       dataSource.transaction.mockImplementation(async (cb: any) =>
         cb({
           getRepository: (entity: any) => {
@@ -494,5 +550,4 @@ describe('PurchaseOrderLifecycleService', () => {
       expect(result.receivedDate).toBeNull();
     });
   });
-
 });

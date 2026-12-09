@@ -73,7 +73,9 @@ export class CategoryService extends BaseCrudService<
       if (query.parentId === null) {
         qb = qb.andWhere('category.parentId IS NULL');
       } else {
-        qb = qb.andWhere('category.parentId = :parentId', { parentId: query.parentId });
+        qb = qb.andWhere('category.parentId = :parentId', {
+          parentId: query.parentId,
+        });
       }
     }
 
@@ -81,7 +83,9 @@ export class CategoryService extends BaseCrudService<
       .orderBy('UPPER(COALESCE(category.path, category.name))', 'ASC')
       .addOrderBy('category.level', 'ASC');
 
-    const sortField = ['name', 'createdAt'].includes(query.sortBy ?? '') ? query.sortBy! : 'name';
+    const sortField = ['name', 'createdAt'].includes(query.sortBy ?? '')
+      ? query.sortBy!
+      : 'name';
     if (sortField === 'name') {
       qb = qb.addOrderBy('UPPER(category.name)', query.sortOrder ?? 'ASC');
     } else {
@@ -92,7 +96,9 @@ export class CategoryService extends BaseCrudService<
   }
 
   protected applySearch(qb: any, search: string, _alias: string): any {
-    return qb.andWhere('category.name ILIKE :search', { search: `%${search}%` });
+    return qb.andWhere('category.name ILIKE :search', {
+      search: `%${search}%`,
+    });
   }
 
   protected get allowedSortFields(): string[] {
@@ -122,7 +128,10 @@ export class CategoryService extends BaseCrudService<
     this.logger.log(`Creating category: ${createCategoryDto.name}`);
 
     // Check if name already exists at the same level
-    await this.validateCategoryName(createCategoryDto.name, createCategoryDto.parentId);
+    await this.validateCategoryName(
+      createCategoryDto.name,
+      createCategoryDto.parentId,
+    );
 
     // Validate parent category if provided
     let parent: Category | undefined;
@@ -132,13 +141,17 @@ export class CategoryService extends BaseCrudService<
       });
 
       if (!parent) {
-        throw new NotFoundException(`Parent category with ID '${createCategoryDto.parentId}' not found or inactive`);
+        throw new NotFoundException(
+          `Parent category with ID '${createCategoryDto.parentId}' not found or inactive`,
+        );
       }
     }
 
     // Calculate level and path
     const level = parent ? parent.level + 1 : 0;
-    const path = parent ? `${parent.path || parent.name}.${createCategoryDto.name}` : createCategoryDto.name;
+    const path = parent
+      ? `${parent.path || parent.name}.${createCategoryDto.name}`
+      : createCategoryDto.name;
 
     const slug = await this.generateUniqueSlug(createCategoryDto.name);
 
@@ -167,11 +180,15 @@ export class CategoryService extends BaseCrudService<
           parentId: savedCategory.parentId,
           level: savedCategory.level,
         },
-      }
+      },
     );
 
-    this.logger.log(`Category created successfully with ID: ${savedCategory.id}`);
-    const fp = (await this.resolveFullPaths([savedCategory.id])).get(savedCategory.id) ?? savedCategory.name;
+    this.logger.log(
+      `Category created successfully with ID: ${savedCategory.id}`,
+    );
+    const fp =
+      (await this.resolveFullPaths([savedCategory.id])).get(savedCategory.id) ??
+      savedCategory.name;
     return this.toResponseDto(savedCategory, false, false, fp);
   }
 
@@ -200,16 +217,28 @@ export class CategoryService extends BaseCrudService<
       const treeData = await Promise.all(
         categories.map(async (category) => {
           const categoryWithChildren = await this.loadCategoryTree(category);
-          return this.toResponseDto(categoryWithChildren, true, includeProductCount, categoryWithChildren.name);
+          return this.toResponseDto(
+            categoryWithChildren,
+            true,
+            includeProductCount,
+            categoryWithChildren.name,
+          );
         }),
       );
       data = treeData;
     } else {
       // Regular list view
-      const fullPathMap = await this.resolveFullPaths(categories.map((c) => c.id));
+      const fullPathMap = await this.resolveFullPaths(
+        categories.map((c) => c.id),
+      );
       data = await Promise.all(
         categories.map((category) =>
-          this.toResponseDto(category, false, includeProductCount, fullPathMap.get(category.id) ?? category.name),
+          this.toResponseDto(
+            category,
+            false,
+            includeProductCount,
+            fullPathMap.get(category.id) ?? category.name,
+          ),
         ),
       );
     }
@@ -227,7 +256,9 @@ export class CategoryService extends BaseCrudService<
     };
   }
 
-  async getCategoryProducts(id: string): Promise<{ data: CategoryProductDto[] }> {
+  async getCategoryProducts(
+    id: string,
+  ): Promise<{ data: CategoryProductDto[] }> {
     const category = await this.categoryRepository.findOne({ where: { id } });
 
     if (!category) {
@@ -255,18 +286,28 @@ export class CategoryService extends BaseCrudService<
         .where('category.level = 0')
         .orderBy('UPPER(category.name)', 'ASC')
         .getMany();
-      
+
       const data = await Promise.all(
         rootCategories.map(async (category) => {
           const categoryWithChildren = await this.loadCategoryTree(category);
-          return this.toResponseDto(categoryWithChildren, true, includeProductCount, categoryWithChildren.name);
+          return this.toResponseDto(
+            categoryWithChildren,
+            true,
+            includeProductCount,
+            categoryWithChildren.name,
+          );
         }),
       );
 
       // Calculate metadata
       const allCategories = await this.categoryRepository.find();
-      const maxDepth = allCategories.length > 0 ? Math.max(...allCategories.map(c => c.level), 0) : 0;
-      const rootCategoriesCount = allCategories.filter(c => c.level === 0).length;
+      const maxDepth =
+        allCategories.length > 0
+          ? Math.max(...allCategories.map((c) => c.level), 0)
+          : 0;
+      const rootCategoriesCount = allCategories.filter(
+        (c) => c.level === 0,
+      ).length;
 
       return {
         data,
@@ -285,7 +326,11 @@ export class CategoryService extends BaseCrudService<
   /**
    * Find one category by ID
    */
-  async findOne(id: string, includeChildren = false, includeProductCount = false): Promise<CategoryResponseDto> {
+  async findOne(
+    id: string,
+    includeChildren = false,
+    includeProductCount = false,
+  ): Promise<CategoryResponseDto> {
     let category: Category | null;
 
     category = await this.categoryRepository.findOne({
@@ -300,8 +345,15 @@ export class CategoryService extends BaseCrudService<
       throw new NotFoundException(`Category with ID '${id}' not found`);
     }
 
-    const fp = (await this.resolveFullPaths([category.id])).get(category.id) ?? category.name;
-    return this.toResponseDto(category, includeChildren, includeProductCount, fp);
+    const fp =
+      (await this.resolveFullPaths([category.id])).get(category.id) ??
+      category.name;
+    return this.toResponseDto(
+      category,
+      includeChildren,
+      includeProductCount,
+      fp,
+    );
   }
 
   async findBySlug(slug: string): Promise<CategoryResponseDto> {
@@ -312,7 +364,9 @@ export class CategoryService extends BaseCrudService<
     if (!category) {
       throw new NotFoundException(`Category with slug '${slug}' not found`);
     }
-    const fp = (await this.resolveFullPaths([category.id])).get(category.id) ?? category.name;
+    const fp =
+      (await this.resolveFullPaths([category.id])).get(category.id) ??
+      category.name;
     const response = await this.toResponseDto(category, false, true, fp);
     if (category.parent) {
       response.parent = {
@@ -342,7 +396,8 @@ export class CategoryService extends BaseCrudService<
     }
     category.isEnabled = enabled;
     const saved = await this.categoryRepository.save(category);
-    const fp = (await this.resolveFullPaths([saved.id])).get(saved.id) ?? saved.name;
+    const fp =
+      (await this.resolveFullPaths([saved.id])).get(saved.id) ?? saved.name;
     return this.toResponseDto(saved, false, true, fp);
   }
 
@@ -351,23 +406,30 @@ export class CategoryService extends BaseCrudService<
    */
   async getAncestors(id: string): Promise<CategoryAncestorsDto> {
     const category = await this.categoryRepository.findOne({ where: { id } });
-    
+
     if (!category) {
       throw new NotFoundException(`Category with ID '${id}' not found`);
     }
 
     const ancestors = await this.loadAncestors(category);
-    
+
     const chain = [...ancestors, category];
     const fpMap = await this.resolveFullPaths(chain.map((c) => c.id));
-    
+
     return {
       id: category.id,
       ancestors: await Promise.all(
-        ancestors.map((a) => this.toResponseDto(a, false, false, fpMap.get(a.id) ?? a.name)),
+        ancestors.map((a) =>
+          this.toResponseDto(a, false, false, fpMap.get(a.id) ?? a.name),
+        ),
       ),
-      category: await this.toResponseDto(category, false, false, fpMap.get(category.id) ?? category.name),
-      breadcrumbs: [...ancestors.map(a => a.name), category.name],
+      category: await this.toResponseDto(
+        category,
+        false,
+        false,
+        fpMap.get(category.id) ?? category.name,
+      ),
+      breadcrumbs: [...ancestors.map((a) => a.name), category.name],
     };
   }
 
@@ -389,33 +451,48 @@ export class CategoryService extends BaseCrudService<
     }
 
     // Check if name is being changed - this requires updating all descendant paths
-    const nameChanged = updateCategoryDto.name && updateCategoryDto.name !== category.name;
-    
+    const nameChanged =
+      updateCategoryDto.name && updateCategoryDto.name !== category.name;
+
     // Check if parent is being changed - this also requires updating levels and paths
-    const parentChanged = updateCategoryDto.hasOwnProperty('parentId') && updateCategoryDto.parentId !== category.parentId;
+    const parentChanged =
+      updateCategoryDto.hasOwnProperty('parentId') &&
+      updateCategoryDto.parentId !== category.parentId;
 
     // Check for name conflicts if name is being changed or parent is being changed
     if (updateCategoryDto.name && updateCategoryDto.name !== category.name) {
       // Name is changing - validate against the new parent (if also changing parent)
-      const parentIdForValidation = updateCategoryDto.hasOwnProperty('parentId') 
-        ? updateCategoryDto.parentId 
+      const parentIdForValidation = updateCategoryDto.hasOwnProperty('parentId')
+        ? updateCategoryDto.parentId
         : category.parentId;
-      await this.validateCategoryName(updateCategoryDto.name, parentIdForValidation, id);
+      await this.validateCategoryName(
+        updateCategoryDto.name,
+        parentIdForValidation,
+        id,
+      );
     } else if (parentChanged) {
       // Only parent is changing - validate current name against new parent
-      await this.validateCategoryName(category.name, updateCategoryDto.parentId, id);
+      await this.validateCategoryName(
+        category.name,
+        updateCategoryDto.parentId,
+        id,
+      );
     }
 
     // Track changes for audit
     const changes: Record<string, { from: any; to: any }> = {};
-    Object.keys(updateCategoryDto).forEach(key => {
+    Object.keys(updateCategoryDto).forEach((key) => {
       if (updateCategoryDto[key] !== category[key]) {
         changes[key] = { from: category[key], to: updateCategoryDto[key] };
       }
     });
-    
-    this.logger.log(`Name changed: ${nameChanged}, Parent changed: ${parentChanged}`);
-    this.logger.log(`Old parent: ${category.parentId}, New parent: ${updateCategoryDto.parentId}`);
+
+    this.logger.log(
+      `Name changed: ${nameChanged}, Parent changed: ${parentChanged}`,
+    );
+    this.logger.log(
+      `Old parent: ${category.parentId}, New parent: ${updateCategoryDto.parentId}`,
+    );
 
     // Validate parent change to prevent circular references
     if (parentChanged && updateCategoryDto.parentId) {
@@ -424,48 +501,63 @@ export class CategoryService extends BaseCrudService<
       });
 
       if (!newParent) {
-        throw new NotFoundException(`New parent category with ID '${updateCategoryDto.parentId}' not found`);
+        throw new NotFoundException(
+          `New parent category with ID '${updateCategoryDto.parentId}' not found`,
+        );
       }
 
       // Check if the new parent is a descendant of the current category
       const descendants = await this.loadAllDescendants(category);
-      if (descendants.some(desc => desc.id === updateCategoryDto.parentId)) {
-        throw new BadRequestException('Cannot move category to one of its descendants');
+      if (descendants.some((desc) => desc.id === updateCategoryDto.parentId)) {
+        throw new BadRequestException(
+          'Cannot move category to one of its descendants',
+        );
       }
     }
 
     // Update category
     Object.assign(category, updateCategoryDto);
     if (nameChanged) {
-      category.slug = await this.generateUniqueSlug(updateCategoryDto.name!, id);
+      category.slug = await this.generateUniqueSlug(
+        updateCategoryDto.name!,
+        id,
+      );
     }
     const updatedCategory = await this.categoryRepository.save(category);
 
     // If name or parent changed, update paths and levels for this category and all descendants
     if (nameChanged || parentChanged) {
-      this.logger.log(`Updating paths and levels for category ${updatedCategory.name} and its descendants`);
-      
+      this.logger.log(
+        `Updating paths and levels for category ${updatedCategory.name} and its descendants`,
+      );
+
       // Recalculate level and path for the updated category
       if (updatedCategory.parentId) {
         const parent = await this.categoryRepository.findOne({
-          where: { id: updatedCategory.parentId }
+          where: { id: updatedCategory.parentId },
         });
         if (parent) {
           updatedCategory.level = parent.level + 1;
-          updatedCategory.path = parent.path ? `${parent.path}.${updatedCategory.name}` : `${parent.name}.${updatedCategory.name}`;
+          updatedCategory.path = parent.path
+            ? `${parent.path}.${updatedCategory.name}`
+            : `${parent.name}.${updatedCategory.name}`;
         }
       } else {
         // Moving to root level
         updatedCategory.level = 0;
         updatedCategory.path = updatedCategory.name;
       }
-      
-      this.logger.log(`Updated category level: ${updatedCategory.level}, path: "${updatedCategory.path}"`);
+
+      this.logger.log(
+        `Updated category level: ${updatedCategory.level}, path: "${updatedCategory.path}"`,
+      );
       await this.categoryRepository.save(updatedCategory);
 
       // Update levels and paths for all descendants
       await this.updateDescendantLevelsAndPaths(updatedCategory);
-      this.logger.log(`Finished updating descendant paths for category ${updatedCategory.name}`);
+      this.logger.log(
+        `Finished updating descendant paths for category ${updatedCategory.name}`,
+      );
     }
 
     // Log audit trail for update
@@ -479,25 +571,34 @@ export class CategoryService extends BaseCrudService<
           userId: userId || 'system',
           username,
           oldValues: Object.fromEntries(
-            Object.entries(changes).map(([key, val]) => [key, val.from])
+            Object.entries(changes).map(([key, val]) => [key, val.from]),
           ),
           newValues: Object.fromEntries(
-            Object.entries(changes).map(([key, val]) => [key, val.to])
+            Object.entries(changes).map(([key, val]) => [key, val.to]),
           ),
-        }
+        },
       );
     }
 
     this.logger.log(`Category updated successfully: ${updatedCategory.id}`);
-    const fp = (await this.resolveFullPaths([updatedCategory.id])).get(updatedCategory.id) ?? updatedCategory.name;
+    const fp =
+      (await this.resolveFullPaths([updatedCategory.id])).get(
+        updatedCategory.id,
+      ) ?? updatedCategory.name;
     return this.toResponseDto(updatedCategory, false, false, fp);
   }
 
   /**
    * Move category to a new parent
    */
-  async moveCategory(id: string, moveCategoryDto: MoveCategoryDto, userId?: string): Promise<CategoryResponseDto> {
-    this.logger.log(`Moving category ${id} to parent ${moveCategoryDto.newParentId}`);
+  async moveCategory(
+    id: string,
+    moveCategoryDto: MoveCategoryDto,
+    userId?: string,
+  ): Promise<CategoryResponseDto> {
+    this.logger.log(
+      `Moving category ${id} to parent ${moveCategoryDto.newParentId}`,
+    );
 
     const category = await this.categoryRepository.findOne({ where: { id } });
 
@@ -512,13 +613,17 @@ export class CategoryService extends BaseCrudService<
       });
 
       if (!newParent) {
-        throw new NotFoundException(`New parent category with ID '${moveCategoryDto.newParentId}' not found`);
+        throw new NotFoundException(
+          `New parent category with ID '${moveCategoryDto.newParentId}' not found`,
+        );
       }
 
       // Check if the new parent is a descendant of the current category
       const descendants = await this.loadAllDescendants(category);
-      if (descendants.some(desc => desc.id === moveCategoryDto.newParentId)) {
-        throw new BadRequestException('Cannot move category to one of its descendants');
+      if (descendants.some((desc) => desc.id === moveCategoryDto.newParentId)) {
+        throw new BadRequestException(
+          'Cannot move category to one of its descendants',
+        );
       }
 
       category.parent = newParent;
@@ -543,11 +648,11 @@ export class CategoryService extends BaseCrudService<
     // Audit logging removed with authentication system
 
     this.logger.log(`Category moved successfully: ${movedCategory.id}`);
-    const fp = (await this.resolveFullPaths([movedCategory.id])).get(movedCategory.id) ?? movedCategory.name;
+    const fp =
+      (await this.resolveFullPaths([movedCategory.id])).get(movedCategory.id) ??
+      movedCategory.name;
     return this.toResponseDto(movedCategory, false, false, fp);
   }
-
-
 
   /**
    * Get category statistics
@@ -576,17 +681,25 @@ export class CategoryService extends BaseCrudService<
       directProductsQuery.getCount(),
       0, // Active products - not applicable without isActive
       0, // Inactive products - not applicable without isActive,
-      directProductsQuery.clone().andWhere('product.stockQuantity <= product.reorderLevel').getCount(),
-      directProductsQuery.clone().andWhere('(product.stockQuantity - product.reservedQuantity) <= 0').getCount(),
+      directProductsQuery
+        .clone()
+        .andWhere('product.stockQuantity <= product.reorderLevel')
+        .getCount(),
+      directProductsQuery
+        .clone()
+        .andWhere('(product.stockQuantity - product.reservedQuantity) <= 0')
+        .getCount(),
     ]);
 
     // Get all descendants for total counts
     const descendants = await this.loadAllDescendants(category);
-    const allCategoryIds = [id, ...descendants.map(d => d.id)];
+    const allCategoryIds = [id, ...descendants.map((d) => d.id)];
 
     const totalProductsQuery = this.productRepository
       .createQueryBuilder('product')
-      .where('product.categoryId IN (:...categoryIds)', { categoryIds: allCategoryIds });
+      .where('product.categoryId IN (:...categoryIds)', {
+        categoryIds: allCategoryIds,
+      });
 
     const [totalProductCount, totalSubcategoryCount] = await Promise.all([
       totalProductsQuery.getCount(),
@@ -610,7 +723,9 @@ export class CategoryService extends BaseCrudService<
       where: { parentId: id },
     });
 
-    const fp = (await this.resolveFullPaths([category.id])).get(category.id) ?? category.name;
+    const fp =
+      (await this.resolveFullPaths([category.id])).get(category.id) ??
+      category.name;
 
     return {
       id: category.id,
@@ -670,7 +785,12 @@ export class CategoryService extends BaseCrudService<
       const selfPath = response.fullPath;
       response.children = await Promise.all(
         category.children.map((child) =>
-          this.toResponseDto(child, includeChildren, includeProductCount, `${selfPath} > ${child.name}`),
+          this.toResponseDto(
+            child,
+            includeChildren,
+            includeProductCount,
+            `${selfPath} > ${child.name}`,
+          ),
         ),
       );
     }
@@ -678,7 +798,10 @@ export class CategoryService extends BaseCrudService<
     return response;
   }
 
-  private async generateUniqueSlug(name: string, excludeId?: string): Promise<string> {
+  private async generateUniqueSlug(
+    name: string,
+    excludeId?: string,
+  ): Promise<string> {
     const base = generateBaseSlug(name);
     let slug = base;
     let counter = 1;
@@ -695,7 +818,11 @@ export class CategoryService extends BaseCrudService<
   /**
    * Validate category name uniqueness at the same level
    */
-  private async validateCategoryName(name: string, parentId?: string, excludeId?: string): Promise<void> {
+  private async validateCategoryName(
+    name: string,
+    parentId?: string,
+    excludeId?: string,
+  ): Promise<void> {
     const query = this.categoryRepository
       .createQueryBuilder('category')
       .where('category.name = :name', { name });
@@ -734,7 +861,9 @@ export class CategoryService extends BaseCrudService<
       parentId?: string;
     };
   }> {
-    this.logger.log(`Checking duplicate for category name: "${params.name}", parentId: "${params.parentId}"`);
+    this.logger.log(
+      `Checking duplicate for category name: "${params.name}", parentId: "${params.parentId}"`,
+    );
 
     const result = {
       nameExists: false,
@@ -745,16 +874,22 @@ export class CategoryService extends BaseCrudService<
     if (params.name && params.name.trim()) {
       const nameQuery = this.categoryRepository
         .createQueryBuilder('category')
-        .where('LOWER(category.name) = LOWER(:name)', { name: params.name.trim() });
+        .where('LOWER(category.name) = LOWER(:name)', {
+          name: params.name.trim(),
+        });
 
       if (params.parentId) {
-        nameQuery.andWhere('category.parentId = :parentId', { parentId: params.parentId });
+        nameQuery.andWhere('category.parentId = :parentId', {
+          parentId: params.parentId,
+        });
       } else {
         nameQuery.andWhere('category.parentId IS NULL');
       }
 
       if (params.excludeId) {
-        nameQuery.andWhere('category.id != :excludeId', { excludeId: params.excludeId });
+        nameQuery.andWhere('category.id != :excludeId', {
+          excludeId: params.excludeId,
+        });
       }
 
       const existingByName = await nameQuery.getOne();
@@ -773,7 +908,6 @@ export class CategoryService extends BaseCrudService<
     return result;
   }
 
-
   /**
    * Load category tree with all children recursively
    */
@@ -786,7 +920,7 @@ export class CategoryService extends BaseCrudService<
 
     if (children.length > 0) {
       const childrenWithSubchildren = await Promise.all(
-        children.map(child => this.loadCategoryTree(child))
+        children.map((child) => this.loadCategoryTree(child)),
       );
       category.children = childrenWithSubchildren;
     } else {
@@ -860,12 +994,12 @@ export class CategoryService extends BaseCrudService<
    */
   private async loadAllDescendants(category: Category): Promise<Category[]> {
     const descendants: Category[] = [];
-    
+
     const loadChildren = async (parentCategory: Category) => {
       const children = await this.categoryRepository.find({
         where: { parentId: parentCategory.id },
       });
-      
+
       for (const child of children) {
         descendants.push(child);
         await loadChildren(child); // Recursive call
@@ -879,21 +1013,23 @@ export class CategoryService extends BaseCrudService<
   /**
    * Update levels and paths for all descendants after moving a category
    */
-  private async updateDescendantLevelsAndPaths(category: Category): Promise<void> {
+  private async updateDescendantLevelsAndPaths(
+    category: Category,
+  ): Promise<void> {
     const descendants = await this.loadAllDescendants(category);
 
     const updates = descendants.map(async (descendant) => {
       // Recalculate level and path
       const ancestors = await this.loadAncestors(descendant);
       descendant.level = ancestors.length;
-      descendant.path = ancestors.length > 0
-        ? `${ancestors.map(a => a.name).join('.')}.${descendant.name}`
-        : descendant.name;
+      descendant.path =
+        ancestors.length > 0
+          ? `${ancestors.map((a) => a.name).join('.')}.${descendant.name}`
+          : descendant.name;
 
       return this.categoryRepository.save(descendant);
     });
 
     await Promise.all(updates);
   }
-
 }

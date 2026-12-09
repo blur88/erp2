@@ -3,7 +3,10 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { CustomerService } from './customer.service';
-import { Customer, CustomerType } from '../../../database/entities/customer.entity';
+import {
+  Customer,
+  CustomerType,
+} from '../../../database/entities/customer.entity';
 import { SalesOrder } from '../../../database/entities/sales-order.entity';
 import { AuditLogService } from '../../audit-logs/services';
 import { TransactionManager } from '../../../common/utils/transaction.util';
@@ -14,7 +17,10 @@ describe('CustomerService', () => {
   let service: CustomerService;
   let customerRepository: any;
   const adminUser = { role: UserRole.ADMIN } as any;
-  const createCustomer = (id: string, overrides: Partial<Customer> = {}): Customer =>
+  const createCustomer = (
+    id: string,
+    overrides: Partial<Customer> = {},
+  ): Customer =>
     ({
       id,
       type: CustomerType.BUSINESS,
@@ -79,8 +85,10 @@ describe('CustomerService', () => {
         orderBy: (jest.fn as unknown as any)().mockReturnThis(),
         skip: (jest.fn as unknown as any)().mockReturnThis(),
         take: (jest.fn as unknown as any)().mockReturnThis(),
-        getManyAndCount: (jest.fn as unknown as any)()
-          .mockResolvedValue([[createCustomer('1'), createCustomer('2')], 2]),
+        getManyAndCount: (jest.fn as unknown as any)().mockResolvedValue([
+          [createCustomer('1'), createCustomer('2')],
+          2,
+        ]),
       };
       customerRepository.createQueryBuilder.mockReturnValue(qb as any);
 
@@ -104,7 +112,10 @@ describe('CustomerService', () => {
         orderBy: (jest.fn as unknown as any)().mockReturnThis(),
         skip: (jest.fn as unknown as any)().mockReturnThis(),
         take: (jest.fn as unknown as any)().mockReturnThis(),
-        getManyAndCount: (jest.fn as unknown as any)().mockResolvedValue([[createCustomer('2')], 5]),
+        getManyAndCount: (jest.fn as unknown as any)().mockResolvedValue([
+          [createCustomer('2')],
+          5,
+        ]),
       };
       customerRepository.createQueryBuilder.mockReturnValue(qb as any);
 
@@ -153,15 +164,21 @@ describe('CustomerService', () => {
         leftJoinAndSelect: (jest.fn as unknown as any)().mockReturnThis(),
         andWhere: (jest.fn as unknown as any)().mockReturnThis(),
         orderBy: (jest.fn as unknown as any)().mockReturnThis(),
-        getManyAndCount: (jest.fn as unknown as any)().mockResolvedValue([[], 0]),
+        getManyAndCount: (jest.fn as unknown as any)().mockResolvedValue([
+          [],
+          0,
+        ]),
       };
       customerRepository.createQueryBuilder.mockReturnValue(qb as any);
 
       await service.findAll({ priceListId: 'pl-uuid-1' });
 
-      expect(qb.andWhere).toHaveBeenCalledWith('customer.priceListId = :priceListId', {
-        priceListId: 'pl-uuid-1',
-      });
+      expect(qb.andWhere).toHaveBeenCalledWith(
+        'customer.priceListId = :priceListId',
+        {
+          priceListId: 'pl-uuid-1',
+        },
+      );
     });
 
     it('applies type filter via where condition', async () => {
@@ -169,7 +186,10 @@ describe('CustomerService', () => {
         leftJoinAndSelect: (jest.fn as unknown as any)().mockReturnThis(),
         andWhere: (jest.fn as unknown as any)().mockReturnThis(),
         orderBy: (jest.fn as unknown as any)().mockReturnThis(),
-        getManyAndCount: (jest.fn as unknown as any)().mockResolvedValue([[], 0]),
+        getManyAndCount: (jest.fn as unknown as any)().mockResolvedValue([
+          [],
+          0,
+        ]),
       };
       customerRepository.createQueryBuilder.mockReturnValue(qb as any);
 
@@ -200,7 +220,11 @@ describe('CustomerService', () => {
 
       await service.findAll({} as any);
 
-      expect(qb.orderBy).toHaveBeenCalledWith('customer.name', 'ASC', 'NULLS LAST');
+      expect(qb.orderBy).toHaveBeenCalledWith(
+        'customer.name',
+        'ASC',
+        'NULLS LAST',
+      );
     });
 
     it('findDeleted orders by UPPER(name) when sortBy is absent', async () => {
@@ -218,7 +242,11 @@ describe('CustomerService', () => {
 
       await service.findAll({ sortBy: 'bogus', sortOrder: 'DESC' } as any);
 
-      expect(qb.orderBy).toHaveBeenCalledWith('customer.name', 'DESC', 'NULLS LAST');
+      expect(qb.orderBy).toHaveBeenCalledWith(
+        'customer.name',
+        'DESC',
+        'NULLS LAST',
+      );
     });
 
     it('findAll passes an allow-listed sortBy through unchanged', async () => {
@@ -243,7 +271,10 @@ describe('CustomerService', () => {
       const qb = createSortQb();
       customerRepository.createQueryBuilder.mockReturnValue(qb as any);
 
-      await service.findDeleted({ sortBy: 'createdAt', sortOrder: 'ASC' } as any);
+      await service.findDeleted({
+        sortBy: 'createdAt',
+        sortOrder: 'ASC',
+      } as any);
 
       expect(qb.orderBy).toHaveBeenCalledWith('customer.createdAt', 'ASC');
     });
@@ -257,7 +288,9 @@ describe('CustomerService', () => {
         phone: '0123456789',
         deletedAt: null,
       };
-      customerRepository.createQueryBuilder = (jest.fn as unknown as any)().mockReturnValue({
+      customerRepository.createQueryBuilder = (
+        jest.fn as unknown as any
+      )().mockReturnValue({
         addSelect: (jest.fn as unknown as any)().mockReturnThis(),
         where: (jest.fn as unknown as any)().mockReturnThis(),
         andWhere: (jest.fn as unknown as any)().mockReturnThis(),
@@ -283,7 +316,9 @@ describe('CustomerService', () => {
     });
 
     it('returns empty array when no matches', async () => {
-      customerRepository.createQueryBuilder = (jest.fn as unknown as any)().mockReturnValue({
+      customerRepository.createQueryBuilder = (
+        jest.fn as unknown as any
+      )().mockReturnValue({
         addSelect: (jest.fn as unknown as any)().mockReturnThis(),
         where: (jest.fn as unknown as any)().mockReturnThis(),
         andWhere: (jest.fn as unknown as any)().mockReturnThis(),
@@ -306,14 +341,18 @@ describe('CustomerService', () => {
         phone: '0123456789',
       };
 
-      customerRepository.createQueryBuilder = (jest.fn as unknown as any)().mockReturnValue({
+      customerRepository.createQueryBuilder = (
+        jest.fn as unknown as any
+      )().mockReturnValue({
         addSelect: (jest.fn as unknown as any)().mockReturnThis(),
         where: (jest.fn as unknown as any)().mockReturnThis(),
         andWhere: (jest.fn as unknown as any)().mockReturnThis(),
         orderBy: (jest.fn as unknown as any)().mockReturnThis(),
         setParameter: (jest.fn as unknown as any)().mockReturnThis(),
         take: (jest.fn as unknown as any)().mockReturnThis(),
-        getMany: (jest.fn as unknown as any)().mockResolvedValue([mockCustomer]),
+        getMany: (jest.fn as unknown as any)().mockResolvedValue([
+          mockCustomer,
+        ]),
       } as any);
 
       const results = await service.searchGlobal('0123456789', adminUser);
@@ -324,14 +363,18 @@ describe('CustomerService', () => {
     it('exact name match scores SCORE_EXACT_NAME + BOOST_CUSTOMER + BOOST_EXACT_MATCH', async () => {
       const mockCustomer = { id: 'c1', name: 'acme corp', phone: null };
 
-      customerRepository.createQueryBuilder = (jest.fn as unknown as any)().mockReturnValue({
+      customerRepository.createQueryBuilder = (
+        jest.fn as unknown as any
+      )().mockReturnValue({
         addSelect: (jest.fn as unknown as any)().mockReturnThis(),
         where: (jest.fn as unknown as any)().mockReturnThis(),
         andWhere: (jest.fn as unknown as any)().mockReturnThis(),
         orderBy: (jest.fn as unknown as any)().mockReturnThis(),
         setParameter: (jest.fn as unknown as any)().mockReturnThis(),
         take: (jest.fn as unknown as any)().mockReturnThis(),
-        getMany: (jest.fn as unknown as any)().mockResolvedValue([mockCustomer]),
+        getMany: (jest.fn as unknown as any)().mockResolvedValue([
+          mockCustomer,
+        ]),
       } as any);
 
       const results = await service.searchGlobal('acme corp', adminUser);
@@ -342,11 +385,15 @@ describe('CustomerService', () => {
     it('phone exact match outranks name exact match', async () => {
       const mockCustomer = { id: 'c1', name: 'acme corp', phone: 'acme corp' };
 
-      customerRepository.createQueryBuilder = (jest.fn as unknown as any)().mockReturnValue({
+      customerRepository.createQueryBuilder = (
+        jest.fn as unknown as any
+      )().mockReturnValue({
         where: (jest.fn as unknown as any)().mockReturnThis(),
         andWhere: (jest.fn as unknown as any)().mockReturnThis(),
         take: (jest.fn as unknown as any)().mockReturnThis(),
-        getMany: (jest.fn as unknown as any)().mockResolvedValue([mockCustomer]),
+        getMany: (jest.fn as unknown as any)().mockResolvedValue([
+          mockCustomer,
+        ]),
       } as any);
 
       const results = await service.searchGlobal('acme corp', adminUser);
@@ -358,7 +405,9 @@ describe('CustomerService', () => {
       const fuzzyCustomer = { id: 'c2', name: 'Acme Corp', phone: null };
 
       let callCount = 0;
-      customerRepository.createQueryBuilder = (jest.fn as unknown as any)().mockReturnValue({
+      customerRepository.createQueryBuilder = (
+        jest.fn as unknown as any
+      )().mockReturnValue({
         addSelect: (jest.fn as unknown as any)().mockReturnThis(),
         where: (jest.fn as unknown as any)().mockReturnThis(),
         andWhere: (jest.fn as unknown as any)().mockReturnThis(),
@@ -381,7 +430,9 @@ describe('CustomerService', () => {
     });
 
     it('fuzzy fallback returns empty when no fuzzy matches', async () => {
-      customerRepository.createQueryBuilder = (jest.fn as unknown as any)().mockReturnValue({
+      customerRepository.createQueryBuilder = (
+        jest.fn as unknown as any
+      )().mockReturnValue({
         addSelect: (jest.fn as unknown as any)().mockReturnThis(),
         where: (jest.fn as unknown as any)().mockReturnThis(),
         andWhere: (jest.fn as unknown as any)().mockReturnThis(),
@@ -405,8 +456,12 @@ describe('CustomerService', () => {
         totalOrders: 5,
         totalSales: 500,
       });
-      customerRepository.findOne = (jest.fn as unknown as any)().mockResolvedValue(customer);
-      customerRepository.save = (jest.fn as unknown as any)().mockResolvedValue(customer);
+      customerRepository.findOne = (
+        jest.fn as unknown as any
+      )().mockResolvedValue(customer);
+      customerRepository.save = (jest.fn as unknown as any)().mockResolvedValue(
+        customer,
+      );
 
       const salesOrderRepository: any = module.get(
         getRepositoryToken(SalesOrder),
@@ -423,13 +478,18 @@ describe('CustomerService', () => {
           lastorderdate: new Date('2026-03-01'),
         }),
       };
-      salesOrderRepository.createQueryBuilder = (jest.fn as unknown as any)().mockReturnValue(qb);
+      salesOrderRepository.createQueryBuilder = (
+        jest.fn as unknown as any
+      )().mockReturnValue(qb);
 
       await service.updateCustomerMetrics('c1');
 
-      expect(qb.andWhere).toHaveBeenCalledWith('order.isFulfilled = :isFulfilled', {
-        isFulfilled: true,
-      });
+      expect(qb.andWhere).toHaveBeenCalledWith(
+        'order.isFulfilled = :isFulfilled',
+        {
+          isFulfilled: true,
+        },
+      );
       expect(customerRepository.save).toHaveBeenCalledWith(
         expect.objectContaining({ totalOrders: 2, totalSales: 300 }),
       );
@@ -439,7 +499,9 @@ describe('CustomerService', () => {
   describe('getCustomerStatistics', () => {
     it('filters order stats to fulfilled orders only', async () => {
       const customer = createCustomer('c1');
-      customerRepository.findOne = (jest.fn as unknown as any)().mockResolvedValue(customer);
+      customerRepository.findOne = (
+        jest.fn as unknown as any
+      )().mockResolvedValue(customer);
 
       const salesOrderRepository: any = module.get(
         getRepositoryToken(SalesOrder),
@@ -457,13 +519,18 @@ describe('CustomerService', () => {
           lastorderdate: new Date('2026-03-01'),
         }),
       };
-      salesOrderRepository.createQueryBuilder = (jest.fn as unknown as any)().mockReturnValue(qb);
+      salesOrderRepository.createQueryBuilder = (
+        jest.fn as unknown as any
+      )().mockReturnValue(qb);
 
       await service.getCustomerStatistics('c1');
 
-      expect(qb.andWhere).toHaveBeenCalledWith('order.isFulfilled = :isFulfilled', {
-        isFulfilled: true,
-      });
+      expect(qb.andWhere).toHaveBeenCalledWith(
+        'order.isFulfilled = :isFulfilled',
+        {
+          isFulfilled: true,
+        },
+      );
     });
   });
 

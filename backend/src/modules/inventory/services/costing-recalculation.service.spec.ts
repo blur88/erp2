@@ -29,7 +29,10 @@ describe('CostingRecalculationService', () => {
         CostingRecalculationService,
         {
           provide: getRepositoryToken(Product),
-          useValue: { find: (jest.fn as unknown as any)(), findOne: (jest.fn as unknown as any)() },
+          useValue: {
+            find: (jest.fn as unknown as any)(),
+            findOne: (jest.fn as unknown as any)(),
+          },
         },
         {
           provide: BaseCostCalculatorService,
@@ -61,7 +64,10 @@ describe('CostingRecalculationService', () => {
     });
 
     it('returns correct totals when all updates succeed', async () => {
-      const products = [makeProduct({ id: 'p1', baseCost: 10 }), makeProduct({ id: 'p2', baseCost: 20 })];
+      const products = [
+        makeProduct({ id: 'p1', baseCost: 10 }),
+        makeProduct({ id: 'p2', baseCost: 20 }),
+      ];
       costingStrategyFactory.getCurrentCostingMethod.mockResolvedValue('FIFO');
       productRepository.find.mockResolvedValue(products);
       baseCostCalculator.updateProductBaseCost
@@ -74,12 +80,25 @@ describe('CostingRecalculationService', () => {
       expect(result.updated).toBe(2);
       expect(result.errors).toBe(0);
       expect(result.costingMethod).toBe('FIFO');
-      expect(result.results[0]).toMatchObject({ productId: 'p1', oldCost: 10, newCost: 12, success: true });
-      expect(result.results[1]).toMatchObject({ productId: 'p2', oldCost: 20, newCost: 22, success: true });
+      expect(result.results[0]).toMatchObject({
+        productId: 'p1',
+        oldCost: 10,
+        newCost: 12,
+        success: true,
+      });
+      expect(result.results[1]).toMatchObject({
+        productId: 'p2',
+        oldCost: 20,
+        newCost: 22,
+        success: true,
+      });
     });
 
     it('counts errors and keeps going when a product update fails', async () => {
-      const products = [makeProduct({ id: 'p1' }), makeProduct({ id: 'p2', name: 'Product B' })];
+      const products = [
+        makeProduct({ id: 'p1' }),
+        makeProduct({ id: 'p2', name: 'Product B' }),
+      ];
       costingStrategyFactory.getCurrentCostingMethod.mockResolvedValue('FIFO');
       productRepository.find.mockResolvedValue(products);
       baseCostCalculator.updateProductBaseCost
@@ -90,7 +109,10 @@ describe('CostingRecalculationService', () => {
 
       expect(result.updated).toBe(1);
       expect(result.errors).toBe(1);
-      expect(result.results[0]).toMatchObject({ success: false, error: 'calc failed' });
+      expect(result.results[0]).toMatchObject({
+        success: false,
+        error: 'calc failed',
+      });
       expect(result.results[1]).toMatchObject({ success: true, newCost: 15 });
     });
 
@@ -111,9 +133,9 @@ describe('CostingRecalculationService', () => {
     it('throws when product is not found', async () => {
       productRepository.findOne.mockResolvedValue(null);
 
-      await expect(service.recalculateProductCost('missing-id')).rejects.toThrow(
-        'Product missing-id not found',
-      );
+      await expect(
+        service.recalculateProductCost('missing-id'),
+      ).rejects.toThrow('Product missing-id not found');
     });
 
     it('returns old and new cost with costing method', async () => {

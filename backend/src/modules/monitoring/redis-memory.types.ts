@@ -11,21 +11,11 @@ export const REDIS_DETAIL_MAX_ROWS = 5_000;
 export const KNOWN_INSTANCES_LIMIT = 50;
 
 export type SampleFailureReason =
-  | 'overlap-skipped'
-  | 'timeout'
-  | 'connection-failed'
-  | 'parse-failed';
+  'overlap-skipped' | 'timeout' | 'connection-failed' | 'parse-failed';
 export type RedisPressureState =
-  | 'insufficient-samples'
-  | 'healthy'
-  | 'sustained-pressure'
-  | 'unknown';
+  'insufficient-samples' | 'healthy' | 'sustained-pressure' | 'unknown';
 export type RedisPressureUnknownReason =
-  | 'sampling-failed'
-  | 'sampling-gap'
-  | 'stale'
-  | 'uncapped'
-  | 'unparseable';
+  'sampling-failed' | 'sampling-gap' | 'stale' | 'uncapped' | 'unparseable';
 
 export interface RedisMemorySample {
   at: string;

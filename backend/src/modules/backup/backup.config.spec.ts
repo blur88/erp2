@@ -1,4 +1,8 @@
-import { buildPostgresToolEnv, loadRecoveryHold, RECOVERY_ENV } from './backup.config';
+import {
+  buildPostgresToolEnv,
+  loadRecoveryHold,
+  RECOVERY_ENV,
+} from './backup.config';
 
 describe('buildPostgresToolEnv (#2111)', () => {
   it('passes only the database settings to the PostgreSQL tools', () => {
@@ -10,7 +14,14 @@ describe('buildPostgresToolEnv (#2111)', () => {
       DB_PASSWORD: 'db-pass',
       DB_DATABASE: 'erp',
     });
-    expect(Object.keys(env).sort()).toEqual(['PATH', 'PGDATABASE', 'PGHOST', 'PGPASSWORD', 'PGPORT', 'PGUSER']);
+    expect(Object.keys(env).sort()).toEqual([
+      'PATH',
+      'PGDATABASE',
+      'PGHOST',
+      'PGPASSWORD',
+      'PGPORT',
+      'PGUSER',
+    ]);
   });
 });
 
@@ -19,29 +30,43 @@ describe('loadRecoveryHold (activation guard, #2106, #2113)', () => {
   const mark = RECOVERY_ENV.recoveryEnvironment;
 
   it('activates production only when the marker is exactly false', () => {
-    expect(loadRecoveryHold({ [mark]: 'false' })).toEqual({ recovery: false, held: false, reason: null });
+    expect(loadRecoveryHold({ [mark]: 'false' })).toEqual({
+      recovery: false,
+      held: false,
+      reason: null,
+    });
   });
 
   it('does not treat FALSE or padded false as production: the marker is compared exactly (#2106)', () => {
     for (const value of ['FALSE', ' false ', 'False', 'false\n']) {
-      expect(loadRecoveryHold({ [mark]: value })).toMatchObject({ recovery: false, held: true });
+      expect(loadRecoveryHold({ [mark]: value })).toMatchObject({
+        recovery: false,
+        held: true,
+      });
     }
   });
 
   it('does not treat padded true as a recovery environment, and holds on it', () => {
     for (const value of [' true ', 'TRUE']) {
-      expect(loadRecoveryHold({ [mark]: value })).toMatchObject({ recovery: false, held: true });
+      expect(loadRecoveryHold({ [mark]: value })).toMatchObject({
+        recovery: false,
+        held: true,
+      });
     }
   });
 
   it('holds on an empty marker, and never releases it with the allow flag', () => {
     expect(loadRecoveryHold({ [mark]: '' })).toMatchObject({ held: true });
-    expect(loadRecoveryHold({ [mark]: '', [allow]: 'true' })).toMatchObject({ held: true });
+    expect(loadRecoveryHold({ [mark]: '', [allow]: 'true' })).toMatchObject({
+      held: true,
+    });
   });
 
   it('releases a recovery environment only for the exact allow value true', () => {
     for (const value of [' true ', 'TRUE', 'yes', '1']) {
-      expect(loadRecoveryHold({ [mark]: 'true', [allow]: value })).toMatchObject({ recovery: true, held: true });
+      expect(
+        loadRecoveryHold({ [mark]: 'true', [allow]: value }),
+      ).toMatchObject({ recovery: true, held: true });
     }
   });
 
@@ -54,7 +79,9 @@ describe('loadRecoveryHold (activation guard, #2106, #2113)', () => {
   it('holds everything for an empty or invalid marker, and the allow flag cannot release an invalid marker', () => {
     for (const value of ['', '   ', '1', 'yes', 'off', 'productoin']) {
       expect(loadRecoveryHold({ [mark]: value })).toMatchObject({ held: true });
-      expect(loadRecoveryHold({ [mark]: value, [allow]: 'true' })).toMatchObject({ held: true });
+      expect(
+        loadRecoveryHold({ [mark]: value, [allow]: 'true' }),
+      ).toMatchObject({ held: true });
     }
     expect(loadRecoveryHold({ [allow]: 'true' })).toMatchObject({ held: true });
   });
@@ -64,16 +91,24 @@ describe('loadRecoveryHold (activation guard, #2106, #2113)', () => {
     expect(hold).toMatchObject({ recovery: true, held: true });
     expect(hold.reason).toContain(allow);
     for (const value of ['1', 'TRUE_', 'false ', '']) {
-      expect(loadRecoveryHold({ [mark]: 'true', [allow]: value })).toMatchObject({ recovery: true, held: true });
+      expect(
+        loadRecoveryHold({ [mark]: 'true', [allow]: value }),
+      ).toMatchObject({ recovery: true, held: true });
     }
   });
 
   it('releases the hold in a recovery environment only when the operator sets the allow flag to exactly true', () => {
-    expect(loadRecoveryHold({ [mark]: 'true', [allow]: 'true' })).toEqual({ recovery: true, held: false, reason: null });
+    expect(loadRecoveryHold({ [mark]: 'true', [allow]: 'true' })).toEqual({
+      recovery: true,
+      held: false,
+      reason: null,
+    });
   });
 
   it('does not leak the values of other variables into its reason', () => {
-    const hold = loadRecoveryHold({ BACKUP_RECOVERY_ENVIRONMENT: '/secret/location' });
+    const hold = loadRecoveryHold({
+      BACKUP_RECOVERY_ENVIRONMENT: '/secret/location',
+    });
     expect(JSON.stringify(hold)).not.toContain('/secret/location');
   });
 });

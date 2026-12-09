@@ -10,7 +10,13 @@ import {
   HttpCode,
   HttpStatus,
 } from '@nestjs/common';
-import { ApiTags, ApiOperation, ApiResponse, ApiParam, ApiQuery } from '@nestjs/swagger';
+import {
+  ApiTags,
+  ApiOperation,
+  ApiResponse,
+  ApiParam,
+  ApiQuery,
+} from '@nestjs/swagger';
 import { PaymentService } from '../services/payment.service';
 import {
   CreatePaymentDto,
@@ -45,7 +51,11 @@ export class PaymentController {
     @CurrentUser('userId') currentUserId: string,
     @CurrentUser('username') currentUsername: string,
   ): Promise<PaymentResponseDto> {
-    return this.paymentService.create(createPaymentDto, currentUserId, currentUsername);
+    return this.paymentService.create(
+      createPaymentDto,
+      currentUserId,
+      currentUsername,
+    );
   }
 
   @Get()
@@ -106,8 +116,6 @@ export class PaymentController {
     return this.paymentService.findAll(query);
   }
 
-
-
   @Get(':id')
   @ApiOperation({ summary: 'Get payment by ID' })
   @ApiParam({ name: 'id', description: 'Payment ID', type: 'string' })
@@ -117,7 +125,9 @@ export class PaymentController {
     type: PaymentResponseDto,
   })
   @ApiResponse({ status: 404, description: 'Payment not found' })
-  async getPaymentById(@Param('id', ParseUUIDPipe) id: string): Promise<PaymentResponseDto> {
+  async getPaymentById(
+    @Param('id', ParseUUIDPipe) id: string,
+  ): Promise<PaymentResponseDto> {
     return this.paymentService.findById(id);
   }
 
@@ -140,7 +150,12 @@ export class PaymentController {
     @CurrentUser('userId') currentUserId: string,
     @CurrentUser('username') currentUsername: string,
   ): Promise<PaymentResponseDto> {
-    return this.paymentService.update(id, updatePaymentDto, currentUserId, currentUsername);
+    return this.paymentService.update(
+      id,
+      updatePaymentDto,
+      currentUserId,
+      currentUsername,
+    );
   }
 
   @Post('refund')
@@ -160,7 +175,11 @@ export class PaymentController {
     @CurrentUser('userId') currentUserId: string,
     @CurrentUser('username') currentUsername: string,
   ): Promise<PaymentResponseDto> {
-    return this.paymentService.refund(refundDto, currentUserId, currentUsername);
+    return this.paymentService.refund(
+      refundDto,
+      currentUserId,
+      currentUsername,
+    );
   }
 
   @Get('customer/:customerId')
@@ -220,7 +239,11 @@ export class PaymentController {
     const fromDateObj = query.fromDate ? new Date(query.fromDate) : undefined;
     const toDateObj = query.toDate ? new Date(query.toDate) : undefined;
 
-    return this.paymentService.getPaymentStatistics(query.customerId, fromDateObj, toDateObj);
+    return this.paymentService.getPaymentStatistics(
+      query.customerId,
+      fromDateObj,
+      toDateObj,
+    );
   }
 
   @Post(':id/restore')
@@ -239,5 +262,4 @@ export class PaymentController {
   ): Promise<PaymentResponseDto> {
     return this.paymentService.restore(id, currentUserId, currentUsername);
   }
-
 }

@@ -31,14 +31,30 @@ export interface RpoInput {
 }
 
 /** Pure: the RPO status from the newest Verified Backup, against the 24-hour target (#2115). */
-export function computeRpo({ storageReadable, newestVerifiedRecoveryPoint, now }: RpoInput): RpoStatus {
-  if (!storageReadable) return { state: 'unknown', ageMinutes: null, recoveryPoint: null };
-  if (newestVerifiedRecoveryPoint === null) return { state: 'none', ageMinutes: null, recoveryPoint: null };
+export function computeRpo({
+  storageReadable,
+  newestVerifiedRecoveryPoint,
+  now,
+}: RpoInput): RpoStatus {
+  if (!storageReadable)
+    return { state: 'unknown', ageMinutes: null, recoveryPoint: null };
+  if (newestVerifiedRecoveryPoint === null)
+    return { state: 'none', ageMinutes: null, recoveryPoint: null };
 
-  const ageMs = now.getTime() - recoveryPointTime(newestVerifiedRecoveryPoint).getTime();
+  const ageMs =
+    now.getTime() - recoveryPointTime(newestVerifiedRecoveryPoint).getTime();
   if (!Number.isFinite(ageMs) || ageMs < 0) {
-    return { state: 'unknown', ageMinutes: null, recoveryPoint: newestVerifiedRecoveryPoint };
+    return {
+      state: 'unknown',
+      ageMinutes: null,
+      recoveryPoint: newestVerifiedRecoveryPoint,
+    };
   }
-  const state: RpoState = ageMs < RPO_TARGET_HOURS * HOUR_MS ? 'recent' : 'overdue';
-  return { state, ageMinutes: Math.floor(ageMs / MINUTE_MS), recoveryPoint: newestVerifiedRecoveryPoint };
+  const state: RpoState =
+    ageMs < RPO_TARGET_HOURS * HOUR_MS ? 'recent' : 'overdue';
+  return {
+    state,
+    ageMinutes: Math.floor(ageMs / MINUTE_MS),
+    recoveryPoint: newestVerifiedRecoveryPoint,
+  };
 }

@@ -124,7 +124,9 @@ export class PaymentService extends BaseCrudService<
       },
     );
 
-    return this.mapToResponseDto(await this.findPaymentWithRelations(savedPayment.id));
+    return this.mapToResponseDto(
+      await this.findPaymentWithRelations(savedPayment.id),
+    );
   }
 
   async findAll(query: QueryPaymentsDto) {
@@ -148,7 +150,10 @@ export class PaymentService extends BaseCrudService<
     if (salesOrderId) where.salesOrderId = salesOrderId;
 
     if (fromDate || toDate) {
-      where.paymentDate = Between(fromDate || new Date('1900-01-01'), toDate || new Date());
+      where.paymentDate = Between(
+        fromDate || new Date('1900-01-01'),
+        toDate || new Date(),
+      );
     }
 
     // Use QueryBuilder for better control over nested relations
@@ -167,7 +172,9 @@ export class PaymentService extends BaseCrudService<
       );
 
     if (search) {
-      queryBuilder.andWhere('customer.name ILIKE :search', { search: `%${search}%` });
+      queryBuilder.andWhere('customer.name ILIKE :search', {
+        search: `%${search}%`,
+      });
     }
 
     applyPagination(queryBuilder, page, limit);
@@ -214,10 +221,14 @@ export class PaymentService extends BaseCrudService<
       },
     );
 
-    return this.mapToResponseDto(await this.findPaymentWithRelations(savedPayment.id));
+    return this.mapToResponseDto(
+      await this.findPaymentWithRelations(savedPayment.id),
+    );
   }
 
-  async processPayment(processPaymentDto: ProcessPaymentDto): Promise<PaymentResponseDto> {
+  async processPayment(
+    processPaymentDto: ProcessPaymentDto,
+  ): Promise<PaymentResponseDto> {
     return this.create({
       customerId: processPaymentDto.customerId,
       salesOrderId: processPaymentDto.salesOrderId,
@@ -228,7 +239,9 @@ export class PaymentService extends BaseCrudService<
     });
   }
 
-  async getPaymentsByCustomer(customerId: string): Promise<PaymentSummaryDto[]> {
+  async getPaymentsByCustomer(
+    customerId: string,
+  ): Promise<PaymentSummaryDto[]> {
     const payments = await this.paymentRepository.find({
       where: { customerId },
       order: { paymentDate: 'DESC' },
@@ -243,7 +256,9 @@ export class PaymentService extends BaseCrudService<
     }));
   }
 
-  async getPaymentsBySalesOrder(salesOrderId: string): Promise<PaymentSummaryDto[]> {
+  async getPaymentsBySalesOrder(
+    salesOrderId: string,
+  ): Promise<PaymentSummaryDto[]> {
     const payments = await this.paymentRepository.find({
       where: { salesOrderId },
       order: { paymentDate: 'DESC' },
@@ -258,7 +273,11 @@ export class PaymentService extends BaseCrudService<
     }));
   }
 
-  async getPaymentStatistics(customerId?: string, fromDate?: Date, toDate?: Date) {
+  async getPaymentStatistics(
+    customerId?: string,
+    fromDate?: Date,
+    toDate?: Date,
+  ) {
     const queryBuilder = this.paymentRepository.createQueryBuilder('payment');
 
     if (customerId) {
@@ -266,10 +285,13 @@ export class PaymentService extends BaseCrudService<
     }
 
     if (fromDate || toDate) {
-      queryBuilder.andWhere('payment.paymentDate BETWEEN :fromDate AND :toDate', {
-        fromDate: fromDate || new Date('1900-01-01'),
-        toDate: toDate || new Date(),
-      });
+      queryBuilder.andWhere(
+        'payment.paymentDate BETWEEN :fromDate AND :toDate',
+        {
+          fromDate: fromDate || new Date('1900-01-01'),
+          toDate: toDate || new Date(),
+        },
+      );
     }
 
     const stats = await queryBuilder
@@ -309,7 +331,9 @@ export class PaymentService extends BaseCrudService<
     userId?: string,
     username?: string,
   ): Promise<PaymentResponseDto> {
-    const originalPayment = await this.findPaymentWithRelations(refundDto.paymentId);
+    const originalPayment = await this.findPaymentWithRelations(
+      refundDto.paymentId,
+    );
 
     if (originalPayment.status !== PaymentStatus.COMPLETED) {
       throw new BadRequestException('Can only refund completed payments');
@@ -321,10 +345,13 @@ export class PaymentService extends BaseCrudService<
     }
 
     if (refundMinor > toMinorUnits(originalPayment.amount)) {
-      throw new BadRequestException('Refund amount cannot exceed original payment amount');
+      throw new BadRequestException(
+        'Refund amount cannot exceed original payment amount',
+      );
     }
 
-    const refundMethodCode = originalPayment.paymentMethodEntity?.code || 'CASH';
+    const refundMethodCode =
+      originalPayment.paymentMethodEntity?.code || 'CASH';
 
     // Create a refund payment record (negative amount)
     const refundPayment = this.paymentRepository.create({
@@ -363,7 +390,9 @@ export class PaymentService extends BaseCrudService<
       },
     );
 
-    return this.mapToResponseDto(await this.findPaymentWithRelations(savedRefund.id));
+    return this.mapToResponseDto(
+      await this.findPaymentWithRelations(savedRefund.id),
+    );
   }
 
   // Private helper methods
@@ -385,13 +414,20 @@ export class PaymentService extends BaseCrudService<
     return payment;
   }
 
-  private async updateCustomerBalance(customer: Customer, _payment: Payment): Promise<void> {
+  private async updateCustomerBalance(
+    customer: Customer,
+    _payment: Payment,
+  ): Promise<void> {
     // Note: Customer balance tracking removed - updateBalance method doesn't exist
     // This method is kept for backward compatibility but no longer updates balance
     await this.customerRepository.save(customer);
   }
 
-  async restore(id: string, userId?: string, username?: string): Promise<PaymentResponseDto> {
+  async restore(
+    id: string,
+    userId?: string,
+    username?: string,
+  ): Promise<PaymentResponseDto> {
     const payment = await this.paymentRepository.findOne({
       where: { id },
       withDeleted: true, // Include soft-deleted records
@@ -485,14 +521,22 @@ export class PaymentService extends BaseCrudService<
               payment.salesOrder.customer || payment.customer
                 ? ({
                     id: (payment.salesOrder.customer || payment.customer).id,
-                    name: (payment.salesOrder.customer || payment.customer).name,
-                    phone: (payment.salesOrder.customer || payment.customer).phone,
-                    streetAddress: (payment.salesOrder.customer || payment.customer)
-                      .billingStreetAddress,
-                    city: (payment.salesOrder.customer || payment.customer).billingCity,
-                    state: (payment.salesOrder.customer || payment.customer).billingState,
-                    postalCode: (payment.salesOrder.customer || payment.customer).billingPostalCode,
-                    country: (payment.salesOrder.customer || payment.customer).billingCountry,
+                    name: (payment.salesOrder.customer || payment.customer)
+                      .name,
+                    phone: (payment.salesOrder.customer || payment.customer)
+                      .phone,
+                    streetAddress: (
+                      payment.salesOrder.customer || payment.customer
+                    ).billingStreetAddress,
+                    city: (payment.salesOrder.customer || payment.customer)
+                      .billingCity,
+                    state: (payment.salesOrder.customer || payment.customer)
+                      .billingState,
+                    postalCode: (
+                      payment.salesOrder.customer || payment.customer
+                    ).billingPostalCode,
+                    country: (payment.salesOrder.customer || payment.customer)
+                      .billingCountry,
                   } satisfies CustomerPrintDto)
                 : undefined,
           }

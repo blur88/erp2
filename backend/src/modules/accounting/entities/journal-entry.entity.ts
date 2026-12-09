@@ -1,4 +1,11 @@
-import { Entity, Column, OneToMany, ManyToOne, JoinColumn, Index } from 'typeorm';
+import {
+  Entity,
+  Column,
+  OneToMany,
+  ManyToOne,
+  JoinColumn,
+  Index,
+} from 'typeorm';
 import { BaseEntity } from '../../../database/entities/base.entity';
 import { PostingType } from './posting-type.enum';
 import { AccountingSourceType } from './source-type.enum';
@@ -16,7 +23,10 @@ import type { JournalEntryLine } from './journal-entry-line.entity';
 @Index(
   'UQ_journal_entry_source_event',
   ['sourceType', 'sourceEventId', 'postingType'],
-  { unique: true, where: '"reversalOfEntryId" IS NULL AND "sourceEventId" IS NOT NULL' },
+  {
+    unique: true,
+    where: '"reversalOfEntryId" IS NULL AND "sourceEventId" IS NOT NULL',
+  },
 )
 @Entity('journal_entry')
 export class JournalEntry extends BaseEntity {

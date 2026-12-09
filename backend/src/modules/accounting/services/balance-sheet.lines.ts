@@ -1,6 +1,10 @@
 // balance-sheet.lines.ts
 export type BalanceSheetSection =
-  | 'nonCurrentAssets' | 'otherAssets' | 'currentAssets' | 'liabilities' | 'ownersEquity';
+  | 'nonCurrentAssets'
+  | 'otherAssets'
+  | 'currentAssets'
+  | 'liabilities'
+  | 'ownersEquity';
 
 export interface BalanceSheetLineDef {
   line: string;
@@ -12,10 +16,31 @@ export interface BalanceSheetLineDef {
   isTotal: boolean;
 }
 
-const m = (line: string, label: string, section: BalanceSheetSection): BalanceSheetLineDef =>
-  ({ line, label, formula: null, section, kind: 'mapped', isTotal: false });
-const t = (line: string, label: string, formula: string, section: BalanceSheetSection): BalanceSheetLineDef =>
-  ({ line, label, formula, section, kind: 'computed', isTotal: true });
+const m = (
+  line: string,
+  label: string,
+  section: BalanceSheetSection,
+): BalanceSheetLineDef => ({
+  line,
+  label,
+  formula: null,
+  section,
+  kind: 'mapped',
+  isTotal: false,
+});
+const t = (
+  line: string,
+  label: string,
+  formula: string,
+  section: BalanceSheetSection,
+): BalanceSheetLineDef => ({
+  line,
+  label,
+  formula,
+  section,
+  kind: 'computed',
+  isTotal: true,
+});
 
 /**
  * HASiL Borang B, Bahagian N, fields N28-N50. The single place this taxonomy is
@@ -41,12 +66,29 @@ export const BALANCE_SHEET_LINES: readonly BalanceSheetLineDef[] = [
   m('N44', 'Other Creditors', 'liabilities'),
   t('N45', 'TOTAL LIABILITIES', 'N42 through N44', 'liabilities'),
   m('N46', 'Capital Account', 'ownersEquity'),
-  { line: 'N47', label: 'Current Account Brought Forward', formula: null,
-    section: 'ownersEquity', kind: 'derivedProfit', isTotal: false },
-  { line: 'N48', label: 'Current-year Profit / Loss', formula: null,
-    section: 'ownersEquity', kind: 'derivedProfit', isTotal: false },
+  {
+    line: 'N47',
+    label: 'Current Account Brought Forward',
+    formula: null,
+    section: 'ownersEquity',
+    kind: 'derivedProfit',
+    isTotal: false,
+  },
+  {
+    line: 'N48',
+    label: 'Current-year Profit / Loss',
+    formula: null,
+    section: 'ownersEquity',
+    kind: 'derivedProfit',
+    isTotal: false,
+  },
   m('N49', 'Drawings / Advances (Net)', 'ownersEquity'),
-  t('N50', 'Current Account Carried Forward', 'N47 + N48 + N49', 'ownersEquity'),
+  t(
+    'N50',
+    'Current Account Carried Forward',
+    'N47 + N48 + N49',
+    'ownersEquity',
+  ),
 ] as const;
 
 /**

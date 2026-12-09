@@ -5,7 +5,11 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { DataSource, EntityManager } from 'typeorm';
-import { BankReconciliation, BankReconciliationStatus, SetupClassification } from '../entities/bank-reconciliation.entity';
+import {
+  BankReconciliation,
+  BankReconciliationStatus,
+  SetupClassification,
+} from '../entities/bank-reconciliation.entity';
 import { BankReconciliationVersionLineRole } from '../entities/bank-reconciliation-version-line.entity';
 import {
   DraftContextDto,
@@ -16,7 +20,11 @@ import {
   SetupSummaryDto,
 } from '../dto/bank-reconciliation.dto';
 import { addOneDay } from './bank-reconciliation.rules';
-import { formatMoney, quantizeToCents, toMinorUnits } from '../../../common/utils/money';
+import {
+  formatMoney,
+  quantizeToCents,
+  toMinorUnits,
+} from '../../../common/utils/money';
 
 @Injectable()
 export class BankReconciliationEligibilityService {
@@ -24,15 +32,23 @@ export class BankReconciliationEligibilityService {
 
   private async deriveContext(ctx: DraftContextDto, manager: EntityManager) {
     if (ctx.reconciliationId) {
-      const recon = await manager.findOne(BankReconciliation, { where: { id: ctx.reconciliationId } });
+      const recon = await manager.findOne(BankReconciliation, {
+        where: { id: ctx.reconciliationId },
+      });
       if (!recon) {
-        throw new NotFoundException(`Bank reconciliation ${ctx.reconciliationId} not found`);
+        throw new NotFoundException(
+          `Bank reconciliation ${ctx.reconciliationId} not found`,
+        );
       }
       if (recon.bankAccountId !== ctx.bankAccountId) {
-        throw new BadRequestException('This reconciliation does not belong to the selected bank account.');
+        throw new BadRequestException(
+          'This reconciliation does not belong to the selected bank account.',
+        );
       }
       if (recon.status !== BankReconciliationStatus.DRAFT) {
-        throw new ConflictException('Only a draft reconciliation can be edited.');
+        throw new ConflictException(
+          'Only a draft reconciliation can be edited.',
+        );
       }
       const sequenceNo = recon.sequenceNo;
       const isFirst = sequenceNo === 1;
@@ -42,7 +58,9 @@ export class BankReconciliationEligibilityService {
         periodFrom = recon.periodFrom;
         openingBalance = recon.openingBalance;
         if (ctx.setupChanges && ctx.setupChanges.length > 0) {
-          throw new BadRequestException('setupChanges are only permitted on the first reconciliation for an account.');
+          throw new BadRequestException(
+            'setupChanges are only permitted on the first reconciliation for an account.',
+          );
         }
       }
       return { recon, sequenceNo, isFirst, periodFrom, openingBalance };
@@ -66,7 +84,9 @@ export class BankReconciliationEligibilityService {
       const periodFrom = addOneDay(latest.periodTo);
       const openingBalance = latest.closingBalance;
       if (ctx.setupChanges && ctx.setupChanges.length > 0) {
-        throw new BadRequestException('setupChanges are only permitted on the first reconciliation for an account.');
+        throw new BadRequestException(
+          'setupChanges are only permitted on the first reconciliation for an account.',
+        );
       }
       return { recon: null, sequenceNo, isFirst, periodFrom, openingBalance };
     }
@@ -81,18 +101,24 @@ export class BankReconciliationEligibilityService {
     setupSummary: SetupSummaryDto | null;
   }> {
     const mgr = manager ?? this.dataSource.manager;
-    const { isFirst, periodFrom, openingBalance } = await this.deriveContext(dto, mgr);
+    const { isFirst, periodFrom, openingBalance } = await this.deriveContext(
+      dto,
+      mgr,
+    );
 
     if (dto.view === 'setup') {
       if (!isFirst) {
-        throw new BadRequestException('Setup view is only permitted on the first reconciliation for an account.');
+        throw new BadRequestException(
+          'Setup view is only permitted on the first reconciliation for an account.',
+        );
       }
       if (!periodFrom) {
         throw new BadRequestException('periodFrom is required for setup view.');
       }
     }
 
-    const reconId = dto.reconciliationId ?? '00000000-0000-0000-0000-000000000000';
+    const reconId =
+      dto.reconciliationId ?? '00000000-0000-0000-0000-000000000000';
     const limit = dto.limit ?? 25;
     const page = dto.page ?? 1;
     const offset = (page - 1) * limit;
@@ -106,8 +132,12 @@ export class BankReconciliationEligibilityService {
       }
     }
 
-    const searchPattern = dto.search && dto.search.trim().length > 0 ? `%${dto.search.trim()}%` : null;
-    const clsFilter = dto.view === 'setup' && dto.classification ? dto.classification : null;
+    const searchPattern =
+      dto.search && dto.search.trim().length > 0
+        ? `%${dto.search.trim()}%`
+        : null;
+    const clsFilter =
+      dto.view === 'setup' && dto.classification ? dto.classification : null;
 
     const params: any[] = [];
     let pIdx = 1;
@@ -331,8 +361,12 @@ export class BankReconciliationEligibilityService {
       setupCls,
     ]);
 
-    const clearedNetCents = quantizeToCents(toMinorUnits(summaryRow.clearedNet));
-    const openingCents = openingBalance ? quantizeToCents(toMinorUnits(openingBalance)) : 0n;
+    const clearedNetCents = quantizeToCents(
+      toMinorUnits(summaryRow.clearedNet),
+    );
+    const openingCents = openingBalance
+      ? quantizeToCents(toMinorUnits(openingBalance))
+      : 0n;
     const diffCents = openingCents - clearedNetCents;
 
     return {
@@ -345,11 +379,18 @@ export class BankReconciliationEligibilityService {
     };
   }
 
-  async preview(dto: PreviewDto, manager?: EntityManager): Promise<PreviewResultDto> {
+  async preview(
+    dto: PreviewDto,
+    manager?: EntityManager,
+  ): Promise<PreviewResultDto> {
     const mgr = manager ?? this.dataSource.manager;
-    const { isFirst, periodFrom, openingBalance } = await this.deriveContext(dto, mgr);
+    const { isFirst, periodFrom, openingBalance } = await this.deriveContext(
+      dto,
+      mgr,
+    );
 
-    const reconId = dto.reconciliationId ?? '00000000-0000-0000-0000-000000000000';
+    const reconId =
+      dto.reconciliationId ?? '00000000-0000-0000-0000-000000000000';
 
     const setupIds: string[] = [];
     const setupCls: string[] = [];
@@ -392,7 +433,9 @@ export class BankReconciliationEligibilityService {
         [reconId, dto.matchedLineIds],
       );
 
-      const rowMap = new Map<string, any>(lineRows.map((r: any) => [r.journalEntryLineId, r]));
+      const rowMap = new Map<string, any>(
+        lineRows.map((r: any) => [r.journalEntryLineId, r]),
+      );
 
       for (const id of dto.matchedLineIds) {
         const row = rowMap.get(id);
@@ -422,7 +465,8 @@ export class BankReconciliationEligibilityService {
           !row.otherReconLineId &&
           row.entryDate <= dto.periodTo;
 
-        const isPre = isFirst && Boolean(periodFrom) && row.entryDate < periodFrom!;
+        const isPre =
+          isFirst && Boolean(periodFrom) && row.entryDate < periodFrom!;
         const lineDto: ReconciliationLineDto = {
           journalEntryLineId: row.journalEntryLineId,
           journalEntryId: row.journalEntryId,
@@ -461,13 +505,20 @@ export class BankReconciliationEligibilityService {
           WHERE "reconciliationId" = $1`,
         [dto.reconciliationId],
       );
-      for (const r of savedRows) savedClassification.set(r.journalEntryLineId, r.classification);
+      for (const r of savedRows)
+        savedClassification.set(r.journalEntryLineId, r.classification);
     }
     const requestedClassification = new Map<string, SetupClassification>(
-      (dto.setupChanges ?? []).map((sc) => [sc.journalEntryLineId, sc.classification]),
+      (dto.setupChanges ?? []).map((sc) => [
+        sc.journalEntryLineId,
+        sc.classification,
+      ]),
     );
     const classificationIds = Array.from(
-      new Set([...requestedClassification.keys(), ...savedClassification.keys()]),
+      new Set([
+        ...requestedClassification.keys(),
+        ...savedClassification.keys(),
+      ]),
     );
 
     if (classificationIds.length > 0) {
@@ -497,11 +548,15 @@ export class BankReconciliationEligibilityService {
         [reconId, classificationIds],
       );
 
-      const clsRowMap = new Map<string, any>(clsRows.map((r: any) => [r.journalEntryLineId, r]));
+      const clsRowMap = new Map<string, any>(
+        clsRows.map((r: any) => [r.journalEntryLineId, r]),
+      );
 
       for (const lineId of classificationIds) {
         const effective =
-          requestedClassification.get(lineId) ?? savedClassification.get(lineId) ?? SetupClassification.UNCLASSIFIED;
+          requestedClassification.get(lineId) ??
+          savedClassification.get(lineId) ??
+          SetupClassification.UNCLASSIFIED;
         if (effective === SetupClassification.UNCLASSIFIED) continue;
         const sc = { journalEntryLineId: lineId, classification: effective };
         const row = clsRowMap.get(sc.journalEntryLineId);
@@ -568,7 +623,8 @@ export class BankReconciliationEligibilityService {
     invalidClassificationIds: string[];
   }> {
     const { isFirst, periodFrom } = await this.deriveContext(ctx, manager);
-    const reconId = ctx.reconciliationId ?? '00000000-0000-0000-0000-000000000000';
+    const reconId =
+      ctx.reconciliationId ?? '00000000-0000-0000-0000-000000000000';
 
     const setupIds: string[] = [];
     const setupCls: string[] = [];
@@ -596,7 +652,9 @@ export class BankReconciliationEligibilityService {
         ).map((r: any) => r.journalEntryLineId)
       : [];
 
-    const allIds = Array.from(new Set([...matchedLineIds, ...setupIds, ...savedClassifiedIds]));
+    const allIds = Array.from(
+      new Set([...matchedLineIds, ...setupIds, ...savedClassifiedIds]),
+    );
     if (allIds.length === 0) {
       return {
         matched: [],
@@ -635,7 +693,9 @@ export class BankReconciliationEligibilityService {
       [reconId, allIds],
     );
 
-    const rowMap = new Map<string, any>(rows.map((r: any) => [r.journalEntryLineId, r]));
+    const rowMap = new Map<string, any>(
+      rows.map((r: any) => [r.journalEntryLineId, r]),
+    );
     const invalidMatchedIds: string[] = [];
     const invalidClassificationIds: string[] = [];
 
@@ -698,9 +758,11 @@ export class BankReconciliationEligibilityService {
       if (!isEligibleBase) continue;
 
       const isPre = isFirst && Boolean(periodFrom) && r.entryDate < periodFrom!;
-      const isTicked = matchedSet.has(r.journalEntryLineId) && r.entryDate <= ctx.periodTo;
+      const isTicked =
+        matchedSet.has(r.journalEntryLineId) && r.entryDate <= ctx.periodTo;
 
-      let classification: SetupClassification = SetupClassification.UNCLASSIFIED;
+      let classification: SetupClassification =
+        SetupClassification.UNCLASSIFIED;
       if (setupChangeMap.has(r.journalEntryLineId)) {
         classification = setupChangeMap.get(r.journalEntryLineId)!;
       } else if (r.savedKind === 'OPENING_CLEARED') {

@@ -5,7 +5,13 @@ import { BankReconciliation } from '../entities/bank-reconciliation.entity';
 export async function lockBankAccount(
   manager: EntityManager,
   bankAccountId: string,
-): Promise<{ id: string; code: string; name: string; isActive: boolean; isBankAccount: boolean }> {
+): Promise<{
+  id: string;
+  code: string;
+  name: string;
+  isActive: boolean;
+  isBankAccount: boolean;
+}> {
   const [row] = await manager.query(
     `SELECT id, code, name, "isActive", "isBankAccount"
        FROM chart_of_account
@@ -39,7 +45,10 @@ export async function lockReconciliation(
   return reconciliation;
 }
 
-export function assertWritableAccount(a: { isActive: boolean; isBankAccount: boolean }): void {
+export function assertWritableAccount(a: {
+  isActive: boolean;
+  isBankAccount: boolean;
+}): void {
   if (!a.isActive || !a.isBankAccount) {
     throw new ConflictException(
       'Bank account is not an active bank account; this reconciliation is read-only.',

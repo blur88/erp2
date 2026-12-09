@@ -24,12 +24,22 @@ let settingsSvc: AccountingSettingsService;
 let settingsSnapshot: Record<string, string>;
 const ownedAccountIds: string[] = [];
 
-async function ownedAsset(tag: string, isBankAccount: boolean): Promise<string> {
-  const [parent] = await ds.query(`SELECT id FROM chart_of_account WHERE code = '1000'`);
+async function ownedAsset(
+  tag: string,
+  isBankAccount: boolean,
+): Promise<string> {
+  const [parent] = await ds.query(
+    `SELECT id FROM chart_of_account WHERE code = '1000'`,
+  );
   const [row] = await ds.query(
     `INSERT INTO chart_of_account (code, name, type, "parentId", "isSystem", "isPostable", "isActive", "isBankAccount")
      VALUES ($1, $2, 'Asset', $3, false, true, true, $4) RETURNING id`,
-    [`CC-${tag}-${runId}`.slice(0, 20), `CC ${tag} ${runId}`, parent.id, isBankAccount],
+    [
+      `CC-${tag}-${runId}`.slice(0, 20),
+      `CC ${tag} ${runId}`,
+      parent.id,
+      isBankAccount,
+    ],
   );
   ownedAccountIds.push(row.id);
   return row.id;
@@ -54,17 +64,24 @@ async function waitForBlockedByHolder(holderPid: number): Promise<number> {
           AND query ILIKE '%FOR UPDATE%'`,
       [holderPid],
     );
-    if (rows.length > 1) throw new Error(`expected one waiter blocked by ${holderPid}, found ${rows.length}`);
+    if (rows.length > 1)
+      throw new Error(
+        `expected one waiter blocked by ${holderPid}, found ${rows.length}`,
+      );
     if (rows.length === 1) return rows[0].pid;
     await new Promise((r) => setTimeout(r, 25));
   }
-  throw new Error('the call under test was never blocked by the lock holder on the accounting_settings lock');
+  throw new Error(
+    'the call under test was never blocked by the lock holder on the accounting_settings lock',
+  );
 }
 
 type Outcome = { ok: true } | { ok: false; error: any };
 
 async function holdLockThen(
-  competing: (q: (sql: string, params?: unknown[]) => Promise<any>) => Promise<void>,
+  competing: (
+    q: (sql: string, params?: unknown[]) => Promise<any>,
+  ) => Promise<void>,
   call: () => Promise<unknown>,
 ): Promise<Outcome> {
   const qr = ds.createQueryRunner();
@@ -72,15 +89,21 @@ async function holdLockThen(
   await qr.startTransaction();
   let pending: Promise<Outcome> | undefined;
   try {
-    await qr.query(`SELECT id FROM accounting_settings WHERE id = true FOR UPDATE`);
+    await qr.query(
+      `SELECT id FROM accounting_settings WHERE id = true FOR UPDATE`,
+    );
     await competing((sql, params) => qr.query(sql, params as any[]));
-    const [{ pid: holderPid }] = await qr.query(`SELECT pg_backend_pid() AS pid`);
+    const [{ pid: holderPid }] = await qr.query(
+      `SELECT pg_backend_pid() AS pid`,
+    );
     let settled = false;
     pending = call().then(
       () => ({ ok: true as const }),
       (error) => ({ ok: false as const, error }),
     );
-    void pending.then(() => { settled = true; });
+    void pending.then(() => {
+      settled = true;
+    });
     const waiterPid = await waitForBlockedByHolder(holderPid);
     expect(waiterPid).not.toBe(holderPid);
     expect(settled).toBe(false);
@@ -96,7 +119,9 @@ async function holdLockThen(
 }
 
 beforeAll(async () => {
-  const moduleFixture = await Test.createTestingModule({ imports: [AppModule] }).compile();
+  const moduleFixture = await Test.createTestingModule({
+    imports: [AppModule],
+  }).compile();
   app = moduleFixture.createNestApplication();
   configureTestAppValidation(app);
   await app.init();
@@ -120,19 +145,30 @@ afterEach(async () => {
 
 afterAll(async () => {
   if (ownedAccountIds.length) {
-    await ds.query(`DELETE FROM chart_of_account WHERE id = ANY($1)`, [ownedAccountIds]);
+    await ds.query(`DELETE FROM chart_of_account WHERE id = ANY($1)`, [
+      ownedAccountIds,
+    ]);
   }
   await app.close();
 });
 
 const flagOf = async (id: string) =>
-  (await ds.query(`SELECT "isBankAccount" FROM chart_of_account WHERE id = $1`, [id]))[0].isBankAccount;
+  (
+    await ds.query(
+      `SELECT "isBankAccount" FROM chart_of_account WHERE id = $1`,
+      [id],
+    )
+  )[0].isBankAccount;
 
 describe('bank flag vs Accounting Settings — serialisation (#1298)', () => {
   it('Settings selects X as the bank while COA unflags X: the unflag is rejected', async () => {
     const x = await ownedAsset('X', true);
     const result = await holdLockThen(
-      (q) => q(`UPDATE accounting_settings SET "bankAccountId" = $1 WHERE id = true`, [x]),
+      (q) =>
+        q(
+          `UPDATE accounting_settings SET "bankAccountId" = $1 WHERE id = true`,
+          [x],
+        ),
       () => coa.update(x, { isBankAccount: false } as any, 'e2e'),
     );
     expect(result.ok).toBe(false);
@@ -145,7 +181,11 @@ describe('bank flag vs Accounting Settings — serialisation (#1298)', () => {
   it('COA flags Y while Settings selects Y as Cash: the flag is rejected', async () => {
     const y = await ownedAsset('Y', false);
     const result = await holdLockThen(
-      (q) => q(`UPDATE accounting_settings SET "cashAccountId" = $1 WHERE id = true`, [y]),
+      (q) =>
+        q(
+          `UPDATE accounting_settings SET "cashAccountId" = $1 WHERE id = true`,
+          [y],
+        ),
       () => coa.update(y, { isBankAccount: true } as any, 'e2e'),
     );
     expect(result.ok).toBe(false);
@@ -158,12 +198,19 @@ describe('bank flag vs Accounting Settings — serialisation (#1298)', () => {
   it('mirror: COA flags Y while a Settings update selects Y as Cash — the Settings update is rejected', async () => {
     const y = await ownedAsset('YM', false);
     const result = await holdLockThen(
-      (q) => q(`UPDATE chart_of_account SET "isBankAccount" = true WHERE id = $1`, [y]),
+      (q) =>
+        q(`UPDATE chart_of_account SET "isBankAccount" = true WHERE id = $1`, [
+          y,
+        ]),
       () => settingsSvc.update({ cashAccountId: y } as any, 'e2e'),
     );
     expect(result.ok).toBe(false);
-    expect((result as any).error.message).toBe('cashAccountId: a bank account cannot be used here');
-    const [s] = await ds.query(`SELECT "cashAccountId" FROM accounting_settings WHERE id = true`);
+    expect((result as any).error.message).toBe(
+      'cashAccountId: a bank account cannot be used here',
+    );
+    const [s] = await ds.query(
+      `SELECT "cashAccountId" FROM accounting_settings WHERE id = true`,
+    );
     expect(s.cashAccountId).toBe(settingsSnapshot.cashAccountId);
   });
 });

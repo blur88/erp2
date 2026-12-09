@@ -1,9 +1,27 @@
 import {
-  IsArray, ArrayMinSize, ArrayUnique, ArrayMaxSize, IsUUID, IsString, IsOptional, IsDecimal,
-  IsEnum, IsIn, IsInt, Min, MaxLength, Matches, ValidateNested,
+  IsArray,
+  ArrayMinSize,
+  ArrayUnique,
+  ArrayMaxSize,
+  IsUUID,
+  IsString,
+  IsOptional,
+  IsDecimal,
+  IsEnum,
+  IsIn,
+  IsInt,
+  Min,
+  MaxLength,
+  Matches,
+  ValidateNested,
 } from 'class-validator';
 import { Transform, Type } from 'class-transformer';
-import { ApiProperty, ApiPropertyOptional, OmitType, PartialType } from '@nestjs/swagger';
+import {
+  ApiProperty,
+  ApiPropertyOptional,
+  OmitType,
+  PartialType,
+} from '@nestjs/swagger';
 import { IsCalendarDate } from '../../../common/validators/is-calendar-date.validator';
 import { IsMoneyAtLeast } from '../../../common/validators/is-money-at-least.validator';
 import { ProviderSettlementStatus } from '../entities/provider-settlement.entity';
@@ -15,7 +33,9 @@ export class SettlementRowDto {
   // the client normalizes "70.0000" → "70.00" lexically and never rounds, so a
   // genuine sub-cent value is rejected here rather than quantized (spec §4.3).
   @ApiProperty({ example: '70.00' })
-  @Matches(/^-?\d+(\.\d{1,2})?$/, { message: 'expectedNetAmount must have at most 2 decimal places' })
+  @Matches(/^-?\d+(\.\d{1,2})?$/, {
+    message: 'expectedNetAmount must have at most 2 decimal places',
+  })
   expectedNetAmount: string;
 }
 
@@ -51,9 +71,12 @@ export class CreateProviderSettlementDto {
   @IsArray()
   @ArrayMinSize(1, { message: 'Select at least one row' })
   // Objects compare by identity without a selector, so key on the group.
-  @ArrayUnique((r: SettlementRowDto) => `${r?.salesOrderId}:${r?.paymentMethodId}`, {
-    message: 'Each Sales Order + Payment Method may appear only once',
-  })
+  @ArrayUnique(
+    (r: SettlementRowDto) => `${r?.salesOrderId}:${r?.paymentMethodId}`,
+    {
+      message: 'Each Sales Order + Payment Method may appear only once',
+    },
+  )
   @ValidateNested({ each: true })
   @Type(() => SettlementRowDto)
   rows: SettlementRowDto[];
@@ -67,9 +90,12 @@ export class UpdateProviderSettlementDto extends PartialType(
   @ApiProperty({ type: [SettlementRowDto] })
   @IsArray()
   @ArrayMinSize(1, { message: 'Select at least one row' })
-  @ArrayUnique((r: SettlementRowDto) => `${r?.salesOrderId}:${r?.paymentMethodId}`, {
-    message: 'Each Sales Order + Payment Method may appear only once',
-  })
+  @ArrayUnique(
+    (r: SettlementRowDto) => `${r?.salesOrderId}:${r?.paymentMethodId}`,
+    {
+      message: 'Each Sales Order + Payment Method may appear only once',
+    },
+  )
   @ValidateNested({ each: true })
   @Type(() => SettlementRowDto)
   rows: SettlementRowDto[];
@@ -80,14 +106,21 @@ export class ListProviderSettlementsQueryDto {
   @IsOptional() @IsCalendarDate() startDate?: string;
   @IsOptional() @IsCalendarDate() endDate?: string;
   @IsOptional() @IsUUID() providerPaymentMethodId?: string;
-  @IsOptional() @IsEnum(ProviderSettlementStatus) status?: ProviderSettlementStatus;
+  @IsOptional()
+  @IsEnum(ProviderSettlementStatus)
+  status?: ProviderSettlementStatus;
   @IsOptional() @Type(() => Number) @IsInt() @Min(1) page?: number;
   @IsOptional() @Type(() => Number) @IsInt() @Min(1) limit?: number;
 }
 
 /** Comma-separated on the wire: Express's simple query parser does not build arrays from `a[]=`. */
 const splitCsv = ({ value }: { value: unknown }) =>
-  typeof value === 'string' ? value.split(',').map((s) => s.trim()).filter(Boolean) : value;
+  typeof value === 'string'
+    ? value
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean)
+    : value;
 
 export class EligibleRowsQueryDto {
   @IsCalendarDate() settlementDate: string;
@@ -98,7 +131,11 @@ export class EligibleRowsQueryDto {
   @IsOptional() @IsUUID() paymentMethodId?: string;
   // `claimed` requires settlementId — enforced in the service (400).
   @IsOptional() @IsIn(['claimed']) scope?: 'claimed';
-  @IsOptional() @Transform(splitCsv) @IsArray() @ArrayMaxSize(200) @IsUUID('4', { each: true })
+  @IsOptional()
+  @Transform(splitCsv)
+  @IsArray()
+  @ArrayMaxSize(200)
+  @IsUUID('4', { each: true })
   salesOrderIds?: string[];
   @IsOptional() @Type(() => Number) @IsInt() @Min(1) page?: number;
   @IsOptional() @Type(() => Number) @IsInt() @Min(1) limit?: number;

@@ -1,72 +1,116 @@
-import { Injectable, BadRequestException, NotFoundException } from '@nestjs/common';
+import {
+  Injectable,
+  BadRequestException,
+  NotFoundException,
+} from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, DataSource, EntityManager, In } from 'typeorm';
 import { PaymentMethodEntity } from '../../../database/entities/payment-method.entity';
-import { Expense, ExpenseDocumentStatus, ExpensePaymentStatus } from '../entities/expense.entity';
+import {
+  Expense,
+  ExpenseDocumentStatus,
+  ExpensePaymentStatus,
+} from '../entities/expense.entity';
 import { ExpensePayment } from '../entities/expense-payment.entity';
 import { ChartOfAccount } from '../entities/chart-of-account.entity';
 import { AccountingSettings } from '../entities/accounting-settings.entity';
 import { AccountType } from '../entities/account-type.enum';
 import { AuditLogService } from '../../audit-logs/services';
 import { SettingsService } from '../../settings/settings.service';
-import { CreateExpenseDto, ListExpensesParams, UpdateExpenseDto } from '../dto/create-expense.dto';
+import {
+  CreateExpenseDto,
+  ListExpensesParams,
+  UpdateExpenseDto,
+} from '../dto/create-expense.dto';
 import { lockRowForUpdate } from '../../../common/db/tx-helpers';
 import { toMinorUnits, formatScale4 } from '@/common/utils/money';
 
 @Injectable()
 export class ExpenseService {
   constructor(
-    @InjectRepository(Expense) private readonly expenseRepo: Repository<Expense>,
-    @InjectRepository(ExpensePayment) private readonly expensePaymentRepo: Repository<ExpensePayment>,
-    @InjectRepository(ChartOfAccount) private readonly coaRepo: Repository<ChartOfAccount>,
+    @InjectRepository(Expense)
+    private readonly expenseRepo: Repository<Expense>,
+    @InjectRepository(ExpensePayment)
+    private readonly expensePaymentRepo: Repository<ExpensePayment>,
+    @InjectRepository(ChartOfAccount)
+    private readonly coaRepo: Repository<ChartOfAccount>,
     private readonly settings: SettingsService,
     private readonly auditLogService: AuditLogService,
     private readonly dataSource: DataSource,
   ) {}
 
-  async create(dto: CreateExpenseDto, userId?: string, username?: string): Promise<Expense> {
+  async create(
+    dto: CreateExpenseDto,
+    userId?: string,
+    username?: string,
+  ): Promise<Expense> {
     if (toMinorUnits(dto.totalAmount) <= 0n) {
       throw new BadRequestException('Amount must be greater than zero');
     }
 
-    const saved = await this.dataSource.transaction(async (manager: EntityManager) => {
-      await this.assertValidExpenseAccount(dto.expenseAccountId, manager);
-      const expenseNumber = await this.settings.generateDocumentNumber('Expenses', manager);
-      const repo = manager.getRepository(Expense);
-      return repo.save(repo.create({
-        expenseNumber,
-        expenseDate: dto.expenseDate,
-        payee: dto.payee ?? null,
-        description: dto.description,
-        expenseAccountId: dto.expenseAccountId,
-        totalAmount: formatScale4(dto.totalAmount),
-        paidAmount: '0.0000',
-        balance: formatScale4(dto.totalAmount),
-        notes: dto.notes ?? null,
-        documentStatus: ExpenseDocumentStatus.DRAFT,
-        paymentStatus: ExpensePaymentStatus.UNPAID,
-      } as any)) as unknown as Expense;
-    });
+    const saved = await this.dataSource.transaction(
+      async (manager: EntityManager) => {
+        await this.assertValidExpenseAccount(dto.expenseAccountId, manager);
+        const expenseNumber = await this.settings.generateDocumentNumber(
+          'Expenses',
+          manager,
+        );
+        const repo = manager.getRepository(Expense);
+        return repo.save(
+          repo.create({
+            expenseNumber,
+            expenseDate: dto.expenseDate,
+            payee: dto.payee ?? null,
+            description: dto.description,
+            expenseAccountId: dto.expenseAccountId,
+            totalAmount: formatScale4(dto.totalAmount),
+            paidAmount: '0.0000',
+            balance: formatScale4(dto.totalAmount),
+            notes: dto.notes ?? null,
+            documentStatus: ExpenseDocumentStatus.DRAFT,
+            paymentStatus: ExpensePaymentStatus.UNPAID,
+          } as any),
+        ) as unknown as Expense;
+      },
+    );
 
-    await this.auditLogService.log('CREATE', 'Expense', `Created expense: ${saved.expenseNumber}`, {
-      entityId: saved.id,
-      userId: userId || 'system',
-      username,
-      newValues: { totalAmount: dto.totalAmount, expenseAccountId: dto.expenseAccountId },
-    });
+    await this.auditLogService.log(
+      'CREATE',
+      'Expense',
+      `Created expense: ${saved.expenseNumber}`,
+      {
+        entityId: saved.id,
+        userId: userId || 'system',
+        username,
+        newValues: {
+          totalAmount: dto.totalAmount,
+          expenseAccountId: dto.expenseAccountId,
+        },
+      },
+    );
 
     return saved;
   }
 
-  static computeAggregates(totalAmount: string, payments: { amount: string }[]) {
+  static computeAggregates(
+    totalAmount: string,
+    payments: { amount: string }[],
+  ) {
     const total = toMinorUnits(totalAmount);
     const paid = payments.reduce((a, p) => a + toMinorUnits(p.amount), 0n);
     const paymentStatus =
-      paid <= 0n ? ExpensePaymentStatus.UNPAID
-      : paid < total ? ExpensePaymentStatus.PARTIAL
-      : paid === total ? ExpensePaymentStatus.PAID
-      : ExpensePaymentStatus.OVERPAID;
-    return { paidAmount: formatScale4(paid), balance: formatScale4(total - paid), paymentStatus };
+      paid <= 0n
+        ? ExpensePaymentStatus.UNPAID
+        : paid < total
+          ? ExpensePaymentStatus.PARTIAL
+          : paid === total
+            ? ExpensePaymentStatus.PAID
+            : ExpensePaymentStatus.OVERPAID;
+    return {
+      paidAmount: formatScale4(paid),
+      balance: formatScale4(total - paid),
+      paymentStatus,
+    };
   }
 
   /**
@@ -81,14 +125,20 @@ export class ExpenseService {
     current: ExpenseDocumentStatus,
     paymentStatus: ExpensePaymentStatus,
   ): ExpenseDocumentStatus {
-    if (current === ExpenseDocumentStatus.CANCELLED) return ExpenseDocumentStatus.CANCELLED;
+    if (current === ExpenseDocumentStatus.CANCELLED)
+      return ExpenseDocumentStatus.CANCELLED;
     return paymentStatus === ExpensePaymentStatus.PAID ||
       paymentStatus === ExpensePaymentStatus.OVERPAID
       ? ExpenseDocumentStatus.COMPLETED
       : ExpenseDocumentStatus.DRAFT;
   }
 
-  async update(id: string, dto: UpdateExpenseDto, userId?: string, username?: string): Promise<Expense> {
+  async update(
+    id: string,
+    dto: UpdateExpenseDto,
+    userId?: string,
+    username?: string,
+  ): Promise<Expense> {
     return this.dataSource.transaction(async (manager) => {
       const expense = await lockRowForUpdate(manager, Expense, id, {
         notFoundMessage: 'Expense not found',
@@ -115,12 +165,17 @@ export class ExpenseService {
         }
       }
 
-      if (dto.expenseAccountId !== undefined && dto.expenseAccountId !== expense.expenseAccountId) {
+      if (
+        dto.expenseAccountId !== undefined &&
+        dto.expenseAccountId !== expense.expenseAccountId
+      ) {
         const paymentCount = await manager.getRepository(ExpensePayment).count({
           where: { expenseId: id } as any,
         });
         if (paymentCount > 0) {
-          throw new BadRequestException('Expense account is locked after the first payment');
+          throw new BadRequestException(
+            'Expense account is locked after the first payment',
+          );
         }
         await this.assertValidExpenseAccount(dto.expenseAccountId, manager);
       }
@@ -128,14 +183,18 @@ export class ExpenseService {
       if (dto.expenseDate !== undefined) expense.expenseDate = dto.expenseDate;
       if (dto.payee !== undefined) expense.payee = dto.payee;
       if (dto.description !== undefined) expense.description = dto.description;
-      if (dto.expenseAccountId !== undefined) expense.expenseAccountId = dto.expenseAccountId;
+      if (dto.expenseAccountId !== undefined)
+        expense.expenseAccountId = dto.expenseAccountId;
       if (dto.notes !== undefined) expense.notes = dto.notes;
 
       if (dto.totalAmount !== undefined) {
         const payments = await manager.getRepository(ExpensePayment).find({
           where: { expenseId: id } as any,
         });
-        const aggregates = ExpenseService.computeAggregates(dto.totalAmount, payments);
+        const aggregates = ExpenseService.computeAggregates(
+          dto.totalAmount,
+          payments,
+        );
         expense.totalAmount = formatScale4(dto.totalAmount);
         expense.paidAmount = aggregates.paidAmount;
         expense.balance = aggregates.balance;
@@ -149,18 +208,27 @@ export class ExpenseService {
       const repo = manager.getRepository(Expense);
       const saved = await repo.save(expense);
 
-      await this.auditLogService.log('UPDATE', 'Expense', `Updated expense: ${expense.expenseNumber}`, {
-        entityId: id,
-        userId: userId || 'system',
-        username,
-        newValues: dto as any,
-      });
+      await this.auditLogService.log(
+        'UPDATE',
+        'Expense',
+        `Updated expense: ${expense.expenseNumber}`,
+        {
+          entityId: id,
+          userId: userId || 'system',
+          username,
+          newValues: dto as any,
+        },
+      );
 
       return saved;
     });
   }
 
-  async cancel(id: string, userId?: string, username?: string): Promise<Expense> {
+  async cancel(
+    id: string,
+    userId?: string,
+    username?: string,
+  ): Promise<Expense> {
     return this.dataSource.transaction(async (manager) => {
       const expense = await lockRowForUpdate(manager, Expense, id, {
         notFoundMessage: 'Expense not found',
@@ -173,7 +241,9 @@ export class ExpenseService {
       // uncancel() relies on cancelled expenses having zero paid balance.
       // If this guard changes, revisit the explicit CANCELLED → DRAFT transition.
       if (toMinorUnits(expense.paidAmount) !== 0n) {
-        throw new BadRequestException('Refund all payments before cancelling this expense');
+        throw new BadRequestException(
+          'Refund all payments before cancelling this expense',
+        );
       }
 
       expense.documentStatus = ExpenseDocumentStatus.CANCELLED;
@@ -181,25 +251,36 @@ export class ExpenseService {
       const repo = manager.getRepository(Expense);
       const saved = await repo.save(expense);
 
-      await this.auditLogService.log('CANCEL', 'Expense', `Cancelled expense: ${expense.expenseNumber}`, {
-        entityId: id,
-        userId: userId || 'system',
-        username,
-        newValues: { documentStatus: ExpenseDocumentStatus.CANCELLED },
-      });
+      await this.auditLogService.log(
+        'CANCEL',
+        'Expense',
+        `Cancelled expense: ${expense.expenseNumber}`,
+        {
+          entityId: id,
+          userId: userId || 'system',
+          username,
+          newValues: { documentStatus: ExpenseDocumentStatus.CANCELLED },
+        },
+      );
 
       return saved;
     });
   }
 
-  async uncancel(id: string, userId?: string, username?: string): Promise<Expense> {
+  async uncancel(
+    id: string,
+    userId?: string,
+    username?: string,
+  ): Promise<Expense> {
     return this.dataSource.transaction(async (manager) => {
       const expense = await lockRowForUpdate(manager, Expense, id, {
         notFoundMessage: 'Expense not found',
       });
 
       if (expense.documentStatus !== ExpenseDocumentStatus.CANCELLED) {
-        throw new BadRequestException('Only cancelled expenses can be uncancelled');
+        throw new BadRequestException(
+          'Only cancelled expenses can be uncancelled',
+        );
       }
 
       // Safe because cancel() only permits a zero-paid expense into CANCELLED;
@@ -209,20 +290,30 @@ export class ExpenseService {
       const repo = manager.getRepository(Expense);
       const saved = await repo.save(expense);
 
-      await this.auditLogService.log('UPDATE', 'Expense', `Uncancelled expense: ${expense.expenseNumber}`, {
-        entityId: id,
-        userId: userId || 'system',
-        username,
-        oldValues: { documentStatus: ExpenseDocumentStatus.CANCELLED },
-        newValues: { documentStatus: ExpenseDocumentStatus.DRAFT },
-      });
+      await this.auditLogService.log(
+        'UPDATE',
+        'Expense',
+        `Uncancelled expense: ${expense.expenseNumber}`,
+        {
+          entityId: id,
+          userId: userId || 'system',
+          username,
+          oldValues: { documentStatus: ExpenseDocumentStatus.CANCELLED },
+          newValues: { documentStatus: ExpenseDocumentStatus.DRAFT },
+        },
+      );
 
       return saved;
     });
   }
 
-  private async assertValidExpenseAccount(accountId: string, manager: EntityManager): Promise<void> {
-    const acc = await manager.getRepository(ChartOfAccount).findOne({ where: { id: accountId } as any });
+  private async assertValidExpenseAccount(
+    accountId: string,
+    manager: EntityManager,
+  ): Promise<void> {
+    const acc = await manager
+      .getRepository(ChartOfAccount)
+      .findOne({ where: { id: accountId } as any });
     if (!acc) {
       throw new BadRequestException('Expense account not found');
     }
@@ -233,9 +324,12 @@ export class ExpenseService {
       throw new BadRequestException('Expense account is not postable');
     }
     if (acc.type !== AccountType.EXPENSE) {
-      throw new BadRequestException('Expense account must be an Expense-type account');
+      throw new BadRequestException(
+        'Expense account must be an Expense-type account',
+      );
     }
-    const settings = await manager.getRepository(AccountingSettings)
+    const settings = await manager
+      .getRepository(AccountingSettings)
       .findOne({ where: { id: true } as any });
     if (settings?.cogsAccountId && settings.cogsAccountId === accountId) {
       throw new BadRequestException(
@@ -245,7 +339,8 @@ export class ExpenseService {
   }
 
   async findOne(id: string): Promise<Expense> {
-    const expense = await this.expenseRepo.createQueryBuilder('e')
+    const expense = await this.expenseRepo
+      .createQueryBuilder('e')
       .leftJoinAndSelect('e.payments', 'payments')
       .leftJoinAndSelect('e.expenseAccount', 'expenseAccount')
       .where('e.id = :id', { id })
@@ -275,8 +370,14 @@ export class ExpenseService {
     return expense;
   }
 
-  async list(params: ListExpensesParams): Promise<{ data: Expense[]; meta: { total: number; page: number; limit: number } } | Expense[]> {
-    const qb = this.expenseRepo.createQueryBuilder('e')
+  async list(
+    params: ListExpensesParams,
+  ): Promise<
+    | { data: Expense[]; meta: { total: number; page: number; limit: number } }
+    | Expense[]
+  > {
+    const qb = this.expenseRepo
+      .createQueryBuilder('e')
       .leftJoinAndSelect('e.expenseAccount', 'acc');
 
     if (params.search) {
@@ -285,11 +386,24 @@ export class ExpenseService {
         { search: `%${params.search}%` },
       );
     }
-    if (params.fromDate) qb.andWhere('e."expenseDate" >= :fromDate', { fromDate: params.fromDate });
-    if (params.toDate) qb.andWhere('e."expenseDate" <= :toDate', { toDate: params.toDate });
-    if (params.expenseAccountId) qb.andWhere('e."expenseAccountId" = :expenseAccountId', { expenseAccountId: params.expenseAccountId });
-    if (params.documentStatus) qb.andWhere('e."documentStatus" = :documentStatus', { documentStatus: params.documentStatus });
-    if (params.paymentStatus) qb.andWhere('e."paymentStatus" = :paymentStatus', { paymentStatus: params.paymentStatus });
+    if (params.fromDate)
+      qb.andWhere('e."expenseDate" >= :fromDate', {
+        fromDate: params.fromDate,
+      });
+    if (params.toDate)
+      qb.andWhere('e."expenseDate" <= :toDate', { toDate: params.toDate });
+    if (params.expenseAccountId)
+      qb.andWhere('e."expenseAccountId" = :expenseAccountId', {
+        expenseAccountId: params.expenseAccountId,
+      });
+    if (params.documentStatus)
+      qb.andWhere('e."documentStatus" = :documentStatus', {
+        documentStatus: params.documentStatus,
+      });
+    if (params.paymentStatus)
+      qb.andWhere('e."paymentStatus" = :paymentStatus', {
+        paymentStatus: params.paymentStatus,
+      });
 
     const sortColumns: Record<string, string> = {
       expenseNumber: 'e.expenseNumber',

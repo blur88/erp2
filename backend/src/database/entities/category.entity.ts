@@ -55,7 +55,8 @@ export class Category extends BaseEntity {
   @Column({
     type: 'boolean',
     default: true,
-    comment: 'Active/inactive business status (separate from soft-delete isActive)',
+    comment:
+      'Active/inactive business status (separate from soft-delete isActive)',
   })
   @IsOptional()
   isEnabled: boolean;
@@ -77,7 +78,9 @@ export class Category extends BaseEntity {
   })
   @IsOptional()
   @IsString()
-  @Matches(/^[a-f0-9\-\.]*$/, { message: 'Path must contain only UUID characters, hyphens, and dots' })
+  @Matches(/^[a-f0-9\-\.]*$/, {
+    message: 'Path must contain only UUID characters, hyphens, and dots',
+  })
   path?: string;
 
   @Column({

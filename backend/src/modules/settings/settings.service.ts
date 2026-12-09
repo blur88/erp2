@@ -68,8 +68,13 @@ export class SettingsService {
 
       return this.mapToResponseDto(settings);
     } catch (error) {
-      this.logger.error(`Failed to get company settings: ${error.message}`, error.stack);
-      throw new InternalServerErrorException('Failed to retrieve company settings');
+      this.logger.error(
+        `Failed to get company settings: ${error.message}`,
+        error.stack,
+      );
+      throw new InternalServerErrorException(
+        'Failed to retrieve company settings',
+      );
     }
   }
 
@@ -102,8 +107,13 @@ export class SettingsService {
 
       return this.mapToResponseDto(savedSettings);
     } catch (error) {
-      this.logger.error(`Failed to update company settings: ${error.message}`, error.stack);
-      throw new InternalServerErrorException('Failed to update company settings');
+      this.logger.error(
+        `Failed to update company settings: ${error.message}`,
+        error.stack,
+      );
+      throw new InternalServerErrorException(
+        'Failed to update company settings',
+      );
     }
   }
 
@@ -114,10 +124,15 @@ export class SettingsService {
    * logo files are never deleted (#2107). The new file must already be fully
    * written, which Multer guarantees for uploads, before its reference is saved.
    */
-  async updateLogoUrl(logoUrl: string, updatedBy = 'system'): Promise<CompanySettingsResponseDto> {
+  async updateLogoUrl(
+    logoUrl: string,
+    updatedBy = 'system',
+  ): Promise<CompanySettingsResponseDto> {
     try {
       if (!this.logoFileExists(logoUrl)) {
-        throw new InternalServerErrorException('Logo file was not written; reference not saved');
+        throw new InternalServerErrorException(
+          'Logo file was not written; reference not saved',
+        );
       }
 
       let settings = await this.companySettingsRepository.findOne({
@@ -135,7 +150,10 @@ export class SettingsService {
 
       return this.mapToResponseDto(savedSettings);
     } catch (error) {
-      this.logger.error(`Failed to update company logo: ${error.message}`, error.stack);
+      this.logger.error(
+        `Failed to update company logo: ${error.message}`,
+        error.stack,
+      );
       throw error;
     }
   }
@@ -146,7 +164,9 @@ export class SettingsService {
    * Clears the database reference only. The file stays on disk, because print
    * settings may still reference it (#2107).
    */
-  async deleteLogoUrl(updatedBy = 'system'): Promise<CompanySettingsResponseDto> {
+  async deleteLogoUrl(
+    updatedBy = 'system',
+  ): Promise<CompanySettingsResponseDto> {
     try {
       let settings = await this.companySettingsRepository.findOne({
         where: { isActive: true },
@@ -163,7 +183,10 @@ export class SettingsService {
 
       return this.mapToResponseDto(savedSettings);
     } catch (error) {
-      this.logger.error(`Failed to delete company logo: ${error.message}`, error.stack);
+      this.logger.error(
+        `Failed to delete company logo: ${error.message}`,
+        error.stack,
+      );
       throw error;
     }
   }
@@ -204,7 +227,8 @@ export class SettingsService {
       isActive: true,
     });
 
-    const savedSettings = await this.companySettingsRepository.save(defaultSettings);
+    const savedSettings =
+      await this.companySettingsRepository.save(defaultSettings);
     this.logger.log('Default company settings created');
 
     return savedSettings;
@@ -227,7 +251,9 @@ export class SettingsService {
   /**
    * Map entity to response DTO
    */
-  private mapToResponseDto(settings: CompanySettings): CompanySettingsResponseDto {
+  private mapToResponseDto(
+    settings: CompanySettings,
+  ): CompanySettingsResponseDto {
     return plainToInstance(CompanySettingsResponseDto, settings, {
       excludeExtraneousValues: true,
     });
@@ -249,8 +275,13 @@ export class SettingsService {
 
       return this.mapToRegionalSettingsResponseDto(settings);
     } catch (error) {
-      this.logger.error(`Failed to get price and costing settings: ${error.message}`, error.stack);
-      throw new InternalServerErrorException('Failed to retrieve price and costing settings');
+      this.logger.error(
+        `Failed to get price and costing settings: ${error.message}`,
+        error.stack,
+      );
+      throw new InternalServerErrorException(
+        'Failed to retrieve price and costing settings',
+      );
     }
   }
 
@@ -277,7 +308,8 @@ export class SettingsService {
         Object.assign(settings, updateDto);
       }
 
-      const savedSettings = await this.regionalSettingsRepository.save(settings);
+      const savedSettings =
+        await this.regionalSettingsRepository.save(settings);
 
       this.logger.log(`Price and costing settings updated by ${updatedBy}`);
 
@@ -287,7 +319,9 @@ export class SettingsService {
         `Failed to update price and costing settings: ${error.message}`,
         error.stack,
       );
-      throw new InternalServerErrorException('Failed to update price and costing settings');
+      throw new InternalServerErrorException(
+        'Failed to update price and costing settings',
+      );
     }
   }
 
@@ -301,7 +335,8 @@ export class SettingsService {
       isActive: true,
     });
 
-    const savedSettings = await this.regionalSettingsRepository.save(defaultSettings);
+    const savedSettings =
+      await this.regionalSettingsRepository.save(defaultSettings);
     this.logger.log('Default price and costing settings created');
 
     return savedSettings;
@@ -329,7 +364,10 @@ export class SettingsService {
 
       return settings?.currency || 'USD';
     } catch (error) {
-      this.logger.error(`Failed to get default currency: ${error.message}`, error.stack);
+      this.logger.error(
+        `Failed to get default currency: ${error.message}`,
+        error.stack,
+      );
       return 'USD';
     }
   }
@@ -352,8 +390,13 @@ export class SettingsService {
 
       return { configurations: rows };
     } catch (error) {
-      this.logger.error(`Failed to get document number settings: ${error.message}`, error.stack);
-      throw new InternalServerErrorException('Failed to retrieve document number settings');
+      this.logger.error(
+        `Failed to get document number settings: ${error.message}`,
+        error.stack,
+      );
+      throw new InternalServerErrorException(
+        'Failed to retrieve document number settings',
+      );
     }
   }
 
@@ -374,15 +417,23 @@ export class SettingsService {
       this.logger.log(`Document number settings updated by ${updatedBy}`);
       return this.getDocumentNumberSettings();
     } catch (error) {
-      this.logger.error(`Failed to update document number settings: ${error.message}`, error.stack);
-      throw new InternalServerErrorException('Failed to update document number settings');
+      this.logger.error(
+        `Failed to update document number settings: ${error.message}`,
+        error.stack,
+      );
+      throw new InternalServerErrorException(
+        'Failed to update document number settings',
+      );
     }
   }
 
   /**
    * Generate next document number for a specific document type
    */
-  async generateDocumentNumber(documentName: string, manager?: EntityManager): Promise<string> {
+  async generateDocumentNumber(
+    documentName: string,
+    manager?: EntityManager,
+  ): Promise<string> {
     const run = async (m: EntityManager): Promise<string> => {
       const rows = await m.query(
         `SELECT * FROM document_number_settings WHERE "documentName" = $1 FOR UPDATE`,
@@ -390,7 +441,9 @@ export class SettingsService {
       );
 
       if (!rows.length) {
-        throw new NotFoundException(`Document number config for '${documentName}' not found`);
+        throw new NotFoundException(
+          `Document number config for '${documentName}' not found`,
+        );
       }
 
       const row = rows[0];
@@ -472,11 +525,23 @@ export class SettingsService {
   > = {
     'Sales Orders': { table: 'sales_orders', column: 'orderNumber' },
     'Purchase Orders': { table: 'purchase_orders', column: 'orderNumber' },
-    'Stock Adjustment': { table: 'stock_adjustments', column: 'adjustmentNumber' },
+    'Stock Adjustment': {
+      table: 'stock_adjustments',
+      column: 'adjustmentNumber',
+    },
     Expenses: { table: 'expenses', column: 'expenseNumber' },
-    'Owner Equity': { table: 'owner_equity_documents', column: 'referenceNumber' },
-    'Provider Settlements': { table: 'provider_settlements', column: 'referenceNumber' },
-    'Bank Reconciliations': { table: 'bank_statement_reconciliations', column: 'reconciliationNo' },
+    'Owner Equity': {
+      table: 'owner_equity_documents',
+      column: 'referenceNumber',
+    },
+    'Provider Settlements': {
+      table: 'provider_settlements',
+      column: 'referenceNumber',
+    },
+    'Bank Reconciliations': {
+      table: 'bank_statement_reconciliations',
+      column: 'reconciliationNo',
+    },
   };
 
   /**
@@ -497,7 +562,9 @@ export class SettingsService {
   ): Promise<number> {
     const source = SettingsService.RECONCILABLE_DOCUMENTS[documentName];
     if (!source) {
-      throw new Error(`No reconciliation source table for document type '${documentName}'`);
+      throw new Error(
+        `No reconciliation source table for document type '${documentName}'`,
+      );
     }
     const rows = await this.dataSource.query(
       `SELECT COALESCE(MAX((split_part("${source.column}", '-', 3))::int), 0) AS max
@@ -574,7 +641,9 @@ export class SettingsService {
             // tables). Do NOT reset their nextNumber to 1: that would collide
             // with already-issued numbers on the next post (issue #901, where
             // AccountingSeederService owns the Journal Entries sequence).
-            this.logger.warn(`Skipping sync for document type '${row.documentName}': no source-table max available, leaving nextNumber unchanged.`);
+            this.logger.warn(
+              `Skipping sync for document type '${row.documentName}': no source-table max available, leaving nextNumber unchanged.`,
+            );
             continue;
           }
 
@@ -588,15 +657,23 @@ export class SettingsService {
             { documentName: row.documentName },
             { nextNumber: maxNumber + 1, lastResetYear: currentYY },
           );
-          this.logger.log(`${row.documentName}: synced nextNumber to ${maxNumber + 1}`);
+          this.logger.log(
+            `${row.documentName}: synced nextNumber to ${maxNumber + 1}`,
+          );
         } catch (err) {
-          this.logger.error(`Failed to sync ${row.documentName}: ${err.message}`, err.stack);
+          this.logger.error(
+            `Failed to sync ${row.documentName}: ${err.message}`,
+            err.stack,
+          );
         }
       }
 
       this.logger.log('Document number settings synchronized with database');
     } catch (error) {
-      this.logger.error(`Failed to sync document numbers: ${error.message}`, error.stack);
+      this.logger.error(
+        `Failed to sync document numbers: ${error.message}`,
+        error.stack,
+      );
       throw new InternalServerErrorException('Failed to sync document numbers');
     }
   }

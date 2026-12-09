@@ -1,10 +1,21 @@
-import { BadRequestException, Inject, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  Inject,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { DataSource, EntityManager } from 'typeorm';
 import { PaymentMethodEntity } from '../../../database/entities/payment-method.entity';
 import { ACCOUNTING_POSTING_PORT } from '../../../common/accounting-posting/accounting-posting.port';
 import type { AccountingPostingPort } from '../../../common/accounting-posting/accounting-posting.port';
 import { lockRowForUpdate } from '../../../common/db/tx-helpers';
-import { toMinorUnits, formatMoney, formatScale4, quantizeToCents, sumMinor } from '@/common/utils/money';
+import {
+  toMinorUnits,
+  formatMoney,
+  formatScale4,
+  quantizeToCents,
+  sumMinor,
+} from '@/common/utils/money';
 import { AuditLogService } from '../../audit-logs/services';
 import {
   OwnerEquityDocument,
@@ -57,7 +68,9 @@ export class OwnerEquitySettlementService {
           );
         }
         if (doc.documentStatus === OwnerEquityDocumentStatus.CANCELLED) {
-          throw new BadRequestException('Cancelled documents cannot be settled');
+          throw new BadRequestException(
+            'Cancelled documents cannot be settled',
+          );
         }
 
         // Over-settlement is prevented by the balance condition (spec §4.1):
@@ -75,8 +88,7 @@ export class OwnerEquitySettlementService {
         const methods = new Map<string, PaymentMethodEntity>();
         for (const line of dto.settlements) {
           if (methods.has(line.paymentMethodId)) continue;
-          const requiresPurchases =
-            doc.type === OwnerEquityType.CASH_DRAWING;
+          const requiresPurchases = doc.type === OwnerEquityType.CASH_DRAWING;
           const method = await manager
             .getRepository(PaymentMethodEntity)
             .findOne({
@@ -173,7 +185,9 @@ export class OwnerEquitySettlementService {
         // derived from settlement, so refund is the ONLY reversal available and
         // persistAggregates() demotes the document as the money comes back out.
         if (doc.documentStatus === OwnerEquityDocumentStatus.CANCELLED) {
-          throw new BadRequestException('Cancelled documents cannot be refunded');
+          throw new BadRequestException(
+            'Cancelled documents cannot be refunded',
+          );
         }
 
         const settleRepo = manager.getRepository(OwnerEquitySettlement);
@@ -183,7 +197,9 @@ export class OwnerEquitySettlementService {
         const existingRows = await settleRepo.find({
           where: { equityDocumentId: doc.id },
         } as any);
-        const netSettledMinor = sumMinor(existingRows.map((r: any) => r.amount));
+        const netSettledMinor = sumMinor(
+          existingRows.map((r: any) => r.amount),
+        );
         const totalRefundMinor = sumMinor(dto.refunds.map((r) => r.amount));
         if (totalRefundMinor > netSettledMinor) {
           throw new BadRequestException(
@@ -196,9 +212,11 @@ export class OwnerEquitySettlementService {
         const methodCache = new Map<string, PaymentMethodEntity>();
         for (const line of dto.refunds) {
           if (methodCache.has(line.paymentMethodId)) continue;
-          const method = await manager.getRepository(PaymentMethodEntity).findOne({
-            where: { id: line.paymentMethodId, isActive: true },
-          } as any);
+          const method = await manager
+            .getRepository(PaymentMethodEntity)
+            .findOne({
+              where: { id: line.paymentMethodId, isActive: true },
+            } as any);
           if (!method) {
             throw new BadRequestException(
               `Payment method ${line.paymentMethodId} not found or inactive`,

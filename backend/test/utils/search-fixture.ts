@@ -1,4 +1,4 @@
-import { DataSource } from "typeorm";
+import { DataSource } from 'typeorm';
 
 /**
  * Suite-private fixture namespace for search.e2e-spec.ts.
@@ -11,7 +11,7 @@ import { DataSource } from "typeorm";
  * on the shared e2e database (issue #1199). Everything here exists so the suite
  * can reset only what it owns.
  */
-export const SEARCH_NS = "searchspec";
+export const SEARCH_NS = 'searchspec';
 
 /**
  * The distinctive query token, and the single source of truth for BOTH the
@@ -28,7 +28,7 @@ export const SEARCH_NS = "searchspec";
  * out by unrelated rows and make an assertion fail for reasons unrelated to the
  * behaviour under test.
  */
-export const SEARCH_TOKEN = "Zylotron";
+export const SEARCH_TOKEN = 'Zylotron';
 
 /**
  * Token-FIRST names. Customer and supplier matching is
@@ -48,11 +48,11 @@ export const SEARCH_SUPPLIER_NAME = `${SEARCH_TOKEN} ${SEARCH_NS} Supply`;
 export const SEARCH_NAME_PREFIX = `${SEARCH_TOKEN}%`;
 
 export const SEARCH_USERNAMES: readonly string[] = [
-  "admin",
-  "manager",
-  "sales_staff",
-  "procurement_staff",
-  "inventory_staff",
+  'admin',
+  'manager',
+  'sales_staff',
+  'procurement_staff',
+  'inventory_staff',
 ].map((role) => `${SEARCH_NS}_${role}`);
 
 /**

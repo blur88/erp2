@@ -34,7 +34,9 @@ async function readPayment(id: string) {
 }
 
 beforeAll(async () => {
-  const moduleFixture = await Test.createTestingModule({ imports: [AppModule] }).compile();
+  const moduleFixture = await Test.createTestingModule({
+    imports: [AppModule],
+  }).compile();
   app = moduleFixture.createNestApplication();
   configureTestAppValidation(app);
   await app.init();
@@ -48,7 +50,10 @@ beforeAll(async () => {
 });
 
 afterAll(async () => {
-  await dataSource.query(`DELETE FROM vendor_payments WHERE "supplierId" = $1`, [SUPPLIER_ID]);
+  await dataSource.query(
+    `DELETE FROM vendor_payments WHERE "supplierId" = $1`,
+    [SUPPLIER_ID],
+  );
   await dataSource.query(`DELETE FROM suppliers WHERE id = $1`, [SUPPLIER_ID]);
   await app.close();
 });
@@ -59,7 +64,10 @@ describe('BackfillVendorPaymentReferenceNumber', () => {
     const existing = await seedPayment('REF-9', 'other');
     const nullNotes = await seedPayment(null, null);
     const emptyNotes = await seedPayment(null, '');
-    const autoGen = await seedPayment(null, 'Auto-generated payment for PO PO-1001');
+    const autoGen = await seedPayment(
+      null,
+      'Auto-generated payment for PO PO-1001',
+    );
     // referenceNumber is varchar(100) and Postgres errors on overflow rather
     // than truncating, so the length guard is what keeps this migration from
     // aborting on long historical notes. Both sides of the boundary are pinned:
@@ -71,7 +79,9 @@ describe('BackfillVendorPaymentReferenceNumber', () => {
 
     const queryRunner = dataSource.createQueryRunner();
     try {
-      await new BackfillVendorPaymentReferenceNumber1785300000000().up(queryRunner);
+      await new BackfillVendorPaymentReferenceNumber1785300000000().up(
+        queryRunner,
+      );
     } finally {
       await queryRunner.release();
     }
@@ -97,7 +107,9 @@ describe('BackfillVendorPaymentReferenceNumber', () => {
     expect((await readPayment(existing)).notes).toBe('other');
     expect((await readPayment(nullNotes)).notes).toBeNull();
     expect((await readPayment(emptyNotes)).notes).toBe('');
-    expect((await readPayment(autoGen)).notes).toBe('Auto-generated payment for PO PO-1001');
+    expect((await readPayment(autoGen)).notes).toBe(
+      'Auto-generated payment for PO PO-1001',
+    );
     // Full text is retained in both length cases — nothing is lost.
     expect((await readPayment(atLimitNotes)).notes).toBe(exactly100);
     expect((await readPayment(longNotes)).notes).toBe(over100);

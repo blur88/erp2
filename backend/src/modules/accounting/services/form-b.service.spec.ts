@@ -3,25 +3,39 @@ import { FormBService } from './form-b.service';
 import type { PlAccount } from './profit-and-loss.types';
 
 const acc = (over: Partial<PlAccount> = {}): PlAccount => ({
-  id: 'inv', code: '1300', name: 'Inventory', type: 'Asset',
-  parentId: null, isPostable: true, ...over,
+  id: 'inv',
+  code: '1300',
+  name: 'Inventory',
+  type: 'Asset',
+  parentId: null,
+  isPostable: true,
+  ...over,
 });
 
 // Only validateRoot is exercised here — it is pure, so the repositories and
 // collaborators are irrelevant and passed as nulls.
-const service = () => new FormBService(
-  null as any, null as any, null as any, null as any, null as any, null as any,
-);
+const service = () =>
+  new FormBService(
+    null as any,
+    null as any,
+    null as any,
+    null as any,
+    null as any,
+    null as any,
+  );
 
 const validate = (
   id: string | null,
   accounts: PlAccount[],
   over: { cyclicIds?: Set<string>; danglingIds?: Set<string> } = {},
-) => service().validateRoot({
-  id, expectedType: 'Asset', accounts,
-  cyclicIds: over.cyclicIds ?? new Set(),
-  danglingIds: over.danglingIds ?? new Set(),
-});
+) =>
+  service().validateRoot({
+    id,
+    expectedType: 'Asset',
+    accounts,
+    cyclicIds: over.cyclicIds ?? new Set(),
+    danglingIds: over.danglingIds ?? new Set(),
+  });
 
 describe('FormBService.validateRoot', () => {
   it('accepts a present, correctly-typed, well-formed root', () => {
@@ -33,19 +47,26 @@ describe('FormBService.validateRoot', () => {
   });
 
   it('reports a root that names no account', () => {
-    expect(validate('ghost', [acc()]))
-      .toEqual({ ok: false, kind: 'invalid', detail: 'notFound' });
+    expect(validate('ghost', [acc()])).toEqual({
+      ok: false,
+      kind: 'invalid',
+      detail: 'notFound',
+    });
   });
 
   it('reports a wrong-type root', () => {
-    expect(validate('inv', [acc({ type: 'Income' })]))
-      .toEqual({ ok: false, kind: 'invalid', detail: 'wrongType' });
+    expect(validate('inv', [acc({ type: 'Income' })])).toEqual({
+      ok: false,
+      kind: 'invalid',
+      detail: 'wrongType',
+    });
   });
 
   it('reports a dangling parent anywhere in the subtree', () => {
     const child = acc({ id: 'c1', parentId: 'inv' });
-    expect(validate('inv', [acc(), child], { danglingIds: new Set(['c1']) }))
-      .toEqual({ ok: false, kind: 'invalid', detail: 'dangling' });
+    expect(
+      validate('inv', [acc(), child], { danglingIds: new Set(['c1']) }),
+    ).toEqual({ ok: false, kind: 'invalid', detail: 'dangling' });
   });
 
   // getRollup() recurses with NO visited set (account-balance.service.ts:40),
@@ -53,14 +74,16 @@ describe('FormBService.validateRoot', () => {
   // rollup runs. The test asserting termination is in Task 8.
   it('reports a cycle in the subtree', () => {
     const child = acc({ id: 'c1', parentId: 'inv' });
-    expect(validate('inv', [acc(), child], { cyclicIds: new Set(['c1']) }))
-      .toEqual({ ok: false, kind: 'invalid', detail: 'cyclic' });
+    expect(
+      validate('inv', [acc(), child], { cyclicIds: new Set(['c1']) }),
+    ).toEqual({ ok: false, kind: 'invalid', detail: 'cyclic' });
   });
 
   it('ignores a cycle that is outside the validated subtree', () => {
     const elsewhere = acc({ id: 'x1', parentId: null, code: '6000' });
-    expect(validate('inv', [acc(), elsewhere], { cyclicIds: new Set(['x1']) }))
-      .toEqual({ ok: true, id: 'inv' });
+    expect(
+      validate('inv', [acc(), elsewhere], { cyclicIds: new Set(['x1']) }),
+    ).toEqual({ ok: true, id: 'inv' });
   });
 });
 
@@ -89,31 +112,55 @@ const buildService = (opts: {
   const accounts = opts.accounts ?? [
     acc({ id: 'inv', code: '1300', name: 'Inventory', type: 'Asset' }),
     acc({ id: 'rev', code: '4100', name: 'Sales Revenue', type: 'Income' }),
-    acc({ id: 'cogs', code: '5100', name: 'Cost of Goods Sold', type: 'Expense' }),
+    acc({
+      id: 'cogs',
+      code: '5100',
+      name: 'Cost of Goods Sold',
+      type: 'Expense',
+    }),
   ];
-  const coaRepo = { find: (jest.fn as unknown as any)().mockResolvedValue(accounts) };
+  const coaRepo = {
+    find: (jest.fn as unknown as any)().mockResolvedValue(accounts),
+  };
   const balance = {
-    getLeafBalances: (jest.fn as unknown as any)(async (asOf?: string) =>
-      new Map(Object.entries(
-        asOf === `${YEAR - 1}-12-31` ? (opts.leafPrior ?? {}) : (opts.leafClosing ?? {}),
-      ))),
-    getRollup: (jest.fn as unknown as any)((id: string, leaf: Map<string, bigint>) => leaf.get(id) ?? 0n),
+    getLeafBalances: (jest.fn as unknown as any)(
+      async (asOf?: string) =>
+        new Map(
+          Object.entries(
+            asOf === `${YEAR - 1}-12-31`
+              ? (opts.leafPrior ?? {})
+              : (opts.leafClosing ?? {}),
+          ),
+        ),
+    ),
+    getRollup: (jest.fn as unknown as any)(
+      (id: string, leaf: Map<string, bigint>) => leaf.get(id) ?? 0n,
+    ),
     naturalBalance: (jest.fn as unknown as any)((type: string, raw: bigint) =>
-      type === 'Income' || type === 'Liability' || type === 'Equity' ? -raw : raw),
+      type === 'Income' || type === 'Liability' || type === 'Equity'
+        ? -raw
+        : raw,
+    ),
   };
   const settings = {
     get: (jest.fn as unknown as any)().mockResolvedValue({
-      inventoryAccountId: 'inv', salesRevenueAccountId: 'rev', cogsAccountId: 'cogs',
+      inventoryAccountId: 'inv',
+      salesRevenueAccountId: 'rev',
+      cogsAccountId: 'cogs',
       ...(opts.settings ?? {}),
     }),
   };
   const accountingReport = {
     getProfitAndLoss: (jest.fn as unknown as any)().mockResolvedValue({
-      year: YEAR, availableYears: [YEAR, YEAR - 1],
+      year: YEAR,
+      availableYears: [YEAR, YEAR - 1],
       totalCostOfSales: opts.accountingTotalCostOfSales ?? '0.0000',
       inventoryAdjustments: opts.inventoryAdjustments ?? '0.0000',
       integrity: opts.plIntegrity ?? {
-        anomalies: [], structuralFaults: [], tieOutOk: true, independentNetProfit: '0.0000',
+        anomalies: [],
+        structuralFaults: [],
+        tieOutOk: true,
+        independentNetProfit: '0.0000',
       },
     }),
   };
@@ -125,23 +172,34 @@ const buildService = (opts: {
       // for the absent case silently exercises the populated one.
       name: 'companyName' in opts ? opts.companyName : 'Acme Sdn Bhd',
       registrationNumber:
-        'companyRegistrationNumber' in opts ? opts.companyRegistrationNumber : '201901234567',
+        'companyRegistrationNumber' in opts
+          ? opts.companyRegistrationNumber
+          : '201901234567',
     }),
   };
   const lineRepo = {} as any;
 
   const service = new FormBService(
-    coaRepo as any, lineRepo, balance as any, settings as any,
-    accountingReport as any, companySettings as any,
+    coaRepo as any,
+    lineRepo,
+    balance as any,
+    settings as any,
+    accountingReport as any,
+    companySettings as any,
   );
-  jest.spyOn(service, 'getInventoryPurchases').mockResolvedValue(opts.purchases ?? 0n);
-  jest.spyOn(service, 'getOwnerStockDrawings').mockResolvedValue(opts.drawings ?? 0n);
+  jest
+    .spyOn(service, 'getInventoryPurchases')
+    .mockResolvedValue(opts.purchases ?? 0n);
+  jest
+    .spyOn(service, 'getOwnerStockDrawings')
+    .mockResolvedValue(opts.drawings ?? 0n);
   // No movements unless a test supplies them.
   jest.spyOn(service as any, 'getMovements').mockResolvedValue(new Map());
   return service;
 };
 
-const lineOf = (res: any, line: string) => res.rows.find((r: any) => r.line === line);
+const lineOf = (res: any, line: string) =>
+  res.rows.find((r: any) => r.line === line);
 const codes = (res: any) => res.findings.map((f: any) => f.code).sort();
 
 describe('FormBService.getFormB', () => {
@@ -161,7 +219,7 @@ describe('FormBService.getFormB', () => {
     expect(lineOf(res, 'N4').amount).toBe('10.0000');
     expect(lineOf(res, 'N5').amount).toBe('20.0000');
     expect(lineOf(res, 'N6').amount).toBe('4.0000');
-    expect(lineOf(res, 'N7').amount).toBe('26.0000');   // 10 + 20 - 4
+    expect(lineOf(res, 'N7').amount).toBe('26.0000'); // 10 + 20 - 4
   });
 
   /*
@@ -201,7 +259,11 @@ describe('FormBService.getFormB', () => {
   it('reports no findings at all on a clean, fully configured report', async () => {
     const res = await buildService({}).getFormB({ year: YEAR });
     expect(res.findings).toEqual([]);
-    expect(res.readiness.counts).toEqual({ warning: 0, incomplete: 0, integrity: 0 });
+    expect(res.readiness.counts).toEqual({
+      warning: 0,
+      incomplete: 0,
+      integrity: 0,
+    });
   });
 
   it('marks productionCost null on N5 and absent everywhere else', async () => {
@@ -217,7 +279,7 @@ describe('FormBService.getFormB', () => {
       leafPrior: { inv: 10_0000n },
       leafClosing: { inv: 0n },
       purchases: 0n,
-      accountingTotalCostOfSales: '10.0000',  // includes the 3.00 adjustment
+      accountingTotalCostOfSales: '10.0000', // includes the 3.00 adjustment
       inventoryAdjustments: '3.0000',
     }).getFormB({ year: YEAR });
     expect(res.reconciliation.n7).toBe('10.0000');
@@ -227,7 +289,8 @@ describe('FormBService.getFormB', () => {
 
   it('raises a finding on a non-zero residual', async () => {
     const res = await buildService({
-      leafPrior: { inv: 10_0000n }, leafClosing: { inv: 0n },
+      leafPrior: { inv: 10_0000n },
+      leafClosing: { inv: 0n },
       accountingTotalCostOfSales: '7.0000',
     }).getFormB({ year: YEAR });
     expect(res.reconciliation.residual).toBe('3.0000');
@@ -236,8 +299,10 @@ describe('FormBService.getFormB', () => {
 
   it('subtracts owner stock drawings as part (c)', async () => {
     const res = await buildService({
-      leafPrior: { inv: 10_0000n }, leafClosing: { inv: 0n },
-      accountingTotalCostOfSales: '8.0000', drawings: 2_0000n,
+      leafPrior: { inv: 10_0000n },
+      leafClosing: { inv: 0n },
+      accountingTotalCostOfSales: '8.0000',
+      drawings: 2_0000n,
     }).getFormB({ year: YEAR });
     expect(res.reconciliation.ownerStockDrawings).toBe('2.0000');
     expect(res.reconciliation.residual).toBe('0.0000');
@@ -248,7 +313,8 @@ describe('FormBService.getFormB', () => {
   it('nulls N4/N6/N7/N8/N26 and panel n7/(c)/(d) when Inventory is unset, keeping (a) and (b)', async () => {
     const res = await buildService({
       settings: { inventoryAccountId: null },
-      accountingTotalCostOfSales: '5.0000', inventoryAdjustments: '1.0000',
+      accountingTotalCostOfSales: '5.0000',
+      inventoryAdjustments: '1.0000',
     }).getFormB({ year: YEAR });
     for (const l of ['N4', 'N6', 'N7', 'N8', 'N26']) {
       expect(lineOf(res, l).amount).toBeNull();
@@ -264,8 +330,10 @@ describe('FormBService.getFormB', () => {
   it('nulls (a) and (d) when COGS is unset, keeping n7, (b) and (c)', async () => {
     const res = await buildService({
       settings: { cogsAccountId: null },
-      leafPrior: { inv: 10_0000n }, leafClosing: { inv: 0n },
-      inventoryAdjustments: '1.0000', drawings: 2_0000n,
+      leafPrior: { inv: 10_0000n },
+      leafClosing: { inv: 0n },
+      inventoryAdjustments: '1.0000',
+      drawings: 2_0000n,
     }).getFormB({ year: YEAR });
     expect(res.reconciliation.n7).toBe('10.0000');
     expect(res.reconciliation.inventoryAdjustments).toBe('1.0000');
@@ -278,16 +346,18 @@ describe('FormBService.getFormB', () => {
   });
 
   it('nulls N3 and N9-N14 when Sales Revenue is unset', async () => {
-    const res = await buildService({ settings: { salesRevenueAccountId: null } })
-      .getFormB({ year: YEAR });
+    const res = await buildService({
+      settings: { salesRevenueAccountId: null },
+    }).getFormB({ year: YEAR });
     for (const l of ['N3', 'N9', 'N13', 'N14', 'N8', 'N26']) {
       expect(lineOf(res, l).amount).toBeNull();
     }
   });
 
   it('distinguishes an invalid root from a missing one', async () => {
-    const res = await buildService({ settings: { inventoryAccountId: 'ghost' } })
-      .getFormB({ year: YEAR });
+    const res = await buildService({
+      settings: { inventoryAccountId: 'ghost' },
+    }).getFormB({ year: YEAR });
     expect(codes(res)).toContain('INVALID_CONFIGURED_ROOT');
     expect(codes(res)).not.toContain('MISSING_CONFIGURED_ROOT');
   });
@@ -296,12 +366,26 @@ describe('FormBService.getFormB', () => {
   // by luck. A stack overflow fails the test.
   it('terminates on a cyclic Inventory subtree without recursing', async () => {
     const cyclic = [
-      acc({ id: 'inv', code: '1300', name: 'Inventory', type: 'Asset', parentId: 'c1' }),
-      acc({ id: 'c1', code: '1310', name: 'Child', type: 'Asset', parentId: 'inv' }),
+      acc({
+        id: 'inv',
+        code: '1300',
+        name: 'Inventory',
+        type: 'Asset',
+        parentId: 'c1',
+      }),
+      acc({
+        id: 'c1',
+        code: '1310',
+        name: 'Child',
+        type: 'Asset',
+        parentId: 'inv',
+      }),
       acc({ id: 'rev', code: '4100', name: 'Sales Revenue', type: 'Income' }),
       acc({ id: 'cogs', code: '5100', name: 'COGS', type: 'Expense' }),
     ];
-    const res = await buildService({ accounts: cyclic }).getFormB({ year: YEAR });
+    const res = await buildService({ accounts: cyclic }).getFormB({
+      year: YEAR,
+    });
     expect(lineOf(res, 'N7').amount).toBeNull();
     expect(codes(res)).toContain('INVALID_CONFIGURED_ROOT');
   });
@@ -334,13 +418,14 @@ describe('FormBService — whole-ringgit truncation', () => {
    */
   it('drops the sen without rounding up', async () => {
     const svc = buildService({
-      leafPrior: { inv: 10_9900n },      // 10.99
-      leafClosing: { inv: 4_9900n },     // 4.99
-      purchases: 20_9900n,               // 20.99
+      leafPrior: { inv: 10_9900n }, // 10.99
+      leafClosing: { inv: 4_9900n }, // 4.99
+      purchases: 20_9900n, // 20.99
     });
     // N3 comes from MOVEMENTS, raw debit-minus-credit; naturalBalance negates
     // it for an Income account, so a credit is entered negative here.
-    jest.spyOn(svc as any, 'getMovements')
+    jest
+      .spyOn(svc as any, 'getMovements')
       .mockResolvedValue(new Map([['rev', -200_9900n]]));
     const res = await svc.getFormB({ year: YEAR });
     expect(lineOf(res, 'N4').amount).toBe('10.0000');
@@ -356,9 +441,9 @@ describe('FormBService — whole-ringgit truncation', () => {
    */
   it('derives N7 and N8 from the TRUNCATED components so the form reconciles', async () => {
     const res = await buildService({
-      leafPrior: { inv: 10_6000n },      // 10.60
-      leafClosing: { inv: 4_5000n },     // 4.50
-      purchases: 20_4000n,               // 20.40
+      leafPrior: { inv: 10_6000n }, // 10.60
+      leafClosing: { inv: 4_5000n }, // 4.50
+      purchases: 20_4000n, // 20.40
     }).getFormB({ year: YEAR });
 
     const n = (l: string) => Number(lineOf(res, l).amount);
@@ -378,7 +463,8 @@ describe('FormBService — whole-ringgit truncation', () => {
       leafClosing: { inv: 0n },
       purchases: 0n,
     });
-    jest.spyOn(svc as any, 'getMovements')
+    jest
+      .spyOn(svc as any, 'getMovements')
       .mockResolvedValue(new Map([['rev', -500_9900n]]));
     const res = await svc.getFormB({ year: YEAR });
     const n = (l: string) => Number(lineOf(res, l).amount);
@@ -388,27 +474,31 @@ describe('FormBService — whole-ringgit truncation', () => {
   it('truncates a negative result toward zero, never away from it', async () => {
     // Revenue below cost: N8 is negative. Flooring would overstate the loss.
     const svc = buildService({
-      leafPrior: { inv: 100_9900n },     // N7 = 100.99 -> 100
+      leafPrior: { inv: 100_9900n }, // N7 = 100.99 -> 100
       leafClosing: { inv: 0n },
       purchases: 0n,
     });
-    jest.spyOn(svc as any, 'getMovements')
-      .mockResolvedValue(new Map([['rev', -10_0000n]]));   // N3 = 10
+    jest
+      .spyOn(svc as any, 'getMovements')
+      .mockResolvedValue(new Map([['rev', -10_0000n]])); // N3 = 10
     const res = await svc.getFormB({ year: YEAR });
-    expect(Number(lineOf(res, 'N8').amount)).toBe(-90);    // 10 - 100
+    expect(Number(lineOf(res, 'N8').amount)).toBe(-90); // 10 - 100
   });
 });
 
 describe('FormBService — identity from Company Settings', () => {
   it('reads N1 and N1a from Company Settings', async () => {
     const res = await buildService({
-      companyName: 'Acme Sdn Bhd', companyRegistrationNumber: '201901234567',
+      companyName: 'Acme Sdn Bhd',
+      companyRegistrationNumber: '201901234567',
     }).getFormB({ year: YEAR });
     expect(res.identity.businessName).toEqual({
-      value: 'Acme Sdn Bhd', source: 'companySettings',
+      value: 'Acme Sdn Bhd',
+      source: 'companySettings',
     });
     expect(res.identity.registrationNumber).toEqual({
-      value: '201901234567', source: 'companySettings',
+      value: '201901234567',
+      source: 'companySettings',
     });
     expect(codes(res)).not.toContain('MISSING_BUSINESS_IDENTITY');
   });
@@ -417,11 +507,17 @@ describe('FormBService — identity from Company Settings', () => {
   // in" and must warn rather than print an empty identity on a filing.
   it('treats a blank company value as absent and warns', async () => {
     const res = await buildService({
-      companyName: '   ', companyRegistrationNumber: null,
+      companyName: '   ',
+      companyRegistrationNumber: null,
     }).getFormB({ year: YEAR });
     expect(res.identity.businessName).toEqual({ value: null, source: null });
-    expect(res.identity.registrationNumber).toEqual({ value: null, source: null });
-    const finding = res.findings.find((f) => f.code === 'MISSING_BUSINESS_IDENTITY')!;
+    expect(res.identity.registrationNumber).toEqual({
+      value: null,
+      source: null,
+    });
+    const finding = res.findings.find(
+      (f) => f.code === 'MISSING_BUSINESS_IDENTITY',
+    )!;
     expect(finding.settingKey).toBe('companySettings');
     expect(finding.message).toMatch(/Company Settings/);
   });
@@ -437,10 +533,12 @@ describe('FormBService — identity from Company Settings', () => {
       companyRegistrationNumber: 'Your Registration Number',
     }).getFormB({ year: YEAR });
     expect(res.identity.businessName).toEqual({
-      value: 'Your Company Name', source: 'companySettings',
+      value: 'Your Company Name',
+      source: 'companySettings',
     });
     expect(res.identity.registrationNumber).toEqual({
-      value: 'Your Registration Number', source: 'companySettings',
+      value: 'Your Registration Number',
+      source: 'companySettings',
     });
     expect(codes(res)).not.toContain('MISSING_BUSINESS_IDENTITY');
   });
@@ -458,7 +556,10 @@ describe('FormBService — identity from Company Settings', () => {
   // N2 and N2a are not modelled at all — nothing in this ERP holds them.
   it('exposes only N1 and N1a', async () => {
     const res = await buildService({}).getFormB({ year: YEAR });
-    expect(Object.keys(res.identity).sort()).toEqual(['businessName', 'registrationNumber']);
+    expect(Object.keys(res.identity).sort()).toEqual([
+      'businessName',
+      'registrationNumber',
+    ]);
   });
 });
 
@@ -472,7 +573,8 @@ describe('FormBService — fallback warnings follow row availability', () => {
 
   it('warns about an unmapped expense account when N24 is available', async () => {
     const svc = buildService({ accounts: unmappedExpense });
-    jest.spyOn(svc as any, 'getMovements')
+    jest
+      .spyOn(svc as any, 'getMovements')
       .mockResolvedValue(new Map([['sun', 5_0000n]]));
     const res = await svc.getFormB({ year: YEAR });
     expect(codes(res)).toContain('UNMAPPED_EXPENSE_ACCOUNTS');
@@ -482,9 +584,11 @@ describe('FormBService — fallback warnings follow row availability', () => {
   // configured-root finding, which is the actual problem.
   it('suppresses the N24 warning when the COGS root is unavailable', async () => {
     const svc = buildService({
-      accounts: unmappedExpense, settings: { cogsAccountId: null },
+      accounts: unmappedExpense,
+      settings: { cogsAccountId: null },
     });
-    jest.spyOn(svc as any, 'getMovements')
+    jest
+      .spyOn(svc as any, 'getMovements')
       .mockResolvedValue(new Map([['sun', 5_0000n]]));
     const res = await svc.getFormB({ year: YEAR });
     expect(codes(res)).not.toContain('UNMAPPED_EXPENSE_ACCOUNTS');
@@ -493,10 +597,14 @@ describe('FormBService — fallback warnings follow row availability', () => {
 
   it('suppresses the N13 warning when the Sales Revenue root is unavailable', async () => {
     const svc = buildService({
-      accounts: [...unmappedExpense, acc({ id: 'oi', code: '4300', name: 'Other', type: 'Income' })],
+      accounts: [
+        ...unmappedExpense,
+        acc({ id: 'oi', code: '4300', name: 'Other', type: 'Income' }),
+      ],
       settings: { salesRevenueAccountId: null },
     });
-    jest.spyOn(svc as any, 'getMovements')
+    jest
+      .spyOn(svc as any, 'getMovements')
       .mockResolvedValue(new Map([['oi', -5_0000n]]));
     const res = await svc.getFormB({ year: YEAR });
     expect(codes(res)).not.toContain('UNMAPPED_INCOME_ACCOUNTS');
@@ -506,7 +614,12 @@ describe('FormBService — fallback warnings follow row availability', () => {
 describe('FormBService — Accounting View integrity relay', () => {
   it('relays a tie-out failure', async () => {
     const res = await buildService({
-      plIntegrity: { anomalies: [], structuralFaults: [], tieOutOk: false, independentNetProfit: '1.0000' },
+      plIntegrity: {
+        anomalies: [],
+        structuralFaults: [],
+        tieOutOk: false,
+        independentNetProfit: '1.0000',
+      },
     }).getFormB({ year: YEAR });
     expect(codes(res)).toContain('ACCOUNTING_VIEW_TIE_OUT_FAILED');
   });
@@ -514,8 +627,18 @@ describe('FormBService — Accounting View integrity relay', () => {
   it('relays assignment anomalies', async () => {
     const res = await buildService({
       plIntegrity: {
-        anomalies: [{ accountId: 'a1', code: '6100', name: 'Salaries', component: 'ordinary', count: 2 }],
-        structuralFaults: [], tieOutOk: true, independentNetProfit: '0.0000',
+        anomalies: [
+          {
+            accountId: 'a1',
+            code: '6100',
+            name: 'Salaries',
+            component: 'ordinary',
+            count: 2,
+          },
+        ],
+        structuralFaults: [],
+        tieOutOk: true,
+        independentNetProfit: '0.0000',
       },
     }).getFormB({ year: YEAR });
     expect(codes(res)).toContain('ACCOUNTING_VIEW_ANOMALIES');
@@ -528,11 +651,15 @@ describe('FormBService — Accounting View integrity relay', () => {
     const res = await buildService({
       plIntegrity: {
         anomalies: [],
-        structuralFaults: [{
-          kind: 'parentCycle', settingKey: null,
-          accounts: [{ accountId: 'x9', code: '6500', name: 'Odd' }],
-        }],
-        tieOutOk: true, independentNetProfit: '0.0000',
+        structuralFaults: [
+          {
+            kind: 'parentCycle',
+            settingKey: null,
+            accounts: [{ accountId: 'x9', code: '6500', name: 'Odd' }],
+          },
+        ],
+        tieOutOk: true,
+        independentNetProfit: '0.0000',
       },
     }).getFormB({ year: YEAR });
     expect(codes(res)).toContain('ACCOUNTING_VIEW_STRUCTURAL_FAULTS');
@@ -545,10 +672,15 @@ describe('FormBService — Accounting View integrity relay', () => {
       settings: { inventoryAccountId: null },
       plIntegrity: {
         anomalies: [],
-        structuralFaults: [{
-          kind: 'missingConfiguredAccount', settingKey: 'inventoryAccountId', accounts: [],
-        }],
-        tieOutOk: true, independentNetProfit: '0.0000',
+        structuralFaults: [
+          {
+            kind: 'missingConfiguredAccount',
+            settingKey: 'inventoryAccountId',
+            accounts: [],
+          },
+        ],
+        tieOutOk: true,
+        independentNetProfit: '0.0000',
       },
     }).getFormB({ year: YEAR });
     expect(codes(res)).toContain('MISSING_CONFIGURED_ROOT');
@@ -557,8 +689,20 @@ describe('FormBService — Accounting View integrity relay', () => {
 
   it('suppresses a structural fault naming an account Form B already reported', async () => {
     const cyclic = [
-      acc({ id: 'inv', code: '1300', name: 'Inventory', type: 'Asset', parentId: 'c1' }),
-      acc({ id: 'c1', code: '1310', name: 'Child', type: 'Asset', parentId: 'inv' }),
+      acc({
+        id: 'inv',
+        code: '1300',
+        name: 'Inventory',
+        type: 'Asset',
+        parentId: 'c1',
+      }),
+      acc({
+        id: 'c1',
+        code: '1310',
+        name: 'Child',
+        type: 'Asset',
+        parentId: 'inv',
+      }),
       acc({ id: 'rev', code: '4100', name: 'Sales Revenue', type: 'Income' }),
       acc({ id: 'cogs', code: '5100', name: 'COGS', type: 'Expense' }),
     ];
@@ -566,11 +710,15 @@ describe('FormBService — Accounting View integrity relay', () => {
       accounts: cyclic,
       plIntegrity: {
         anomalies: [],
-        structuralFaults: [{
-          kind: 'parentCycle', settingKey: null,
-          accounts: [{ accountId: 'inv', code: '1300', name: 'Inventory' }],
-        }],
-        tieOutOk: true, independentNetProfit: '0.0000',
+        structuralFaults: [
+          {
+            kind: 'parentCycle',
+            settingKey: null,
+            accounts: [{ accountId: 'inv', code: '1300', name: 'Inventory' }],
+          },
+        ],
+        tieOutOk: true,
+        independentNetProfit: '0.0000',
       },
     }).getFormB({ year: YEAR });
     expect(codes(res)).toContain('INVALID_CONFIGURED_ROOT');
@@ -582,15 +730,21 @@ describe('FormBService — Accounting View integrity relay', () => {
       settings: { inventoryAccountId: null },
       plIntegrity: {
         anomalies: [],
-        structuralFaults: [{
-          kind: 'missingConfiguredAccount', settingKey: 'inventoryAccountId', accounts: [],
-        }],
-        tieOutOk: true, independentNetProfit: '0.0000',
+        structuralFaults: [
+          {
+            kind: 'missingConfiguredAccount',
+            settingKey: 'inventoryAccountId',
+            accounts: [],
+          },
+        ],
+        tieOutOk: true,
+        independentNetProfit: '0.0000',
       },
     }).getFormB({ year: YEAR });
     const actual = {
       warning: res.findings.filter((f) => f.severity === 'warning').length,
-      incomplete: res.findings.filter((f) => f.severity === 'incomplete').length,
+      incomplete: res.findings.filter((f) => f.severity === 'incomplete')
+        .length,
       integrity: res.findings.filter((f) => f.severity === 'integrity').length,
     };
     expect(res.readiness.counts).toEqual(actual);

@@ -13,14 +13,20 @@ export class AppController {
 
   @Public()
   @Get('health')
-  @ApiOperation({ summary: 'Health check endpoint with infrastructure monitoring' })
+  @ApiOperation({
+    summary: 'Health check endpoint with infrastructure monitoring',
+  })
   @ApiResponse({
     status: 200,
     description: 'Application health status',
     schema: {
       type: 'object',
       properties: {
-        status: { type: 'string', example: 'healthy', enum: ['healthy', 'degraded', 'unhealthy'] },
+        status: {
+          type: 'string',
+          example: 'healthy',
+          enum: ['healthy', 'degraded', 'unhealthy'],
+        },
         timestamp: { type: 'string', format: 'date-time' },
         uptime: { type: 'number', example: 3600.5 },
         environment: { type: 'string', example: 'development' },
@@ -51,8 +57,16 @@ export class AppController {
                   nullable: true,
                   properties: {
                     usedBytes: { type: 'number', example: 2297720 },
-                    maxBytes: { type: 'number', nullable: true, example: 268435456 },
-                    utilizationPercent: { type: 'number', nullable: true, example: 1 },
+                    maxBytes: {
+                      type: 'number',
+                      nullable: true,
+                      example: 268435456,
+                    },
+                    utilizationPercent: {
+                      type: 'number',
+                      nullable: true,
+                      example: 1,
+                    },
                   },
                 },
                 // Added backward-compatibly: sampler state summary.
@@ -63,12 +77,21 @@ export class AppController {
                     state: {
                       type: 'string',
                       example: 'healthy',
-                      enum: ['insufficient-samples', 'healthy', 'sustained-pressure', 'unknown'],
+                      enum: [
+                        'insufficient-samples',
+                        'healthy',
+                        'sustained-pressure',
+                        'unknown',
+                      ],
                     },
                     reason: { type: 'string', nullable: true, example: null },
                     sampleCount: { type: 'number', example: 1440 },
                     validSampleCount: { type: 'number', example: 1440 },
-                    latestSampleAt: { type: 'string', format: 'date-time', nullable: true },
+                    latestSampleAt: {
+                      type: 'string',
+                      format: 'date-time',
+                      nullable: true,
+                    },
                   },
                 },
               },
@@ -102,7 +125,11 @@ export class AppController {
       type: 'object',
       properties: {
         name: { type: 'string', example: 'ERP System API' },
-        version: { type: 'string', example: '3.17.1', description: 'Release version from APP_VERSION, or "unreleased"' },
+        version: {
+          type: 'string',
+          example: '3.17.1',
+          description: 'Release version from APP_VERSION, or "unreleased"',
+        },
         description: { type: 'string', example: 'A comprehensive ERP system' },
         modules: {
           type: 'array',

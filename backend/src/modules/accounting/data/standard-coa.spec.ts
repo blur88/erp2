@@ -1,4 +1,8 @@
-import { STANDARD_COA_GROUPS, STANDARD_COA_CHILDREN, SETTINGS_CODE_MAP } from './standard-coa';
+import {
+  STANDARD_COA_GROUPS,
+  STANDARD_COA_CHILDREN,
+  SETTINGS_CODE_MAP,
+} from './standard-coa';
 import { InitialSchema1785238045705 as MigrationClass } from '../../../database/migrations/1785238045705-InitialSchema';
 
 interface NormRow {
@@ -43,7 +47,9 @@ function capturedCoa(calls: Call[]): NormRow[] {
 }
 
 function capturedSettings(calls: Call[]): Record<string, string> {
-  const call = calls.find((c) => /INSERT INTO "accounting_settings"/.test(c.sql));
+  const call = calls.find((c) =>
+    /INSERT INTO "accounting_settings"/.test(c.sql),
+  );
   if (!call) return {};
   const out: Record<string, string> = {};
   // Settings SQL wires each column via (SELECT id FROM chart_of_account WHERE code='NNNN').
@@ -93,7 +99,12 @@ describe('standard-coa constant exactly matches the genesis migration', () => {
 describe('owner equity accounts', () => {
   it('includes 3300 Owner Drawings under Equity', () => {
     const row = STANDARD_COA_CHILDREN.find((c) => c.code === '3300');
-    expect(row).toEqual({ code: '3300', name: 'Owner Drawings', type: 'Equity', parentCode: '3000' });
+    expect(row).toEqual({
+      code: '3300',
+      name: 'Owner Drawings',
+      type: 'Equity',
+      parentCode: '3000',
+    });
   });
 
   it('maps both owner settings columns to their COA codes', () => {

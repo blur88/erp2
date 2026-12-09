@@ -1,4 +1,12 @@
-import { Entity, Column, Index, OneToMany, ManyToOne, JoinColumn, Check } from 'typeorm';
+import {
+  Entity,
+  Column,
+  Index,
+  OneToMany,
+  ManyToOne,
+  JoinColumn,
+  Check,
+} from 'typeorm';
 import { BaseEntity } from '../../../database/entities/base.entity';
 import type { ChartOfAccount } from '../../accounting/entities/chart-of-account.entity';
 import type { BankReconciliationLine } from './bank-reconciliation-line.entity';
@@ -21,8 +29,13 @@ export enum SetupClassification {
   'CHK_bsr_completed_shape',
   `status <> 'COMPLETED' OR ("currentVersionNo" IS NOT NULL AND "reopenedAt" IS NULL AND "reopenedBy" IS NULL)`,
 )
-@Index('UQ_bsr_one_draft_per_account', ['bankAccountId'], { unique: true, where: `status = 'DRAFT'` })
-@Index('UQ_bsr_account_sequence', ['bankAccountId', 'sequenceNo'], { unique: true })
+@Index('UQ_bsr_one_draft_per_account', ['bankAccountId'], {
+  unique: true,
+  where: `status = 'DRAFT'`,
+})
+@Index('UQ_bsr_account_sequence', ['bankAccountId', 'sequenceNo'], {
+  unique: true,
+})
 @Index(['bankAccountId'])
 @Index(['periodTo'])
 @Index(['status'])
@@ -49,7 +62,11 @@ export class BankReconciliation extends BaseEntity {
   @Column({ type: 'decimal', precision: 18, scale: 4 })
   closingBalance: string;
 
-  @Column({ type: 'enum', enum: BankReconciliationStatus, default: BankReconciliationStatus.DRAFT })
+  @Column({
+    type: 'enum',
+    enum: BankReconciliationStatus,
+    default: BankReconciliationStatus.DRAFT,
+  })
   status: BankReconciliationStatus;
 
   @Column({ type: 'int', nullable: true })

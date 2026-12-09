@@ -1,8 +1,19 @@
-import { ConflictException, Inject, Injectable, Logger, OnApplicationBootstrap, OnModuleDestroy } from '@nestjs/common';
+import {
+  ConflictException,
+  Inject,
+  Injectable,
+  Logger,
+  OnApplicationBootstrap,
+  OnModuleDestroy,
+} from '@nestjs/common';
 import { SchedulerRegistry } from '@nestjs/schedule';
 import { BackupService } from './backup.service';
 import { BackupSettingsService } from './backup-settings.service';
-import { BackupSettingsValues, latestBackupOccurrence, nextBackupOccurrence } from './backup-settings';
+import {
+  BackupSettingsValues,
+  latestBackupOccurrence,
+  nextBackupOccurrence,
+} from './backup-settings';
 
 /** Injection token: whether scheduled runs are enabled in this process (see createScheduleOptions). */
 export const BACKUP_SCHEDULING_ENABLED = Symbol('BACKUP_SCHEDULING_ENABLED');
@@ -30,9 +41,14 @@ interface Decision {
  * configuration is incomplete. Saving valid settings re-arms it without a restart, and never starts a Backup.
  */
 @Injectable()
-export class BackupScheduleService implements OnApplicationBootstrap, OnModuleDestroy {
+export class BackupScheduleService
+  implements OnApplicationBootstrap, OnModuleDestroy
+{
   private readonly logger = new Logger(BackupScheduleService.name);
-  private status: BackupSchedulingStatus = { state: 'unavailable', reason: 'Scheduling is starting' };
+  private status: BackupSchedulingStatus = {
+    state: 'unavailable',
+    reason: 'Scheduling is starting',
+  };
   /** The startup catch-up check, settled once it has run or been skipped. Exposed for tests only. */
   catchUpOnStartup: Promise<void> = Promise.resolve();
   /** Bumped on every re-arm or disarm, so a run that was already in flight cannot re-arm a stale schedule. */
@@ -57,7 +73,9 @@ export class BackupScheduleService implements OnApplicationBootstrap, OnModuleDe
     this.catchUpOnStartup = this.backups
       .whenStartupSettled()
       .then(() => this.catchUp())
-      .catch((error: unknown) => this.logger.error(`Catch-up Backup check failed: ${describe(error)}`));
+      .catch((error: unknown) =>
+        this.logger.error(`Catch-up Backup check failed: ${describe(error)}`),
+      );
   }
 
   onModuleDestroy(): void {
@@ -72,7 +90,10 @@ export class BackupScheduleService implements OnApplicationBootstrap, OnModuleDe
    * Saves valid settings, then re-times scheduling from the stored row. An invalid save throws before anything
    * is written and leaves scheduling alone. A change never starts a Backup.
    */
-  async updateSettings(input: unknown, actor: { userId: string; username?: string }): Promise<BackupSettingsValues> {
+  async updateSettings(
+    input: unknown,
+    actor: { userId: string; username?: string },
+  ): Promise<BackupSettingsValues> {
     const saved = await this.settings.update(input, actor);
     await this.reconcile();
     return saved;
@@ -92,41 +113,74 @@ export class BackupScheduleService implements OnApplicationBootstrap, OnModuleDe
       this.setUnavailable(decision);
       return;
     }
-    this.schedule(decision.backupTime, nextBackupOccurrence(new Date(), decision.backupTime), this.generation);
+    this.schedule(
+      decision.backupTime,
+      nextBackupOccurrence(new Date(), decision.backupTime),
+      this.generation,
+    );
   }
 
   private async decide(): Promise<Decision> {
     if (!this.enabled) {
-      return keepOff('warn', 'scheduled Backups are turned off in this environment');
+      return keepOff(
+        'warn',
+        'scheduled Backups are turned off in this environment',
+      );
     }
 
     // Checked before any settings are read: a recovery environment changes nothing on the bucket (#2113).
     const health = this.backups.getStatus();
     if (health.recoveryHold.held) {
-      return keepOff('warn', health.recoveryHold.reason ?? 'scheduled Backups are held in this recovery environment');
+      return keepOff(
+        'warn',
+        health.recoveryHold.reason ??
+          'scheduled Backups are held in this recovery environment',
+      );
     }
 
     let stored;
     try {
       stored = await this.settings.readStored();
     } catch {
-      return keepOff('error', 'Backup settings could not be read from the database. Scheduling is stopped until they can be.');
+      return keepOff(
+        'error',
+        'Backup settings could not be read from the database. Scheduling is stopped until they can be.',
+      );
     }
     if (stored.state === 'missing') {
-      return keepOff('error', 'Backup settings are missing from the database. Save valid settings to resume scheduling.');
+      return keepOff(
+        'error',
+        'Backup settings are missing from the database. Save valid settings to resume scheduling.',
+      );
     }
     if (stored.state === 'invalid') {
       const fields = stored.errors.map((error) => error.field).join(', ');
-      return keepOff('error', `Stored Backup settings are invalid (${fields || 'unknown field'}). Save valid settings to resume scheduling.`);
+      return keepOff(
+        'error',
+        `Stored Backup settings are invalid (${fields || 'unknown field'}). Save valid settings to resume scheduling.`,
+      );
     }
 
-    return { backupTime: stored.settings.backupTime, reason: null, logLevel: 'warn' };
+    return {
+      backupTime: stored.settings.backupTime,
+      reason: null,
+      logLevel: 'warn',
+    };
   }
 
   private setUnavailable(decision: Decision): void {
-    this.status = { state: 'unavailable', reason: decision.reason ?? 'scheduling is not available' };
-    if (decision.logLevel === 'error') this.logger.error(`Backup scheduling is unavailable: ${this.status.reason}`);
-    else this.logger.warn(`Backup scheduling is unavailable: ${this.status.reason}`);
+    this.status = {
+      state: 'unavailable',
+      reason: decision.reason ?? 'scheduling is not available',
+    };
+    if (decision.logLevel === 'error')
+      this.logger.error(
+        `Backup scheduling is unavailable: ${this.status.reason}`,
+      );
+    else
+      this.logger.warn(
+        `Backup scheduling is unavailable: ${this.status.reason}`,
+      );
   }
 
   /**
@@ -146,20 +200,28 @@ export class BackupScheduleService implements OnApplicationBootstrap, OnModuleDe
     try {
       satisfied = await this.backups.hasCompleteBackupSince(occurrence);
     } catch {
-      this.logger.warn(`Catch-up Backup for ${occurrence.toISOString()} skipped: Backup storage could not be read`);
+      this.logger.warn(
+        `Catch-up Backup for ${occurrence.toISOString()} skipped: Backup storage could not be read`,
+      );
       return;
     }
     // Logged either way, so an operator (and the production-image gate) can see that the startup decision was made.
     if (satisfied) {
-      this.logger.log(`Catch-up not needed: a complete Backup exists since ${occurrence.toISOString()}`);
+      this.logger.log(
+        `Catch-up not needed: a complete Backup exists since ${occurrence.toISOString()}`,
+      );
       return;
     }
 
     try {
       await this.backups.start({ kind: 'scheduled' });
-      this.logger.log(`Catch-up Backup started for ${occurrence.toISOString()}`);
+      this.logger.log(
+        `Catch-up Backup started for ${occurrence.toISOString()}`,
+      );
     } catch (error) {
-      this.logger.warn(`Catch-up Backup for ${occurrence.toISOString()} skipped: ${describe(error)}`);
+      this.logger.warn(
+        `Catch-up Backup for ${occurrence.toISOString()} skipped: ${describe(error)}`,
+      );
     }
   }
 
@@ -169,12 +231,17 @@ export class BackupScheduleService implements OnApplicationBootstrap, OnModuleDe
       BACKUP_SCHEDULE_TIMER,
       setTimeout(() => void this.fire(target, generation), delay),
     );
-    this.status = { state: 'scheduled', backupTime, nextRunAt: target.toISOString() };
+    this.status = {
+      state: 'scheduled',
+      backupTime,
+      nextRunAt: target.toISOString(),
+    };
   }
 
   private async fire(target: Date, generation: number): Promise<void> {
     if (generation !== this.generation) return;
-    if (this.registry.doesExist('timeout', BACKUP_SCHEDULE_TIMER)) this.registry.deleteTimeout(BACKUP_SCHEDULE_TIMER);
+    if (this.registry.doesExist('timeout', BACKUP_SCHEDULE_TIMER))
+      this.registry.deleteTimeout(BACKUP_SCHEDULE_TIMER);
 
     // Settings can change after arming (for example a direct database change), so the same checks as arming run
     // again before a scheduled run starts. Invalid settings stop scheduling, with the reason shown, and a valid
@@ -192,9 +259,13 @@ export class BackupScheduleService implements OnApplicationBootstrap, OnModuleDe
     } catch (error) {
       // Skipped, never queued: the next run is the next occurrence.
       if (error instanceof ConflictException) {
-        this.logger.warn(`Scheduled Backup for ${target.toISOString()} skipped: a Backup is already running`);
+        this.logger.warn(
+          `Scheduled Backup for ${target.toISOString()} skipped: a Backup is already running`,
+        );
       } else {
-        this.logger.warn(`Scheduled Backup for ${target.toISOString()} skipped: ${describe(error)}`);
+        this.logger.warn(
+          `Scheduled Backup for ${target.toISOString()} skipped: ${describe(error)}`,
+        );
       }
     }
 
@@ -207,7 +278,8 @@ export class BackupScheduleService implements OnApplicationBootstrap, OnModuleDe
 
   private disarm(): void {
     this.generation += 1;
-    if (this.registry.doesExist('timeout', BACKUP_SCHEDULE_TIMER)) this.registry.deleteTimeout(BACKUP_SCHEDULE_TIMER);
+    if (this.registry.doesExist('timeout', BACKUP_SCHEDULE_TIMER))
+      this.registry.deleteTimeout(BACKUP_SCHEDULE_TIMER);
   }
 }
 

@@ -61,22 +61,33 @@ export const spawnProcessRunner: ProcessRunner = {
     let captured = '';
     let outputDone: Promise<void>;
     if (spec.stdoutPath) {
-      const out = fs.createWriteStream(spec.stdoutPath, { mode: 0o600, flags: 'wx' });
+      const out = fs.createWriteStream(spec.stdoutPath, {
+        mode: 0o600,
+        flags: 'wx',
+      });
       outputDone = pipeline(child.stdout, out).catch(() => undefined);
     } else if (spec.captureStdout) {
       child.stdout.on('data', (chunk: Buffer) => {
         captured += chunk.toString('utf8');
       });
-      outputDone = new Promise((resolve) => child.stdout.once('close', () => resolve()));
+      outputDone = new Promise((resolve) =>
+        child.stdout.once('close', () => resolve()),
+      );
     } else {
       child.stdout.resume();
-      outputDone = new Promise((resolve) => child.stdout.once('close', () => resolve()));
+      outputDone = new Promise((resolve) =>
+        child.stdout.once('close', () => resolve()),
+      );
     }
 
-    const exited = new Promise<{ code: number | null; spawnError?: Error }>((resolve) => {
-      child.once('error', (spawnError) => resolve({ code: null, spawnError }));
-      child.once('close', (code) => resolve({ code }));
-    });
+    const exited = new Promise<{ code: number | null; spawnError?: Error }>(
+      (resolve) => {
+        child.once('error', (spawnError) =>
+          resolve({ code: null, spawnError }),
+        );
+        child.once('close', (code) => resolve({ code }));
+      },
+    );
 
     const onAbort = () => {
       child.kill('SIGKILL');
@@ -93,8 +104,14 @@ export const spawnProcessRunner: ProcessRunner = {
     await outputDone;
 
     if (signal.aborted) throw signal.reason ?? new Error('aborted');
-    if (outcome.spawnError) throw new ProcessFailedError(spec.command, null, outcome.spawnError.message);
-    if (outcome.code !== 0) throw new ProcessFailedError(spec.command, outcome.code, stderr);
+    if (outcome.spawnError)
+      throw new ProcessFailedError(
+        spec.command,
+        null,
+        outcome.spawnError.message,
+      );
+    if (outcome.code !== 0)
+      throw new ProcessFailedError(spec.command, outcome.code, stderr);
     return { stdout: captured };
   },
 };

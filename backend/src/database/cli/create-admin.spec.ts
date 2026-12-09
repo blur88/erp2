@@ -73,9 +73,12 @@ describe('resolveAdminInput', () => {
 
     it('still accepts valid addresses that look unusual', () => {
       expect(() =>
-        resolveAdminInput(['--username', OK_USER, '--email', 'a-b@example.co'], {
-          ADMIN_PASSWORD: OK_PASS,
-        } as NodeJS.ProcessEnv),
+        resolveAdminInput(
+          ['--username', OK_USER, '--email', 'a-b@example.co'],
+          {
+            ADMIN_PASSWORD: OK_PASS,
+          } as NodeJS.ProcessEnv,
+        ),
       ).not.toThrow();
     });
 
@@ -113,9 +116,7 @@ describe('resolveAdminInput', () => {
     });
 
     it('rejects a password missing a special character', () => {
-      expect(call(OK_USER, OK_EMAIL, 'S3cretpass')).toThrow(
-        'uppercase letter',
-      );
+      expect(call(OK_USER, OK_EMAIL, 'S3cretpass')).toThrow('uppercase letter');
     });
   });
 
@@ -130,19 +131,17 @@ describe('resolveAdminInput', () => {
 
   it('throws when username is absent', () => {
     expect(() =>
-      resolveAdminInput(
-        ['--email', 'root@example.com'],
-        { ADMIN_PASSWORD: 'S3cret!pass' } as NodeJS.ProcessEnv,
-      ),
+      resolveAdminInput(['--email', 'root@example.com'], {
+        ADMIN_PASSWORD: 'S3cret!pass',
+      } as NodeJS.ProcessEnv),
     ).toThrow('--username');
   });
 
   it('throws when email is absent', () => {
     expect(() =>
-      resolveAdminInput(
-        ['--username', 'root'],
-        { ADMIN_PASSWORD: 'S3cret!pass' } as NodeJS.ProcessEnv,
-      ),
+      resolveAdminInput(['--username', 'root'], {
+        ADMIN_PASSWORD: 'S3cret!pass',
+      } as NodeJS.ProcessEnv),
     ).toThrow('--email');
   });
 });
@@ -158,9 +157,7 @@ describe('createAdmin', () => {
     const repo = {
       findOne: (jest.fn as unknown as any)(({ where }: any) => {
         const [[field, value]] = Object.entries(where);
-        return Promise.resolve(
-          rows.find((r) => r[field] === value) ?? null,
-        );
+        return Promise.resolve(rows.find((r) => r[field] === value) ?? null);
       }),
       create: (jest.fn as unknown as any)((v: any) => v),
       save: (jest.fn as unknown as any)((v: any) => Promise.resolve(v)),

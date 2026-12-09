@@ -9,10 +9,7 @@ import {
   UserRole,
   UserStatus,
 } from '../src/database/entities/user.entity';
-import {
-  Product,
-  ProductType,
-} from '../src/database/entities/product.entity';
+import { Product, ProductType } from '../src/database/entities/product.entity';
 import { Category } from '../src/database/entities/category.entity';
 import { PaymentMethodEntity } from '../src/database/entities/payment-method.entity';
 import { ChartOfAccount } from '../src/modules/accounting/entities/chart-of-account.entity';
@@ -52,7 +49,15 @@ async function seedAccounting(ds: DataSource) {
   ] as const;
   for (const [code, name, type] of groups) {
     if (!(await coa.findOneBy({ code }))) {
-      await coa.save(coa.create({ code, name, type, isSystem: true, isPostable: false } as any));
+      await coa.save(
+        coa.create({
+          code,
+          name,
+          type,
+          isSystem: true,
+          isPostable: false,
+        } as any),
+      );
     }
   }
   const children = [
@@ -71,40 +76,81 @@ async function seedAccounting(ds: DataSource) {
   for (const [code, name, type, parentCode] of children) {
     if (!(await coa.findOneBy({ code }))) {
       const parent = await coa.findOneByOrFail({ code: parentCode });
-      await coa.save(coa.create({ code, name, type, parentId: parent.id, isSystem: true, isPostable: true } as any));
+      await coa.save(
+        coa.create({
+          code,
+          name,
+          type,
+          parentId: parent.id,
+          isSystem: true,
+          isPostable: true,
+        } as any),
+      );
     }
   }
   const settingsRepo = ds.getRepository(AccountingSettings);
   if (!(await settingsRepo.findOneBy({ id: true } as any))) {
     const id = async (c: string) => (await coa.findOneByOrFail({ code: c })).id;
-    await settingsRepo.save(settingsRepo.create({
-      id: true, cashAccountId: await id('1100'), bankAccountId: await id('1200'),
-      inventoryAccountId: await id('1300'), supplierDepositAccountId: await id('1400'),
-      customerDepositAccountId: await id('2100'), openingBalanceEquityAccountId: await id('3200'),
-      ownerCapitalAccountId: await id('3100'), ownerDrawingsAccountId: await id('3300'),
-      salesRevenueAccountId: await id('4100'), cogsAccountId: await id('5100'),
-      defaultExpenseAccountId: await id('6990'),
-    } as any));
+    await settingsRepo.save(
+      settingsRepo.create({
+        id: true,
+        cashAccountId: await id('1100'),
+        bankAccountId: await id('1200'),
+        inventoryAccountId: await id('1300'),
+        supplierDepositAccountId: await id('1400'),
+        customerDepositAccountId: await id('2100'),
+        openingBalanceEquityAccountId: await id('3200'),
+        ownerCapitalAccountId: await id('3100'),
+        ownerDrawingsAccountId: await id('3300'),
+        salesRevenueAccountId: await id('4100'),
+        cogsAccountId: await id('5100'),
+        defaultExpenseAccountId: await id('6990'),
+      } as any),
+    );
   }
 }
 
-async function seedPaymentMethods(ds: DataSource): Promise<{ cash: PaymentMethodEntity; bank: PaymentMethodEntity }> {
+async function seedPaymentMethods(
+  ds: DataSource,
+): Promise<{ cash: PaymentMethodEntity; bank: PaymentMethodEntity }> {
   const pmRepo = ds.getRepository(PaymentMethodEntity);
   let cash = await pmRepo.findOne({ where: { code: 'CASH' } });
   if (!cash) {
-    cash = await pmRepo.save(pmRepo.create({ code: 'CASH', name: 'Cash', useForPurchases: true, accountingChannel: 'CASH', sortOrder: 1 }));
+    cash = await pmRepo.save(
+      pmRepo.create({
+        code: 'CASH',
+        name: 'Cash',
+        useForPurchases: true,
+        accountingChannel: 'CASH',
+        sortOrder: 1,
+      }),
+    );
   }
   let bank = await pmRepo.findOne({ where: { code: 'BANK' } });
   if (!bank) {
-    bank = await pmRepo.save(pmRepo.create({ code: 'BANK', name: 'Bank Transfer', useForPurchases: true, accountingChannel: 'BANK', sortOrder: 2 }));
+    bank = await pmRepo.save(
+      pmRepo.create({
+        code: 'BANK',
+        name: 'Bank Transfer',
+        useForPurchases: true,
+        accountingChannel: 'BANK',
+        sortOrder: 2,
+      }),
+    );
   }
   return { cash, bank };
 }
 
-async function seedProducts(ds: DataSource): Promise<{ goods: Product; service: Product }> {
-  const category = await ds.getRepository(Category).save(
-    ds.getRepository(Category).create({ name: `OE Test Category ${Date.now()}`, level: 0 }),
-  );
+async function seedProducts(
+  ds: DataSource,
+): Promise<{ goods: Product; service: Product }> {
+  const category = await ds
+    .getRepository(Category)
+    .save(
+      ds
+        .getRepository(Category)
+        .create({ name: `OE Test Category ${Date.now()}`, level: 0 }),
+    );
   const goods = await ds.getRepository(Product).save(
     ds.getRepository(Product).create({
       name: `OE Goods ${Date.now()}`,
@@ -143,7 +189,13 @@ describe('Owner Equity (e2e)', () => {
 
   let ref: string;
   let stockRef: string;
-  const oneRefund: { refunds: Array<{ paymentMethodId: string; amount: string; refundDate: string }> } = { refunds: [] };
+  const oneRefund: {
+    refunds: Array<{
+      paymentMethodId: string;
+      amount: string;
+      refundDate: string;
+    }>;
+  } = { refunds: [] };
 
   // Logged in ONCE below. NOTE: this is a suite-runtime convention, not a
   // throttling requirement. Rate limiting is enforced only by nginx
@@ -193,7 +245,9 @@ describe('Owner Equity (e2e)', () => {
       }),
     );
     createdUserId = user.id;
-    docNumberSnapshot = await ds.query(`SELECT * FROM document_number_settings`);
+    docNumberSnapshot = await ds.query(
+      `SELECT * FROM document_number_settings`,
+    );
 
     const loginRes = await request(app.getHttpServer())
       .post('/auth/login')
@@ -203,7 +257,8 @@ describe('Owner Equity (e2e)', () => {
 
     const server = app.getHttpServer();
     const auth = (r: request.Test) => r.set('Authorization', `Bearer ${token}`);
-    post = (path: string, body: any = {}) => auth(request(server).post(path).send(body));
+    post = (path: string, body: any = {}) =>
+      auth(request(server).post(path).send(body));
     get = (path: string) => auth(request(server).get(path));
     del = (path: string) => auth(request(server).delete(path));
   });
@@ -226,14 +281,24 @@ describe('Owner Equity (e2e)', () => {
             `DELETE FROM journal_entry_line WHERE "entryId" IN (SELECT id FROM journal_entry WHERE "sourceRef" = ANY($1))`,
             [ownedRefs],
           );
-          await ds.query(`DELETE FROM journal_entry WHERE "sourceRef" = ANY($1)`, [ownedRefs]);
+          await ds.query(
+            `DELETE FROM journal_entry WHERE "sourceRef" = ANY($1)`,
+            [ownedRefs],
+          );
           await ds.query(
             `DELETE FROM stock_movements WHERE "referenceType" = 'owner_equity' AND "referenceId" IN (SELECT id FROM owner_equity_documents WHERE "referenceNumber" = ANY($1))`,
             [ownedRefs],
           );
-          await ds.query(`DELETE FROM owner_equity_documents WHERE "referenceNumber" = ANY($1)`, [ownedRefs]);
-          await ds.query(`DELETE FROM products WHERE id = ANY($1)`, [[productId, serviceProductId]]);
-          await ds.query(`DELETE FROM categories WHERE id = $1`, [productCategoryId]);
+          await ds.query(
+            `DELETE FROM owner_equity_documents WHERE "referenceNumber" = ANY($1)`,
+            [ownedRefs],
+          );
+          await ds.query(`DELETE FROM products WHERE id = ANY($1)`, [
+            [productId, serviceProductId],
+          ]);
+          await ds.query(`DELETE FROM categories WHERE id = $1`, [
+            productCategoryId,
+          ]);
         }
         // Own-traces cleanup (issue #1204): CREATE/SETTLEMENT/REFUND audits
         // carry this suite's userId/username + owned doc ids.
@@ -275,8 +340,9 @@ describe('Owner Equity (e2e)', () => {
   async function ownedAccountTotals(
     sourceRef: string,
   ): Promise<Map<string, { debit: bigint; credit: bigint }>> {
-    const rows: Array<{ code: string; debit: string; credit: string }> = await ds.query(
-      `SELECT a.code AS code,
+    const rows: Array<{ code: string; debit: string; credit: string }> =
+      await ds.query(
+        `SELECT a.code AS code,
               COALESCE(SUM(l.debit), 0)::text  AS debit,
               COALESCE(SUM(l.credit), 0)::text AS credit
          FROM journal_entry_line l
@@ -284,11 +350,14 @@ describe('Owner Equity (e2e)', () => {
          JOIN chart_of_account a  ON a.id = l."accountId"
         WHERE e."sourceRef" = $1
         GROUP BY a.code`,
-      [sourceRef],
-    );
+        [sourceRef],
+      );
     const map = new Map<string, { debit: bigint; credit: bigint }>();
     for (const r of rows) {
-      map.set(r.code, { debit: toMinorUnits(r.debit), credit: toMinorUnits(r.credit) });
+      map.set(r.code, {
+        debit: toMinorUnits(r.debit),
+        credit: toMinorUnits(r.credit),
+      });
     }
     return map;
   }
@@ -309,7 +378,10 @@ describe('Owner Equity (e2e)', () => {
     await ds.getRepository(Product).update(id, { stockQuantity: quantity });
   }
 
-  async function createStockDrawing(body: { productId: string; quantity: string }): Promise<string> {
+  async function createStockDrawing(body: {
+    productId: string;
+    quantity: string;
+  }): Promise<string> {
     const res = await post('/accounting/owner-equity', {
       type: 'STOCK_DRAWING',
       equityDate: '2026-08-16',
@@ -319,7 +391,9 @@ describe('Owner Equity (e2e)', () => {
     return res.body.data.referenceNumber;
   }
 
-  async function createInjection(body: { totalAmount: string }): Promise<string> {
+  async function createInjection(body: {
+    totalAmount: string;
+  }): Promise<string> {
     const res = await post('/accounting/owner-equity', {
       type: 'CAPITAL_INJECTION',
       equityDate: '2026-08-16',
@@ -329,11 +403,13 @@ describe('Owner Equity (e2e)', () => {
     return res.body.data.referenceNumber;
   }
 
-  async function journalEntriesFor(referenceNumber: string): Promise<Array<{
-    id: string;
-    sourceEventId: string | null;
-    reversalOfEntryId: string | null;
-  }>> {
+  async function journalEntriesFor(referenceNumber: string): Promise<
+    Array<{
+      id: string;
+      sourceEventId: string | null;
+      reversalOfEntryId: string | null;
+    }>
+  > {
     return ds.query(
       `SELECT id, "sourceEventId", "reversalOfEntryId" FROM journal_entry WHERE "sourceRef" = $1 ORDER BY "createdAt"`,
       [referenceNumber],
@@ -353,12 +429,26 @@ describe('Owner Equity (e2e)', () => {
     expect(created.body.data.documentStatus).toBe('DRAFT');
 
     await post(`/accounting/owner-equity/${ref}/settle`, {
-      settlements: [{ paymentMethodId: bankMethodId, settlementDate: '2026-08-16', amount: '8000.00' }],
+      settlements: [
+        {
+          paymentMethodId: bankMethodId,
+          settlementDate: '2026-08-16',
+          amount: '8000.00',
+        },
+      ],
     }).expect(201);
-    expect((await get(`/accounting/owner-equity/${ref}`)).body.data.documentStatus).toBe('DRAFT');
+    expect(
+      (await get(`/accounting/owner-equity/${ref}`)).body.data.documentStatus,
+    ).toBe('DRAFT');
 
     await post(`/accounting/owner-equity/${ref}/settle`, {
-      settlements: [{ paymentMethodId: cashMethodId, settlementDate: '2026-08-16', amount: '12000.00' }],
+      settlements: [
+        {
+          paymentMethodId: cashMethodId,
+          settlementDate: '2026-08-16',
+          amount: '12000.00',
+        },
+      ],
     }).expect(201);
     // #1094: the settling call itself completes the document — there is no
     // intermediate READY and no Complete action for monetary documents.
@@ -381,7 +471,13 @@ describe('Owner Equity (e2e)', () => {
 
   it('rejects over-settlement', async () => {
     await post(`/accounting/owner-equity/${ref}/settle`, {
-      settlements: [{ paymentMethodId: cashMethodId, settlementDate: '2026-08-16', amount: '999999.00' }],
+      settlements: [
+        {
+          paymentMethodId: cashMethodId,
+          settlementDate: '2026-08-16',
+          amount: '999999.00',
+        },
+      ],
     }).expect(400);
   });
 
@@ -392,8 +488,16 @@ describe('Owner Equity (e2e)', () => {
 
     const doc = (await get(`/accounting/owner-equity/${ref}`)).body.data;
     expect(doc.documentStatus).toBe('COMPLETED');
-    const source = doc.settlements.find((s: any) => toMinorUnits(s.amount) > 0n);
-    oneRefund.refunds = [{ paymentMethodId: cashMethodId, amount: '1000.00', refundDate: '2026-08-16' }];
+    const source = doc.settlements.find(
+      (s: any) => toMinorUnits(s.amount) > 0n,
+    );
+    oneRefund.refunds = [
+      {
+        paymentMethodId: cashMethodId,
+        amount: '1000.00',
+        refundDate: '2026-08-16',
+      },
+    ];
     await post(`/accounting/owner-equity/${ref}/refund`, oneRefund).expect(201);
 
     const refunded = (await get(`/accounting/owner-equity/${ref}`)).body.data;
@@ -416,7 +520,9 @@ describe('Owner Equity (e2e)', () => {
 
   it('restores stock and reverses the entry on uncomplete', async () => {
     const before = await productStock(productId);
-    await post(`/accounting/owner-equity/${stockRef}/uncomplete`, {}).expect(201);
+    await post(`/accounting/owner-equity/${stockRef}/uncomplete`, {}).expect(
+      201,
+    );
     expect(await productStock(productId)).toBe(before + 2);
   });
 
@@ -424,10 +530,15 @@ describe('Owner Equity (e2e)', () => {
     // Fresh drawing so the lifecycle below is exactly complete → uncomplete →
     // complete: the brief's counts (2 originals, 1 reversal) are for a document
     // whose whole entry history is this sequence.
-    const freshRef = await createStockDrawing({ productId, quantity: '2.0000' });
+    const freshRef = await createStockDrawing({
+      productId,
+      quantity: '2.0000',
+    });
     ownedRefs.push(freshRef);
     await post(`/accounting/owner-equity/${freshRef}/complete`, {}).expect(201);
-    await post(`/accounting/owner-equity/${freshRef}/uncomplete`, {}).expect(201);
+    await post(`/accounting/owner-equity/${freshRef}/uncomplete`, {}).expect(
+      201,
+    );
     await post(`/accounting/owner-equity/${freshRef}/complete`, {}).expect(201);
 
     const entries = await journalEntriesFor(freshRef);
@@ -440,7 +551,10 @@ describe('Owner Equity (e2e)', () => {
   });
 
   it('rejects a stock drawing above available stock', async () => {
-    const tooBig = await createStockDrawing({ productId, quantity: '999999.0000' });
+    const tooBig = await createStockDrawing({
+      productId,
+      quantity: '999999.0000',
+    });
     ownedRefs.push(tooBig);
     await post(`/accounting/owner-equity/${tooBig}/complete`, {}).expect(400);
   });
@@ -476,7 +590,8 @@ describe('Owner Equity (e2e)', () => {
       post(`/accounting/owner-equity/${b}/complete`, {}),
     ]);
     const codes = results.map((r) =>
-      r.status === 'fulfilled' ? (r.value as any).status : 500);
+      r.status === 'fulfilled' ? (r.value as any).status : 500,
+    );
 
     expect(codes.filter((c) => c === 201)).toHaveLength(1);
     expect(codes.filter((c) => c === 400)).toHaveLength(1);
@@ -488,14 +603,25 @@ describe('Owner Equity (e2e)', () => {
     // lock must let exactly one through.
     const injection = await createInjection({ totalAmount: '100.00' });
     ownedRefs.push(injection);
-    const line = [{ paymentMethodId: cashMethodId, settlementDate: '2026-08-16', amount: '100.00' }];
+    const line = [
+      {
+        paymentMethodId: cashMethodId,
+        settlementDate: '2026-08-16',
+        amount: '100.00',
+      },
+    ];
 
     const results = await Promise.allSettled([
-      post(`/accounting/owner-equity/${injection}/settle`, { settlements: line }),
-      post(`/accounting/owner-equity/${injection}/settle`, { settlements: line }),
+      post(`/accounting/owner-equity/${injection}/settle`, {
+        settlements: line,
+      }),
+      post(`/accounting/owner-equity/${injection}/settle`, {
+        settlements: line,
+      }),
     ]);
     const codes = results.map((r) =>
-      r.status === 'fulfilled' ? (r.value as any).status : 500);
+      r.status === 'fulfilled' ? (r.value as any).status : 500,
+    );
 
     expect(codes.filter((c) => c === 201)).toHaveLength(1);
     const doc = (await get(`/accounting/owner-equity/${injection}`)).body.data;
@@ -539,10 +665,14 @@ describe('Owner Equity (e2e)', () => {
         const row = (await repo.save(
           repo.create({
             referenceNumber: `EQ-${yy}-${seq}`,
-            equityDate: '2026-08-16', type: 'CAPITAL_INJECTION',
-            description: 'numbering fixture', documentStatus: 'DRAFT',
-            settlementStatus: 'UNSETTLED', totalAmount: '1.0000',
-            settledAmount: '0.0000', balance: '1.0000',
+            equityDate: '2026-08-16',
+            type: 'CAPITAL_INJECTION',
+            description: 'numbering fixture',
+            documentStatus: 'DRAFT',
+            settlementStatus: 'UNSETTLED',
+            totalAmount: '1.0000',
+            settledAmount: '0.0000',
+            balance: '1.0000',
           } as any),
         )) as unknown as OwnerEquityDocument;
         ownedRefs.push(row.referenceNumber);
@@ -550,7 +680,9 @@ describe('Owner Equity (e2e)', () => {
 
       await settings.syncDocumentNumbersWithDatabase();
 
-      expect(await settings.generateDocumentNumber('Owner Equity')).toBe(`EQ-${yy}-1001`);
+      expect(await settings.generateDocumentNumber('Owner Equity')).toBe(
+        `EQ-${yy}-1001`,
+      );
     });
   });
 });
