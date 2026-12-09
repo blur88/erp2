@@ -19,7 +19,7 @@ vi.mock('react-router-dom', async (importOriginal) => {
   return { ...actual, useNavigate: () => mockNavigate }
 })
 
-const baseUser = {
+const baseUser: ReturnType<typeof authReducer>['user'] = {
   id: '1',
   username: 'jdoe',
   firstName: 'Jane',
@@ -33,7 +33,9 @@ const baseUser = {
   updatedAt: '2024-01-01',
 }
 
-const makeStore = (authOverrides = {}) =>
+type AuthState = ReturnType<typeof authReducer>
+
+const makeStore = (authOverrides: Partial<AuthState> = {}) =>
   configureStore({
     reducer: { auth: authReducer },
     preloadedState: {
@@ -48,7 +50,7 @@ const makeStore = (authOverrides = {}) =>
         inactivityTimeoutMinutes: 30,
         rememberMe: false,
         ...authOverrides,
-      },
+      } satisfies AuthState,
     },
   })
 

@@ -2,7 +2,7 @@ import { render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { describe, expect, it } from 'vitest'
 
-import type { SalesOrder, SalesOrderItem } from '@/types'
+import { CustomerType, type SalesOrder, type SalesOrderItem } from '@/types'
 
 import OrderOverviewTab from '../OrderOverviewTab'
 
@@ -14,12 +14,14 @@ function makeItem(
     product: {
       id: 'p1',
       name: 'Widget',
-      sku: 'W1',
-      price: 10,
-      quantity: 100,
+      slug: 'widget',
+      barcode: 'W1',
+      type: 'Stocked Product',
+      baseCost: 10,
+      stockQuantity: 100,
+      isOutOfStock: false,
       categoryId: 'cat1',
       isActive: true,
-      unit: 'pcs',
       createdAt: new Date(),
       updatedAt: new Date(),
     },
@@ -27,6 +29,7 @@ function makeItem(
     unitPrice: 50,
     discount: 0,
     total: 100,
+    totalAmount: 100,
     discountType: 'percentage',
     discountPercent: 0,
     discountAmount: 0,
@@ -46,7 +49,7 @@ function makeOrder(overrides: Partial<SalesOrder> = {}): SalesOrder {
       slug: 'acme',
       name: 'Acme Corp',
       isActive: true,
-      type: 'BUSINESS' as any,
+      type: CustomerType.BUSINESS,
       totalSales: 0,
       totalOrders: 0,
       averageOrderValue: 0,
@@ -63,7 +66,7 @@ function makeOrder(overrides: Partial<SalesOrder> = {}): SalesOrder {
     createdAt: new Date('2026-01-15'),
     updatedAt: new Date('2026-01-15'),
     ...overrides,
-  } as SalesOrder
+  }
 }
 
 function renderTab(order: SalesOrder) {

@@ -1,12 +1,14 @@
 import { configureStore } from '@reduxjs/toolkit'
 import { describe, expect, it, vi } from 'vitest'
 
-import api from '@/services/api'
 import { inventoryApiSlice } from '@/store/api/inventoryApi'
 
-vi.mock('@/services/api', () => ({
-  default: vi.fn(),
+const { mockApi } = vi.hoisted(() => ({
+  // This API path uses Axios's config-object overload.
+  mockApi: vi.fn<(config: import('axios').AxiosRequestConfig) => Promise<{ data: unknown }>>(),
 }))
+
+vi.mock('@/services/api', () => ({ default: mockApi }))
 
 describe('inventoryApiSlice', () => {
   it('defines core inventory endpoints', () => {
@@ -34,7 +36,7 @@ describe('inventoryApiSlice', () => {
 
 describe('getProducts params', () => {
   it('sends uppercase sortOrder ASC by default', async () => {
-    vi.mocked(api).mockResolvedValue({ data: { data: [], meta: { total: 0 } } })
+    mockApi.mockResolvedValue({ data: { data: [], meta: { total: 0 } } })
 
     const store = configureStore({
       reducer: { [inventoryApiSlice.reducerPath]: inventoryApiSlice.reducer },
@@ -44,8 +46,8 @@ describe('getProducts params', () => {
 
     await store.dispatch(inventoryApiSlice.endpoints.getProducts.initiate(undefined))
 
-    expect(api).toHaveBeenCalledTimes(1)
-    const sentConfig = vi.mocked(api).mock.calls[0][0] as { params: Record<string, unknown> }
+    expect(mockApi).toHaveBeenCalledTimes(1)
+    const [sentConfig] = mockApi.mock.calls[0]
     expect(sentConfig.params.sortOrder).toBe('ASC')
     expect(sentConfig.params.isActive).toBe(true)
     expect(sentConfig.params.sortBy).toBe('name')

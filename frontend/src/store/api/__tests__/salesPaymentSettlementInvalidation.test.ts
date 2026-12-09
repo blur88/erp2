@@ -60,21 +60,25 @@ function makeStore() {
 
 const ARGS = { settlementDate: '2026-09-26', page: 1, limit: 25 }
 const selectRows = (store: ReturnType<typeof makeStore>) =>
-  accountingApiSlice.endpoints.getEligibleSettlementRows.select(ARGS)(store.getState() as any).data
-    ?.data
+  accountingApiSlice.endpoints.getEligibleSettlementRows.select(ARGS)(store.getState()).data?.data
 
 const MUTATIONS = {
-  recordOrderPayments: () =>
-    salesApiSlice.endpoints.recordOrderPayments.initiate({
-      id: 'so-1',
-      payments: [{ paymentMethodId: 'pm-atome', amount: '100', paymentDate: '2026-09-20' }],
-    }),
-  recordOrderRefunds: () =>
-    salesApiSlice.endpoints.recordOrderRefunds.initiate({
-      id: 'so-1',
-      refunds: [{ paymentMethodId: 'pm-atome', amount: '100', paymentDate: '2026-09-20' }],
-    }),
-  unpaySalesOrder: () => salesApiSlice.endpoints.unpaySalesOrder.initiate('so-1'),
+  recordOrderPayments: (store: ReturnType<typeof makeStore>) =>
+    store.dispatch(
+      salesApiSlice.endpoints.recordOrderPayments.initiate({
+        id: 'so-1',
+        payments: [{ paymentMethodId: 'pm-atome', amount: '100', paymentDate: '2026-09-20' }],
+      }),
+    ),
+  recordOrderRefunds: (store: ReturnType<typeof makeStore>) =>
+    store.dispatch(
+      salesApiSlice.endpoints.recordOrderRefunds.initiate({
+        id: 'so-1',
+        refunds: [{ paymentMethodId: 'pm-atome', amount: '100', paymentDate: '2026-09-20' }],
+      }),
+    ),
+  unpaySalesOrder: (store: ReturnType<typeof makeStore>) =>
+    store.dispatch(salesApiSlice.endpoints.unpaySalesOrder.initiate('so-1')),
 }
 
 afterEach(() => {
@@ -82,9 +86,9 @@ afterEach(() => {
 })
 
 describe('Provider settlement eligible rows cross-slice invalidation', () => {
-  it.each(Object.keys(MUTATIONS) as (keyof typeof MUTATIONS)[])(
+  it.each(Object.entries(MUTATIONS))(
     're-fetches the eligible rows after %s',
-    async (name) => {
+    async (_name, mutate) => {
       let rows: unknown[] = []
       routeApiByUrl(() => rows)
       const store = makeStore()
@@ -97,7 +101,7 @@ describe('Provider settlement eligible rows cross-slice invalidation', () => {
       expect(selectRows(store)).toEqual([])
 
       rows = [ATOME_ROW]
-      await store.dispatch(MUTATIONS[name]())
+      await mutate(store)
 
       await vi.waitFor(() => expect(countEligibleGets()).toBe(2))
       await vi.waitFor(() => expect(selectRows(store)).toEqual([ATOME_ROW]))
@@ -119,7 +123,7 @@ describe('Provider settlement eligible rows cross-slice invalidation', () => {
       accountingApiSlice.endpoints.getEligibleSettlementRows.initiate(ARGS),
     )
     await sub
-    await store.dispatch(MUTATIONS.recordOrderPayments())
+    await MUTATIONS.recordOrderPayments(store)
 
     expect(countEligibleGets()).toBe(1)
     sub.unsubscribe()
@@ -167,13 +171,13 @@ describe('Provider settlement eligible methods', () => {
     expect(methodGets()).toHaveLength(1)
 
     methods = [ATOME]
-    await store.dispatch(MUTATIONS.recordOrderPayments())
+    await MUTATIONS.recordOrderPayments(store)
 
     await vi.waitFor(() => expect(methodGets()).toHaveLength(2))
     await vi.waitFor(() =>
       expect(
         accountingApiSlice.endpoints.getEligibleSettlementMethods.select(METHOD_ARGS)(
-          store.getState() as any,
+          store.getState(),
         ).data,
       ).toEqual([ATOME]),
     )

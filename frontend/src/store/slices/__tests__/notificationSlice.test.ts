@@ -32,7 +32,13 @@ function createTestStore(preloadedState?: {
   }
 }) {
   return configureStore({
-    reducer: { notifications: notificationReducer },
+    reducer: {
+      // RootState selectors also require the persistence metadata.
+      _persist: (
+        state: { version: number; rehydrated: boolean } = { version: 6, rehydrated: true },
+      ) => state,
+      notifications: notificationReducer,
+    },
     preloadedState,
     middleware: (getDefaultMiddleware) => getDefaultMiddleware({ serializableCheck: false }),
   })

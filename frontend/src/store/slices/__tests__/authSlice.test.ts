@@ -25,6 +25,7 @@ vi.mock('../../../services/authApi', () => ({
 
 // Type for the test store state
 type TestRootState = {
+  _persist: { version: number; rehydrated: boolean }
   auth: ReturnType<typeof authReducer>
 }
 
@@ -34,6 +35,10 @@ describe('authSlice', () => {
   beforeEach(() => {
     store = configureStore({
       reducer: {
+        // RootState selectors also require the persistence metadata.
+        _persist: (
+          state: { version: number; rehydrated: boolean } = { version: 6, rehydrated: true },
+        ) => state,
         auth: authReducer,
       },
     })

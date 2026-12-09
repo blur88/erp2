@@ -73,7 +73,7 @@ describe('NotificationPanel copy button', () => {
     )
     document.body.appendChild(anchorEl)
 
-    render(<NotificationPanel anchorEl={anchorEl} open={true} onClose={vi.fn()} />)
+    render(<NotificationPanel anchorEl={anchorEl} onClose={vi.fn()} />)
 
     const copyButton = screen.getByTestId('ContentCopyIcon').closest('button')
     expect(copyButton).not.toBeNull()
@@ -105,7 +105,7 @@ describe('NotificationPanel copy button', () => {
     )
     document.body.appendChild(anchorEl)
 
-    render(<NotificationPanel anchorEl={anchorEl} open={true} onClose={vi.fn()} />)
+    render(<NotificationPanel anchorEl={anchorEl} onClose={vi.fn()} />)
 
     const copyButton = screen.getByTestId('ContentCopyIcon').closest('button')
     fireEvent.click(copyButton as HTMLButtonElement)

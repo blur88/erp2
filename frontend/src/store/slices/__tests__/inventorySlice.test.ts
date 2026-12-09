@@ -6,6 +6,8 @@ import type { Category } from '@/types'
 
 const makeCategory = (id: string, name: string): Category => ({
   id,
+  slug: `category-${id}`,
+  isEnabled: true,
   name,
   level: 0,
   fullPath: name,
@@ -20,6 +22,10 @@ describe('inventorySlice', () => {
   it('stores the selected category', () => {
     const store = configureStore({
       reducer: {
+        // RootState selectors also require the persistence metadata.
+        _persist: (
+          state: { version: number; rehydrated: boolean } = { version: 6, rehydrated: true },
+        ) => state,
         inventory: inventoryReducer,
       },
     })
@@ -33,6 +39,10 @@ describe('inventorySlice', () => {
   it('clears the selected category', () => {
     const store = configureStore({
       reducer: {
+        // RootState selectors also require the persistence metadata.
+        _persist: (
+          state: { version: number; rehydrated: boolean } = { version: 6, rehydrated: true },
+        ) => state,
         inventory: inventoryReducer,
       },
     })

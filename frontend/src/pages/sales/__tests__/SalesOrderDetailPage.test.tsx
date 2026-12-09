@@ -84,13 +84,13 @@ function makeOrder(overrides: Partial<SalesOrder> = {}): SalesOrder {
     status: 'DRAFT',
     paymentStatus: 'UNPAID',
     customerId: 'c1',
-    totalAmount: 500,
-    paidAmount: 0,
+    totalAmount: '500',
+    paidAmount: '0',
     orderDate: new Date('2026-01-15'),
     createdAt: new Date('2026-01-15'),
     updatedAt: new Date('2026-01-15'),
     ...overrides,
-  } as SalesOrder
+  }
 }
 
 function renderPage(orderNumber = 'SO-26-001', search = '') {
@@ -227,7 +227,29 @@ describe('SalesOrderDetailPage', () => {
       data: makeOrder({
         status: 'READY',
         paymentStatus: 'PAID',
-        items: [{ product: { name: 'Widget', stockQuantity: 0 }, quantity: 1 }],
+        items: [
+          {
+            id: 'item-1',
+            product: {
+              id: 'p1',
+              slug: 'widget',
+              name: 'Widget',
+              barcode: 'W1',
+              type: 'Stocked Product',
+              baseCost: 10,
+              stockQuantity: 0,
+              isActive: true,
+              isOutOfStock: true,
+              createdAt: new Date('2026-01-15'),
+              updatedAt: new Date('2026-01-15'),
+            },
+            quantity: 1,
+            unitPrice: 500,
+            discount: 0,
+            total: 500,
+            totalAmount: 500,
+          },
+        ],
       }),
       isLoading: false,
     })

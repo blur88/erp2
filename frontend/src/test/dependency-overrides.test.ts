@@ -13,7 +13,7 @@ const fixtures = join(root, 'backend/scripts/__tests__/fixtures/dependency-overr
 function fixture() {
   const directory = mkdtempSync(join(tmpdir(), 'frontend-overrides-'))
   onTestFinished(() => rmSync(directory, { recursive: true, force: true }))
-  const manifest = JSON.parse(readFileSync(join(fixtures, 'shared/package.json')))
+  const manifest = JSON.parse(readFileSync(join(fixtures, 'shared/package.json'), 'utf8'))
   delete manifest.jest
   manifest.type = 'module'
   manifest.devDependencies = { vitest: '^5.0.0' }
@@ -54,7 +54,7 @@ function fixture() {
     ],
     { cwd: directory },
   )
-  const entries = JSON.parse(readFileSync(join(fixtures, 'shared-exceptions.json')))
+  const entries = JSON.parse(readFileSync(join(fixtures, 'shared-exceptions.json'), 'utf8'))
   return { directory, entries }
 }
 
@@ -102,12 +102,13 @@ test(
 
 test('preserves spec reference safeguards for frontend exceptions', { timeout: 120000 }, () => {
   const project = fixture()
-  for (const [spec, message] of [
+  const cases: Array<[unknown, RegExp]> = [
     [undefined, /Missing spec/],
     [42, /Invalid spec/],
     ['/absolute.test.ts', /Invalid spec/],
     ['src/absent.test.ts', /Nonexistent spec/],
-  ]) {
+  ]
+  for (const [spec, message] of cases) {
     const result = check(project, spec)
     assert.equal(result.status, 1, result.stderr)
     assert.match(result.stderr, message)
