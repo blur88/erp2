@@ -55,7 +55,7 @@ describe('cross-slice JournalEntry invalidation', () => {
     await store.dispatch(
       purchasingApiSlice.endpoints.recordVendorPayments.initiate({
         purchaseOrderId: 'po-1',
-        payments: [{ paymentMethodId: 'pm-1', amount: 10 }],
+        payments: [{ paymentMethodId: 'pm-1', amount: '10' }],
       }),
     )
 

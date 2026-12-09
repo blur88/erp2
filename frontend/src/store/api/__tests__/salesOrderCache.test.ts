@@ -8,6 +8,8 @@ import { CustomerType, type SalesOrder } from '@/types'
 function createOrder(overrides: Partial<SalesOrder> = {}): SalesOrder {
   return {
     id: 'order-1',
+    status: 'DRAFT',
+    paymentStatus: 'UNPAID',
     orderNumber: 'SO-000001',
     orderDate: new Date('2026-03-07'),
     totalAmount: '100',
