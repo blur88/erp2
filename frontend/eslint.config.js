@@ -1,3 +1,4 @@
+import prettier from 'eslint-plugin-prettier'
 import js from '@eslint/js'
 import globals from 'globals'
 import tseslint from 'typescript-eslint'
@@ -5,6 +6,7 @@ import reactHooks from 'eslint-plugin-react-hooks'
 import { reactRefresh } from 'eslint-plugin-react-refresh'
 
 export default tseslint.config(
+  { plugins: { prettier }, rules: { 'prettier/prettier': 'error' } },
   { ignores: ['dist'] },
   {
     files: ['**/*.{js,mjs,cjs,ts,tsx}'],

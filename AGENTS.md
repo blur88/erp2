@@ -38,8 +38,8 @@ Quality and checks:
 
 ## Coding Style & Naming Conventions
 Primary language is TypeScript.
-- Backend formatting uses Prettier with `backend/.prettierrc`, enforced in CI by the `prettier/prettier` ESLint rule and fixed locally with `npm run lint`. Frontend uses ESLint + TypeScript checks.
-- A Prettier version update must include the resulting backend reformat.
+- Backend formatting uses Prettier with `backend/.prettierrc`, enforced in CI by the `prettier/prettier` ESLint rule and fixed locally with `npm run lint`. Frontend formatting uses Prettier with `frontend/.prettierrc`, enforced by the same `prettier/prettier` ESLint error rule; fix locally with `npx eslint . --fix` from `frontend/`. CI lint stays read-only.
+- A Prettier version update must include the resulting reformat for each affected app.
 - Use 2-space indentation and keep imports organized by feature/domain.
 - Naming: `PascalCase` for React components/classes, `camelCase` for variables/functions, `kebab-case` for filenames where established.
 - Keep DTOs and services grouped by module in backend. Shared entities live in `backend/src/database/entities`; module-local entities also exist in accounting, bank-reconciliations, owner-equity and provider-settlements modules.
