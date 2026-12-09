@@ -1,5 +1,5 @@
-import React, { useState, useEffect } from 'react';
-import { useNavigate, useLocation } from 'react-router-dom';
+import React, { useState, useEffect } from 'react'
+import { useNavigate, useLocation } from 'react-router-dom'
 import {
   Box,
   Typography,
@@ -13,41 +13,38 @@ import {
   Alert,
   CircularProgress,
   Link,
-} from '@mui/material';
-import { useTheme } from '@mui/material/styles';
+} from '@mui/material'
+import { useTheme } from '@mui/material/styles'
 import { default as Visibility } from '@mui/icons-material/Visibility'
 import { default as VisibilityOff } from '@mui/icons-material/VisibilityOff'
 import { default as LockIcon } from '@mui/icons-material/Lock'
-import { default as LoginIcon } from '@mui/icons-material/Login';
-import { useForm, Controller } from 'react-hook-form';
-import * as yup from 'yup';
-import { yupResolver } from '@hookform/resolvers/yup';
-import { useAppDispatch, useAppSelector } from '@/hooks/useRedux';
-import {
-  login,
-  clearError,
-} from '@/store/slices/authSlice';
-import type { LoginCredentials } from '@/store/slices/authSlice';
-import { authApi } from '@/services/authApi';
+import { default as LoginIcon } from '@mui/icons-material/Login'
+import { useForm, Controller } from 'react-hook-form'
+import * as yup from 'yup'
+import { yupResolver } from '@hookform/resolvers/yup'
+import { useAppDispatch, useAppSelector } from '@/hooks/useRedux'
+import { login, clearError } from '@/store/slices/authSlice'
+import type { LoginCredentials } from '@/store/slices/authSlice'
+import { authApi } from '@/services/authApi'
 
 const schema = yup.object({
   usernameOrEmail: yup.string().required('Username or email is required'),
   password: yup.string().required('Password is required'),
   rememberMe: yup.boolean(),
-});
+})
 
 const LoginPage: React.FC = () => {
-  const theme = useTheme();
-  const navigate = useNavigate();
-  const location = useLocation();
-  const dispatch = useAppDispatch();
+  const theme = useTheme()
+  const navigate = useNavigate()
+  const location = useLocation()
+  const dispatch = useAppDispatch()
 
-  const isAuthenticated = useAppSelector((state) => state.auth?.isAuthenticated || false);
-  const loading = useAppSelector((state) => state.auth?.loading || false);
-  const error = useAppSelector((state) => state.auth?.error || null);
+  const isAuthenticated = useAppSelector((state) => state.auth?.isAuthenticated || false)
+  const loading = useAppSelector((state) => state.auth?.loading || false)
+  const error = useAppSelector((state) => state.auth?.error || null)
 
-  const [showPassword, setShowPassword] = useState(false);
-  const [showDefaultCredentials, setShowDefaultCredentials] = useState(false);
+  const [showPassword, setShowPassword] = useState(false)
+  const [showDefaultCredentials, setShowDefaultCredentials] = useState(false)
 
   const {
     control,
@@ -60,52 +57,52 @@ const LoginPage: React.FC = () => {
       password: '',
       rememberMe: false,
     },
-  });
+  })
 
   // Fetch default credentials visibility from server on component mount
   useEffect(() => {
     const fetchCredentialsVisibility = async () => {
       try {
-        const response = await authApi.shouldShowDefaultCredentials();
-        setShowDefaultCredentials(response.data.showDefaultCredentials);
+        const response = await authApi.shouldShowDefaultCredentials()
+        setShowDefaultCredentials(response.data.showDefaultCredentials)
       } catch (error) {
-        console.error('Failed to fetch default credentials visibility:', error);
+        console.error('Failed to fetch default credentials visibility:', error)
         // Default to not showing credentials on error
-        setShowDefaultCredentials(false);
+        setShowDefaultCredentials(false)
       }
-    };
+    }
 
-    fetchCredentialsVisibility();
-  }, []);
+    fetchCredentialsVisibility()
+  }, [])
 
   // Redirect if already authenticated
   useEffect(() => {
     if (isAuthenticated) {
-      const from = (location.state as any)?.from?.pathname || '/';
-      navigate(from, { replace: true });
+      const from = (location.state as any)?.from?.pathname || '/'
+      navigate(from, { replace: true })
     }
-  }, [isAuthenticated, navigate, location]);
+  }, [isAuthenticated, navigate, location])
 
   // Clear error when component unmounts
   useEffect(() => {
     return () => {
-      dispatch(clearError());
-    };
-  }, [dispatch]);
+      dispatch(clearError())
+    }
+  }, [dispatch])
 
   const onSubmit = async (data: LoginCredentials) => {
     try {
-      await dispatch(login(data)).unwrap();
+      await dispatch(login(data)).unwrap()
       // Navigation is handled by the useEffect above
     } catch (err) {
       // Error is handled by Redux state
-      console.error('Login failed:', err);
+      console.error('Login failed:', err)
     }
-  };
+  }
 
   const handleTogglePasswordVisibility = () => {
-    setShowPassword(!showPassword);
-  };
+    setShowPassword(!showPassword)
+  }
 
   return (
     <Box
@@ -143,14 +140,22 @@ const LoginPage: React.FC = () => {
           >
             <LockIcon sx={{ fontSize: 32, color: theme.palette.common.white }} />
           </Box>
-          <Typography variant="h4" component="h1" gutterBottom sx={{
-            fontWeight: "bold"
-          }}>
+          <Typography
+            variant="h4"
+            component="h1"
+            gutterBottom
+            sx={{
+              fontWeight: 'bold',
+            }}
+          >
             Welcome Back
           </Typography>
-          <Typography variant="body2" sx={{
-            color: "text.secondary"
-          }}>
+          <Typography
+            variant="body2"
+            sx={{
+              color: 'text.secondary',
+            }}
+          >
             Sign in to your ERP account
           </Typography>
         </Box>
@@ -245,40 +250,60 @@ const LoginPage: React.FC = () => {
 
         {/* Default Admin Credentials Info - Only show if password hasn't been changed */}
         {showDefaultCredentials && (
-          <Box sx={{ mt: 3, p: 2.5, bgcolor: 'info.lighter', borderRadius: 1, border: 1, borderColor: 'info.light' }}>
+          <Box
+            sx={{
+              mt: 3,
+              p: 2.5,
+              bgcolor: 'info.lighter',
+              borderRadius: 1,
+              border: 1,
+              borderColor: 'info.light',
+            }}
+          >
             <Typography
               variant="subtitle2"
               gutterBottom
               sx={{
-                color: "info.dark",
-                fontWeight: "bold"
-              }}>
+                color: 'info.dark',
+                fontWeight: 'bold',
+              }}
+            >
               Default Admin Credentials:
             </Typography>
             <Box sx={{ mt: 1.5, p: 1.5, bgcolor: 'background.paper', borderRadius: 1 }}>
-              <Typography variant="body2" sx={{
-                color: "text.primary"
-              }}>
+              <Typography
+                variant="body2"
+                sx={{
+                  color: 'text.primary',
+                }}
+              >
                 <strong>Username:</strong> admin
               </Typography>
-              <Typography variant="body2" sx={{
-                color: "text.primary"
-              }}>
+              <Typography
+                variant="body2"
+                sx={{
+                  color: 'text.primary',
+                }}
+              >
                 <strong>Password:</strong> Admin@123!
               </Typography>
             </Box>
             <Alert severity="warning" sx={{ mt: 2 }} icon={false}>
-              <Typography variant="caption" sx={{
-                fontWeight: "medium"
-              }}>
-                You will be required to change this password immediately after first login for security reasons.
+              <Typography
+                variant="caption"
+                sx={{
+                  fontWeight: 'medium',
+                }}
+              >
+                You will be required to change this password immediately after first login for
+                security reasons.
               </Typography>
             </Alert>
           </Box>
         )}
       </Paper>
     </Box>
-  );
-};
+  )
+}
 
-export default LoginPage;
+export default LoginPage

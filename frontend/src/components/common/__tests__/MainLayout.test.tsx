@@ -24,7 +24,7 @@ describe('MainLayout', () => {
         <MemoryRouter>
           <MainLayout />
         </MemoryRouter>
-      </Provider>
+      </Provider>,
     )
   })
 
@@ -34,7 +34,7 @@ describe('MainLayout', () => {
         <MemoryRouter>
           <MainLayout />
         </MemoryRouter>
-      </Provider>
+      </Provider>,
     )
 
     expect(screen.getByRole('main')).toHaveStyle({ paddingTop: '88px' })
@@ -46,7 +46,7 @@ describe('MainLayout', () => {
         <MemoryRouter>
           <MainLayout />
         </MemoryRouter>
-      </Provider>
+      </Provider>,
     )
 
     expect(screen.getByRole('main')).toHaveStyle({ height: '100%' })
@@ -62,7 +62,7 @@ describe('MainLayout', () => {
         <MemoryRouter>
           <MainLayout />
         </MemoryRouter>
-      </Provider>
+      </Provider>,
     )
 
     const shell = container.querySelector('.app-shell-root')

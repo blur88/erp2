@@ -69,7 +69,11 @@ export const printSettingsApiSlice = createApi({
       invalidatesTags: ['PrintSettings'],
     }),
     importFromCompany: builder.mutation<PrintSettings, any>({
-      query: (companySettings) => ({ url: '/print-settings/import-from-company', method: 'POST', data: companySettings }),
+      query: (companySettings) => ({
+        url: '/print-settings/import-from-company',
+        method: 'POST',
+        data: companySettings,
+      }),
       transformResponse: normalizeSingle<PrintSettings>,
       invalidatesTags: ['PrintSettings'],
     }),

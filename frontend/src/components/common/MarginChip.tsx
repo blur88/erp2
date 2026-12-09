@@ -13,8 +13,7 @@ export default function MarginChip({ price, cost, sx }: MarginChipProps) {
   }
 
   const margin = ((price - cost) / price) * 100
-  const color: ChipProps['color'] =
-    margin > 20 ? 'success' : margin > 10 ? 'warning' : 'error'
+  const color: ChipProps['color'] = margin > 20 ? 'success' : margin > 10 ? 'warning' : 'error'
 
   return (
     <Chip

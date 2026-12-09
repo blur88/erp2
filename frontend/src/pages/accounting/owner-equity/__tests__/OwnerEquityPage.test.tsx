@@ -136,8 +136,8 @@ import {
 // highlight is driven the way the app delivers one: a history entry carrying
 // state, rather than a mocked useLocation.
 function renderPage(
-  initialEntry: string | { pathname: string; search?: string; state?: unknown } =
-    '/accounting/owner-equity',
+  initialEntry:
+    string | { pathname: string; search?: string; state?: unknown } = '/accounting/owner-equity',
 ) {
   // Seed the REAL url too: listQuery helpers read window.location.search,
   // which MemoryRouter never populates (#1131 review).
@@ -314,10 +314,10 @@ describe('OwnerEquityPage', () => {
       })
 
       await waitFor(() => {
-        expect(mockNavigate).toHaveBeenCalledWith(
-          '/accounting/owner-equity?documentStatus=DRAFT',
-          { replace: true, state: null },
-        )
+        expect(mockNavigate).toHaveBeenCalledWith('/accounting/owner-equity?documentStatus=DRAFT', {
+          replace: true,
+          state: null,
+        })
       })
     })
 

@@ -68,7 +68,11 @@ const ExpenseFormPage: React.FC = () => {
 
   const expenseNumberPreview = useDocumentNumberPreview('Expenses', !isEdit)
 
-  const { data: expense, isLoading: loadingExpense, isError: expenseLoadFailed } = useGetExpenseQuery(id!, { skip: !isEdit })
+  const {
+    data: expense,
+    isLoading: loadingExpense,
+    isError: expenseLoadFailed,
+  } = useGetExpenseQuery(id!, { skip: !isEdit })
   const { data: settings } = useGetAccountingSettingsQuery()
   const [createExpense, { isLoading: isCreating }] = useCreateExpenseMutation()
   const [updateExpense, { isLoading: isUpdating }] = useUpdateExpenseMutation()
@@ -96,34 +100,47 @@ const ExpenseFormPage: React.FC = () => {
     }
   }, [isEdit, expense, navigate])
 
-  const schema = useMemo(() => yup.object({
-    expenseDate: yup.string().required('Expense date is required'),
-    payee: yup.string().nullable().transform((v) => v?.trim() || null),
-    description: yup.string().required('Description is required'),
-    expenseAccountId: yup.string().required('Account is required'),
-    totalAmount: yup
-      .string()
-      .required('Amount is required')
-      // The DTO regex verbatim (backend expense.dto.ts) — the frontend must
-      // accept exactly what the API accepts, not an approximation (#1001).
-      // Blank yields to `required`, which owns empty input; without this guard
-      // a blank field reports two messages under abortEarly: false.
-      .test('format', 'Enter a valid amount (up to 4 decimal places)',
-        (v) => !v || AMOUNT_GRAMMAR.test(v))
-      // The resolver runs with abortEarly: false, so every test runs regardless
-      // of order. These two yield to `format` so a malformed value reports one
-      // message, and so toScaledAmount — which trims whitespace and accepts
-      // signs — only ever sees strings already matching the grammar.
-      .test('is-positive', 'Amount must be greater than 0', (v) => {
-        if (!v || !AMOUNT_GRAMMAR.test(v)) return true
-        return (toScaledAmount(v) ?? 0n) > 0n
-      })
-      .test('min-paid', 'Amount cannot be less than paid amount', (v) => {
-        if (!v || !AMOUNT_GRAMMAR.test(v)) return true
-        return (toScaledAmount(v) ?? 0n) >= minPaidUnits
+  const schema = useMemo(
+    () =>
+      yup.object({
+        expenseDate: yup.string().required('Expense date is required'),
+        payee: yup
+          .string()
+          .nullable()
+          .transform((v) => v?.trim() || null),
+        description: yup.string().required('Description is required'),
+        expenseAccountId: yup.string().required('Account is required'),
+        totalAmount: yup
+          .string()
+          .required('Amount is required')
+          // The DTO regex verbatim (backend expense.dto.ts) — the frontend must
+          // accept exactly what the API accepts, not an approximation (#1001).
+          // Blank yields to `required`, which owns empty input; without this guard
+          // a blank field reports two messages under abortEarly: false.
+          .test(
+            'format',
+            'Enter a valid amount (up to 4 decimal places)',
+            (v) => !v || AMOUNT_GRAMMAR.test(v),
+          )
+          // The resolver runs with abortEarly: false, so every test runs regardless
+          // of order. These two yield to `format` so a malformed value reports one
+          // message, and so toScaledAmount — which trims whitespace and accepts
+          // signs — only ever sees strings already matching the grammar.
+          .test('is-positive', 'Amount must be greater than 0', (v) => {
+            if (!v || !AMOUNT_GRAMMAR.test(v)) return true
+            return (toScaledAmount(v) ?? 0n) > 0n
+          })
+          .test('min-paid', 'Amount cannot be less than paid amount', (v) => {
+            if (!v || !AMOUNT_GRAMMAR.test(v)) return true
+            return (toScaledAmount(v) ?? 0n) >= minPaidUnits
+          }),
+        notes: yup
+          .string()
+          .nullable()
+          .transform((v) => v?.trim() || null),
       }),
-    notes: yup.string().nullable().transform((v) => v?.trim() || null),
-  }), [minPaidUnits])
+    [minPaidUnits],
+  )
 
   const defaultExpenseAccountId = settings?.defaultExpenseAccountId ?? ''
 
@@ -201,8 +218,12 @@ const ExpenseFormPage: React.FC = () => {
       confirmText="Discard"
       cancelText="Keep editing"
       severity="warning"
-      onConfirm={() => { if (blocker.state === 'blocked') blocker.proceed() }}
-      onCancel={() => { if (blocker.state === 'blocked') blocker.reset() }}
+      onConfirm={() => {
+        if (blocker.state === 'blocked') blocker.proceed()
+      }}
+      onCancel={() => {
+        if (blocker.state === 'blocked') blocker.reset()
+      }}
     />
   )
 
@@ -288,18 +309,21 @@ const ExpenseFormPage: React.FC = () => {
     <>
       <PageHeader
         title={isEdit ? 'Edit Expense' : 'New Expense'}
-        subtitle={isEdit ? `Editing ${expense?.expenseNumber ?? ''}` : 'Record a new business expense'}
+        subtitle={
+          isEdit ? `Editing ${expense?.expenseNumber ?? ''}` : 'Record a new business expense'
+        }
         variant="workflow"
         backAction={handleCancel}
       />
 
       <form noValidate onSubmit={normalizeBeforeValidate}>
         <Grid container spacing={3}>
-
           <Grid size={12}>
             <Card>
               <CardContent>
-                <Typography variant="h6" gutterBottom>Expense Information</Typography>
+                <Typography variant="h6" gutterBottom>
+                  Expense Information
+                </Typography>
                 <Grid container spacing={2}>
                   <Grid size={{ xs: 12, md: 4 }}>
                     <Controller
@@ -339,7 +363,9 @@ const ExpenseFormPage: React.FC = () => {
                       render={() => (
                         <TextField
                           label="Expense No."
-                          value={isEdit ? (expense?.expenseNumber ?? '') : (expenseNumberPreview ?? '')}
+                          value={
+                            isEdit ? (expense?.expenseNumber ?? '') : (expenseNumberPreview ?? '')
+                          }
                           disabled
                           fullWidth
                           size="small"
@@ -389,7 +415,9 @@ const ExpenseFormPage: React.FC = () => {
           <Grid size={12}>
             <Card>
               <CardContent>
-                <Typography variant="h6" gutterBottom>Accounting</Typography>
+                <Typography variant="h6" gutterBottom>
+                  Accounting
+                </Typography>
                 <Grid container spacing={2}>
                   <Grid size={{ xs: 12, md: 6 }}>
                     <Controller
@@ -397,11 +425,23 @@ const ExpenseFormPage: React.FC = () => {
                       control={control}
                       render={({ field }) => {
                         const selectField = (
-                          <FormControl fullWidth size="small" error={!!errors.expenseAccountId} disabled={hasPayments || isSaving}>
+                          <FormControl
+                            fullWidth
+                            size="small"
+                            error={!!errors.expenseAccountId}
+                            disabled={hasPayments || isSaving}
+                          >
                             <InputLabel id="account-label">Account</InputLabel>
-                            <Select labelId="account-label" id="account-select" label="Account" {...field}>
+                            <Select
+                              labelId="account-label"
+                              id="account-select"
+                              label="Account"
+                              {...field}
+                            >
                               {accountOptions.map((opt) => (
-                                <MenuItem key={opt.value} value={opt.value}>{opt.label}</MenuItem>
+                                <MenuItem key={opt.value} value={opt.value}>
+                                  {opt.label}
+                                </MenuItem>
                               ))}
                             </Select>
                           </FormControl>
@@ -410,7 +450,9 @@ const ExpenseFormPage: React.FC = () => {
                           <Tooltip title="Locked after first payment" arrow>
                             <span>{selectField}</span>
                           </Tooltip>
-                        ) : selectField
+                        ) : (
+                          selectField
+                        )
                       }}
                     />
                   </Grid>
@@ -452,7 +494,9 @@ const ExpenseFormPage: React.FC = () => {
           <Grid size={12}>
             <Card>
               <CardContent>
-                <Typography variant="h6" gutterBottom>Additional Information</Typography>
+                <Typography variant="h6" gutterBottom>
+                  Additional Information
+                </Typography>
                 <Controller
                   name="notes"
                   control={control}
@@ -482,12 +526,15 @@ const ExpenseFormPage: React.FC = () => {
               </AppButton>
               <AppButton variant="primary" type="submit" disabled={isSaving}>
                 {isSaving
-                  ? (isEdit ? 'Updating...' : 'Creating...')
-                  : (isEdit ? 'Save Expense' : 'Create Expense')}
+                  ? isEdit
+                    ? 'Updating...'
+                    : 'Creating...'
+                  : isEdit
+                    ? 'Save Expense'
+                    : 'Create Expense'}
               </AppButton>
             </Box>
           </Grid>
-
         </Grid>
       </form>
 

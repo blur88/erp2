@@ -28,8 +28,7 @@ const defaultSx = { fontSize: '0.75rem', fontWeight: 600 }
 export function EntityTypeChip({ type, label, sx, ...rest }: EntityTypeChipProps) {
   const normalized = type?.toString().trim() ?? ''
   const config = ENTRY_TYPE_MAP[normalized.toLowerCase()]
-  const resolvedLabel =
-    label ?? config?.label ?? (normalized ? toTitleCase(normalized) : 'Unknown')
+  const resolvedLabel = label ?? config?.label ?? (normalized ? toTitleCase(normalized) : 'Unknown')
 
   return (
     <Chip

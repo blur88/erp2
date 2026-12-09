@@ -68,12 +68,7 @@ describe('SimpleListPage', () => {
   })
 
   it('renders dialogs slot when provided', () => {
-    render(
-      <SimpleListPage
-        {...baseProps}
-        dialogs={<div data-testid="dialogs">Dialogs</div>}
-      />,
-    )
+    render(<SimpleListPage {...baseProps} dialogs={<div data-testid="dialogs">Dialogs</div>} />)
     expect(screen.getByTestId('dialogs')).toBeInTheDocument()
   })
 

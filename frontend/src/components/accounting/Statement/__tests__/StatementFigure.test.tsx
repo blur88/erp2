@@ -73,7 +73,9 @@ describe('StatementFigure', () => {
     renderFigure('142300.0000')
     // Scoped: the visible aria-hidden span carries the same text, so an
     // unscoped getByText matches two nodes (probe-verified).
-    expect(screen.getByText('142,300.00', { selector: '[data-a11y="statement-value"]' })).toBeInTheDocument()
+    expect(
+      screen.getByText('142,300.00', { selector: '[data-a11y="statement-value"]' }),
+    ).toBeInTheDocument()
   })
 
   it('hides the visual figure from assistive technology', () => {
@@ -175,9 +177,9 @@ describe('StatementFigure paren spacer', () => {
 
   it('keeps the positive accessible value free of the placeholder', () => {
     renderFigure('142300.0000')
-    expect(screen.getByText('142,300.00', { selector: '[data-a11y="statement-value"]' }).textContent).toBe(
-      '142,300.00',
-    )
+    expect(
+      screen.getByText('142,300.00', { selector: '[data-a11y="statement-value"]' }).textContent,
+    ).toBe('142,300.00')
   })
 
   it('keeps amountHook text free of the placeholder', () => {
@@ -257,7 +259,7 @@ describe('StatementFigure presentation props', () => {
       // Asserted as the ABSENCE of a border-top declaration. This cell is
       // rendered outside Statement's table reset, so an unruled cell carries no
       // border-top-width rule at all and computes to '' rather than '0px'.
-      expect(getComputedStyle(screen.getByTestId("fig")).borderTopStyle).toBe("none")
+      expect(getComputedStyle(screen.getByTestId('fig')).borderTopStyle).toBe('none')
     })
   })
 
@@ -271,7 +273,7 @@ describe('StatementFigure presentation props', () => {
 
     it('draws no rule when unset', () => {
       renderThemedFigure({})
-      expect(getComputedStyle(screen.getByTestId("fig")).borderTopStyle).toBe("none")
+      expect(getComputedStyle(screen.getByTestId('fig')).borderTopStyle).toBe('none')
     })
   })
 

@@ -3,7 +3,9 @@ import { describe, expect, it } from 'vitest'
 import type { FilterBarConfig } from '@/types/filterBar.types'
 import { parseFilters, serializeFilters } from '@/utils/filterBar.url'
 
-interface TestFilters { status: string | null }
+interface TestFilters {
+  status: string | null
+}
 
 const config: FilterBarConfig<TestFilters> = {
   fields: [

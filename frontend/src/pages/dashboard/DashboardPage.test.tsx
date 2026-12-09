@@ -31,20 +31,28 @@ vi.mock('./components', () => ({
   InventoryOverview: () => <div data-testid="inventory-overview" />,
 }))
 
-import {
-  useGetDashboardStatsQuery,
-  useGetOutOfStockProductsQuery,
-} from '@/store/api/inventoryApi'
+import { useGetDashboardStatsQuery, useGetOutOfStockProductsQuery } from '@/store/api/inventoryApi'
 import { useGetSalesOrdersQuery, useGetPaymentsQuery } from '@/store/api/salesApi'
-import {
-  useGetPurchaseOrdersQuery,
-  useGetSuppliersQuery,
-} from '@/store/api/purchasingApi'
+import { useGetPurchaseOrdersQuery, useGetSuppliersQuery } from '@/store/api/purchasingApi'
 
 const successResult = { data: { data: [] }, isLoading: false, error: undefined }
-const statsSuccess = { data: { totalProducts: 0, totalCategories: 0, inventoryValue: 0, outOfStockCount: 0, stockHealthMetrics: { inStockPercentage: 100, outOfStockPercentage: 0 } }, isLoading: false, error: undefined }
+const statsSuccess = {
+  data: {
+    totalProducts: 0,
+    totalCategories: 0,
+    inventoryValue: 0,
+    outOfStockCount: 0,
+    stockHealthMetrics: { inStockPercentage: 100, outOfStockPercentage: 0 },
+  },
+  isLoading: false,
+  error: undefined,
+}
 const outOfStockSuccess = { data: [], isLoading: false, error: undefined }
-const errorResult = (name: string) => ({ data: undefined, isLoading: false, error: { status: 500, error: name } })
+const errorResult = (name: string) => ({
+  data: undefined,
+  isLoading: false,
+  error: { status: 500, error: name },
+})
 
 function setAllSuccess() {
   ;(useGetSalesOrdersQuery as any).mockReturnValue(successResult)
@@ -62,7 +70,7 @@ function renderDashboard() {
       <MemoryRouter>
         <DashboardPage />
       </MemoryRouter>
-    </Provider>
+    </Provider>,
   )
 }
 
@@ -113,7 +121,7 @@ describe('DashboardPage error banner', () => {
         <MemoryRouter>
           <DashboardPage />
         </MemoryRouter>
-      </Provider>
+      </Provider>,
     )
     expect(screen.queryByText(/Could not load/i)).not.toBeInTheDocument()
   })

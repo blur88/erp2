@@ -10,9 +10,9 @@
  */
 
 export interface QuantizeVector {
-  readonly name: string;
-  readonly inputMinor: bigint;
-  readonly expectedMinor: bigint;
+  readonly name: string
+  readonly inputMinor: bigint
+  readonly expectedMinor: bigint
 }
 
 /** HALF-UP away from zero, for both signs. */
@@ -31,12 +31,12 @@ export const QUANTIZE_VECTORS: readonly QuantizeVector[] = [
     inputMinor: 999999999999990000n,
     expectedMinor: 999999999999990000n,
   },
-];
+]
 
 export interface FormatVector {
-  readonly name: string;
-  readonly inputMinor: bigint;
-  readonly expected: string;
+  readonly name: string
+  readonly inputMinor: bigint
+  readonly expected: string
 }
 
 /** Always exactly two fraction digits; never "-0.00". */
@@ -47,13 +47,13 @@ export const FORMAT_VECTORS: readonly FormatVector[] = [
   { name: 'whole number pads to two digits', inputMinor: 1000000n, expected: '100.00' },
   { name: 'tie rounds away from zero', inputMinor: 10050n, expected: '1.01' },
   { name: 'negative tie rounds away from zero', inputMinor: -10050n, expected: '-1.01' },
-];
+]
 
 export interface AllocateVector {
-  readonly name: string;
-  readonly targetMinor: bigint;
-  readonly weightsMinor: readonly bigint[];
-  readonly expectedMinor: readonly bigint[];
+  readonly name: string
+  readonly targetMinor: bigint
+  readonly weightsMinor: readonly bigint[]
+  readonly expectedMinor: readonly bigint[]
 }
 
 /**
@@ -98,4 +98,4 @@ export const ALLOCATE_VECTORS: readonly AllocateVector[] = [
     weightsMinor: [1n, 2n],
     expectedMinor: [0n, 0n],
   },
-];
+]

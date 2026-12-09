@@ -39,7 +39,8 @@ const PriceListSelector: React.FC<PriceListSelectorProps> = ({
   size,
   sx,
 }) => {
-  const { data: effectivePriceLists = [], isLoading: effectiveLoading } = useGetEffectivePriceListsQuery()
+  const { data: effectivePriceLists = [], isLoading: effectiveLoading } =
+    useGetEffectivePriceListsQuery()
   const { data: allPriceLists } = useGetPriceListsQuery(undefined)
   const defaultPriceList = allPriceLists?.data?.find((pl) => pl.isDefault) ?? null
 
@@ -57,9 +58,7 @@ const PriceListSelector: React.FC<PriceListSelectorProps> = ({
 
   const renderPriceListOption = (priceList: PriceList) => (
     <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-      {priceList.isDefault && (
-        <StarIcon sx={{ fontSize: 16, color: 'warning.main' }} />
-      )}
+      {priceList.isDefault && <StarIcon sx={{ fontSize: 16, color: 'warning.main' }} />}
       <Box>
         <Box component="span" sx={{ fontWeight: priceList.isDefault ? 600 : 400 }}>
           {priceList.name}
@@ -69,18 +68,19 @@ const PriceListSelector: React.FC<PriceListSelectorProps> = ({
         </Box>
       </Box>
       {!priceList.isActive && (
-        <Chip
-          label="Inactive"
-          size="small"
-          color="default"
-          sx={{ ml: 'auto', height: 20 }}
-        />
+        <Chip label="Inactive" size="small" color="default" sx={{ ml: 'auto', height: 20 }} />
       )}
     </Box>
   )
 
   return (
-    <FormControl fullWidth={fullWidth} error={!!error} disabled={disabled || effectiveLoading} size={size} sx={sx}>
+    <FormControl
+      fullWidth={fullWidth}
+      error={!!error}
+      disabled={disabled || effectiveLoading}
+      size={size}
+      sx={sx}
+    >
       <InputLabel id="price-list-selector-label" required={required}>
         {label}
       </InputLabel>
@@ -90,11 +90,7 @@ const PriceListSelector: React.FC<PriceListSelectorProps> = ({
         onChange={(e) => onChange(e.target.value)}
         label={label}
         disabled={disabled || effectiveLoading}
-        endAdornment={
-          effectiveLoading ? (
-            <CircularProgress size={20} sx={{ mr: 2 }} />
-          ) : null
-        }
+        endAdornment={effectiveLoading ? <CircularProgress size={20} sx={{ mr: 2 }} /> : null}
       >
         {filteredPriceLists.length === 0 && !effectiveLoading && (
           <MenuItem disabled>

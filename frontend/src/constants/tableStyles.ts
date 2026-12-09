@@ -5,17 +5,17 @@ export const TABLE_STYLES = {
   cell: {
     padding: {
       py: 0.75,
-      px: 1.5
+      px: 1.5,
     },
-    border: '1px solid rgba(224, 224, 224, 0.4)'
+    border: '1px solid rgba(224, 224, 224, 0.4)',
   },
   row: {
-    height: 36
+    height: 36,
   },
   header: {
     backgroundColor: 'grey.50',
-    padding: { py: 1 }
-  }
+    padding: { py: 1 },
+  },
 } as const
 
 // Pagination — single source of truth for every TablePagination.

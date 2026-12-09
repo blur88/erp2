@@ -29,7 +29,9 @@ const product = {
 
 describe('ProductOverviewTab', () => {
   it('shows "not tracked" for service products instead of stock status', () => {
-    render(<ProductOverviewTab product={{ ...product, type: 'Service', stockQuantity: 0 } as Product} />)
+    render(
+      <ProductOverviewTab product={{ ...product, type: 'Service', stockQuantity: 0 } as Product} />,
+    )
     expect(screen.getByText('Stock not tracked for services')).toBeInTheDocument()
     expect(screen.queryByText('Out of Stock')).not.toBeInTheDocument()
     expect(screen.queryByText('Stock Qty')).not.toBeInTheDocument()

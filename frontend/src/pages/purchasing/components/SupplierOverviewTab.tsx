@@ -62,7 +62,9 @@ export default function SupplierOverviewTab({ supplier }: SupplierOverviewTabPro
         <Grid size={{ xs: 12, md: 6 }} sx={{ display: 'flex', flexDirection: 'column' }}>
           <Card sx={{ flex: 1 }}>
             <CardContent>
-              <Typography variant="h6" gutterBottom>Basic Info</Typography>
+              <Typography variant="h6" gutterBottom>
+                Basic Info
+              </Typography>
               <Field label="Company Name" value={supplier.companyName} />
               <Field label="Contact Person" value={supplier.contactPerson} />
               <Field label="Phone" value={supplier.phone} />
@@ -75,7 +77,9 @@ export default function SupplierOverviewTab({ supplier }: SupplierOverviewTabPro
         <Grid size={{ xs: 12, md: 6 }} sx={{ display: 'flex', flexDirection: 'column' }}>
           <Card sx={{ flex: 1 }}>
             <CardContent>
-              <Typography variant="h6" gutterBottom>Additional</Typography>
+              <Typography variant="h6" gutterBottom>
+                Additional
+              </Typography>
               <Field label="Notes" value={supplier.notes} />
             </CardContent>
           </Card>
@@ -84,7 +88,9 @@ export default function SupplierOverviewTab({ supplier }: SupplierOverviewTabPro
         <Grid size={{ xs: 12, md: 6 }} sx={{ display: 'flex', flexDirection: 'column' }}>
           <Card sx={{ flex: 1 }}>
             <CardContent>
-              <Typography variant="h6" gutterBottom>Billing Address</Typography>
+              <Typography variant="h6" gutterBottom>
+                Billing Address
+              </Typography>
               <Field label="Address Line 1" value={supplier.billingStreetAddress} />
               <Field label="Address Line 2" value={supplier.billingStreetAddress2} />
               <Field
@@ -106,7 +112,12 @@ export default function SupplierOverviewTab({ supplier }: SupplierOverviewTabPro
               <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 1 }}>
                 <Typography variant="h6">Shipping Address</Typography>
                 {sameAsBilling && (
-                  <Chip label="Same as Billing" size="small" color="success" sx={{ fontSize: '0.7rem' }} />
+                  <Chip
+                    label="Same as Billing"
+                    size="small"
+                    color="success"
+                    sx={{ fontSize: '0.7rem' }}
+                  />
                 )}
               </Box>
               {!sameAsBilling && (

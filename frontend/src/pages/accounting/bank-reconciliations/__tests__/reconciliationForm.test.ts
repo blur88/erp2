@@ -63,8 +63,14 @@ describe('reconciliationForm', () => {
       openingBalance: '100.00',
       closingBalance: '100.02',
     }
-    state = toggleMatched(state, makeLine({ journalEntryLineId: 'l1', moneyIn: '0.01', moneyOut: '0.00' }))
-    state = toggleMatched(state, makeLine({ journalEntryLineId: 'l2', moneyIn: '0.01', moneyOut: '0.00' }))
+    state = toggleMatched(
+      state,
+      makeLine({ journalEntryLineId: 'l1', moneyIn: '0.01', moneyOut: '0.00' }),
+    )
+    state = toggleMatched(
+      state,
+      makeLine({ journalEntryLineId: 'l2', moneyIn: '0.01', moneyOut: '0.00' }),
+    )
 
     const totals = previewTotals(state)
     expect(totals).not.toBeNull()
@@ -165,8 +171,14 @@ describe('reconciliationForm', () => {
 
   it('applyPreview refreshes amounts and keeps invalid ids selected', () => {
     let state = emptyForm()
-    state = toggleMatched(state, makeLine({ journalEntryLineId: 'l1', moneyIn: '10.00', moneyOut: '0.00' }))
-    state = toggleMatched(state, makeLine({ journalEntryLineId: 'l2', moneyIn: '20.00', moneyOut: '0.00' }))
+    state = toggleMatched(
+      state,
+      makeLine({ journalEntryLineId: 'l1', moneyIn: '10.00', moneyOut: '0.00' }),
+    )
+    state = toggleMatched(
+      state,
+      makeLine({ journalEntryLineId: 'l2', moneyIn: '20.00', moneyOut: '0.00' }),
+    )
 
     const preview: PreviewResultDto = {
       matched: [
@@ -186,7 +198,10 @@ describe('reconciliationForm', () => {
 
   it('applyPreview returns the same state object when no amount changed', () => {
     let state = emptyForm()
-    state = toggleMatched(state, makeLine({ journalEntryLineId: 'l1', moneyIn: '10.00', moneyOut: '0.00' }))
+    state = toggleMatched(
+      state,
+      makeLine({ journalEntryLineId: 'l1', moneyIn: '10.00', moneyOut: '0.00' }),
+    )
 
     const preview: PreviewResultDto = {
       matched: [makeLine({ journalEntryLineId: 'l1', moneyIn: '10.00', moneyOut: '0.00' })],
@@ -260,17 +275,11 @@ describe('reconciliationForm', () => {
     expect(isDirty(baseline, baseline)).toBe(false)
 
     expect(isDirty({ ...baseline, closingBalance: '10.00' }, baseline)).toBe(true)
-    expect(
-      isDirty(
-        toggleMatched(baseline, makeLine({ journalEntryLineId: 'l1' })),
-        baseline,
-      ),
-    ).toBe(true)
-    expect(
-      isDirty(
-        setClassification(baseline, 'l1', 'CLEARED', 'UNCLASSIFIED'),
-        baseline,
-      ),
-    ).toBe(true)
+    expect(isDirty(toggleMatched(baseline, makeLine({ journalEntryLineId: 'l1' })), baseline)).toBe(
+      true,
+    )
+    expect(isDirty(setClassification(baseline, 'l1', 'CLEARED', 'UNCLASSIFIED'), baseline)).toBe(
+      true,
+    )
   })
 })

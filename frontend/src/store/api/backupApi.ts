@@ -88,7 +88,11 @@ export interface BackupStatus {
   lastRetention: BackupRetentionRecord | null
   recoveryHold: BackupRecoveryHold
   postgresClient: PostgresClientView
-  release: { version: string; status: 'released' | 'development' | 'misconfigured'; configurationError: string | null }
+  release: {
+    version: string
+    status: 'released' | 'development' | 'misconfigured'
+    configurationError: string | null
+  }
   startup: 'starting' | 'ready' | 'failed'
   startupError: string | null
   /** A Backup whose outcome could not be settled. It is not listed, and Backups and retention are refused (#2106). */
@@ -140,7 +144,12 @@ export type BackupListResponse =
       rpo: BackupRpoStatus
       storage: BackupStorageAvailability
     }
-  | { state: 'unavailable'; reason: string; rpo: BackupRpoStatus; storage: BackupStorageAvailability }
+  | {
+      state: 'unavailable'
+      reason: string
+      rpo: BackupRpoStatus
+      storage: BackupStorageAvailability
+    }
 
 export interface BackupStartAccepted {
   attemptId: string

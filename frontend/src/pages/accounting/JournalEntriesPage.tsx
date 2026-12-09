@@ -28,10 +28,13 @@ const filterConfig: FilterBarConfig<JEFilters> = {
   search: { placeholder: 'Search by journal no., reference, or description...' },
   fields: [
     { field: 'period', label: 'Period', type: 'period' },
-    { field: 'sourceType', label: 'Source Type', type: 'select',
-      options: JOURNAL_SOURCE_TYPE_OPTIONS },
-    { field: 'status', label: 'Status', type: 'select',
-      options: JOURNAL_STATUS_OPTIONS },
+    {
+      field: 'sourceType',
+      label: 'Source Type',
+      type: 'select',
+      options: JOURNAL_SOURCE_TYPE_OPTIONS,
+    },
+    { field: 'status', label: 'Status', type: 'select', options: JOURNAL_STATUS_OPTIONS },
   ],
   defaults: {
     search: '',
@@ -44,14 +47,16 @@ const filterConfig: FilterBarConfig<JEFilters> = {
 export default function JournalEntriesPage() {
   const navigate = useNavigate()
   const location = useLocation()
-  const { page, limit, sortBy, sortOrder, setPage, setLimit, setSort, resetPage } =
-    useListUrlState({
+  const { page, limit, sortBy, sortOrder, setPage, setLimit, setSort, resetPage } = useListUrlState(
+    {
       sort: { fields: ['journalNo'], defaultField: 'journalNo', defaultOrder: 'desc' },
-    })
+    },
+  )
 
   const searchInputRef = useRef<HTMLInputElement | null>(null)
-  const { appliedFilters, draftFilters, handlers, hasActiveFilters } =
-    useFilterBar(filterConfig, { onApply: resetPage })
+  const { appliedFilters, draftFilters, handlers, hasActiveFilters } = useFilterBar(filterConfig, {
+    onApply: resetPage,
+  })
 
   const weekStartsOn = getStartOfWeek()
 
@@ -92,15 +97,15 @@ export default function JournalEntriesPage() {
     { key: 'sourceRef', render: (row) => row.sourceRef ?? '-' },
     { key: 'description', render: (row) => row.description ?? '-' },
     { key: 'debit', render: (row) => (row.debit !== '0.0000' ? formatCurrency(row.debit) : '—') },
-    { key: 'credit', render: (row) => (row.credit !== '0.0000' ? formatCurrency(row.credit) : '—') },
+    {
+      key: 'credit',
+      render: (row) => (row.credit !== '0.0000' ? formatCurrency(row.credit) : '—'),
+    },
     {
       key: 'status',
       raw: true,
       render: (row) => (
-        <StatusChip
-          status={row.status === 'Posted' ? 'active' : 'inactive'}
-          label={row.status}
-        />
+        <StatusChip status={row.status === 'Posted' ? 'active' : 'inactive'} label={row.status} />
       ),
     },
     {
@@ -133,7 +138,7 @@ export default function JournalEntriesPage() {
       sort={{ field: 'journalNo', sortBy, sortOrder, onSort: setSort }}
       isFetching={isFetching}
       error={error ? 'Failed to load journal entries.' : null}
-      tableSlot={(
+      tableSlot={
         <Box sx={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0 }}>
           <EntityTable
             rows={rows}
@@ -146,7 +151,16 @@ export default function JournalEntriesPage() {
             focusedIndex={-1}
             onSelect={handleView}
             listRef={searchInputRef}
-            headers={['Journal No.', 'Date', 'Source', 'Description', 'Debit', 'Credit', 'Status', 'Actions']}
+            headers={[
+              'Journal No.',
+              'Date',
+              'Source',
+              'Description',
+              'Debit',
+              'Credit',
+              'Status',
+              'Actions',
+            ]}
             paginationSlot={
               total > 0 ? (
                 <PagePagination
@@ -161,7 +175,7 @@ export default function JournalEntriesPage() {
             }
           />
         </Box>
-      )}
+      }
     />
   )
 }

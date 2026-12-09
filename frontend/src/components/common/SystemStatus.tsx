@@ -206,19 +206,27 @@ const SystemStatus: React.FC<SystemStatusProps> = ({ anchorEl, onOpen, onClose }
 
   const getDotColor = (status: 'healthy' | 'degraded' | 'unhealthy' | 'unknown'): string => {
     switch (status) {
-      case 'healthy': return theme.palette.success.main
-      case 'degraded': return theme.palette.warning.main
-      case 'unhealthy': return theme.palette.error.main
-      default: return theme.palette.text.secondary
+      case 'healthy':
+        return theme.palette.success.main
+      case 'degraded':
+        return theme.palette.warning.main
+      case 'unhealthy':
+        return theme.palette.error.main
+      default:
+        return theme.palette.text.secondary
     }
   }
 
   const getTooltipText = (status: 'healthy' | 'degraded' | 'unhealthy' | 'unknown'): string => {
     switch (status) {
-      case 'healthy': return 'System: Healthy - All services operational'
-      case 'degraded': return 'System: Degraded - One or more services affected'
-      case 'unhealthy': return 'System: Unhealthy - Backend may be offline'
-      default: return 'System: Unknown - Checking status...'
+      case 'healthy':
+        return 'System: Healthy - All services operational'
+      case 'degraded':
+        return 'System: Degraded - One or more services affected'
+      case 'unhealthy':
+        return 'System: Unhealthy - Backend may be offline'
+      default:
+        return 'System: Unknown - Checking status...'
     }
   }
 
@@ -275,9 +283,15 @@ const SystemStatus: React.FC<SystemStatusProps> = ({ anchorEl, onOpen, onClose }
           {health && (
             <>
               <Box sx={{ mb: 2 }}>
-                <Typography variant="caption" sx={{ color: 'text.secondary' }}>Overall Status</Typography>
+                <Typography variant="caption" sx={{ color: 'text.secondary' }}>
+                  Overall Status
+                </Typography>
                 <Box sx={{ mt: 0.5 }}>
-                  <StatusChip status={health.status} label={health.status.toUpperCase()} sx={{ fontWeight: 600 }} />
+                  <StatusChip
+                    status={health.status}
+                    label={health.status.toUpperCase()}
+                    sx={{ fontWeight: 600 }}
+                  />
                   <Typography variant="caption" sx={{ color: 'text.secondary', ml: 1 }}>
                     Uptime: {formatUptime(health.uptime)}
                   </Typography>
@@ -286,25 +300,61 @@ const SystemStatus: React.FC<SystemStatusProps> = ({ anchorEl, onOpen, onClose }
 
               <Divider sx={{ my: 2 }} />
 
-              <Typography variant="subtitle2" sx={{ mb: 1, fontWeight: 600 }}>Services</Typography>
+              <Typography variant="subtitle2" sx={{ mb: 1, fontWeight: 600 }}>
+                Services
+              </Typography>
 
               <List sx={{ p: 0 }}>
                 {[
-                  { icon: <NginxIcon fontSize="small" color="action" />, label: 'Frontend', status: frontendStatus, message: 'Web server running' },
-                  { icon: <BackendIcon fontSize="small" color="action" />, label: 'Backend API', status: health.services.backend.status, message: health.services.backend.message },
-                  { icon: <DatabaseIcon fontSize="small" color="action" />, label: 'PostgreSQL', status: health.services.database.status, message: health.services.database.message },
-                  { icon: <RedisIcon fontSize="small" color="action" />, label: 'Redis', status: health.services.redis.status, message: health.services.redis.message },
+                  {
+                    icon: <NginxIcon fontSize="small" color="action" />,
+                    label: 'Frontend',
+                    status: frontendStatus,
+                    message: 'Web server running',
+                  },
+                  {
+                    icon: <BackendIcon fontSize="small" color="action" />,
+                    label: 'Backend API',
+                    status: health.services.backend.status,
+                    message: health.services.backend.message,
+                  },
+                  {
+                    icon: <DatabaseIcon fontSize="small" color="action" />,
+                    label: 'PostgreSQL',
+                    status: health.services.database.status,
+                    message: health.services.database.message,
+                  },
+                  {
+                    icon: <RedisIcon fontSize="small" color="action" />,
+                    label: 'Redis',
+                    status: health.services.redis.status,
+                    message: health.services.redis.message,
+                  },
                 ].map(({ icon, label, status, message }) => (
                   <ListItem key={label} sx={{ px: 0, py: 0.5 }}>
                     <ListItemIcon sx={{ minWidth: 40 }}>{icon}</ListItemIcon>
                     <ListItemText
                       primary={
-                        <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                        <Box
+                          sx={{
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'space-between',
+                          }}
+                        >
                           <Typography variant="body2">{label}</Typography>
-                          <StatusChip status={status} label={status.toUpperCase()} sx={{ height: 20, fontSize: '0.65rem' }} />
+                          <StatusChip
+                            status={status}
+                            label={status.toUpperCase()}
+                            sx={{ height: 20, fontSize: '0.65rem' }}
+                          />
                         </Box>
                       }
-                      secondary={<Typography variant="caption" sx={{ color: 'text.secondary' }}>{message}</Typography>}
+                      secondary={
+                        <Typography variant="caption" sx={{ color: 'text.secondary' }}>
+                          {message}
+                        </Typography>
+                      }
                     />
                   </ListItem>
                 ))}

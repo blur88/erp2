@@ -1,24 +1,24 @@
-import { Box, CircularProgress, Tab, Tabs, Typography } from '@mui/material';
-import PaymentIcon from '@mui/icons-material/Payment';
-import PersonIcon from '@mui/icons-material/Person';
-import ShoppingCartIcon from '@mui/icons-material/ShoppingCart';
-import { skipToken } from '@reduxjs/toolkit/query';
-import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { Box, CircularProgress, Tab, Tabs, Typography } from '@mui/material'
+import PaymentIcon from '@mui/icons-material/Payment'
+import PersonIcon from '@mui/icons-material/Person'
+import ShoppingCartIcon from '@mui/icons-material/ShoppingCart'
+import { skipToken } from '@reduxjs/toolkit/query'
+import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 
-import { StatusChip } from '@/components/common/StatusChip';
-import PageHeader from '@/components/common/PageHeader';
-import { TABLE_STYLES } from '@/constants/tableStyles';
-import { useGetCustomerBySlugQuery } from '@/store/api/salesApi';
-import { currentListPath, forwardListQuery } from '@/utils/listQuery';
+import { StatusChip } from '@/components/common/StatusChip'
+import PageHeader from '@/components/common/PageHeader'
+import { TABLE_STYLES } from '@/constants/tableStyles'
+import { useGetCustomerBySlugQuery } from '@/store/api/salesApi'
+import { currentListPath, forwardListQuery } from '@/utils/listQuery'
 
-import CustomerOrdersTab from './components/CustomerOrdersTab';
-import CustomerOverviewTab from './components/CustomerOverviewTab';
-import CustomerPaymentsTab from './components/CustomerPaymentsTab';
+import CustomerOrdersTab from './components/CustomerOrdersTab'
+import CustomerOverviewTab from './components/CustomerOverviewTab'
+import CustomerPaymentsTab from './components/CustomerPaymentsTab'
 
 interface TabPanelProps {
-  children?: React.ReactNode;
-  index: number;
-  value: number;
+  children?: React.ReactNode
+  index: number
+  value: number
 }
 
 function TabPanel({ children, value, index }: TabPanelProps) {
@@ -34,7 +34,7 @@ function TabPanel({ children, value, index }: TabPanelProps) {
     >
       {value === index && <Box sx={{ p: TABLE_STYLES.cell.padding.px, flex: 1 }}>{children}</Box>}
     </Box>
-  );
+  )
 }
 
 /**
@@ -46,23 +46,23 @@ const TABS = [
   { label: 'Overview', icon: <PersonIcon sx={{ fontSize: 16 }} /> },
   { label: 'Orders', icon: <ShoppingCartIcon sx={{ fontSize: 16 }} /> },
   { label: 'Payments', icon: <PaymentIcon sx={{ fontSize: 16 }} /> },
-];
+]
 
 export default function CustomerProfilePage() {
-  const { slug } = useParams<{ slug: string }>();
-  const navigate = useNavigate();
-  const location = useLocation();
-  const [searchParams, setSearchParams] = useSearchParams();
-  const tabValue = Math.min(Math.max(Number(searchParams.get('tab') ?? 0), 0), TABS.length - 1);
+  const { slug } = useParams<{ slug: string }>()
+  const navigate = useNavigate()
+  const location = useLocation()
+  const [searchParams, setSearchParams] = useSearchParams()
+  const tabValue = Math.min(Math.max(Number(searchParams.get('tab') ?? 0), 0), TABS.length - 1)
 
-  const { data: customer, isLoading, isError } = useGetCustomerBySlugQuery(slug ?? skipToken);
+  const { data: customer, isLoading, isError } = useGetCustomerBySlugQuery(slug ?? skipToken)
 
   if (isLoading) {
     return (
       <Box sx={{ display: 'flex', justifyContent: 'center', p: 6 }}>
         <CircularProgress />
       </Box>
-    );
+    )
   }
 
   if (isError || !customer) {
@@ -70,10 +70,10 @@ export default function CustomerProfilePage() {
       <Box sx={{ display: 'flex', justifyContent: 'center', p: 6 }}>
         <Typography color="text.secondary">Customer not found.</Typography>
       </Box>
-    );
+    )
   }
 
-  const profilePath = `/sales/customers/${customer.slug}/view`;
+  const profilePath = `/sales/customers/${customer.slug}/view`
 
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0 }}>
@@ -103,7 +103,8 @@ export default function CustomerProfilePage() {
                 return next
               },
               { replace: true },
-            )}
+            )
+          }
           sx={{ minHeight: 36 }}
         >
           {TABS.map((tab) => (
@@ -128,5 +129,5 @@ export default function CustomerProfilePage() {
         <CustomerPaymentsTab customerId={customer.id} />
       </TabPanel>
     </Box>
-  );
+  )
 }

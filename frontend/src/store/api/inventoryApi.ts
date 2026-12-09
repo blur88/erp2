@@ -1,6 +1,14 @@
 import { createApi } from '@reduxjs/toolkit/query/react'
 
-import type { Category, CreateStockAdjustmentRequest, PaginatedResponse, Product, StockAdjustment, StockMovement, UpdateStockAdjustmentRequest } from '@/types'
+import type {
+  Category,
+  CreateStockAdjustmentRequest,
+  PaginatedResponse,
+  Product,
+  StockAdjustment,
+  StockMovement,
+  UpdateStockAdjustmentRequest,
+} from '@/types'
 
 import { axiosBaseQuery } from './baseQuery'
 import { normalizePaginated, normalizeSingle } from './normalizers'
@@ -46,9 +54,12 @@ export const inventoryApiSlice = createApi({
     getProductBySlug: builder.query<Product, string>({
       query: (slug) => ({ url: `/inventory/products/slug/${slug}` }),
       transformResponse: normalizeSingle<Product>,
-      providesTags: (result) => result ? [{ type: 'Product', id: result.id }] : [],
+      providesTags: (result) => (result ? [{ type: 'Product', id: result.id }] : []),
     }),
-    getDeletedProducts: builder.query<PaginatedResponse<Product>, Record<string, unknown> | undefined>({
+    getDeletedProducts: builder.query<
+      PaginatedResponse<Product>,
+      Record<string, unknown> | undefined
+    >({
       query: (params) => ({ url: '/inventory/products/deleted', params: params ?? {} }),
       transformResponse: normalizePaginated<Product>,
       providesTags: ['DeletedProduct'],
@@ -72,40 +83,60 @@ export const inventoryApiSlice = createApi({
       transformResponse: normalizeSingle<Product>,
       invalidatesTags: ['Product', 'DeletedProduct'],
     }),
-    bulkRestoreProducts: builder.mutation<{ restoredCount: number; failedIds: string[] }, string[]>({
-      query: (productIds) => ({ url: '/inventory/products/bulk-restore', method: 'POST', data: { productIds } }),
-      invalidatesTags: ['Product', 'DeletedProduct'],
-    }),
+    bulkRestoreProducts: builder.mutation<{ restoredCount: number; failedIds: string[] }, string[]>(
+      {
+        query: (productIds) => ({
+          url: '/inventory/products/bulk-restore',
+          method: 'POST',
+          data: { productIds },
+        }),
+        invalidatesTags: ['Product', 'DeletedProduct'],
+      },
+    ),
     permanentDeleteProduct: builder.mutation<void, string>({
       query: (id) => ({ url: `/inventory/products/${id}/permanent`, method: 'DELETE' }),
       invalidatesTags: ['DeletedProduct'],
     }),
-    bulkPermanentDeleteProducts: builder.mutation<{ deletedCount: number; failedIds: string[] }, string[]>({
-      query: (productIds) => ({ url: '/inventory/products/bulk-permanent-delete', method: 'POST', data: { productIds } }),
+    bulkPermanentDeleteProducts: builder.mutation<
+      { deletedCount: number; failedIds: string[] },
+      string[]
+    >({
+      query: (productIds) => ({
+        url: '/inventory/products/bulk-permanent-delete',
+        method: 'POST',
+        data: { productIds },
+      }),
       invalidatesTags: ['DeletedProduct'],
     }),
-    checkProductDuplicate: builder.query<{
-      nameExists: boolean
-      barcodeExists: boolean
-      nameConflict?: {
-        id: string
-        name: string
-        isDeleted: boolean
-        barcode?: string
-      }
-      barcodeConflict?: {
-        id: string
-        name: string
-        isDeleted: boolean
-        barcode?: string
-      }
-    }, Record<string, unknown>>({
+    checkProductDuplicate: builder.query<
+      {
+        nameExists: boolean
+        barcodeExists: boolean
+        nameConflict?: {
+          id: string
+          name: string
+          isDeleted: boolean
+          barcode?: string
+        }
+        barcodeConflict?: {
+          id: string
+          name: string
+          isDeleted: boolean
+          barcode?: string
+        }
+      },
+      Record<string, unknown>
+    >({
       query: (params) => ({ url: '/inventory/products/check-duplicate', params }),
     }),
 
     getCategories: builder.query<Category[], Record<string, unknown> | undefined>({
-      query: (params) => ({ url: '/inventory/categories', params: { includeProductCount: true, ...(params ?? {}) } }),
-      transformResponse: (response: any) => (Array.isArray(response) ? response : response?.data ?? []),
+      query: (params) => ({
+        url: '/inventory/categories',
+        params: { includeProductCount: true, ...(params ?? {}) },
+      }),
+      transformResponse: (response: any) =>
+        Array.isArray(response) ? response : (response?.data ?? []),
       providesTags: ['Category'],
     }),
     getCategoryProducts: builder.query<{ data: CategoryProduct[] }, string>({
@@ -122,15 +153,18 @@ export const inventoryApiSlice = createApi({
       transformResponse: normalizeSingle<Category>,
       invalidatesTags: ['Category'],
     }),
-    checkCategoryDuplicate: builder.query<{
-      nameExists: boolean
-      nameConflict?: {
-        id: string
-        name: string
-        isDeleted: boolean
-        parentId?: string
-      }
-    }, Record<string, unknown>>({
+    checkCategoryDuplicate: builder.query<
+      {
+        nameExists: boolean
+        nameConflict?: {
+          id: string
+          name: string
+          isDeleted: boolean
+          parentId?: string
+        }
+      },
+      Record<string, unknown>
+    >({
       query: (params) => ({ url: '/inventory/categories/check-duplicate', params }),
     }),
     getCategoryBySlug: builder.query<Category, string>({
@@ -148,16 +182,23 @@ export const inventoryApiSlice = createApi({
       invalidatesTags: ['Category'],
     }),
 
-    getDashboardStats: builder.query<{
-      totalProducts: number
-      totalCategories: number
-      inventoryValue: number
-      lowStockCount: number
-      outOfStockCount: number
-      recentMovements: number
-      categoryBreakdown: Array<{ category: string; count: number; value: number }>
-      stockHealthMetrics: { inStockPercentage: number; outOfStockPercentage: number; averageValue: number }
-    }, void>({
+    getDashboardStats: builder.query<
+      {
+        totalProducts: number
+        totalCategories: number
+        inventoryValue: number
+        lowStockCount: number
+        outOfStockCount: number
+        recentMovements: number
+        categoryBreakdown: Array<{ category: string; count: number; value: number }>
+        stockHealthMetrics: {
+          inStockPercentage: number
+          outOfStockPercentage: number
+          averageValue: number
+        }
+      },
+      void
+    >({
       query: () => ({ url: '/inventory/products/dashboard-stats' }),
       providesTags: ['Product'],
     }),
@@ -172,18 +213,25 @@ export const inventoryApiSlice = createApi({
       transformResponse: normalizePaginated<ProductOrderHistoryItem>,
       providesTags: ['Product'],
     }),
-    getStockMovements: builder.query<PaginatedResponse<StockMovement>, Record<string, unknown> | undefined>({
+    getStockMovements: builder.query<
+      PaginatedResponse<StockMovement>,
+      Record<string, unknown> | undefined
+    >({
       query: (params) => ({ url: '/inventory/stock/movements', params: params ?? {} }),
       transformResponse: normalizePaginated<StockMovement>,
       providesTags: ['StockMovement'],
     }),
     getOutOfStockProducts: builder.query<Product[], void>({
       query: () => ({ url: '/inventory/products/out-of-stock' }),
-      transformResponse: (response: any) => (Array.isArray(response) ? response : response?.data ?? []),
+      transformResponse: (response: any) =>
+        Array.isArray(response) ? response : (response?.data ?? []),
       providesTags: ['Product'],
     }),
 
-    getStockAdjustments: builder.query<PaginatedResponse<StockAdjustment>, Record<string, unknown> | undefined>({
+    getStockAdjustments: builder.query<
+      PaginatedResponse<StockAdjustment>,
+      Record<string, unknown> | undefined
+    >({
       query: (params) => ({ url: '/inventory/stock-adjustments', params: params ?? {} }),
       transformResponse: normalizePaginated<StockAdjustment>,
       providesTags: ['StockAdjustment'],
@@ -194,16 +242,21 @@ export const inventoryApiSlice = createApi({
       providesTags: (_result, _error, id) => [{ type: 'StockAdjustment', id }],
     }),
     getStockAdjustmentByNumber: builder.query<StockAdjustment, string>({
-      query: (adjustmentNumber) => ({ url: `/inventory/stock-adjustments/by-number/${adjustmentNumber}` }),
+      query: (adjustmentNumber) => ({
+        url: `/inventory/stock-adjustments/by-number/${adjustmentNumber}`,
+      }),
       transformResponse: normalizeSingle<StockAdjustment>,
-      providesTags: (result) => result ? [{ type: 'StockAdjustment', id: result.id }] : [],
+      providesTags: (result) => (result ? [{ type: 'StockAdjustment', id: result.id }] : []),
     }),
     createStockAdjustment: builder.mutation<StockAdjustment, CreateStockAdjustmentRequest>({
       query: (body) => ({ url: '/inventory/stock-adjustments', method: 'POST', data: body }),
       transformResponse: normalizeSingle<StockAdjustment>,
       invalidatesTags: ['StockAdjustment'],
     }),
-    updateStockAdjustment: builder.mutation<StockAdjustment, { id: string; data: UpdateStockAdjustmentRequest }>({
+    updateStockAdjustment: builder.mutation<
+      StockAdjustment,
+      { id: string; data: UpdateStockAdjustmentRequest }
+    >({
       query: ({ id, data }) => ({ url: `/inventory/stock-adjustments/${id}`, method: 'PUT', data }),
       transformResponse: normalizeSingle<StockAdjustment>,
       invalidatesTags: ['StockAdjustment'],
@@ -224,7 +277,10 @@ export const inventoryApiSlice = createApi({
     revertStockAdjustment: builder.mutation<StockAdjustment, string>({
       query: (id) => ({ url: `/inventory/stock-adjustments/${id}/revert`, method: 'POST' }),
       transformResponse: normalizeSingle<StockAdjustment>,
-      invalidatesTags: (_result, _error, id) => ['StockAdjustment', { type: 'StockAdjustment', id }],
+      invalidatesTags: (_result, _error, id) => [
+        'StockAdjustment',
+        { type: 'StockAdjustment', id },
+      ],
       // Reverses that journal entry.
       onQueryStarted: invalidateAccountingReportsOnSuccess,
     }),
@@ -236,7 +292,10 @@ export const inventoryApiSlice = createApi({
         data: { notes },
       }),
       transformResponse: normalizeSingle<StockAdjustment>,
-      invalidatesTags: (_result, _error, { id }) => ['StockAdjustment', { type: 'StockAdjustment', id }],
+      invalidatesTags: (_result, _error, { id }) => [
+        'StockAdjustment',
+        { type: 'StockAdjustment', id },
+      ],
     }),
   }),
 })

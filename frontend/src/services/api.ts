@@ -1,4 +1,9 @@
-import axios, { AxiosInstance, AxiosRequestConfig, AxiosResponse, InternalAxiosRequestConfig } from 'axios'
+import axios, {
+  AxiosInstance,
+  AxiosRequestConfig,
+  AxiosResponse,
+  InternalAxiosRequestConfig,
+} from 'axios'
 import type { ApiResponse } from '@/types'
 
 // Get API base URL dynamically with VPN compatibility
@@ -44,7 +49,7 @@ api.interceptors.request.use(
   },
   (error) => {
     return Promise.reject(error)
-  }
+  },
 )
 
 // Token refresh state management
@@ -153,9 +158,7 @@ api.interceptors.response.use(
 
         // Update tokens in Redux store
         const { setAccessToken, setCredentials } = await getAuthActions()
-        store.dispatch(
-          setAccessToken(newAccessToken)
-        )
+        store.dispatch(setAccessToken(newAccessToken))
 
         // Also update refresh token if it changed (token rotation)
         if (newRefreshToken !== refreshToken) {
@@ -195,7 +198,7 @@ api.interceptors.response.use(
     }
 
     return Promise.reject(error)
-  }
+  },
 )
 
 // Generic API methods

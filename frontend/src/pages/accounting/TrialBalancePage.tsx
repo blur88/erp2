@@ -1,13 +1,6 @@
 import { useMemo, useRef } from 'react'
 import { useNavigate } from 'react-router-dom'
-import {
-  Alert,
-  Box,
-  Chip,
-  TableCell,
-  TableRow,
-  Typography,
-} from '@mui/material'
+import { Alert, Box, Chip, TableCell, TableRow, Typography } from '@mui/material'
 
 import EntityTable from '@/components/common/EntityTable'
 import SimpleListPage from '@/components/common/SimpleListPage'
@@ -85,7 +78,12 @@ export default function TrialBalancePage() {
   const { currentData, isFetching, error, isError } = useGetTrialBalanceQuery(
     { asOfDate: effectiveAsOfDate, showZero: appliedFilters.showZero },
     { refetchOnFocus: true, refetchOnMountOrArgChange: true },
-  ) as { currentData: TrialBalanceResponse | undefined; isFetching: boolean; error: unknown; isError: boolean }
+  ) as {
+    currentData: TrialBalanceResponse | undefined
+    isFetching: boolean
+    error: unknown
+    isError: boolean
+  }
 
   // currentData, never data: RTK Query keeps `data` pointing at the PREVIOUS
   // argument's result while a new one is in flight, which would show another
@@ -93,7 +91,10 @@ export default function TrialBalancePage() {
   // new request failed. Every visible element below is gated on this one value.
   const trialBalance = currentData as TrialBalanceResponse | undefined
 
-  const rows = useMemo(() => (trialBalance?.rows ?? []).map((r) => ({ ...r, id: r.accountId })), [trialBalance])
+  const rows = useMemo(
+    () => (trialBalance?.rows ?? []).map((r) => ({ ...r, id: r.accountId })),
+    [trialBalance],
+  )
 
   const columns = useMemo(
     () => [
@@ -102,12 +103,14 @@ export default function TrialBalancePage() {
       {
         key: 'debit',
         align: 'right' as const,
-        render: (row: (typeof rows)[number]) => (row.debit !== '0.0000' ? formatCurrency(row.debit) : '—'),
+        render: (row: (typeof rows)[number]) =>
+          row.debit !== '0.0000' ? formatCurrency(row.debit) : '—',
       },
       {
         key: 'credit',
         align: 'right' as const,
-        render: (row: (typeof rows)[number]) => (row.credit !== '0.0000' ? formatCurrency(row.credit) : '—'),
+        render: (row: (typeof rows)[number]) =>
+          row.credit !== '0.0000' ? formatCurrency(row.credit) : '—',
       },
     ],
     [],

@@ -34,9 +34,7 @@ interface Filters {
 
 const config: FilterBarConfig<Filters> = {
   search: { placeholder: 'Search...' },
-  fields: [
-    { field: 'status', label: 'Status', type: 'select', options: STATUS_OPTIONS },
-  ],
+  fields: [{ field: 'status', label: 'Status', type: 'select', options: STATUS_OPTIONS }],
   defaults: { search: '', status: null },
 }
 
@@ -167,9 +165,7 @@ const dashHandlers: FilterBarHandlers<DashFilters> = {
 }
 
 function wrapWithProvider(ui: React.ReactElement) {
-  return render(
-    <LocalizationProvider dateAdapter={AdapterDateFns}>{ui}</LocalizationProvider>,
-  )
+  return render(<LocalizationProvider dateAdapter={AdapterDateFns}>{ui}</LocalizationProvider>)
 }
 
 describe('FilterBar — compare field', () => {
@@ -231,7 +227,10 @@ describe('FilterBar — compare field', () => {
     wrapWithProvider(
       <FilterBar
         config={dashConfig}
-        draftFilters={{ period: { key: 'this_month', from: null, to: null }, compareWith: 'last_year' }}
+        draftFilters={{
+          period: { key: 'this_month', from: null, to: null },
+          compareWith: 'last_year',
+        }}
         handlers={{ ...dashHandlers, onQuickFilterChange }}
         hasActiveFilters={false}
       />,
@@ -278,7 +277,14 @@ describe('FilterBar — custom filter field types', () => {
     }
 
     const statusConfig: FilterBarConfig<StatusFilters> = {
-      fields: [{ field: 'fulfillmentStatus', label: 'Order Status', type: 'select', options: FULFILLMENT_STATUS_OPTIONS }],
+      fields: [
+        {
+          field: 'fulfillmentStatus',
+          label: 'Order Status',
+          type: 'select',
+          options: FULFILLMENT_STATUS_OPTIONS,
+        },
+      ],
     }
 
     render(
@@ -312,7 +318,9 @@ describe('FilterBar — custom filter field types', () => {
     }
 
     const statusConfig: FilterBarConfig<StatusFilters> = {
-      fields: [{ field: 'status', label: 'Order Status', type: 'select', options: ORDER_STATUS_OPTIONS }],
+      fields: [
+        { field: 'status', label: 'Order Status', type: 'select', options: ORDER_STATUS_OPTIONS },
+      ],
     }
 
     render(
@@ -339,7 +347,9 @@ describe('FilterBar — custom filter field types', () => {
     }
 
     const paymentConfig: FilterBarConfig<PaymentFilters> = {
-      fields: [{ field: 'paymentStatus', label: 'Payment', type: 'payment-status', valueCase: 'upper' }],
+      fields: [
+        { field: 'paymentStatus', label: 'Payment', type: 'payment-status', valueCase: 'upper' },
+      ],
     }
 
     render(
@@ -395,7 +405,14 @@ describe('FilterBar — custom filter field types', () => {
     }
 
     const purchasingStatusConfig: FilterBarConfig<PurchasingStatusFilters> = {
-      fields: [{ field: 'status', label: 'Order Status', type: 'select', options: PURCHASE_ORDER_STATUS_OPTIONS }],
+      fields: [
+        {
+          field: 'status',
+          label: 'Order Status',
+          type: 'select',
+          options: PURCHASE_ORDER_STATUS_OPTIONS,
+        },
+      ],
     }
 
     render(

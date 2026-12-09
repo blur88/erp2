@@ -77,7 +77,13 @@ vi.mock('@/hooks/useNotification', () => ({
 const DOC_SETTINGS = {
   data: {
     configurations: [
-      { documentName: 'Owner Equity', prefix: 'EQ', nextNumber: 1, paddingDigits: 3, lastResetYear: 26 },
+      {
+        documentName: 'Owner Equity',
+        prefix: 'EQ',
+        nextNumber: 1,
+        paddingDigits: 3,
+        lastResetYear: 26,
+      },
     ],
   },
   isLoading: false,
@@ -89,7 +95,10 @@ const PRODUCTS = [
 
 const PRODUCT_P1 = { id: 'p1', name: 'Widget', type: 'Stocked Product' as const, stockQuantity: 12 }
 
-function buildDoc(type: OwnerEquityType, overrides: Partial<OwnerEquityDocument> = {}): OwnerEquityDocument {
+function buildDoc(
+  type: OwnerEquityType,
+  overrides: Partial<OwnerEquityDocument> = {},
+): OwnerEquityDocument {
   return {
     id: 'eq-1',
     referenceNumber: 'EQ-26-001',

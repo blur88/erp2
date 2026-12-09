@@ -115,7 +115,8 @@ export function runQaPreflight(
  */
 export function qaPreflightSnippet(): string {
   const table = QA_REQUIRED_HOOKS.map(
-    (h) => `  { selector: ${JSON.stringify(h.selector)}, min: ${h.min}, role: ${JSON.stringify(h.role)} },`,
+    (h) =>
+      `  { selector: ${JSON.stringify(h.selector)}, min: ${h.min}, role: ${JSON.stringify(h.role)} },`,
   ).join('\n')
 
   return `var QA_REQUIRED_HOOKS = [

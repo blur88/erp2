@@ -17,7 +17,13 @@ function actions(po: PurchaseOrder): string[] {
 
 describe('getPurchaseOrderActionMetas', () => {
   it('draft + unpaid: pay, edit, cancel, duplicate, print', () => {
-    expect(actions(order('DRAFT', 'UNPAID'))).toEqual(['pay', 'edit', 'cancel', 'duplicate', 'print'])
+    expect(actions(order('DRAFT', 'UNPAID'))).toEqual([
+      'pay',
+      'edit',
+      'cancel',
+      'duplicate',
+      'print',
+    ])
   })
 
   it('draft + partial: pay, edit, duplicate, print (no cancel)', () => {
@@ -25,7 +31,13 @@ describe('getPurchaseOrderActionMetas', () => {
   })
 
   it('ready (fully paid): receive, refund, edit, duplicate, print', () => {
-    expect(actions(order('READY', 'PAID'))).toEqual(['receive', 'refund', 'edit', 'duplicate', 'print'])
+    expect(actions(order('READY', 'PAID'))).toEqual([
+      'receive',
+      'refund',
+      'edit',
+      'duplicate',
+      'print',
+    ])
   })
 
   it('received: return, refund (disabled), duplicate, print', () => {
@@ -43,6 +55,12 @@ describe('getPurchaseOrderActionMetas', () => {
   })
 
   it('paid draft is treated as ready: receive, refund, edit, duplicate, print', () => {
-    expect(actions(order('DRAFT', 'PAID'))).toEqual(['receive', 'refund', 'edit', 'duplicate', 'print'])
+    expect(actions(order('DRAFT', 'PAID'))).toEqual([
+      'receive',
+      'refund',
+      'edit',
+      'duplicate',
+      'print',
+    ])
   })
 })

@@ -1,10 +1,4 @@
-import {
-  FormControl,
-  InputLabel,
-  MenuItem,
-  OutlinedInput,
-  Select,
-} from '@mui/material'
+import { FormControl, InputLabel, MenuItem, OutlinedInput, Select } from '@mui/material'
 
 import type { FilterOption } from '@/types/filterBar.types'
 
@@ -52,7 +46,9 @@ export function FilterSelect({
 
   return (
     <FormControl size="xs" sx={{ minWidth: minWidth ?? 160 }}>
-      <InputLabel id={labelId} size="xs" shrink>{label}</InputLabel>
+      <InputLabel id={labelId} size="xs" shrink>
+        {label}
+      </InputLabel>
       <Select
         labelId={labelId}
         value={value ?? ''}
@@ -74,9 +70,7 @@ export function FilterSelect({
           at least honest about what is being filtered on.
         */}
         {hasUnresolvedValue && (
-          <MenuItem value={value as string}>
-            {optionsLoading ? 'Loading…' : value}
-          </MenuItem>
+          <MenuItem value={value as string}>{optionsLoading ? 'Loading…' : value}</MenuItem>
         )}
         {options.map((option) => (
           <MenuItem key={option.value} value={option.value}>

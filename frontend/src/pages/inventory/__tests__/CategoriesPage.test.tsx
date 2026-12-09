@@ -13,7 +13,11 @@ vi.mock('@/store/api/inventoryApi', async (importOriginal) => {
   return {
     ...actual,
     useGetCategoriesQuery: () => ({
-      data: fixtureRef.data, isLoading: false, isFetching: false, error: undefined, refetch: vi.fn(),
+      data: fixtureRef.data,
+      isLoading: false,
+      isFetching: false,
+      error: undefined,
+      refetch: vi.fn(),
     }),
   }
 })
@@ -49,10 +53,19 @@ function renderPage() {
 
 function makeCat(p: any) {
   return {
-    id: p.id, name: p.name, slug: p.name.toLowerCase(), isEnabled: p.isEnabled ?? true,
-    level: p.level ?? 0, parentId: p.parentId ?? null, fullPath: p.name,
-    isRoot: (p.level ?? 0) === 0, hasChildren: false, isActive: true,
-    createdAt: '', updatedAt: '', productCount: 0,
+    id: p.id,
+    name: p.name,
+    slug: p.name.toLowerCase(),
+    isEnabled: p.isEnabled ?? true,
+    level: p.level ?? 0,
+    parentId: p.parentId ?? null,
+    fullPath: p.name,
+    isRoot: (p.level ?? 0) === 0,
+    hasChildren: false,
+    isActive: true,
+    createdAt: '',
+    updatedAt: '',
+    productCount: 0,
   }
 }
 

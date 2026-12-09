@@ -68,7 +68,11 @@ interface Snapshot {
 interface ConflictBody {
   message?: {
     text?: string
-    staleRows?: Array<{ salesOrderId: string; paymentMethodId: string; currentNetAmount: string | null }>
+    staleRows?: Array<{
+      salesOrderId: string
+      paymentMethodId: string
+      currentNetAmount: string | null
+    }>
   }
 }
 
@@ -143,7 +147,8 @@ export default function ProviderSettlementFormPage() {
       currentNetAmount: c.currentNetAmount,
       refreshed: true,
     }
-    if (c.state === 'not_provider_clearing') return { ...base, reason: NOT_PROVIDER_CLEARING_REASON }
+    if (c.state === 'not_provider_clearing')
+      return { ...base, reason: NOT_PROVIDER_CLEARING_REASON }
     if (c.state === 'zero') return { ...base, reason: zeroReason }
     if (c.state === 'ineligible') return { ...base, reason: ineligibleReason }
     return { ...base, reason: changeReason(c.savedPayments, c.currentPayments) }
@@ -182,7 +187,10 @@ export default function ProviderSettlementFormPage() {
     setClaimedKeys(new Set(claimed.data.map(groupKey)))
     setBaseline({
       form: seededForm,
-      fingerprint: selectionFingerprint(current, needs.map((n) => n.key)),
+      fingerprint: selectionFingerprint(
+        current,
+        needs.map((n) => n.key),
+      ),
     })
   }, [isEdit, existing, claimed])
 
@@ -208,7 +216,11 @@ export default function ProviderSettlementFormPage() {
 
   /** 409: stale rows leave the selection for Needs attention, then refresh (spec §5.4). */
   async function handleStale(
-    staleRows: Array<{ salesOrderId: string; paymentMethodId: string; currentNetAmount: string | null }>,
+    staleRows: Array<{
+      salesOrderId: string
+      paymentMethodId: string
+      currentNetAmount: string | null
+    }>,
   ) {
     const staleKeys = new Set(staleRows.map(groupKey))
     const moving = selected.filter((s) => staleKeys.has(groupKey(s)))
@@ -234,7 +246,10 @@ export default function ProviderSettlementFormPage() {
     const updates = new Map<string, Partial<AttentionGroup>>()
 
     if (fromClaimed.length) {
-      const res = await refreshClaimed({ settlementId: id!, settlementDate: form.settlementDate }).unwrap()
+      const res = await refreshClaimed({
+        settlementId: id!,
+        settlementDate: form.settlementDate,
+      }).unwrap()
       for (const p of fromClaimed) {
         const c = res.data.find((x) => groupKey(x) === p.key)
         updates.set(
@@ -261,7 +276,9 @@ export default function ProviderSettlementFormPage() {
         )
       }
     }
-    setAttention((prev) => prev.map((a) => (updates.has(a.key) ? { ...a, ...updates.get(a.key) } : a)))
+    setAttention((prev) =>
+      prev.map((a) => (updates.has(a.key) ? { ...a, ...updates.get(a.key) } : a)),
+    )
   }
 
   /**
@@ -271,7 +288,10 @@ export default function ProviderSettlementFormPage() {
    * scaled value, so '70' and '70.00' are the same edit (and an unparseable
    * amount only counts as a change while it stays unparseable).
    */
-  const fingerprint = selectionFingerprint(selected, attention.map((a) => a.key))
+  const fingerprint = selectionFingerprint(
+    selected,
+    attention.map((a) => a.key),
+  )
 
   function isSnapshotDirty(snapshot: Snapshot) {
     const keys = Object.keys(form) as (keyof SettlementFormValues)[]
@@ -293,12 +313,17 @@ export default function ProviderSettlementFormPage() {
   // are loading or failed — never waved through.
   const accountsLoaded = accountsPage !== undefined
   const allAccounts = accountsPage?.data ?? []
-  const storedBank = isEdit && existing && form.bankAccountId === existing.bankAccountId
-    ? existing.bankAccount ?? null
-    : null
-  const bankOptions = accountsLoaded ? bankAccountOptions(allAccounts, form.bankAccountId, storedBank) : []
+  const storedBank =
+    isEdit && existing && form.bankAccountId === existing.bankAccountId
+      ? (existing.bankAccount ?? null)
+      : null
+  const bankOptions = accountsLoaded
+    ? bankAccountOptions(allAccounts, form.bankAccountId, storedBank)
+    : []
   const bankAccountIneligible =
-    accountsLoaded && !!form.bankAccountId && !isEligibleBankAccount(allAccounts, form.bankAccountId)
+    accountsLoaded &&
+    !!form.bankAccountId &&
+    !isEligibleBankAccount(allAccounts, form.bankAccountId)
   // #1323: an empty bank account is blocked too, but only once rows and amount
   // reconcile — see saveBlockReason.
   const bankAccountMissing = accountsLoaded && !form.bankAccountId
@@ -321,13 +346,18 @@ export default function ProviderSettlementFormPage() {
 
   // A missing bank is flagged on the field only when it is what blocks the
   // save, so a pristine form is not red before anything is chosen.
-  const bankAccountError = bankAccountIneligible || (bankAccountMissing && blockReason === BANK_ACCOUNT_REQUIRED)
+  const bankAccountError =
+    bankAccountIneligible || (bankAccountMissing && blockReason === BANK_ACCOUNT_REQUIRED)
   const NO_BANKS = 'No bank accounts — flag one in Chart of Accounts.'
   const bankHelperText = accountsLoadFailed
     ? 'Bank accounts could not be loaded. Reload the page to try again.'
     : bankAccountError
-      ? noEligibleBanks ? `${BANK_ACCOUNT_REQUIRED} ${NO_BANKS}` : BANK_ACCOUNT_REQUIRED
-      : noEligibleBanks ? NO_BANKS : undefined
+      ? noEligibleBanks
+        ? `${BANK_ACCOUNT_REQUIRED} ${NO_BANKS}`
+        : BANK_ACCOUNT_REQUIRED
+      : noEligibleBanks
+        ? NO_BANKS
+        : undefined
 
   const methods = methodsIn(selected)
 
@@ -349,9 +379,7 @@ export default function ProviderSettlementFormPage() {
     // delta.
     const body = { ...form, rows: toRowInputs(selected) }
     try {
-      const saved = isEdit
-        ? await update({ id: id!, body }).unwrap()
-        : await create(body).unwrap()
+      const saved = isEdit ? await update({ id: id!, body }).unwrap() : await create(body).unwrap()
       showSuccess(`Settlement ${saved.referenceNumber} saved`)
       // What was sent is now what is stored. Set here rather than waiting for
       // the refetch, so a post that fails after this save leaves the form clean.
@@ -368,7 +396,9 @@ export default function ProviderSettlementFormPage() {
         // Needs attention until they are resolved. The message is also shown
         // inline, not only through the snackbar, so the reason stays on screen
         // next to the rows it explains.
-        const text = conflict?.message?.text ?? 'Some rows changed since they were loaded. Review them and save again.'
+        const text =
+          conflict?.message?.text ??
+          'Some rows changed since they were loaded. Review them and save again.'
         setSaveError(text)
         showError(text)
         try {
@@ -468,7 +498,9 @@ export default function ProviderSettlementFormPage() {
           <Grid size={12}>
             <Card>
               <CardContent>
-                <Typography variant="h6" gutterBottom>Settlement Information</Typography>
+                <Typography variant="h6" gutterBottom>
+                  Settlement Information
+                </Typography>
                 <Grid container spacing={2}>
                   <Grid size={{ xs: 12, md: 4 }}>
                     {/*
@@ -487,7 +519,8 @@ export default function ProviderSettlementFormPage() {
                       }
                       slotProps={{ input: { readOnly: true }, inputLabel: { shrink: true } }}
                       helperText="Inferred from the selected rows"
-                      fullWidth size="small"
+                      fullWidth
+                      size="small"
                     />
                   </Grid>
                   <Grid size={{ xs: 12, md: 4 }}>
@@ -496,7 +529,9 @@ export default function ProviderSettlementFormPage() {
                       // it apart from the payment dates listed below.
                       label="Settlement Date"
                       value={form.settlementDate ? parseISO(form.settlementDate) : null}
-                      format={toMuiDatePickerFormat(localStorage.getItem('dateFormat') || 'DD/MM/YYYY')}
+                      format={toMuiDatePickerFormat(
+                        localStorage.getItem('dateFormat') || 'DD/MM/YYYY',
+                      )}
                       onChange={(date) =>
                         requestDateChange(
                           date && !Number.isNaN(date.getTime()) ? format(date, 'yyyy-MM-dd') : '',
@@ -510,31 +545,43 @@ export default function ProviderSettlementFormPage() {
                   <Grid size={{ xs: 12, md: 4 }}>
                     <TextField
                       label="Settlement No."
-                      value={isEdit ? (existing?.referenceNumber ?? '') : (settlementNumberPreview ?? '')}
+                      value={
+                        isEdit ? (existing?.referenceNumber ?? '') : (settlementNumberPreview ?? '')
+                      }
                       disabled
-                      fullWidth size="small"
+                      fullWidth
+                      size="small"
                     />
                   </Grid>
                   <Grid size={{ xs: 12, md: 6 }}>
                     <TextField
-                      label="Provider Reference" value={form.providerReference}
+                      label="Provider Reference"
+                      value={form.providerReference}
                       slotProps={{ htmlInput: { maxLength: 200 } }}
-                      onChange={(e) => setForm((f) => ({ ...f, providerReference: e.target.value }))}
+                      onChange={(e) =>
+                        setForm((f) => ({ ...f, providerReference: e.target.value }))
+                      }
                       disabled={isSaving}
-                      fullWidth size="small"
+                      fullWidth
+                      size="small"
                     />
                   </Grid>
                   <Grid size={{ xs: 12, md: 6 }}>
                     <TextField
-                      select label="Bank Account" value={form.bankAccountId}
+                      select
+                      label="Bank Account"
+                      value={form.bankAccountId}
                       onChange={(e) => setForm((f) => ({ ...f, bankAccountId: e.target.value }))}
                       disabled={isSaving}
                       error={bankAccountError || accountsLoadFailed}
                       helperText={bankHelperText}
-                      fullWidth size="small"
+                      fullWidth
+                      size="small"
                     >
                       {bankOptions.map((o) => (
-                        <MenuItem key={o.id} value={o.id} disabled={o.disabled}>{o.label}</MenuItem>
+                        <MenuItem key={o.id} value={o.id} disabled={o.disabled}>
+                          {o.label}
+                        </MenuItem>
                       ))}
                     </TextField>
                   </Grid>
@@ -546,15 +593,19 @@ export default function ProviderSettlementFormPage() {
           <Grid size={12}>
             <Card>
               <CardContent>
-                <Typography variant="h6" gutterBottom>Amount &amp; Accounting</Typography>
+                <Typography variant="h6" gutterBottom>
+                  Amount &amp; Accounting
+                </Typography>
                 <Grid container spacing={2}>
                   <Grid size={{ xs: 12, md: 6 }}>
                     <TextField
-                      label="Amount Received in Bank" value={form.settlementAmount}
+                      label="Amount Received in Bank"
+                      value={form.settlementAmount}
                       onChange={(e) => setForm((f) => ({ ...f, settlementAmount: e.target.value }))}
                       disabled={isSaving}
                       slotProps={{ htmlInput: { inputMode: 'decimal' as const } }}
-                      fullWidth size="small"
+                      fullWidth
+                      size="small"
                     />
                   </Grid>
                   <Grid size={{ xs: 12, md: 6 }}>
@@ -579,7 +630,8 @@ export default function ProviderSettlementFormPage() {
                       placeholder="Derived from the selected payments when saved"
                       slotProps={{ input: { readOnly: true }, inputLabel: { shrink: true } }}
                       helperText="Derived from the selected payments' original postings"
-                      fullWidth size="small"
+                      fullWidth
+                      size="small"
                     />
                   </Grid>
                 </Grid>
@@ -590,7 +642,9 @@ export default function ProviderSettlementFormPage() {
           <Grid size={12}>
             <Card>
               <CardContent>
-                <Typography variant="h6" gutterBottom>Sales Order Payments</Typography>
+                <Typography variant="h6" gutterBottom>
+                  Sales Order Payments
+                </Typography>
                 <NeedsAttention
                   groups={attention}
                   onRemove={removeAttention}

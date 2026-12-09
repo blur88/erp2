@@ -85,8 +85,9 @@ export default function PurchaseOrderDetailPage() {
   } = useGetPurchaseOrderByNumberQuery(orderNumber ?? skipToken)
   // isFetching gates the refund dialog's one-shot seeding: methods are cached
   // and resolve first, so seeding before payments arrive locks in a blank line.
-  const { data: payments = [], isFetching: paymentsFetching } =
-    useGetPurchaseOrderPaymentsQuery(order?.id ?? skipToken)
+  const { data: payments = [], isFetching: paymentsFetching } = useGetPurchaseOrderPaymentsQuery(
+    order?.id ?? skipToken,
+  )
 
   useEffect(() => {
     if (order?.orderNumber) {
@@ -140,7 +141,12 @@ export default function PurchaseOrderDetailPage() {
   }
 
   const handlePaySubmit = async (
-    paymentLines: { paymentMethodId: string; amount: string; paymentDate: string; reference?: string }[],
+    paymentLines: {
+      paymentMethodId: string
+      amount: string
+      paymentDate: string
+      reference?: string
+    }[],
   ) => {
     try {
       await recordPayments({ purchaseOrderId: order.id, payments: paymentLines }).unwrap()
@@ -217,7 +223,9 @@ export default function PurchaseOrderDetailPage() {
     }
   }
 
-  const payment = (payments[0] ?? order.vendorPayments?.[0] ?? null) as Partial<VendorPayment> | null
+  const payment = (payments[0] ??
+    order.vendorPayments?.[0] ??
+    null) as Partial<VendorPayment> | null
 
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0 }}>
@@ -258,7 +266,8 @@ export default function PurchaseOrderDetailPage() {
                 return next
               },
               { replace: true },
-            )}
+            )
+          }
           sx={{ minHeight: 36 }}
         >
           <Tab
@@ -273,7 +282,7 @@ export default function PurchaseOrderDetailPage() {
             label="Payments"
             sx={{ minHeight: 36 }}
           />
-          </Tabs>
+        </Tabs>
       </Box>
 
       <TabPanel value={tabValue} index={0}>

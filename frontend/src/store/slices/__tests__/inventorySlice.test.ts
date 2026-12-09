@@ -1,10 +1,7 @@
 import { configureStore } from '@reduxjs/toolkit'
 import { describe, expect, it } from 'vitest'
 
-import inventoryReducer, {
-  selectSelectedCategory,
-  setSelectedCategory,
-} from '../inventorySlice'
+import inventoryReducer, { selectSelectedCategory, setSelectedCategory } from '../inventorySlice'
 import type { Category } from '@/types'
 
 const makeCategory = (id: string, name: string): Category => ({

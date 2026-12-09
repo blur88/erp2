@@ -26,7 +26,6 @@ describe('Form B endpoints', () => {
     const write = (accountingApi.endpoints as any).updateFormBMapping
     expect(write.query({ accountId: 'a1', category: null }).body).toEqual({ category: null })
   })
-
 })
 
 describe('bulkUpdateFormBMappings', () => {

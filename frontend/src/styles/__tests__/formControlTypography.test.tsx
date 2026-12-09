@@ -6,7 +6,10 @@ import { describe, expect, it, vi } from 'vitest'
 import { darkTheme } from '@/styles/theme'
 import ExportButton from '@/pages/audit-logs/components/ExportButton'
 
-vi.mock('xlsx', () => ({ utils: { book_new: vi.fn(), aoa_to_sheet: vi.fn(), book_append_sheet: vi.fn() }, writeFile: vi.fn() }))
+vi.mock('xlsx', () => ({
+  utils: { book_new: vi.fn(), aoa_to_sheet: vi.fn(), book_append_sheet: vi.fn() },
+  writeFile: vi.fn(),
+}))
 vi.mock('jspdf', () => ({ default: vi.fn(() => ({ save: vi.fn() })) }))
 vi.mock('jspdf-autotable', () => ({ default: vi.fn() }))
 

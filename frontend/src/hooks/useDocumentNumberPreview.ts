@@ -14,10 +14,7 @@ import { useGetDocumentNumberSettingsQuery } from '@/store/api/settingsApi'
  * instead), `'Loading...'` while settings load, and `'Auto-generated'` when no
  * matching configuration exists.
  */
-export function useDocumentNumberPreview(
-  documentName: string,
-  enabled = true,
-): string | null {
+export function useDocumentNumberPreview(documentName: string, enabled = true): string | null {
   const { data: settings, isLoading } = useGetDocumentNumberSettingsQuery(undefined, {
     skip: !enabled,
   })

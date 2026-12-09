@@ -44,12 +44,16 @@ describe('patchSalesOrderCaches', () => {
         meta: { page: 1, limit: 20, total: 1, totalPages: 1 },
       }),
     )
-    await store.dispatch(salesApiSlice.util.upsertQueryData('getSalesOrder', initialOrder.id, initialOrder))
+    await store.dispatch(
+      salesApiSlice.util.upsertQueryData('getSalesOrder', initialOrder.id, initialOrder),
+    )
 
     patchSalesOrderCaches(store.dispatch, store.getState, updatedOrder)
 
     const listState = salesApiSlice.endpoints.getSalesOrders.select(listArgs)(store.getState())
-    const detailState = salesApiSlice.endpoints.getSalesOrder.select(initialOrder.id)(store.getState())
+    const detailState = salesApiSlice.endpoints.getSalesOrder.select(initialOrder.id)(
+      store.getState(),
+    )
 
     expect(listState.data?.data[0]).toMatchObject({ paidAmount: 50, balanceDue: 50 })
     expect(detailState.data).toMatchObject({ paidAmount: 50, balanceDue: 50 })

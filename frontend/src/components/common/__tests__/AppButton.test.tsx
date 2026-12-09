@@ -93,17 +93,29 @@ describe('AppButton - size=filter', () => {
 
 describe('AppButton - loading', () => {
   it('disables the button when loading', () => {
-    wrap(<AppButton variant="primary" loading>Save</AppButton>)
+    wrap(
+      <AppButton variant="primary" loading>
+        Save
+      </AppButton>,
+    )
     expect(screen.getByRole('button', { name: /save/i })).toBeDisabled()
   })
 
   it('shows spinner when loading', () => {
-    wrap(<AppButton variant="primary" loading>Save</AppButton>)
+    wrap(
+      <AppButton variant="primary" loading>
+        Save
+      </AppButton>,
+    )
     expect(document.querySelector('.MuiCircularProgress-root')).toBeInTheDocument()
   })
 
   it('does not disable when loading is false', () => {
-    wrap(<AppButton variant="primary" loading={false}>Save</AppButton>)
+    wrap(
+      <AppButton variant="primary" loading={false}>
+        Save
+      </AppButton>,
+    )
     expect(screen.getByRole('button', { name: 'Save' })).not.toBeDisabled()
   })
 })
@@ -131,7 +143,11 @@ describe('AppButton - sortConfig', () => {
 
   it('calls onClick when clicked', () => {
     const onClick = vi.fn()
-    wrap(<AppButton sortConfig={baseSortConfig} onClick={onClick}>Sort</AppButton>)
+    wrap(
+      <AppButton sortConfig={baseSortConfig} onClick={onClick}>
+        Sort
+      </AppButton>,
+    )
     screen.getByRole('button', { name: /sort/i }).click()
     expect(onClick).toHaveBeenCalledOnce()
   })

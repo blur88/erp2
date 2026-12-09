@@ -7,9 +7,7 @@ import { join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 
 test('production output resolves Axios ESM and executes the application auth client', async () => {
-  const directory = await mkdtemp(
-    join(process.cwd(), 'node_modules/.axios-bundle-'),
-  )
+  const directory = await mkdtemp(join(process.cwd(), 'node_modules/.axios-bundle-'))
   const axiosResolutions: Array<{ importer: string; id: string }> = []
   try {
     const entry = join(directory, 'entry.js')
@@ -60,8 +58,7 @@ test('production output resolves Axios ESM and executes the application auth cli
       __ENV__: { VITE_API_BASE_URL: 'https://erp.invalid/api' },
     })
     const bundled = await import(
-      /* @vite-ignore */ pathToFileURL(join(directory, 'output/bundle.mjs'))
-        .href
+      /* @vite-ignore */ pathToFileURL(join(directory, 'output/bundle.mjs')).href
     )
     await expect(bundled.request()).resolves.toEqual({
       createType: 'function',

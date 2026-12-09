@@ -25,19 +25,16 @@ vi.mock('@/services/authApi', () => ({
   },
 }))
 
-function createTestStore(
-  preloadedState?: {
-    notifications: {
-      notifications: Notification[]
-      unreadCount: number
-    }
-  },
-) {
+function createTestStore(preloadedState?: {
+  notifications: {
+    notifications: Notification[]
+    unreadCount: number
+  }
+}) {
   return configureStore({
     reducer: { notifications: notificationReducer },
     preloadedState,
-    middleware: (getDefaultMiddleware) =>
-      getDefaultMiddleware({ serializableCheck: false }),
+    middleware: (getDefaultMiddleware) => getDefaultMiddleware({ serializableCheck: false }),
   })
 }
 

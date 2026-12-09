@@ -27,13 +27,23 @@ describe('DataTable', () => {
   })
 
   it('renders the empty state when there are no rows', () => {
-    render(<DataTable columns={columns} rows={[]} getRowKey={(r) => r.id} emptyText="Nothing here" />)
+    render(
+      <DataTable columns={columns} rows={[]} getRowKey={(r) => r.id} emptyText="Nothing here" />,
+    )
     expect(screen.getByText('Nothing here')).toBeInTheDocument()
     expect(screen.queryByText('Name')).not.toBeInTheDocument()
   })
 
   it('renders a spinner when isLoading', () => {
-    render(<DataTable columns={columns} rows={[]} getRowKey={(r) => r.id} emptyText="Nothing" isLoading />)
+    render(
+      <DataTable
+        columns={columns}
+        rows={[]}
+        getRowKey={(r) => r.id}
+        emptyText="Nothing"
+        isLoading
+      />,
+    )
     expect(screen.getByRole('progressbar')).toBeInTheDocument()
   })
 

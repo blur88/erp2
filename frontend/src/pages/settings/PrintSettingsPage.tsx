@@ -1,13 +1,5 @@
 import React, { useState, useEffect } from 'react'
-import {
-  Box,
-  Typography,
-  Paper,
-  Tabs,
-  Tab,
-  CircularProgress,
-  Alert,
-} from '@mui/material'
+import { Box, Typography, Paper, Tabs, Tab, CircularProgress, Alert } from '@mui/material'
 
 import { useGetPrintSettingsQuery } from '@/store/api/printSettingsApi'
 import PageHeader from '@/components/common/PageHeader'
@@ -41,7 +33,12 @@ const PrintSettingsPage: React.FC = () => {
   const [tabValue, setTabValue] = useState(0)
   const [localSettings, setLocalSettings] = useState<any>(null)
 
-  const { data: printSettingsData, isLoading: loading, error: fetchError, refetch } = useGetPrintSettingsQuery()
+  const {
+    data: printSettingsData,
+    isLoading: loading,
+    error: fetchError,
+    refetch,
+  } = useGetPrintSettingsQuery()
 
   // Keep localSettings in sync with RTK data
   useEffect(() => {
@@ -51,7 +48,7 @@ const PrintSettingsPage: React.FC = () => {
   }, [printSettingsData])
 
   const settings = localSettings ?? printSettingsData ?? null
-  const error = fetchError ? ((fetchError as any)?.message || 'Failed to load print settings') : null
+  const error = fetchError ? (fetchError as any)?.message || 'Failed to load print settings' : null
 
   const fetchPrintSettings = () => {
     refetch()
@@ -68,7 +65,9 @@ const PrintSettingsPage: React.FC = () => {
   if (loading) {
     return (
       <GenericOverviewPage>
-        <Box sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: 400 }}>
+        <Box
+          sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: 400 }}
+        >
           <CircularProgress />
         </Box>
       </GenericOverviewPage>
@@ -108,10 +107,7 @@ const PrintSettingsPage: React.FC = () => {
         </TabPanel>
 
         <TabPanel value={tabValue} index={1}>
-          <TemplatesTab
-            settings={settings}
-            onUpdate={handleSettingsUpdate}
-          />
+          <TemplatesTab settings={settings} onUpdate={handleSettingsUpdate} />
         </TabPanel>
       </Paper>
     </GenericOverviewPage>

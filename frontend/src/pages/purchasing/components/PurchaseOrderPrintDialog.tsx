@@ -252,11 +252,7 @@ const PurchaseOrderPrintDialog: React.FC<PurchaseOrderPrintDialogProps> = ({
             }
             row
           >
-            <FormControlLabel
-              value="purchase_order"
-              control={<Radio />}
-              label="Purchase Order"
-            />
+            <FormControlLabel value="purchase_order" control={<Radio />} label="Purchase Order" />
             <Tooltip title={!hasPayment ? 'No vendor payment available for this order yet' : ''}>
               <span>
                 <FormControlLabel
@@ -268,11 +264,7 @@ const PurchaseOrderPrintDialog: React.FC<PurchaseOrderPrintDialogProps> = ({
               </span>
             </Tooltip>
             <Tooltip
-              title={
-                purchaseOrder.status !== 'RECEIVED'
-                  ? 'Goods have not been received yet'
-                  : ''
-              }
+              title={purchaseOrder.status !== 'RECEIVED' ? 'Goods have not been received yet' : ''}
             >
               <span>
                 <FormControlLabel

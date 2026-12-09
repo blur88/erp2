@@ -23,7 +23,11 @@ import PageHeader from '@/components/common/PageHeader'
 import { StatusChip } from '@/components/common/StatusChip'
 import { TABLE_STYLES } from '@/constants/tableStyles'
 import type { StockAdjustmentItem } from '@/types'
-import { useGetStockAdjustmentQuery, useRevertStockAdjustmentMutation, useUpdateStockAdjustmentNotesMutation } from '@/store/api/inventoryApi'
+import {
+  useGetStockAdjustmentQuery,
+  useRevertStockAdjustmentMutation,
+  useUpdateStockAdjustmentNotesMutation,
+} from '@/store/api/inventoryApi'
 import { formatCurrency } from '@/utils/currency'
 import { currentListPath, forwardListQuery } from '@/utils/listQuery'
 import { formatDate, formatNumber } from '@/utils/formatters'
@@ -82,7 +86,7 @@ export default function StockAdjustmentViewPage() {
     {
       header: isCompleted ? 'Stock Before' : 'Current Stock',
       align: 'right',
-      render: (item) => formatNumber(isCompleted ? item.stockBefore ?? 0 : item.liveStock ?? 0),
+      render: (item) => formatNumber(isCompleted ? (item.stockBefore ?? 0) : (item.liveStock ?? 0)),
     },
     {
       header: 'Qty Change',
@@ -150,7 +154,9 @@ export default function StockAdjustmentViewPage() {
           label: isDraft ? 'Edit' : 'Edit Notes',
           onClick: handleEdit,
         }}
-        secondaryAction={isCompleted ? { label: 'Revert', onClick: () => setRevertConfirmOpen(true) } : undefined}
+        secondaryAction={
+          isCompleted ? { label: 'Revert', onClick: () => setRevertConfirmOpen(true) } : undefined
+        }
       />
 
       <Box sx={{ flex: 1, overflow: 'auto', p: TABLE_STYLES.cell.padding.px }}>
@@ -192,8 +198,12 @@ export default function StockAdjustmentViewPage() {
         <Box sx={{ display: 'flex', justifyContent: 'flex-end', mt: 2 }}>
           <Box sx={{ minWidth: 240 }}>
             <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 0.5 }}>
-              <Typography variant="body2" sx={{ fontWeight: 600 }}>Total Value</Typography>
-              <Typography variant="body2" sx={{ fontWeight: 600 }}>{formatCurrency(adj.totalValue)}</Typography>
+              <Typography variant="body2" sx={{ fontWeight: 600 }}>
+                Total Value
+              </Typography>
+              <Typography variant="body2" sx={{ fontWeight: 600 }}>
+                {formatCurrency(adj.totalValue)}
+              </Typography>
             </Box>
           </Box>
         </Box>
@@ -225,7 +235,9 @@ export default function StockAdjustmentViewPage() {
         </DialogContent>
         <DialogActions>
           <AppButton onClick={handleCloseNotes}>Cancel</AppButton>
-          <AppButton onClick={handleNotesSave} variant="primary">Save</AppButton>
+          <AppButton onClick={handleNotesSave} variant="primary">
+            Save
+          </AppButton>
         </DialogActions>
       </Dialog>
     </Box>

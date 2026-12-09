@@ -40,24 +40,107 @@ import type { Supplier } from '@/types'
 import { SupplierType } from '@/types'
 
 const supplierSchema = yup.object({
-  companyName: yup.string().required('Company name is required').max(200, 'Name must be less than 200 characters'),
+  companyName: yup
+    .string()
+    .required('Company name is required')
+    .max(200, 'Name must be less than 200 characters'),
   type: yup.string().oneOf(['local', 'international']).required('Type is required'),
-  contactPerson: yup.string().optional().nullable().transform((value) => value?.trim() || null).max(200),
-  phone: yup.string().optional().nullable().transform((value) => value?.trim() || null).max(20),
-  email: yup.string().optional().nullable().email('Invalid email address').transform((value) => value?.trim() || null).max(255),
-  billingStreetAddress: yup.string().optional().nullable().transform((value) => value?.trim() || null).max(255),
-  billingStreetAddress2: yup.string().optional().nullable().transform((value) => value?.trim() || null).max(255),
-  billingCity: yup.string().optional().nullable().transform((value) => value?.trim() || null).max(100),
-  billingState: yup.string().optional().nullable().transform((value) => value?.trim() || null).max(100),
-  billingPostalCode: yup.string().optional().nullable().transform((value) => value?.trim() || null).max(20),
-  billingCountry: yup.string().optional().nullable().transform((value) => value?.trim() || null).max(100),
-  shippingStreetAddress: yup.string().optional().nullable().transform((value) => value?.trim() || null).max(255),
-  shippingStreetAddress2: yup.string().optional().nullable().transform((value) => value?.trim() || null).max(255),
-  shippingCity: yup.string().optional().nullable().transform((value) => value?.trim() || null).max(100),
-  shippingState: yup.string().optional().nullable().transform((value) => value?.trim() || null).max(100),
-  shippingPostalCode: yup.string().optional().nullable().transform((value) => value?.trim() || null).max(20),
-  shippingCountry: yup.string().optional().nullable().transform((value) => value?.trim() || null).max(100),
-  notes: yup.string().optional().nullable().transform((value) => value?.trim() || null),
+  contactPerson: yup
+    .string()
+    .optional()
+    .nullable()
+    .transform((value) => value?.trim() || null)
+    .max(200),
+  phone: yup
+    .string()
+    .optional()
+    .nullable()
+    .transform((value) => value?.trim() || null)
+    .max(20),
+  email: yup
+    .string()
+    .optional()
+    .nullable()
+    .email('Invalid email address')
+    .transform((value) => value?.trim() || null)
+    .max(255),
+  billingStreetAddress: yup
+    .string()
+    .optional()
+    .nullable()
+    .transform((value) => value?.trim() || null)
+    .max(255),
+  billingStreetAddress2: yup
+    .string()
+    .optional()
+    .nullable()
+    .transform((value) => value?.trim() || null)
+    .max(255),
+  billingCity: yup
+    .string()
+    .optional()
+    .nullable()
+    .transform((value) => value?.trim() || null)
+    .max(100),
+  billingState: yup
+    .string()
+    .optional()
+    .nullable()
+    .transform((value) => value?.trim() || null)
+    .max(100),
+  billingPostalCode: yup
+    .string()
+    .optional()
+    .nullable()
+    .transform((value) => value?.trim() || null)
+    .max(20),
+  billingCountry: yup
+    .string()
+    .optional()
+    .nullable()
+    .transform((value) => value?.trim() || null)
+    .max(100),
+  shippingStreetAddress: yup
+    .string()
+    .optional()
+    .nullable()
+    .transform((value) => value?.trim() || null)
+    .max(255),
+  shippingStreetAddress2: yup
+    .string()
+    .optional()
+    .nullable()
+    .transform((value) => value?.trim() || null)
+    .max(255),
+  shippingCity: yup
+    .string()
+    .optional()
+    .nullable()
+    .transform((value) => value?.trim() || null)
+    .max(100),
+  shippingState: yup
+    .string()
+    .optional()
+    .nullable()
+    .transform((value) => value?.trim() || null)
+    .max(100),
+  shippingPostalCode: yup
+    .string()
+    .optional()
+    .nullable()
+    .transform((value) => value?.trim() || null)
+    .max(20),
+  shippingCountry: yup
+    .string()
+    .optional()
+    .nullable()
+    .transform((value) => value?.trim() || null)
+    .max(100),
+  notes: yup
+    .string()
+    .optional()
+    .nullable()
+    .transform((value) => value?.trim() || null),
 })
 
 interface SupplierFormData {
@@ -175,11 +258,14 @@ const SupplierFormPage: React.FC = () => {
         setSupplier(currentSupplier)
         const shippingMatchesBilling =
           !!currentSupplier.billingStreetAddress &&
-          (currentSupplier.shippingStreetAddress ?? null) === (currentSupplier.billingStreetAddress ?? null) &&
-          (currentSupplier.shippingStreetAddress2 ?? null) === (currentSupplier.billingStreetAddress2 ?? null) &&
+          (currentSupplier.shippingStreetAddress ?? null) ===
+            (currentSupplier.billingStreetAddress ?? null) &&
+          (currentSupplier.shippingStreetAddress2 ?? null) ===
+            (currentSupplier.billingStreetAddress2 ?? null) &&
           (currentSupplier.shippingCity ?? null) === (currentSupplier.billingCity ?? null) &&
           (currentSupplier.shippingState ?? null) === (currentSupplier.billingState ?? null) &&
-          (currentSupplier.shippingPostalCode ?? null) === (currentSupplier.billingPostalCode ?? null) &&
+          (currentSupplier.shippingPostalCode ?? null) ===
+            (currentSupplier.billingPostalCode ?? null) &&
           (currentSupplier.shippingCountry ?? null) === (currentSupplier.billingCountry ?? null)
         reset({
           companyName: currentSupplier.companyName,
@@ -207,45 +293,63 @@ const SupplierFormPage: React.FC = () => {
       .finally(() => setLoadingSupplier(false))
   }, [fetchSupplierBySlug, reset, slug])
 
-  const companyNameCheckFn = useCallback(async (name: string, excludeId?: string) => {
-    const result = await checkDuplicateCompanyName({ companyName: name, excludeId }).unwrap() as any
-    return {
-      exists: result?.exists ?? false,
-      message: result?.message,
-      isInactive: result?.isInactive,
-      supplier: result?.supplier,
-    }
-  }, [checkDuplicateCompanyName])
+  const companyNameCheckFn = useCallback(
+    async (name: string, excludeId?: string) => {
+      const result = (await checkDuplicateCompanyName({
+        companyName: name,
+        excludeId,
+      }).unwrap()) as any
+      return {
+        exists: result?.exists ?? false,
+        message: result?.message,
+        isInactive: result?.isInactive,
+        supplier: result?.supplier,
+      }
+    },
+    [checkDuplicateCompanyName],
+  )
 
   const {
     isChecking: isCheckingName,
     hasDuplicate: hasNameDuplicate,
     error: nameDuplicateError,
     successMessage: nameSuccessMessage,
-  } = useFieldDuplicateCheck(watchedCompanyName ?? '', async (name, excludeId) => {
-    const result = await companyNameCheckFn(name, excludeId)
-    if (result.exists) {
-      setDuplicateNameResult({ exists: true, isInactive: result.isInactive, supplier: result.supplier as any })
-    } else {
-      setDuplicateNameResult(null)
-    }
-    return { exists: result.exists, message: result.message }
-  }, {
-    excludeId: supplier?.id,
-    skipCheck: !watchedCompanyName || watchedCompanyName.length < 2 || (supplier ? watchedCompanyName === supplier.companyName : false),
-  })
+  } = useFieldDuplicateCheck(
+    watchedCompanyName ?? '',
+    async (name, excludeId) => {
+      const result = await companyNameCheckFn(name, excludeId)
+      if (result.exists) {
+        setDuplicateNameResult({
+          exists: true,
+          isInactive: result.isInactive,
+          supplier: result.supplier as any,
+        })
+      } else {
+        setDuplicateNameResult(null)
+      }
+      return { exists: result.exists, message: result.message }
+    },
+    {
+      excludeId: supplier?.id,
+      skipCheck:
+        !watchedCompanyName ||
+        watchedCompanyName.length < 2 ||
+        (supplier ? watchedCompanyName === supplier.companyName : false),
+    },
+  )
 
   useEffect(() => {
     if (!hasNameDuplicate) setDuplicateNameResult(null)
   }, [hasNameDuplicate])
 
-  const cancelDestination = returnTo === 'purchase-order'
-    // Cross-module: NO ticket — a Suppliers ticket would corrupt the Purchase
-    // Order form's return path.
-    ? '/purchasing/orders/create'
-    : returnTo === 'profile' && profilePath
-      ? forwardListQuery(profilePath)
-      : listPath
+  const cancelDestination =
+    returnTo === 'purchase-order'
+      ? // Cross-module: NO ticket — a Suppliers ticket would corrupt the Purchase
+        // Order form's return path.
+        '/purchasing/orders/create'
+      : returnTo === 'profile' && profilePath
+        ? forwardListQuery(profilePath)
+        : listPath
 
   const handleCancel = () => {
     navigate(cancelDestination)
@@ -328,7 +432,9 @@ const SupplierFormPage: React.FC = () => {
     <>
       <PageHeader
         title={isEdit ? 'Edit Supplier' : 'New Supplier'}
-        subtitle={isEdit ? `Editing ${supplier?.companyName ?? ''}` : 'Add a new supplier to your account'}
+        subtitle={
+          isEdit ? `Editing ${supplier?.companyName ?? ''}` : 'Add a new supplier to your account'
+        }
         variant="workflow"
         backAction={handleCancel}
       />
@@ -338,14 +444,21 @@ const SupplierFormPage: React.FC = () => {
           <Grid size={{ xs: 12, md: 6 }} sx={{ display: 'flex', flexDirection: 'column' }}>
             <Card sx={{ display: 'flex', flexDirection: 'column', flexGrow: 1 }}>
               <CardContent>
-                <Typography variant="h6" gutterBottom>Basic Information</Typography>
+                <Typography variant="h6" gutterBottom>
+                  Basic Information
+                </Typography>
                 <Grid container spacing={2}>
                   <Grid size={{ xs: 12, md: 6 }}>
                     <Controller
                       name="type"
                       control={control}
                       render={({ field }) => (
-                        <FormControl fullWidth size="small" error={!!errors.type} disabled={isSaving}>
+                        <FormControl
+                          fullWidth
+                          size="small"
+                          error={!!errors.type}
+                          disabled={isSaving}
+                        >
                           <InputLabel>Supplier Type</InputLabel>
                           <Select {...field} label="Supplier Type">
                             <MenuItem value={SupplierType.LOCAL}>Local</MenuItem>
@@ -368,8 +481,13 @@ const SupplierFormPage: React.FC = () => {
                           label="Company Name"
                           required
                           disabled={isSaving}
-                          error={!!errors.companyName || (hasNameDuplicate && !duplicateNameResult?.isInactive)}
-                          helperText={errors.companyName?.message || nameDuplicateError || nameSuccessMessage}
+                          error={
+                            !!errors.companyName ||
+                            (hasNameDuplicate && !duplicateNameResult?.isInactive)
+                          }
+                          helperText={
+                            errors.companyName?.message || nameDuplicateError || nameSuccessMessage
+                          }
                           slotProps={{
                             input: {
                               endAdornment: isCheckingName ? (
@@ -473,8 +591,17 @@ const SupplierFormPage: React.FC = () => {
 
           <Grid size={{ xs: 12, md: 6 }} sx={{ display: 'flex', flexDirection: 'column' }}>
             <Card sx={{ display: 'flex', flexDirection: 'column', flexGrow: 1 }}>
-              <CardContent sx={{ display: 'flex', flexDirection: 'column', height: '100%', boxSizing: 'border-box' }}>
-                <Typography variant="h6" gutterBottom>Additional</Typography>
+              <CardContent
+                sx={{
+                  display: 'flex',
+                  flexDirection: 'column',
+                  height: '100%',
+                  boxSizing: 'border-box',
+                }}
+              >
+                <Typography variant="h6" gutterBottom>
+                  Additional
+                </Typography>
                 <Box sx={{ flexGrow: 1, display: 'flex', flexDirection: 'column', mt: 1 }}>
                   <Controller
                     name="notes"
@@ -509,13 +636,17 @@ const SupplierFormPage: React.FC = () => {
           <Grid size={12}>
             <Card>
               <CardContent>
-                <Typography variant="h6" gutterBottom>Addresses</Typography>
+                <Typography variant="h6" gutterBottom>
+                  Addresses
+                </Typography>
                 <Grid container spacing={2}>
                   <Grid size={{ xs: 12, md: 6 }}>
                     <Grid container spacing={2}>
                       <Grid size={12}>
                         <Box sx={{ display: 'flex', alignItems: 'center', mt: 2, minHeight: 38 }}>
-                          <Typography variant="h6" sx={{ flexGrow: 1 }}>Billing Address</Typography>
+                          <Typography variant="h6" sx={{ flexGrow: 1 }}>
+                            Billing Address
+                          </Typography>
                         </Box>
                       </Grid>
                       <AddressSection
@@ -532,7 +663,9 @@ const SupplierFormPage: React.FC = () => {
                     <Grid container spacing={2}>
                       <Grid size={12}>
                         <Box sx={{ display: 'flex', alignItems: 'center', mt: 2, minHeight: 38 }}>
-                          <Typography variant="h6" sx={{ flexGrow: 1 }}>Shipping Address</Typography>
+                          <Typography variant="h6" sx={{ flexGrow: 1 }}>
+                            Shipping Address
+                          </Typography>
                           <FormControlLabel
                             control={
                               <Switch
@@ -563,21 +696,25 @@ const SupplierFormPage: React.FC = () => {
 
           <Grid size={12}>
             <Box sx={{ display: 'flex', gap: 2, justifyContent: 'flex-end' }}>
-              <AppButton
-                variant="secondary"
-                onClick={handleCancel}
-                disabled={isSaving}
-              >
+              <AppButton variant="secondary" onClick={handleCancel} disabled={isSaving}>
                 Cancel
               </AppButton>
               <AppButton
                 variant="primary"
                 type="submit"
-                disabled={isSaving || (hasNameDuplicate && !duplicateNameResult?.isInactive) || isCheckingName}
+                disabled={
+                  isSaving ||
+                  (hasNameDuplicate && !duplicateNameResult?.isInactive) ||
+                  isCheckingName
+                }
               >
                 {isSaving
-                  ? (isEdit ? 'Updating...' : 'Creating...')
-                  : (isEdit ? 'Update Supplier' : 'Create Supplier')}
+                  ? isEdit
+                    ? 'Updating...'
+                    : 'Creating...'
+                  : isEdit
+                    ? 'Update Supplier'
+                    : 'Create Supplier'}
               </AppButton>
             </Box>
           </Grid>

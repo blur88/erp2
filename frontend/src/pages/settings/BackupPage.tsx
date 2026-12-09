@@ -20,7 +20,8 @@ import { TimePicker } from '@mui/x-date-pickers/TimePicker'
 import PageHeader from '@/components/common/PageHeader'
 
 /** The only restore procedure (#2113). It lives in the repository, so the link goes to the default branch. */
-const BACKUP_RESTORE_RUNBOOK_URL = 'https://github.com/blur88/erp2/blob/main/docs/deployment/BACKUP_RESTORE_RUNBOOK.md'
+const BACKUP_RESTORE_RUNBOOK_URL =
+  'https://github.com/blur88/erp2/blob/main/docs/deployment/BACKUP_RESTORE_RUNBOOK.md'
 import { useAppSelector } from '@/hooks/useRedux'
 import {
   useGetBackupSettingsQuery,
@@ -75,7 +76,10 @@ const formatMiB = (bytes: number): string => `${(bytes / 2 ** 20).toFixed(1)} Mi
 
 /** The manifest's integrity check results for one Backup (spec story 38). */
 function checksSummary(checks: BackupCheckResults): string {
-  const allPassed = checks.uploadsReferences === 'passed' && checks.dumpReadable === 'passed' && checks.applicationRoleInGlobals === 'passed'
+  const allPassed =
+    checks.uploadsReferences === 'passed' &&
+    checks.dumpReadable === 'passed' &&
+    checks.applicationRoleInGlobals === 'passed'
   const parts = allPassed ? 'uploads, dump and role passed' : 'a check did not pass'
   return parts
 }
@@ -90,7 +94,11 @@ export default function BackupPage() {
 
   /** True while a start is awaited or an attempt is running. Drives status polling only. */
   const [polling, setPolling] = useState(false)
-  const { data: status, isError: statusError, refetch: refetchStatus } = useGetBackupStatusQuery(undefined, {
+  const {
+    data: status,
+    isError: statusError,
+    refetch: refetchStatus,
+  } = useGetBackupStatusQuery(undefined, {
     skip: !isAdmin,
     pollingInterval: polling ? BACKUP_POLL_INTERVAL_MS : 0,
   })
@@ -195,7 +203,13 @@ export default function BackupPage() {
   )
 }
 
-function StatusSection({ status, statusError }: { status: BackupStatus | undefined; statusError: boolean }) {
+function StatusSection({
+  status,
+  statusError,
+}: {
+  status: BackupStatus | undefined
+  statusError: boolean
+}) {
   if (statusError) {
     return <Alert severity="error">Backup status could not be loaded.</Alert>
   }
@@ -237,8 +251,8 @@ function StatusSection({ status, statusError }: { status: BackupStatus | undefin
       )}
       {client.state === 'mismatch' && (
         <Alert severity="error">
-          PostgreSQL client major {client.clientMajor} does not match the database server major {client.serverMajor}.
-          Backups are blocked until the images match.
+          PostgreSQL client major {client.clientMajor} does not match the database server major{' '}
+          {client.serverMajor}. Backups are blocked until the images match.
         </Alert>
       )}
       {client.state === 'unavailable' && (
@@ -250,18 +264,23 @@ function StatusSection({ status, statusError }: { status: BackupStatus | undefin
           Last attempt
         </Typography>
         {status.running && (
-          <Typography data-testid="backup-running">Running since {formatDate(status.running.startedAt)}.</Typography>
+          <Typography data-testid="backup-running">
+            Running since {formatDate(status.running.startedAt)}.
+          </Typography>
         )}
         {status.noAttemptSinceRestart || !lastAttempt ? (
           <Typography data-testid="backup-no-attempt">No attempt since restart.</Typography>
         ) : lastAttempt.result === 'succeeded' ? (
           <Typography data-testid="backup-last-attempt">
-            Succeeded. Started {formatDate(lastAttempt.startedAt)}, ended {formatDate(lastAttempt.endedAt)}.
+            Succeeded. Started {formatDate(lastAttempt.startedAt)}, ended{' '}
+            {formatDate(lastAttempt.endedAt)}.
           </Typography>
         ) : (
           <Alert severity="error" data-testid="backup-last-attempt">
-            Failed at {lastAttempt.failedStep ? STEP_LABELS[lastAttempt.failedStep] : 'an unknown step'}
-            {lastAttempt.error ? `: ${lastAttempt.error}` : '.'} Started {formatDate(lastAttempt.startedAt)}.
+            Failed at{' '}
+            {lastAttempt.failedStep ? STEP_LABELS[lastAttempt.failedStep] : 'an unknown step'}
+            {lastAttempt.error ? `: ${lastAttempt.error}` : '.'} Started{' '}
+            {formatDate(lastAttempt.startedAt)}.
           </Alert>
         )}
       </Box>
@@ -291,14 +310,16 @@ function RetentionResult({ retention }: { retention: BackupRetentionRecord | nul
   if (retention.result === 'failed') {
     return (
       <Alert severity="warning" data-testid="backup-retention">
-        Failed at {retention.failedStep ? RETENTION_STEP_LABELS[retention.failedStep] : 'an unknown step'}
+        Failed at{' '}
+        {retention.failedStep ? RETENTION_STEP_LABELS[retention.failedStep] : 'an unknown step'}
         {retention.message ? `: ${retention.message}` : '.'} Backup results are unaffected.
       </Alert>
     )
   }
   return (
     <Typography data-testid="backup-retention">
-      Expired Backups deleted: {retention.expiredBackups}. Incomplete attempts removed: {retention.incompleteAttempts}.
+      Expired Backups deleted: {retention.expiredBackups}. Incomplete attempts removed:{' '}
+      {retention.incompleteAttempts}.
     </Typography>
   )
 }
@@ -345,9 +366,14 @@ function ProtectionSection({ list }: { list: BackupListResponse | undefined }) {
               {RPO_LABELS[rpo.state]}
             </Typography>
             {rpo.state === 'unknown' && (
-              <Typography component="span"> The age of the newest Verified Backup cannot be established.</Typography>
+              <Typography component="span">
+                {' '}
+                The age of the newest Verified Backup cannot be established.
+              </Typography>
             )}
-            {rpo.state === 'none' && <Typography component="span"> Backup storage holds no Verified Backup.</Typography>}
+            {rpo.state === 'none' && (
+              <Typography component="span"> Backup storage holds no Verified Backup.</Typography>
+            )}
             {(rpo.state === 'recent' || rpo.state === 'overdue') && (
               <Typography component="span">
                 {' '}
@@ -374,8 +400,8 @@ function ProtectionSection({ list }: { list: BackupListResponse | undefined }) {
         )}
         {storage && <StorageLine storage={storage} />}
         <Typography data-testid="backup-location" variant="body2" color="text.secondary">
-          Backups are stored inside this VM, on this machine. They do not protect against losing this machine or its
-          disk. This page makes no claim based on VM backups.
+          Backups are stored inside this VM, on this machine. They do not protect against losing
+          this machine or its disk. This page makes no claim based on VM backups.
         </Typography>
       </Stack>
     </Paper>
@@ -383,9 +409,12 @@ function ProtectionSection({ list }: { list: BackupListResponse | undefined }) {
 }
 
 function StorageLine({ storage }: { storage: BackupStorageAvailability }) {
-  if (storage.available === true) return <Typography data-testid="backup-storage">Backup storage: available.</Typography>
+  if (storage.available === true)
+    return <Typography data-testid="backup-storage">Backup storage: available.</Typography>
   return (
-    <Typography data-testid="backup-storage">Backup storage is unavailable: {storage.reason}.</Typography>
+    <Typography data-testid="backup-storage">
+      Backup storage is unavailable: {storage.reason}.
+    </Typography>
   )
 }
 
@@ -402,7 +431,8 @@ function BackupListSection({
   if (failed || list?.state === 'unavailable') {
     return (
       <Alert severity="error" data-testid="backup-unavailable">
-        Backup storage is unavailable. The Backups could not be listed, so this is not an empty list.
+        Backup storage is unavailable. The Backups could not be listed, so this is not an empty
+        list.
       </Alert>
     )
   }
@@ -412,7 +442,8 @@ function BackupListSection({
     <>
       {list.malformed.length > 0 && (
         <Alert severity="warning" sx={{ mb: 2 }} data-testid="backup-malformed">
-          {list.malformed.length} Backup{list.malformed.length === 1 ? ' has' : 's have'} a malformed manifest and
+          {list.malformed.length} Backup{list.malformed.length === 1 ? ' has' : 's have'} a
+          malformed manifest and
           {list.malformed.length === 1 ? ' is' : ' are'} not listed as valid:{' '}
           {list.malformed.map((item) => `${item.recoveryPoint} (${item.reason})`).join('; ')}
         </Alert>
@@ -462,8 +493,8 @@ function SchedulingLine({ scheduling }: { scheduling: BackupStatus['scheduling']
   }
   return (
     <Typography data-testid="backup-scheduling">
-      Next scheduled Backup: {formatMalaysiaTime(scheduling.nextRunAt)} (Malaysia time). Runs daily at{' '}
-      {scheduling.backupTime}.
+      Next scheduled Backup: {formatMalaysiaTime(scheduling.nextRunAt)} (Malaysia time). Runs daily
+      at {scheduling.backupTime}.
     </Typography>
   )
 }
@@ -472,7 +503,11 @@ function SchedulingLine({ scheduling }: { scheduling: BackupStatus['scheduling']
 function formatMalaysiaTime(iso: string): string {
   const date = new Date(iso)
   if (Number.isNaN(date.getTime())) return '-'
-  return new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Kuala_Lumpur', dateStyle: 'medium', timeStyle: 'short' }).format(date)
+  return new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'Asia/Kuala_Lumpur',
+    dateStyle: 'medium',
+    timeStyle: 'short',
+  }).format(date)
 }
 
 const TIME_PATTERN = /^([01]\d|2[0-3]):[0-5]\d$/
@@ -494,10 +529,30 @@ type SettingsField = keyof BackupSettingsValues
 
 /** Field order, labels and the names used in messages. Bounds are enforced by the backend. */
 const SETTINGS_FIELDS: { field: SettingsField; label: string; name: string; help?: string }[] = [
-  { field: 'backupTime', label: 'Backup time (Malaysia time)', name: 'Backup time', help: 'Daily, 24-hour time from 00:00 to 23:59' },
-  { field: 'retentionDailyCount', label: 'Daily Backups kept', name: 'Daily count', help: '1 to 365' },
-  { field: 'retentionWeeklyCount', label: 'Weekly Backups kept', name: 'Weekly count', help: '1 to 104' },
-  { field: 'retentionMonthlyCount', label: 'Monthly Backups kept', name: 'Monthly count', help: '1 to 120' },
+  {
+    field: 'backupTime',
+    label: 'Backup time (Malaysia time)',
+    name: 'Backup time',
+    help: 'Daily, 24-hour time from 00:00 to 23:59',
+  },
+  {
+    field: 'retentionDailyCount',
+    label: 'Daily Backups kept',
+    name: 'Daily count',
+    help: '1 to 365',
+  },
+  {
+    field: 'retentionWeeklyCount',
+    label: 'Weekly Backups kept',
+    name: 'Weekly count',
+    help: '1 to 104',
+  },
+  {
+    field: 'retentionMonthlyCount',
+    label: 'Monthly Backups kept',
+    name: 'Monthly count',
+    help: '1 to 120',
+  },
 ]
 
 const DEFAULT_SETTINGS: BackupSettingsValues = {
@@ -520,11 +575,14 @@ function toForm(values: object): FormValues {
 }
 
 /** Field messages for a stored row that failed validation, so each bad value is named beside its input. */
-function storedFieldErrors(stored: StoredBackupSettings | undefined): Partial<Record<SettingsField, string>> {
+function storedFieldErrors(
+  stored: StoredBackupSettings | undefined,
+): Partial<Record<SettingsField, string>> {
   if (!stored || stored.state !== 'invalid') return {}
   const mapped: Partial<Record<SettingsField, string>> = {}
   for (const { field, message } of stored.errors) {
-    if (SETTINGS_FIELDS.some((known) => known.field === field)) mapped[field as SettingsField] = message
+    if (SETTINGS_FIELDS.some((known) => known.field === field))
+      mapped[field as SettingsField] = message
   }
   return mapped
 }
@@ -534,8 +592,8 @@ function settingsBanner(stored: StoredBackupSettings | undefined) {
   if (stored.state === 'missing') {
     return (
       <Alert severity="error" data-testid="backup-settings-missing">
-        Backup settings are missing from the database. Scheduling is stopped until you save valid settings. The values
-        below are defaults, and nothing is saved until you save.
+        Backup settings are missing from the database. Scheduling is stopped until you save valid
+        settings. The values below are defaults, and nothing is saved until you save.
       </Alert>
     )
   }
@@ -543,8 +601,8 @@ function settingsBanner(stored: StoredBackupSettings | undefined) {
     const fields = stored.errors.map((error) => error.field).join(', ')
     return (
       <Alert severity="error" data-testid="backup-settings-invalid">
-        Stored Backup settings are invalid ({fields}). Scheduling is stopped until you save valid settings. Manual
-        Backups still work.
+        Stored Backup settings are invalid ({fields}). Scheduling is stopped until you save valid
+        settings. Manual Backups still work.
       </Alert>
     )
   }
@@ -566,7 +624,9 @@ function SettingsSection({
   }
   const [form, setForm] = useState<FormValues>(initial)
   const [clientErrors, setClientErrors] = useState<Partial<Record<SettingsField, string>>>({})
-  const [serverErrors, setServerErrors] = useState<Partial<Record<SettingsField, string>>>(() => storedFieldErrors(stored))
+  const [serverErrors, setServerErrors] = useState<Partial<Record<SettingsField, string>>>(() =>
+    storedFieldErrors(stored),
+  )
   const [formError, setFormError] = useState<string | null>(null)
   const [saved, setSaved] = useState(false)
   const [saving, setSaving] = useState(false)
@@ -620,7 +680,8 @@ function SettingsSection({
         const rejection = error.data as BackupSettingsRejection
         const mapped: Partial<Record<SettingsField, string>> = {}
         for (const { field, message } of rejection) {
-          if (SETTINGS_FIELDS.some((known) => known.field === field)) mapped[field as SettingsField] = message
+          if (SETTINGS_FIELDS.some((known) => known.field === field))
+            mapped[field as SettingsField] = message
         }
         setServerErrors(mapped)
         setFormError('Fix the highlighted settings. Nothing was saved.')
@@ -641,7 +702,13 @@ function SettingsSection({
         {settingsBanner(stored)}
         <Box component="form" onSubmit={onSave} noValidate>
           <Stack spacing={2}>
-            <Box sx={{ display: 'grid', gap: 2, gridTemplateColumns: { xs: '1fr', sm: 'repeat(2, 1fr)' } }}>
+            <Box
+              sx={{
+                display: 'grid',
+                gap: 2,
+                gridTemplateColumns: { xs: '1fr', sm: 'repeat(2, 1fr)' },
+              }}
+            >
               {SETTINGS_FIELDS.map(({ field, label, help }) => {
                 const message = clientErrors[field] ?? serverErrors[field]
                 if (field === 'backupTime') {
@@ -652,7 +719,13 @@ function SettingsSection({
                       ampm={false}
                       value={timeToDate(form[field])}
                       onChange={(value) => update(field, dateToTime(value))}
-                      slotProps={{ textField: { name: field, error: Boolean(message), helperText: message ?? help } }}
+                      slotProps={{
+                        textField: {
+                          name: field,
+                          error: Boolean(message),
+                          helperText: message ?? help,
+                        },
+                      }}
                     />
                   )
                 }
@@ -683,4 +756,3 @@ function SettingsSection({
     </Paper>
   )
 }
-

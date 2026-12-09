@@ -33,11 +33,19 @@ export function selectionTotals(selected: SelectedRow[], entered: string) {
 }
 
 export function methodsIn(selected: SelectedRow[]) {
-  const out = new Map<string, { paymentMethodId: string; paymentMethodName: string; count: number }>()
+  const out = new Map<
+    string,
+    { paymentMethodId: string; paymentMethodName: string; count: number }
+  >()
   for (const s of selected) {
     const cur = out.get(s.paymentMethodId)
     if (cur) cur.count += 1
-    else out.set(s.paymentMethodId, { paymentMethodId: s.paymentMethodId, paymentMethodName: s.paymentMethodName, count: 1 })
+    else
+      out.set(s.paymentMethodId, {
+        paymentMethodId: s.paymentMethodId,
+        paymentMethodName: s.paymentMethodName,
+        count: 1,
+      })
   }
   return [...out.values()]
 }
@@ -45,7 +53,10 @@ export function methodsIn(selected: SelectedRow[]) {
 export const BANK_ACCOUNT_REQUIRED = 'Choose an eligible bank account.'
 
 export function saveBlockReason(input: {
-  selected: SelectedRow[]; entered: string; unresolvedAttention: number; bankAccountBlock?: string | null
+  selected: SelectedRow[]
+  entered: string
+  unresolvedAttention: number
+  bankAccountBlock?: string | null
   bankAccountMissing?: boolean
 }): string | null {
   const { selected, entered, unresolvedAttention, bankAccountBlock, bankAccountMissing } = input
@@ -53,9 +64,11 @@ export function saveBlockReason(input: {
   if (unresolvedAttention > 0) return 'Resolve the rows that need attention before saving.'
   if (selected.length === 0) return 'Select at least one row.'
   if (methodsIn(selected).length > 1) return 'Create a separate settlement for each Payment Method.'
-  if (selected.some((s) => toSubmittedAmount(s.netAmount) === null)) return 'Sub-cent amount — cannot be settled.'
+  if (selected.some((s) => toSubmittedAmount(s.netAmount) === null))
+    return 'Sub-cent amount — cannot be settled.'
   const { selectedMinor, enteredMinor, differenceMinor } = selectionTotals(selected, entered)
-  if (selectedMinor === null || selectedMinor <= 0n) return 'The selected total must be greater than zero.'
+  if (selectedMinor === null || selectedMinor <= 0n)
+    return 'The selected total must be greater than zero.'
   if (enteredMinor === null) return 'Enter a valid amount received.'
   if (differenceMinor !== 0n) return 'Amount received must equal the selected total.'
   // #1323: last, so the form walks rows → amount → bank. The load/ineligible
@@ -65,10 +78,13 @@ export function saveBlockReason(input: {
 }
 
 export function changeReason(
-  saved: SettlementPaymentDetail[], current: SettlementPaymentDetail[],
+  saved: SettlementPaymentDetail[],
+  current: SettlementPaymentDetail[],
 ): 'Refund added' | 'Payments changed' {
   const live = new Map(current.map((c) => [c.id, toScaledAmount(c.amount)]))
-  const unchanged = saved.every((s) => live.has(s.id) && live.get(s.id) === toScaledAmount(s.amount))
+  const unchanged = saved.every(
+    (s) => live.has(s.id) && live.get(s.id) === toScaledAmount(s.amount),
+  )
   const savedIds = new Set(saved.map((s) => s.id))
   const added = current.filter((c) => !savedIds.has(c.id))
   const addedMinor = added.length === 1 ? toScaledAmount(added[0].amount) : null

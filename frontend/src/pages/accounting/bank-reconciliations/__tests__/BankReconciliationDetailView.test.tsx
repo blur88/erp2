@@ -48,7 +48,10 @@ const trigger = (fn: ReturnType<typeof vi.fn>) => (args: any) => ({
 vi.mock('@/store/api/accountingApi', () => ({
   useCompleteBankReconciliationMutation: () => [trigger(mockComplete), { isLoading: false }],
   useReopenBankReconciliationMutation: () => [trigger(mockReopen), { isLoading: false }],
-  useCancelReopenBankReconciliationMutation: () => [trigger(mockCancelReopen), { isLoading: false }],
+  useCancelReopenBankReconciliationMutation: () => [
+    trigger(mockCancelReopen),
+    { isLoading: false },
+  ],
   useDiscardBankReconciliationMutation: () => [trigger(mockDiscard), { isLoading: false }],
   useGetBankReconciliationLinesQuery: (args: any) => mockLinesQuery(args),
 }))
@@ -123,7 +126,9 @@ function makeDetail(over: Partial<BankReconciliationDetailDto> = {}): BankReconc
 
 function renderView(detail: BankReconciliationDetailDto = makeDetail(), initialSearch = '') {
   return render(
-    <MemoryRouter initialEntries={[`/accounting/bank-reconciliations/${detail.id}/view${initialSearch}`]}>
+    <MemoryRouter
+      initialEntries={[`/accounting/bank-reconciliations/${detail.id}/view${initialSearch}`]}
+    >
       <BankReconciliationDetailView reconciliation={detail} onRefetch={mockRefetch} />
     </MemoryRouter>,
   )
@@ -139,7 +144,9 @@ describe('BankReconciliationDetailView', () => {
       isFetching: false,
     })
     mockComplete.mockResolvedValue(makeDetail({ status: 'COMPLETED' }))
-    mockReopen.mockResolvedValue(makeDetail({ status: 'DRAFT', reopened: true, currentVersionNo: 1 }))
+    mockReopen.mockResolvedValue(
+      makeDetail({ status: 'DRAFT', reopened: true, currentVersionNo: 1 }),
+    )
     mockCancelReopen.mockResolvedValue(makeDetail({ status: 'COMPLETED' }))
     mockDiscard.mockResolvedValue(undefined)
   })
@@ -179,10 +186,30 @@ describe('BankReconciliationDetailView', () => {
 
   it.each([
     ['clean draft (writable)', makeDetail(), ['Edit', 'Complete', 'Discard']],
-    ['reopened draft (writable)', makeDetail({ reopened: true, currentVersionNo: 1 }), ['Edit', 'Complete', 'Cancel Reopen']],
-    ['completed (writable, latest)', makeDetail({ status: 'COMPLETED', isLatest: true, accountHasDraft: false }), ['Reopen']],
-    ['non-writable clean draft', makeDetail({ bankAccount: { ...makeDetail().bankAccount, isActive: false } }), ['Discard']],
-    ['non-writable reopened draft', makeDetail({ reopened: true, currentVersionNo: 1, bankAccount: { ...makeDetail().bankAccount, isActive: false } }), ['Cancel Reopen']],
+    [
+      'reopened draft (writable)',
+      makeDetail({ reopened: true, currentVersionNo: 1 }),
+      ['Edit', 'Complete', 'Cancel Reopen'],
+    ],
+    [
+      'completed (writable, latest)',
+      makeDetail({ status: 'COMPLETED', isLatest: true, accountHasDraft: false }),
+      ['Reopen'],
+    ],
+    [
+      'non-writable clean draft',
+      makeDetail({ bankAccount: { ...makeDetail().bankAccount, isActive: false } }),
+      ['Discard'],
+    ],
+    [
+      'non-writable reopened draft',
+      makeDetail({
+        reopened: true,
+        currentVersionNo: 1,
+        bankAccount: { ...makeDetail().bankAccount, isActive: false },
+      }),
+      ['Cancel Reopen'],
+    ],
   ])('renders the buttons for %s', (_label, detail, expectedButtons) => {
     renderView(detail)
     for (const btn of ['Edit', 'Complete', 'Reopen', 'Cancel Reopen', 'Discard']) {
@@ -223,7 +250,9 @@ describe('BankReconciliationDetailView', () => {
 
     expect(screen.queryByRole('button', { name: 'Reopen' })).not.toBeInTheDocument()
     expect(
-      screen.getByText('A later reconciliation exists for this bank account, so this one is locked.'),
+      screen.getByText(
+        'A later reconciliation exists for this bank account, so this one is locked.',
+      ),
     ).toBeInTheDocument()
   })
 

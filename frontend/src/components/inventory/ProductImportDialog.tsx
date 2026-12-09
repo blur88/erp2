@@ -1,4 +1,4 @@
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef } from 'react'
 import {
   Dialog,
   DialogTitle,
@@ -25,7 +25,7 @@ import {
   Collapse,
   useTheme,
   useMediaQuery,
-} from '@mui/material';
+} from '@mui/material'
 import { TableCard } from '@/components/common/TableCard'
 import { default as CloudUploadIcon } from '@mui/icons-material/CloudUpload'
 import { default as CheckCircleIcon } from '@mui/icons-material/CheckCircle'
@@ -34,149 +34,151 @@ import { default as WarningIcon } from '@mui/icons-material/Warning'
 import { default as DownloadIcon } from '@mui/icons-material/Download'
 import { default as ExpandMoreIcon } from '@mui/icons-material/ExpandMore'
 import { default as ExpandLessIcon } from '@mui/icons-material/ExpandLess'
-import { default as CloseIcon } from '@mui/icons-material/Close';
-import { useNotification } from '@/hooks/useNotification';
-import { ApiService } from '@/services/api';
+import { default as CloseIcon } from '@mui/icons-material/Close'
+import { useNotification } from '@/hooks/useNotification'
+import { ApiService } from '@/services/api'
 
 interface ProductImportDialogProps {
-  open: boolean;
-  onClose: () => void;
-  onImportSuccess: () => void;
+  open: boolean
+  onClose: () => void
+  onImportSuccess: () => void
 }
 
 interface ImportResult {
-  totalRows: number;
-  successCount: number;
-  failureCount: number;
-  updatedCount: number;
-  skippedCount: number;
+  totalRows: number
+  successCount: number
+  failureCount: number
+  updatedCount: number
+  skippedCount: number
   errors: Array<{
-    row: number;
-    field: string;
-    message: string;
-    value?: any;
-  }>;
+    row: number
+    field: string
+    message: string
+    value?: any
+  }>
   warnings: Array<{
-    row: number;
-    message: string;
-  }>;
-  importedProductIds: string[];
+    row: number
+    message: string
+  }>
+  importedProductIds: string[]
 }
 
 const ProductImportDialog: React.FC<ProductImportDialogProps> = ({
   open,
   onClose,
-  onImportSuccess
+  onImportSuccess,
 }) => {
-  const theme = useTheme();
-  const isMobile = useMediaQuery(theme.breakpoints.down('md'));
-  const { showSuccess, showError } = useNotification();
-  const fileInputRef = useRef<HTMLInputElement>(null);
+  const theme = useTheme()
+  const isMobile = useMediaQuery(theme.breakpoints.down('md'))
+  const { showSuccess, showError } = useNotification()
+  const fileInputRef = useRef<HTMLInputElement>(null)
 
-  const [file, setFile] = useState<File | null>(null);
-  const [format, setFormat] = useState<'csv' | 'excel'>('csv');
-  const [skipDuplicates, setSkipDuplicates] = useState(false);
-  const [updateExisting, setUpdateExisting] = useState(false);
-  const [importing, setImporting] = useState(false);
-  const [importResult, setImportResult] = useState<ImportResult | null>(null);
-  const [showErrors, setShowErrors] = useState(false);
-  const [showWarnings, setShowWarnings] = useState(false);
+  const [file, setFile] = useState<File | null>(null)
+  const [format, setFormat] = useState<'csv' | 'excel'>('csv')
+  const [skipDuplicates, setSkipDuplicates] = useState(false)
+  const [updateExisting, setUpdateExisting] = useState(false)
+  const [importing, setImporting] = useState(false)
+  const [importResult, setImportResult] = useState<ImportResult | null>(null)
+  const [showErrors, setShowErrors] = useState(false)
+  const [showWarnings, setShowWarnings] = useState(false)
 
   const handleFileChange = (event: React.ChangeEvent<HTMLInputElement>) => {
-    const selectedFile = event.target.files?.[0];
+    const selectedFile = event.target.files?.[0]
     if (selectedFile) {
-      setFile(selectedFile);
-      setImportResult(null); // Clear previous results
-      
+      setFile(selectedFile)
+      setImportResult(null) // Clear previous results
+
       // Auto-detect format based on file extension
-      const extension = selectedFile.name.toLowerCase().split('.').pop();
+      const extension = selectedFile.name.toLowerCase().split('.').pop()
       if (extension === 'xlsx' || extension === 'xls') {
-        setFormat('excel');
+        setFormat('excel')
       } else if (extension === 'csv') {
-        setFormat('csv');
+        setFormat('csv')
       }
     }
-  };
+  }
 
   const handleDownloadTemplate = async () => {
     try {
-      await ApiService.downloadFile('/inventory/products/import-template', 'product-import-template.csv');
-      showSuccess('Template downloaded successfully');
+      await ApiService.downloadFile(
+        '/inventory/products/import-template',
+        'product-import-template.csv',
+      )
+      showSuccess('Template downloaded successfully')
     } catch (error) {
-      console.error('Template download error:', error);
-      showError('Failed to download template');
+      console.error('Template download error:', error)
+      showError('Failed to download template')
     }
-  };
+  }
 
   const handleImport = async () => {
     if (!file) {
-      showError('Please select a file to import');
-      return;
+      showError('Please select a file to import')
+      return
     }
 
-    setImporting(true);
-    setImportResult(null);
+    setImporting(true)
+    setImportResult(null)
 
     try {
-      const formData = new FormData();
-      formData.append('file', file);
-      formData.append('format', format);
-      formData.append('skipDuplicates', skipDuplicates.toString());
-      formData.append('updateExisting', updateExisting.toString());
+      const formData = new FormData()
+      formData.append('file', file)
+      formData.append('format', format)
+      formData.append('skipDuplicates', skipDuplicates.toString())
+      formData.append('updateExisting', updateExisting.toString())
 
       const response = await ApiService.post('/inventory/products/import', formData, {
         headers: {
           'Content-Type': 'multipart/form-data',
         },
-      });
+      })
 
       // Handle both wrapped and unwrapped responses
-      const result = ((response as any)?.data || response) as ImportResult;
-      setImportResult(result);
+      const result = ((response as any)?.data || response) as ImportResult
+      setImportResult(result)
 
       if (result.successCount > 0 || result.updatedCount > 0) {
         showSuccess(
-          `Import completed: ${result.successCount} created, ${result.updatedCount} updated`
-        );
-        onImportSuccess(); // Refresh the products list
+          `Import completed: ${result.successCount} created, ${result.updatedCount} updated`,
+        )
+        onImportSuccess() // Refresh the products list
       }
 
       if (result.failureCount > 0) {
-        showError(`${result.failureCount} products failed to import. Check the results below.`);
+        showError(`${result.failureCount} products failed to import. Check the results below.`)
       }
-
     } catch (error: any) {
-      console.error('Import error:', error);
-      const errorMessage = error?.response?.data?.message || error?.message || 'Import failed';
-      showError(errorMessage);
+      console.error('Import error:', error)
+      const errorMessage = error?.response?.data?.message || error?.message || 'Import failed'
+      showError(errorMessage)
     } finally {
-      setImporting(false);
+      setImporting(false)
     }
-  };
+  }
 
   const handleReset = () => {
-    setFile(null);
-    setImportResult(null);
-    setFormat('csv');
-    setSkipDuplicates(false);
-    setUpdateExisting(false);
-    setShowErrors(false);
-    setShowWarnings(false);
+    setFile(null)
+    setImportResult(null)
+    setFormat('csv')
+    setSkipDuplicates(false)
+    setUpdateExisting(false)
+    setShowErrors(false)
+    setShowWarnings(false)
     if (fileInputRef.current) {
-      fileInputRef.current.value = '';
+      fileInputRef.current.value = ''
     }
-  };
+  }
 
   const handleClose = () => {
-    handleReset();
-    onClose();
-  };
+    handleReset()
+    onClose()
+  }
 
   const renderImportResults = () => {
-    if (!importResult) return null;
+    if (!importResult) return null
 
-    const hasErrors = importResult.errors.length > 0;
-    const hasWarnings = importResult.warnings.length > 0;
+    const hasErrors = importResult.errors.length > 0
+    const hasWarnings = importResult.warnings.length > 0
 
     return (
       <Box sx={{ mt: 3 }}>
@@ -220,20 +222,37 @@ const ProductImportDialog: React.FC<ProductImportDialogProps> = ({
         {/* Progress Summary */}
         <Box sx={{ mb: 2 }}>
           <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 0.5 }}>
-            <Typography variant="body2" sx={{
-              color: "text.secondary"
-            }}>
+            <Typography
+              variant="body2"
+              sx={{
+                color: 'text.secondary',
+              }}
+            >
               Processed: {importResult.totalRows} rows
             </Typography>
-            <Typography variant="body2" sx={{
-              color: "text.secondary"
-            }}>
-              {Math.round(((importResult.successCount + importResult.updatedCount + importResult.skippedCount) / importResult.totalRows) * 100)}% Complete
+            <Typography
+              variant="body2"
+              sx={{
+                color: 'text.secondary',
+              }}
+            >
+              {Math.round(
+                ((importResult.successCount +
+                  importResult.updatedCount +
+                  importResult.skippedCount) /
+                  importResult.totalRows) *
+                  100,
+              )}
+              % Complete
             </Typography>
           </Box>
           <LinearProgress
             variant="determinate"
-            value={((importResult.successCount + importResult.updatedCount + importResult.skippedCount) / importResult.totalRows) * 100}
+            value={
+              ((importResult.successCount + importResult.updatedCount + importResult.skippedCount) /
+                importResult.totalRows) *
+              100
+            }
             color="success"
             sx={{ height: 6, borderRadius: 3 }}
           />
@@ -309,8 +328,8 @@ const ProductImportDialog: React.FC<ProductImportDialogProps> = ({
           </Box>
         )}
       </Box>
-    );
-  };
+    )
+  }
 
   return (
     <Dialog
@@ -324,8 +343,8 @@ const ProductImportDialog: React.FC<ProductImportDialogProps> = ({
           sx: {
             maxHeight: isMobile ? '100vh' : '90vh',
             width: isMobile ? '100vw' : 'auto',
-          }
-        }
+          },
+        },
       }}
     >
       <DialogTitle sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
@@ -344,7 +363,8 @@ const ProductImportDialog: React.FC<ProductImportDialogProps> = ({
             {/* File Upload Section */}
             <Alert severity="info" sx={{ mb: 3 }}>
               <Typography variant="body2">
-                Upload a CSV or Excel file containing your product data. Make sure to follow the template format.
+                Upload a CSV or Excel file containing your product data. Make sure to follow the
+                template format.
               </Typography>
             </Alert>
 
@@ -358,13 +378,16 @@ const ProductImportDialog: React.FC<ProductImportDialogProps> = ({
                 >
                   Download Template
                 </Button>
-                <Typography variant="caption" sx={{
-                  color: "text.secondary"
-                }}>
+                <Typography
+                  variant="caption"
+                  sx={{
+                    color: 'text.secondary',
+                  }}
+                >
                   Download the CSV template with required headers and sample data
                 </Typography>
               </Box>
-              
+
               <Divider sx={{ my: 2 }} />
 
               <input
@@ -389,9 +412,12 @@ const ProductImportDialog: React.FC<ProductImportDialogProps> = ({
 
               {file && (
                 <Box sx={{ mt: 1 }}>
-                  <Typography variant="body2" sx={{
-                    color: "text.secondary"
-                  }}>
+                  <Typography
+                    variant="body2"
+                    sx={{
+                      color: 'text.secondary',
+                    }}
+                  >
                     Selected: {file.name} ({(file.size / 1024).toFixed(2)} KB)
                   </Typography>
                 </Box>
@@ -400,7 +426,9 @@ const ProductImportDialog: React.FC<ProductImportDialogProps> = ({
 
             {/* Format Selection */}
             <FormControl component="fieldset" sx={{ mb: 3 }}>
-              <Typography variant="subtitle2" sx={{ mb: 1 }}>File Format</Typography>
+              <Typography variant="subtitle2" sx={{ mb: 1 }}>
+                File Format
+              </Typography>
               <RadioGroup
                 row
                 value={format}
@@ -413,15 +441,17 @@ const ProductImportDialog: React.FC<ProductImportDialogProps> = ({
 
             {/* Import Options */}
             <Box sx={{ mb: 3 }}>
-              <Typography variant="subtitle2" sx={{ mb: 1 }}>Import Options</Typography>
-              
+              <Typography variant="subtitle2" sx={{ mb: 1 }}>
+                Import Options
+              </Typography>
+
               <FormControlLabel
                 control={
                   <Switch
                     checked={skipDuplicates}
                     onChange={(e) => {
-                      setSkipDuplicates(e.target.checked);
-                      if (e.target.checked) setUpdateExisting(false);
+                      setSkipDuplicates(e.target.checked)
+                      if (e.target.checked) setUpdateExisting(false)
                     }}
                     size="small"
                   />
@@ -429,9 +459,12 @@ const ProductImportDialog: React.FC<ProductImportDialogProps> = ({
                 label={
                   <Box>
                     <Typography variant="body2">Skip Duplicates</Typography>
-                    <Typography variant="caption" sx={{
-                      color: "text.secondary"
-                    }}>
+                    <Typography
+                      variant="caption"
+                      sx={{
+                        color: 'text.secondary',
+                      }}
+                    >
                       Skip products with duplicate names or barcodes
                     </Typography>
                   </Box>
@@ -444,8 +477,8 @@ const ProductImportDialog: React.FC<ProductImportDialogProps> = ({
                   <Switch
                     checked={updateExisting}
                     onChange={(e) => {
-                      setUpdateExisting(e.target.checked);
-                      if (e.target.checked) setSkipDuplicates(false);
+                      setUpdateExisting(e.target.checked)
+                      if (e.target.checked) setSkipDuplicates(false)
                     }}
                     size="small"
                   />
@@ -453,9 +486,12 @@ const ProductImportDialog: React.FC<ProductImportDialogProps> = ({
                 label={
                   <Box>
                     <Typography variant="body2">Update Existing</Typography>
-                    <Typography variant="caption" sx={{
-                      color: "text.secondary"
-                    }}>
+                    <Typography
+                      variant="caption"
+                      sx={{
+                        color: 'text.secondary',
+                      }}
+                    >
                       Update existing products when duplicates are found
                     </Typography>
                   </Box>
@@ -470,10 +506,11 @@ const ProductImportDialog: React.FC<ProductImportDialogProps> = ({
                 <Typography
                   variant="body2"
                   sx={{
-                    color: "text.secondary",
+                    color: 'text.secondary',
                     mt: 1,
-                    textAlign: 'center'
-                  }}>
+                    textAlign: 'center',
+                  }}
+                >
                   Importing products, please wait...
                 </Typography>
               </Box>
@@ -487,27 +524,19 @@ const ProductImportDialog: React.FC<ProductImportDialogProps> = ({
         <Button onClick={handleClose} disabled={importing}>
           {importResult ? 'Close' : 'Cancel'}
         </Button>
-        
+
         {importResult ? (
-          <Button
-            onClick={handleReset}
-            variant="outlined"
-            disabled={importing}
-          >
+          <Button onClick={handleReset} variant="outlined" disabled={importing}>
             Import Another File
           </Button>
         ) : (
-          <Button
-            onClick={handleImport}
-            variant="contained"
-            disabled={!file || importing}
-          >
+          <Button onClick={handleImport} variant="contained" disabled={!file || importing}>
             {importing ? 'Importing...' : 'Import Products'}
           </Button>
         )}
       </DialogActions>
     </Dialog>
-  );
-};
+  )
+}
 
-export default ProductImportDialog;
+export default ProductImportDialog

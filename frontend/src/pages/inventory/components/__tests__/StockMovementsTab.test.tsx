@@ -24,7 +24,8 @@ vi.mock('@/store/api/inventoryApi', async (importOriginal) => {
   return {
     ...actual,
     useGetStockMovementsQuery: () => ({
-      data: isLoading || isError ? undefined : { data: movements, meta: { total: movements.length } },
+      data:
+        isLoading || isError ? undefined : { data: movements, meta: { total: movements.length } },
       isLoading,
       isError,
       isFetching: isLoading,
@@ -95,23 +96,23 @@ describe('StockMovementsTab', () => {
         notes: 'sold',
       }),
     ]
-    mockFetchSalesOrder.mockReturnValue({ unwrap: () => Promise.resolve({ orderNumber: 'SO-100' }) })
+    mockFetchSalesOrder.mockReturnValue({
+      unwrap: () => Promise.resolve({ orderNumber: 'SO-100' }),
+    })
     renderTab()
     fireEvent.click(screen.getByRole('button', { name: /view/i }))
-    await waitFor(() =>
-      expect(mockNavigate).toHaveBeenCalledWith('/sales/orders/SO-100/view'),
-    )
+    await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith('/sales/orders/SO-100/view'))
     expect(mockFetchSalesOrder).toHaveBeenCalledWith('so-uuid')
   })
 
   it('navigates to the purchase order detail when View is clicked', async () => {
     movements = [makeMovement({ referenceType: 'purchase_order', referenceId: 'po-uuid' })]
-    mockFetchPurchaseOrder.mockReturnValue({ unwrap: () => Promise.resolve({ orderNumber: 'PO-7' }) })
+    mockFetchPurchaseOrder.mockReturnValue({
+      unwrap: () => Promise.resolve({ orderNumber: 'PO-7' }),
+    })
     renderTab()
     fireEvent.click(screen.getByRole('button', { name: /view/i }))
-    await waitFor(() =>
-      expect(mockNavigate).toHaveBeenCalledWith('/purchasing/orders/PO-7/view'),
-    )
+    await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith('/purchasing/orders/PO-7/view'))
   })
 
   it('navigates to the owner equity detail without any order lookup', async () => {
@@ -203,13 +204,25 @@ describe('StockMovementsTab', () => {
   })
 
   it('shows the reference document number when present, in bold', () => {
-    movements = [makeMovement({ referenceType: 'purchase_order', referenceId: 'po-uuid', referenceNumber: 'PO-7' })]
+    movements = [
+      makeMovement({
+        referenceType: 'purchase_order',
+        referenceId: 'po-uuid',
+        referenceNumber: 'PO-7',
+      }),
+    ]
     renderTab()
     expect(screen.getByText('PO-7')).toBeInTheDocument()
   })
 
   it('falls back to the reference type label when no referenceNumber', () => {
-    movements = [makeMovement({ referenceType: 'sales_order', referenceId: 'so-uuid', referenceNumber: undefined })]
+    movements = [
+      makeMovement({
+        referenceType: 'sales_order',
+        referenceId: 'so-uuid',
+        referenceNumber: undefined,
+      }),
+    ]
     renderTab()
     expect(screen.getByText('Sales Order')).toBeInTheDocument()
   })
@@ -226,9 +239,7 @@ describe('StockMovementsTab', () => {
   it('renders the empty state when there are no movements', () => {
     movements = []
     renderTab()
-    expect(
-      screen.getByText('No stock movements recorded for this product'),
-    ).toBeInTheDocument()
+    expect(screen.getByText('No stock movements recorded for this product')).toBeInTheDocument()
   })
 
   it('renders the error state when the query fails', () => {

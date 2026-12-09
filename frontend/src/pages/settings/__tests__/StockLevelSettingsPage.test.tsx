@@ -66,9 +66,9 @@ describe('StockLevelSettingsPage', () => {
     // Compact field size (#1100). Structural only: MUI puts
     // MuiInputBase-sizeSmall on the InputBase root for size="small" and omits
     // it for the medium default. Pixel height is browser-only (no jsdom layout).
-    expect(
-      input.closest('.MuiInputBase-root')?.classList.contains('MuiInputBase-sizeSmall'),
-    ).toBe(true)
+    expect(input.closest('.MuiInputBase-root')?.classList.contains('MuiInputBase-sizeSmall')).toBe(
+      true,
+    )
   })
 
   it('renders error alert when fetch fails', () => {

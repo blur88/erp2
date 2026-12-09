@@ -108,7 +108,12 @@ export default function CustomerOverviewTab({ customer }: CustomerOverviewTabPro
               <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 1 }}>
                 <Typography variant="h6">Shipping Address</Typography>
                 {sameAsBilling && (
-                  <Chip label="Same as Billing" size="small" color="success" sx={{ fontSize: '0.7rem' }} />
+                  <Chip
+                    label="Same as Billing"
+                    size="small"
+                    color="success"
+                    sx={{ fontSize: '0.7rem' }}
+                  />
                 )}
               </Box>
               {!sameAsBilling && (

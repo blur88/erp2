@@ -15,8 +15,7 @@ import { describe, expect, it } from 'vitest'
  * Asserted against the source text because RTK Query does not expose an
  * endpoint's `invalidatesTags` on the built slice at runtime.
  */
-const read = (rel: string) =>
-  readFileSync(resolve(__dirname, '..', rel), 'utf8')
+const read = (rel: string) => readFileSync(resolve(__dirname, '..', rel), 'utf8')
 
 const accountingApi = read('accountingApi.ts')
 const inventoryApi = read('inventoryApi.ts')

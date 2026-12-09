@@ -1,22 +1,111 @@
-import { FormControl, Grid, InputLabel, MenuItem, Select, TextField, Typography } from '@mui/material'
-import { Controller, type Control, type FieldErrors, type FieldValues, type Path } from 'react-hook-form'
+import {
+  FormControl,
+  Grid,
+  InputLabel,
+  MenuItem,
+  Select,
+  TextField,
+  Typography,
+} from '@mui/material'
+import {
+  Controller,
+  type Control,
+  type FieldErrors,
+  type FieldValues,
+  type Path,
+} from 'react-hook-form'
 
 const COUNTRIES = [
-  'Afghanistan', 'Albania', 'Algeria', 'Argentina', 'Australia', 'Austria',
-  'Bangladesh', 'Belgium', 'Bolivia', 'Brazil', 'Cambodia', 'Canada', 'Chile',
-  'China', 'Colombia', 'Costa Rica', 'Croatia', 'Czech Republic', 'Denmark',
-  'Dominican Republic', 'Ecuador', 'Egypt', 'El Salvador', 'Ethiopia',
-  'Finland', 'France', 'Germany', 'Ghana', 'Greece', 'Guatemala', 'Honduras',
-  'Hong Kong', 'Hungary', 'India', 'Indonesia', 'Iran', 'Iraq', 'Ireland',
-  'Israel', 'Italy', 'Japan', 'Jordan', 'Kazakhstan', 'Kenya', 'Kuwait',
-  'Lebanon', 'Libya', 'Malaysia', 'Mexico', 'Morocco', 'Myanmar', 'Nepal',
-  'Netherlands', 'New Zealand', 'Nicaragua', 'Nigeria', 'Norway', 'Pakistan',
-  'Panama', 'Paraguay', 'Peru', 'Philippines', 'Poland', 'Portugal', 'Qatar',
-  'Romania', 'Russia', 'Saudi Arabia', 'Singapore', 'Slovakia', 'Slovenia',
-  'South Africa', 'South Korea', 'Spain', 'Sri Lanka', 'Sweden', 'Switzerland',
-  'Taiwan', 'Thailand', 'Tunisia', 'Turkey', 'Ukraine', 'United Arab Emirates',
-  'United Kingdom', 'United States', 'Uruguay', 'Uzbekistan', 'Venezuela',
-  'Vietnam', 'Yemen',
+  'Afghanistan',
+  'Albania',
+  'Algeria',
+  'Argentina',
+  'Australia',
+  'Austria',
+  'Bangladesh',
+  'Belgium',
+  'Bolivia',
+  'Brazil',
+  'Cambodia',
+  'Canada',
+  'Chile',
+  'China',
+  'Colombia',
+  'Costa Rica',
+  'Croatia',
+  'Czech Republic',
+  'Denmark',
+  'Dominican Republic',
+  'Ecuador',
+  'Egypt',
+  'El Salvador',
+  'Ethiopia',
+  'Finland',
+  'France',
+  'Germany',
+  'Ghana',
+  'Greece',
+  'Guatemala',
+  'Honduras',
+  'Hong Kong',
+  'Hungary',
+  'India',
+  'Indonesia',
+  'Iran',
+  'Iraq',
+  'Ireland',
+  'Israel',
+  'Italy',
+  'Japan',
+  'Jordan',
+  'Kazakhstan',
+  'Kenya',
+  'Kuwait',
+  'Lebanon',
+  'Libya',
+  'Malaysia',
+  'Mexico',
+  'Morocco',
+  'Myanmar',
+  'Nepal',
+  'Netherlands',
+  'New Zealand',
+  'Nicaragua',
+  'Nigeria',
+  'Norway',
+  'Pakistan',
+  'Panama',
+  'Paraguay',
+  'Peru',
+  'Philippines',
+  'Poland',
+  'Portugal',
+  'Qatar',
+  'Romania',
+  'Russia',
+  'Saudi Arabia',
+  'Singapore',
+  'Slovakia',
+  'Slovenia',
+  'South Africa',
+  'South Korea',
+  'Spain',
+  'Sri Lanka',
+  'Sweden',
+  'Switzerland',
+  'Taiwan',
+  'Thailand',
+  'Tunisia',
+  'Turkey',
+  'Ukraine',
+  'United Arab Emirates',
+  'United Kingdom',
+  'United States',
+  'Uruguay',
+  'Uzbekistan',
+  'Venezuela',
+  'Vietnam',
+  'Yemen',
 ]
 
 interface AddressSectionProps<T extends FieldValues> {
@@ -34,9 +123,8 @@ export default function AddressSection<T extends FieldValues>({
   title = 'Address Information',
   disabled = false,
 }: AddressSectionProps<T>) {
-  const fieldName = (suffix: string, unprefixed: string) => (
+  const fieldName = (suffix: string, unprefixed: string) =>
     prefix ? `${prefix}${suffix}` : unprefixed
-  )
   const streetKey = fieldName('StreetAddress', 'streetAddress')
   const street2Key = fieldName('StreetAddress2', 'streetAddress2')
   const cityKey = fieldName('City', 'city')
@@ -55,7 +143,9 @@ export default function AddressSection<T extends FieldValues>({
     <>
       {title && (
         <Grid size={12}>
-          <Typography variant="h6" gutterBottom sx={{ mt: 2 }}>{title}</Typography>
+          <Typography variant="h6" gutterBottom sx={{ mt: 2 }}>
+            {title}
+          </Typography>
         </Grid>
       )}
 
@@ -159,16 +249,29 @@ export default function AddressSection<T extends FieldValues>({
           name={countryField}
           control={control}
           render={({ field }) => (
-            <FormControl fullWidth size="small" disabled={disabled} error={!!(errors as any)[countryKey]}>
-              <InputLabel>{prefix ? `${prefix.charAt(0).toUpperCase() + prefix.slice(1)} Country` : 'Country'}</InputLabel>
+            <FormControl
+              fullWidth
+              size="small"
+              disabled={disabled}
+              error={!!(errors as any)[countryKey]}
+            >
+              <InputLabel>
+                {prefix ? `${prefix.charAt(0).toUpperCase() + prefix.slice(1)} Country` : 'Country'}
+              </InputLabel>
               <Select
                 {...field}
                 value={field.value || ''}
-                label={prefix ? `${prefix.charAt(0).toUpperCase() + prefix.slice(1)} Country` : 'Country'}
+                label={
+                  prefix ? `${prefix.charAt(0).toUpperCase() + prefix.slice(1)} Country` : 'Country'
+                }
               >
-                <MenuItem value=""><em>None</em></MenuItem>
+                <MenuItem value="">
+                  <em>None</em>
+                </MenuItem>
                 {COUNTRIES.map((country) => (
-                  <MenuItem key={country} value={country}>{country}</MenuItem>
+                  <MenuItem key={country} value={country}>
+                    {country}
+                  </MenuItem>
                 ))}
               </Select>
             </FormControl>

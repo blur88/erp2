@@ -75,7 +75,11 @@ export default function PurchaseOrderList(props: PurchaseOrderListProps) {
     { key: 'orderNumber', width: '12%', render: (order) => order.orderNumber },
     { key: 'supplier', width: '22%', render: (order) => order.supplier?.companyName ?? '-' },
     { key: 'orderDate', width: '13%', render: (order) => formatDate(order.orderDate) },
-    { key: 'totalAmount', width: '14%', render: (order) => formatCurrency(order.totalAmount ?? order.total ?? 0) },
+    {
+      key: 'totalAmount',
+      width: '14%',
+      render: (order) => formatCurrency(order.totalAmount ?? order.total ?? 0),
+    },
     {
       key: 'status',
       width: '13%',

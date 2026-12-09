@@ -14,8 +14,7 @@ const defaultSx = { fontSize: '0.75rem', fontWeight: 600 }
 export function StatusChip({ status, label, sx, ...rest }: StatusChipProps) {
   const normalized = status?.toString().trim() ?? ''
   const config = resolveStatusConfig(normalized)
-  const resolvedLabel =
-    label ?? config?.label ?? (normalized ? toTitleCase(normalized) : 'Unknown')
+  const resolvedLabel = label ?? config?.label ?? (normalized ? toTitleCase(normalized) : 'Unknown')
 
   return (
     <Chip

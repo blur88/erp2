@@ -17,7 +17,13 @@ vi.mock('@/services/api', () => ({
 }))
 
 const RETAIL = { id: 'pl1', code: 'RETAIL', name: 'Retail', isDefault: true, isActive: true }
-const WHOLESALE = { id: 'pl2', code: 'WHOLESALE', name: 'Wholesale', isDefault: false, isActive: true }
+const WHOLESALE = {
+  id: 'pl2',
+  code: 'WHOLESALE',
+  name: 'Wholesale',
+  isDefault: false,
+  isActive: true,
+}
 
 // Mirrors QueryPriceListsDto's @Max(100) on `limit` (#1302).
 function serveLikeBackend() {
@@ -41,7 +47,8 @@ function serveLikeBackend() {
 function renderWithStore(ui: ReactElement) {
   const store = configureStore({
     reducer: { [priceListApiSlice.reducerPath]: priceListApiSlice.reducer },
-    middleware: (getDefaultMiddleware) => getDefaultMiddleware().concat(priceListApiSlice.middleware),
+    middleware: (getDefaultMiddleware) =>
+      getDefaultMiddleware().concat(priceListApiSlice.middleware),
   })
   return render(<Provider store={store}>{ui}</Provider>)
 }

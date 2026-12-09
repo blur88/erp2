@@ -26,7 +26,9 @@ export default function CustomerOrdersTab({ customerId }: CustomerOrdersTabProps
     {
       header: 'Status',
       width: '20%',
-      render: (o) => <StatusChip status={o.isCompleted || o.isFulfilled ? 'completed' : 'pending'} />,
+      render: (o) => (
+        <StatusChip status={o.isCompleted || o.isFulfilled ? 'completed' : 'pending'} />
+      ),
     },
     { header: 'Total', align: 'right', width: '18%', render: (o) => formatCurrency(o.totalAmount) },
     {

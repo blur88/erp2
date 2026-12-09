@@ -4,12 +4,7 @@ export interface RecentSearchItem {
   label: string
   description?: string
   route: string
-  type:
-    | 'page'
-    | 'customer'
-    | 'product'
-    | 'transaction'
-    | 'supplier'
+  type: 'page' | 'customer' | 'product' | 'transaction' | 'supplier'
   timestamp: number
 }
 
@@ -30,25 +25,17 @@ export function getRecentSearches(userId: string): RecentSearchItem[] {
 
     const parsed: unknown = JSON.parse(raw)
     if (!Array.isArray(parsed)) return []
-    return (parsed as RecentSearchItem[]).filter((entry) =>
-      VALID_TYPES.includes(entry.type),
-    )
+    return (parsed as RecentSearchItem[]).filter((entry) => VALID_TYPES.includes(entry.type))
   } catch {
     return []
   }
 }
 
-export function addRecentSearch(
-  userId: string,
-  item: Omit<RecentSearchItem, 'timestamp'>,
-): void {
+export function addRecentSearch(userId: string, item: Omit<RecentSearchItem, 'timestamp'>): void {
   try {
     const current = getRecentSearches(userId)
     const deduped = current.filter((entry) => entry.route !== item.route)
-    const updated = [{ ...item, timestamp: Date.now() }, ...deduped].slice(
-      0,
-      MAX_RECENT,
-    )
+    const updated = [{ ...item, timestamp: Date.now() }, ...deduped].slice(0, MAX_RECENT)
 
     localStorage.setItem(storageKey(userId), JSON.stringify(updated))
   } catch {

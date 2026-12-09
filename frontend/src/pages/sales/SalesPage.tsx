@@ -199,7 +199,11 @@ const SalesPage: React.FC = () => {
         <Alert
           severity="error"
           sx={{ mb: 2 }}
-          action={<AppButton size="small" variant="secondary" onClick={() => window.location.reload()}>Retry</AppButton>}
+          action={
+            <AppButton size="small" variant="secondary" onClick={() => window.location.reload()}>
+              Retry
+            </AppButton>
+          }
         >
           Failed to load dashboard data.
         </Alert>
@@ -218,7 +222,10 @@ const SalesPage: React.FC = () => {
               labels={current?.periodData.map((point) => point.period) ?? []}
               data={current?.periodData.map((point) => point.revenue) ?? []}
               comparisonData={comparison?.periodData.map((point) => point.revenue)}
-              groupBy={(resolvedApiParams.groupBy as 'day' | 'week' | 'month' | 'quarter' | 'year' | undefined) ?? 'day'}
+              groupBy={
+                (resolvedApiParams.groupBy as
+                  'day' | 'week' | 'month' | 'quarter' | 'year' | undefined) ?? 'day'
+              }
               loading={isLoading}
             />
           </Grid>
@@ -249,7 +256,15 @@ const SalesPage: React.FC = () => {
             <TableContainer>
               <Table size={TABLE_STYLES.size}>
                 <TableHead>
-                  <TableRow sx={{ '& .MuiTableCell-head': { fontWeight: 600, backgroundColor: TABLE_STYLES.header.backgroundColor, py: TABLE_STYLES.header.padding.py } }}>
+                  <TableRow
+                    sx={{
+                      '& .MuiTableCell-head': {
+                        fontWeight: 600,
+                        backgroundColor: TABLE_STYLES.header.backgroundColor,
+                        py: TABLE_STYLES.header.padding.py,
+                      },
+                    }}
+                  >
                     <TableCell>
                       <Typography
                         variant="tableHeader"
@@ -316,7 +331,9 @@ const SalesPage: React.FC = () => {
                   {recentOrdersLoading ? (
                     [1, 2, 3, 4, 5].map((i) => (
                       <TableRow key={i}>
-                        <TableCell><Skeleton variant="text" width={80} /></TableCell>
+                        <TableCell>
+                          <Skeleton variant="text" width={80} />
+                        </TableCell>
                         <TableCell>
                           <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
                             <Skeleton variant="circular" width={32} height={32} />
@@ -326,71 +343,90 @@ const SalesPage: React.FC = () => {
                             </Box>
                           </Box>
                         </TableCell>
-                        <TableCell><Skeleton variant="text" width={80} /></TableCell>
-                        <TableCell align="right"><Skeleton variant="text" width={60} /></TableCell>
-                        <TableCell><Skeleton variant="rounded" width={70} height={24} /></TableCell>
+                        <TableCell>
+                          <Skeleton variant="text" width={80} />
+                        </TableCell>
+                        <TableCell align="right">
+                          <Skeleton variant="text" width={60} />
+                        </TableCell>
+                        <TableCell>
+                          <Skeleton variant="rounded" width={70} height={24} />
+                        </TableCell>
                       </TableRow>
                     ))
-                  ) : recentOrders.length > 0 ? recentOrders.map((order: any) => (
-                    <TableRow
-                      key={order.id}
-                      hover
-                      sx={{
-                        cursor: 'pointer',
-                        '& .MuiTableCell-root': {
-                          borderBottom: TABLE_STYLES.cell.border,
-                          py: TABLE_STYLES.cell.padding.py,
-                          px: TABLE_STYLES.cell.padding.px,
-                        },
-                        height: TABLE_STYLES.row.height,
-                      }}
-                      onClick={() => navigate('/sales/orders', { state: { highlightOrderId: order.id } })}
-                    >
-                      <TableCell>
-                        <Typography variant="body2" sx={{ fontSize: '0.8rem' }}>
-                          {order.orderNumber}
-                        </Typography>
-                      </TableCell>
-                      <TableCell>
-                        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                          <Avatar sx={{ width: 32, height: 32 }}>
-                            {order.customer?.name?.charAt(0) || 'U'}
-                          </Avatar>
-                          <Box>
-                            <Typography variant="body2" sx={{ fontSize: '0.8rem' }}>
-                              {order.customer?.name || 'Unknown'}
-                            </Typography>
-                            <Typography
-                              variant="tableCaption"
-                              sx={{
-                                color: "text.secondary",
-                                fontSize: '0.7rem'
-                              }}>
-                              {order.items?.length || 0} item{order.items?.length !== 1 ? 's' : ''}
-                            </Typography>
+                  ) : recentOrders.length > 0 ? (
+                    recentOrders.map((order: any) => (
+                      <TableRow
+                        key={order.id}
+                        hover
+                        sx={{
+                          cursor: 'pointer',
+                          '& .MuiTableCell-root': {
+                            borderBottom: TABLE_STYLES.cell.border,
+                            py: TABLE_STYLES.cell.padding.py,
+                            px: TABLE_STYLES.cell.padding.px,
+                          },
+                          height: TABLE_STYLES.row.height,
+                        }}
+                        onClick={() =>
+                          navigate('/sales/orders', { state: { highlightOrderId: order.id } })
+                        }
+                      >
+                        <TableCell>
+                          <Typography variant="body2" sx={{ fontSize: '0.8rem' }}>
+                            {order.orderNumber}
+                          </Typography>
+                        </TableCell>
+                        <TableCell>
+                          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                            <Avatar sx={{ width: 32, height: 32 }}>
+                              {order.customer?.name?.charAt(0) || 'U'}
+                            </Avatar>
+                            <Box>
+                              <Typography variant="body2" sx={{ fontSize: '0.8rem' }}>
+                                {order.customer?.name || 'Unknown'}
+                              </Typography>
+                              <Typography
+                                variant="tableCaption"
+                                sx={{
+                                  color: 'text.secondary',
+                                  fontSize: '0.7rem',
+                                }}
+                              >
+                                {order.items?.length || 0} item
+                                {order.items?.length !== 1 ? 's' : ''}
+                              </Typography>
+                            </Box>
                           </Box>
-                        </Box>
-                      </TableCell>
-                      <TableCell>
-                        <Typography variant="body2" sx={{ fontSize: '0.8rem' }}>
-                          {formatDate(order.orderDate)}
-                        </Typography>
-                      </TableCell>
-                      <TableCell align="right">
-                        <Typography variant="body2" color="primary" sx={{ fontSize: '0.8rem' }}>
-                          {formatCurrency(order.totalAmount)}
-                        </Typography>
-                      </TableCell>
-                      <TableCell>
-                        <StatusChip status={order.isFulfilled ? 'fulfilled' : 'unfulfilled'} variant="outlined" sx={{ fontSize: '0.7rem', fontWeight: 500, height: 20 }} />
-                      </TableCell>
-                    </TableRow>
-                  )) : (
+                        </TableCell>
+                        <TableCell>
+                          <Typography variant="body2" sx={{ fontSize: '0.8rem' }}>
+                            {formatDate(order.orderDate)}
+                          </Typography>
+                        </TableCell>
+                        <TableCell align="right">
+                          <Typography variant="body2" color="primary" sx={{ fontSize: '0.8rem' }}>
+                            {formatCurrency(order.totalAmount)}
+                          </Typography>
+                        </TableCell>
+                        <TableCell>
+                          <StatusChip
+                            status={order.isFulfilled ? 'fulfilled' : 'unfulfilled'}
+                            variant="outlined"
+                            sx={{ fontSize: '0.7rem', fontWeight: 500, height: 20 }}
+                          />
+                        </TableCell>
+                      </TableRow>
+                    ))
+                  ) : (
                     <TableRow>
                       <TableCell colSpan={5} align="center">
-                        <Typography variant="body2" sx={{
-                          color: "text.secondary"
-                        }}>
+                        <Typography
+                          variant="body2"
+                          sx={{
+                            color: 'text.secondary',
+                          }}
+                        >
                           No recent orders
                         </Typography>
                       </TableCell>
@@ -412,7 +448,7 @@ const SalesPage: React.FC = () => {
         </Grid>
       </Grid>
     </GenericOverviewPage>
-  );
+  )
 }
 
 export default SalesPage

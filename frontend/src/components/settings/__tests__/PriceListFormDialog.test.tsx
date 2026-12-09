@@ -85,7 +85,9 @@ describe('PriceListFormDialog effective dates', () => {
     await waitFor(() => {
       expect(mockUpdate).toHaveBeenCalledWith(
         expect.objectContaining({
-          data: expect.objectContaining({ effectiveFrom: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/) }),
+          data: expect.objectContaining({
+            effectiveFrom: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
+          }),
         }),
       )
     })

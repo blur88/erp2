@@ -59,29 +59,29 @@ interface FormData {
 const schema = yup.object({
   adjustmentDate: yup.string().required('Adjustment date is required'),
   notes: yup.string().optional(),
-  items: yup.array().of(
-    yup.object({
-      productId: yup.string().required('Product is required'),
-      liveStock: yup.number().required(),
-      difference: yup
-        .number()
-        .transform((value, originalValue) =>
-          originalValue === '' || originalValue === '-' ? undefined : value,
-        )
-        .required('Quantity change is required')
-        .notOneOf([0], 'Quantity change cannot be zero'),
-      unitCost: yup.number().required(),
-    }),
-  ).min(1, 'At least one item is required'),
+  items: yup
+    .array()
+    .of(
+      yup.object({
+        productId: yup.string().required('Product is required'),
+        liveStock: yup.number().required(),
+        difference: yup
+          .number()
+          .transform((value, originalValue) =>
+            originalValue === '' || originalValue === '-' ? undefined : value,
+          )
+          .required('Quantity change is required')
+          .notOneOf([0], 'Quantity change cannot be zero'),
+        unitCost: yup.number().required(),
+      }),
+    )
+    .min(1, 'At least one item is required'),
 })
 
-const calculateQtyAfter = (
-  liveStock: number | string,
-  difference: number | string,
-): number => (Number(liveStock) || 0) + (Number(difference) || 0)
+const calculateQtyAfter = (liveStock: number | string, difference: number | string): number =>
+  (Number(liveStock) || 0) + (Number(difference) || 0)
 
-const getAdjustmentItemProductId = (item: any): string =>
-  item?.productId ?? item?.product?.id ?? ''
+const getAdjustmentItemProductId = (item: any): string => item?.productId ?? item?.product?.id ?? ''
 
 const CreateStockAdjustmentPage: React.FC = () => {
   const theme = useTheme()
@@ -98,9 +98,17 @@ const CreateStockAdjustmentPage: React.FC = () => {
   const editReturnPath = fromView && id ? `/inventory/stock-adjustments/${id}/view` : null
   const { showSuccess, showError } = useNotification()
 
-  const { data: productsData, isLoading: productsLoading } = useGetProductsQuery({ isActive: true, type: 'Stocked Product' })
-  const { data: adjustment, isLoading: adjustmentLoading } = useGetStockAdjustmentQuery(id!, { skip: !id })
-  const { data: sourceAdjustment, isLoading: sourceLoading } = useGetStockAdjustmentQuery(revertFrom!, { skip: !revertFrom })
+  const { data: productsData, isLoading: productsLoading } = useGetProductsQuery({
+    isActive: true,
+    type: 'Stocked Product',
+  })
+  const { data: adjustment, isLoading: adjustmentLoading } = useGetStockAdjustmentQuery(id!, {
+    skip: !id,
+  })
+  const { data: sourceAdjustment, isLoading: sourceLoading } = useGetStockAdjustmentQuery(
+    revertFrom!,
+    { skip: !revertFrom },
+  )
 
   const { data: docNumberSettings, isLoading: loadingDocNumbers } =
     useGetDocumentNumberSettingsQuery()
@@ -130,7 +138,7 @@ const CreateStockAdjustmentPage: React.FC = () => {
     const map = new Map<string, any>()
     const sources = [adjustment, sourceAdjustment]
     for (const src of sources) {
-      for (const item of ((src as any)?.items ?? [])) {
+      for (const item of (src as any)?.items ?? []) {
         const id = getAdjustmentItemProductId(item)
         if (!id || !item.product || map.has(id)) continue
         map.set(id, {
@@ -245,8 +253,7 @@ const CreateStockAdjustmentPage: React.FC = () => {
     const prefillItems = Array.from(grouped.values())
       .map((g) => {
         const product =
-          products.find((p: any) => p.id === g.productId) ??
-          fallbackProductsById.get(g.productId)
+          products.find((p: any) => p.id === g.productId) ?? fallbackProductsById.get(g.productId)
         return {
           productId: g.productId,
           liveStock: Number(product?.stockQuantity ?? 0),
@@ -258,7 +265,10 @@ const CreateStockAdjustmentPage: React.FC = () => {
     reset({
       adjustmentDate: getCurrentDate(),
       notes: '',
-      items: prefillItems.length > 0 ? prefillItems : [{ productId: '', liveStock: 0, difference: 0, unitCost: 0 }],
+      items:
+        prefillItems.length > 0
+          ? prefillItems
+          : [{ productId: '', liveStock: 0, difference: 0, unitCost: 0 }],
     })
   }, [revertFrom, sourceAdjustment, products, fallbackProductsById, reset, navigate, showError])
 
@@ -268,10 +278,7 @@ const CreateStockAdjustmentPage: React.FC = () => {
   })
 
   const selectedProductIds = useMemo(
-    () =>
-      new Set(
-        (watchedItems ?? []).map((item) => item.productId).filter(Boolean),
-      ),
+    () => new Set((watchedItems ?? []).map((item) => item.productId).filter(Boolean)),
     [watchedItems],
   )
 
@@ -328,7 +335,8 @@ const CreateStockAdjustmentPage: React.FC = () => {
     }
   }
 
-  const pageLoading = productsLoading || (isEditMode && adjustmentLoading) || (!!revertFrom && sourceLoading)
+  const pageLoading =
+    productsLoading || (isEditMode && adjustmentLoading) || (!!revertFrom && sourceLoading)
 
   if (pageLoading) {
     return (
@@ -341,8 +349,18 @@ const CreateStockAdjustmentPage: React.FC = () => {
   return (
     <>
       <TransactionFormShell
-        title={isEditMode ? 'Edit Stock Adjustment' : revertFrom ? 'Revert Stock Adjustment' : 'Create Stock Adjustment'}
-        subtitle={isEditMode ? 'Update adjustment details and quantities' : 'Adjust stock quantities for inventory corrections'}
+        title={
+          isEditMode
+            ? 'Edit Stock Adjustment'
+            : revertFrom
+              ? 'Revert Stock Adjustment'
+              : 'Create Stock Adjustment'
+        }
+        subtitle={
+          isEditMode
+            ? 'Update adjustment details and quantities'
+            : 'Adjust stock quantities for inventory corrections'
+        }
         backAction={() => navigate(editReturnPath ?? listPath)}
         onSubmit={handleSubmit(onSubmit)}
         isSaving={isSaving}
@@ -362,7 +380,11 @@ const CreateStockAdjustmentPage: React.FC = () => {
                     fullWidth
                     size="small"
                     label="Adjustment Number"
-                    value={isEditMode ? (adjustment?.adjustmentNumber ?? '') : (adjustmentNumberPreview ?? '')}
+                    value={
+                      isEditMode
+                        ? (adjustment?.adjustmentNumber ?? '')
+                        : (adjustmentNumberPreview ?? '')
+                    }
                     slotProps={{ input: { readOnly: true }, inputLabel: { shrink: true } }}
                   />
                 </Grid>
@@ -411,8 +433,8 @@ const CreateStockAdjustmentPage: React.FC = () => {
 
               {hasNegativeStock && (
                 <Alert severity="error" sx={{ mb: 2 }}>
-                  This adjustment will result in negative stock for some products. Reduce quantity or
-                  adjust stock first.
+                  This adjustment will result in negative stock for some products. Reduce quantity
+                  or adjust stock first.
                 </Alert>
               )}
 
@@ -454,8 +476,7 @@ const CreateStockAdjustmentPage: React.FC = () => {
                                 options={(() => {
                                   const base = products.filter(
                                     (p: any) =>
-                                      p.id === pdField.value ||
-                                      !selectedProductIds.has(p.id),
+                                      p.id === pdField.value || !selectedProductIds.has(p.id),
                                   )
                                   const fb = fallbackProductsById.get(pdField.value)
                                   return fb && !base.some((p: any) => p.id === fb.id)
@@ -463,7 +484,9 @@ const CreateStockAdjustmentPage: React.FC = () => {
                                     : base
                                 })()}
                                 getOptionLabel={(option: any) => option?.name || ''}
-                                isOptionEqualToValue={(option: any, value: any) => option.id === value.id}
+                                isOptionEqualToValue={(option: any, value: any) =>
+                                  option.id === value.id
+                                }
                                 value={
                                   products.find((p: any) => p.id === pdField.value) ??
                                   fallbackProductsById.get(pdField.value) ??
@@ -588,7 +611,10 @@ const CreateStockAdjustmentPage: React.FC = () => {
                           </IconButton>
                         </TableCell>
                         <TableCell sx={{ width: 40, padding: '2px !important' }}>
-                          <Typography variant="caption" sx={{ color: theme.palette.text.secondary }}>
+                          <Typography
+                            variant="caption"
+                            sx={{ color: theme.palette.text.secondary }}
+                          >
                             {index + 1}
                           </Typography>
                         </TableCell>
@@ -602,7 +628,9 @@ const CreateStockAdjustmentPage: React.FC = () => {
                 <AppButton
                   variant="secondary"
                   startIcon={<AddIcon />}
-                  onClick={() => append({ productId: '', liveStock: 0, difference: 0, unitCost: 0 })}
+                  onClick={() =>
+                    append({ productId: '', liveStock: 0, difference: 0, unitCost: 0 })
+                  }
                 >
                   Add Item
                 </AppButton>

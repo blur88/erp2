@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import React, { useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import {
   Box,
   Container,
@@ -11,23 +11,21 @@ import {
   InputAdornment,
   IconButton,
   LinearProgress,
-} from '@mui/material';
-import { useTheme } from '@mui/material/styles';
+} from '@mui/material'
+import { useTheme } from '@mui/material/styles'
 import { default as Visibility } from '@mui/icons-material/Visibility'
 import { default as VisibilityOff } from '@mui/icons-material/VisibilityOff'
 import { default as WarningIcon } from '@mui/icons-material/Warning'
-import { default as LockIcon } from '@mui/icons-material/Lock';
-import { useForm, Controller } from 'react-hook-form';
-import { yupResolver } from '@hookform/resolvers/yup';
-import * as yup from 'yup';
-import { useAppDispatch, useAppSelector } from '@/hooks/useRedux';
-import { changePassword, logout, ChangePasswordData } from '@/store/slices/authSlice';
+import { default as LockIcon } from '@mui/icons-material/Lock'
+import { useForm, Controller } from 'react-hook-form'
+import { yupResolver } from '@hookform/resolvers/yup'
+import * as yup from 'yup'
+import { useAppDispatch, useAppSelector } from '@/hooks/useRedux'
+import { changePassword, logout, ChangePasswordData } from '@/store/slices/authSlice'
 
 // Password validation schema
 const passwordSchema = yup.object({
-  currentPassword: yup
-    .string()
-    .required('Current password is required'),
+  currentPassword: yup.string().required('Current password is required'),
   newPassword: yup
     .string()
     .required('New password is required')
@@ -40,17 +38,17 @@ const passwordSchema = yup.object({
     .string()
     .required('Password confirmation is required')
     .oneOf([yup.ref('newPassword')], 'Passwords must match'),
-});
+})
 
 const MandatoryPasswordChangePage: React.FC = () => {
-  const theme = useTheme();
-  const dispatch = useAppDispatch();
-  const navigate = useNavigate();
-  const { loading, error, user, refreshToken } = useAppSelector((state) => state.auth);
-  const [showCurrentPassword, setShowCurrentPassword] = useState(false);
-  const [showNewPassword, setShowNewPassword] = useState(false);
-  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
-  const [successMessage, setSuccessMessage] = useState('');
+  const theme = useTheme()
+  const dispatch = useAppDispatch()
+  const navigate = useNavigate()
+  const { loading, error, user, refreshToken } = useAppSelector((state) => state.auth)
+  const [showCurrentPassword, setShowCurrentPassword] = useState(false)
+  const [showNewPassword, setShowNewPassword] = useState(false)
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false)
+  const [successMessage, setSuccessMessage] = useState('')
 
   const {
     control,
@@ -63,38 +61,38 @@ const MandatoryPasswordChangePage: React.FC = () => {
       newPassword: '',
       newPasswordConfirmation: '',
     },
-  });
+  })
 
   const onSubmit = async (data: ChangePasswordData) => {
     try {
-      setSuccessMessage('');
-      await dispatch(changePassword(data)).unwrap();
+      setSuccessMessage('')
+      await dispatch(changePassword(data)).unwrap()
 
-      setSuccessMessage('Password changed successfully! Logging out all sessions...');
+      setSuccessMessage('Password changed successfully! Logging out all sessions...')
 
       // Wait a moment to show success message, then logout (backend will force re-login)
       setTimeout(() => {
         if (refreshToken) {
-          dispatch(logout(refreshToken));
+          dispatch(logout(refreshToken))
         }
-      }, 2000);
+      }, 2000)
     } catch (err: any) {
-      console.error('Password change error:', err);
+      console.error('Password change error:', err)
     }
-  };
+  }
 
   const handleLogout = async () => {
     try {
       if (refreshToken) {
-        await dispatch(logout(refreshToken)).unwrap();
+        await dispatch(logout(refreshToken)).unwrap()
       }
       // Navigate to login after logout
-      navigate('/login', { replace: true });
+      navigate('/login', { replace: true })
     } catch (error) {
       // Even if logout fails, redirect to login
-      navigate('/login', { replace: true });
+      navigate('/login', { replace: true })
     }
-  };
+  }
 
   return (
     <Box
@@ -131,27 +129,39 @@ const MandatoryPasswordChangePage: React.FC = () => {
             >
               <LockIcon sx={{ fontSize: 32, color: 'warning.dark' }} />
             </Box>
-            <Typography variant="h4" component="h1" gutterBottom sx={{
-              fontWeight: "bold"
-            }}>
+            <Typography
+              variant="h4"
+              component="h1"
+              gutterBottom
+              sx={{
+                fontWeight: 'bold',
+              }}
+            >
               Password Change Required
             </Typography>
-            <Typography variant="body2" sx={{
-              color: "text.secondary"
-            }}>
+            <Typography
+              variant="body2"
+              sx={{
+                color: 'text.secondary',
+              }}
+            >
               {user?.username ? `Logged in as: ${user.username}` : ''}
             </Typography>
           </Box>
 
           {/* Warning Alert */}
           <Alert severity="warning" icon={<WarningIcon />} sx={{ mb: 3 }}>
-            <Typography variant="body2" sx={{
-              fontWeight: "medium"
-            }}>
+            <Typography
+              variant="body2"
+              sx={{
+                fontWeight: 'medium',
+              }}
+            >
               For security reasons, you must change your password before accessing the application.
             </Typography>
             <Typography variant="body2" sx={{ mt: 1 }}>
-              You are currently using the default admin credentials. Please create a strong, unique password.
+              You are currently using the default admin credentials. Please create a strong, unique
+              password.
             </Typography>
           </Alert>
 
@@ -273,41 +283,46 @@ const MandatoryPasswordChangePage: React.FC = () => {
                 variant="caption"
                 gutterBottom
                 sx={{
-                  color: "text.secondary",
-                  display: "block"
-                }}>
+                  color: 'text.secondary',
+                  display: 'block',
+                }}
+              >
                 Password Requirements:
               </Typography>
               <Typography
                 variant="caption"
                 sx={{
-                  color: "text.secondary",
-                  display: "block"
-                }}>
+                  color: 'text.secondary',
+                  display: 'block',
+                }}
+              >
                 • At least 8 characters long
               </Typography>
               <Typography
                 variant="caption"
                 sx={{
-                  color: "text.secondary",
-                  display: "block"
-                }}>
+                  color: 'text.secondary',
+                  display: 'block',
+                }}
+              >
                 • Contains uppercase and lowercase letters
               </Typography>
               <Typography
                 variant="caption"
                 sx={{
-                  color: "text.secondary",
-                  display: "block"
-                }}>
+                  color: 'text.secondary',
+                  display: 'block',
+                }}
+              >
                 • Contains at least one number
               </Typography>
               <Typography
                 variant="caption"
                 sx={{
-                  color: "text.secondary",
-                  display: "block"
-                }}>
+                  color: 'text.secondary',
+                  display: 'block',
+                }}
+              >
                 • Contains at least one special character (@$!%*?&#.)
               </Typography>
             </Box>
@@ -353,16 +368,17 @@ const MandatoryPasswordChangePage: React.FC = () => {
           <Typography
             variant="body2"
             sx={{
-              color: "info.dark",
-              textAlign: "center"
-            }}>
-            Your password will be securely encrypted and stored. After changing your password,
-            all active sessions will be terminated and you will need to log in again.
+              color: 'info.dark',
+              textAlign: 'center',
+            }}
+          >
+            Your password will be securely encrypted and stored. After changing your password, all
+            active sessions will be terminated and you will need to log in again.
           </Typography>
         </Paper>
       </Container>
     </Box>
-  );
-};
+  )
+}
 
-export default MandatoryPasswordChangePage;
+export default MandatoryPasswordChangePage

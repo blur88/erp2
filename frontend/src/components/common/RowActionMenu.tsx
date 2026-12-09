@@ -34,12 +34,7 @@ export default function RowActionMenu({ actions }: RowActionMenuProps) {
         <MoreVertIcon fontSize="small" />
       </IconButton>
       {anchor && (
-        <Menu
-          anchorEl={anchor}
-          open
-          onClose={handleClose}
-          onClick={(e) => e.stopPropagation()}
-        >
+        <Menu anchorEl={anchor} open onClose={handleClose} onClick={(e) => e.stopPropagation()}>
           {actions.map((action) => {
             const item = (
               <MenuItem
@@ -55,7 +50,9 @@ export default function RowActionMenu({ actions }: RowActionMenuProps) {
               <Tooltip key={action.label} title={action.tooltip} placement="left">
                 <span data-tooltip={action.tooltip}>{item}</span>
               </Tooltip>
-            ) : item
+            ) : (
+              item
+            )
           })}
         </Menu>
       )}

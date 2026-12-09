@@ -51,10 +51,15 @@ export default function PurchaseOrderOverviewTab({ order }: PurchaseOrderOvervie
                 label="Supplier"
                 value={
                   order.supplier ? (
-                    <Link component={RouterLink} to={`/purchasing/suppliers/${order.supplier.slug}/view`}>
+                    <Link
+                      component={RouterLink}
+                      to={`/purchasing/suppliers/${order.supplier.slug}/view`}
+                    >
                       {order.supplier.companyName}
                     </Link>
-                  ) : '—'
+                  ) : (
+                    '—'
+                  )
                 }
               />
               <Field label="Notes" value={order.notes} />

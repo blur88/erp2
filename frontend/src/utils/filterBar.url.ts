@@ -1,9 +1,5 @@
 import { PERIOD_KEYS, type PeriodKey } from '@/constants/periods'
-import type {
-  FilterBarConfig,
-  FilterFieldConfig,
-  PeriodValue,
-} from '@/types/filterBar.types'
+import type { FilterBarConfig, FilterFieldConfig, PeriodValue } from '@/types/filterBar.types'
 import { isValidIsoDate } from '@/utils/formatters'
 
 function prefixed(key: string, namespace?: string): string {
@@ -15,9 +11,7 @@ function effectiveKey<TFilters>(field: FilterFieldConfig<TFilters>, namespace?: 
   return prefixed(base, namespace)
 }
 
-export function getManagedParamKeys<TFilters>(
-  config: FilterBarConfig<TFilters>,
-): string[] {
+export function getManagedParamKeys<TFilters>(config: FilterBarConfig<TFilters>): string[] {
   const ns = config.namespace
   const keys: string[] = []
 
@@ -133,7 +127,7 @@ export function parseFilters<TFilters extends object>(
 
   if (config.search) {
     const searchKey = prefixed(config.search.paramKey ?? 'search', ns)
-    result.search = searchParams.get(searchKey) ?? (defaults.search ?? '')
+    result.search = searchParams.get(searchKey) ?? defaults.search ?? ''
   }
 
   for (const field of config.fields) {
@@ -168,7 +162,16 @@ export function parseFilters<TFilters extends object>(
           result[fieldKey] = allowed.includes(raw) ? raw : (defaultValue ?? null)
         }
       } else if (field.type === 'payment-status') {
-        const VALID_PAYMENT_STATUS = ['unpaid', 'partial', 'paid', 'overpaid', 'UNPAID', 'PARTIAL', 'PAID', 'OVERPAID']
+        const VALID_PAYMENT_STATUS = [
+          'unpaid',
+          'partial',
+          'paid',
+          'overpaid',
+          'UNPAID',
+          'PARTIAL',
+          'PAID',
+          'OVERPAID',
+        ]
         result[fieldKey] = VALID_PAYMENT_STATUS.includes(raw) ? raw : (defaultValue ?? null)
       } else if (field.type === 'date') {
         // Plausibility as well as validity: 0202-08-15 is a real date that a
@@ -191,11 +194,13 @@ export function parseFilters<TFilters extends object>(
     }
 
     if (field.type === 'period') {
-      const defaultPeriod = (defaultValue as PeriodValue | undefined) ?? {
-        key: null,
-        from: null,
-        to: null,
-      } satisfies PeriodValue
+      const defaultPeriod =
+        (defaultValue as PeriodValue | undefined) ??
+        ({
+          key: null,
+          from: null,
+          to: null,
+        } satisfies PeriodValue)
       const raw = searchParams.get(key)
       if (raw === '') {
         result[fieldKey] = { key: null, from: null, to: null } satisfies PeriodValue

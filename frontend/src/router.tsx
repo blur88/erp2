@@ -13,7 +13,6 @@ import { settingsRoutes } from './pages/settings/settings.routes'
 import { auditLogsRoutes } from './pages/audit-logs/audit-logs.routes'
 import { accountingRoutes } from './pages/accounting/accounting.routes'
 
-
 const NotFoundPage = React.lazy(() => import('./pages/NotFoundPage'))
 
 function waitForRehydration(): Promise<void> {

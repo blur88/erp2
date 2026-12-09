@@ -30,7 +30,10 @@ import { AppButton } from '@/components/common/AppButton'
  * widths. Compare the two pages side by side rather than asserting colours.
  */
 export default function SettingsActionBar({
-  isDirty, isSaving, onCancel, onSave,
+  isDirty,
+  isSaving,
+  onCancel,
+  onSave,
 }: {
   isDirty: boolean
   isSaving: boolean

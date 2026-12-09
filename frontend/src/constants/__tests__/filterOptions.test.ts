@@ -14,16 +14,20 @@ describe('filterOptions', () => {
 
   it('keeps the two purchasing domains separate', () => {
     expect(PURCHASE_ORDER_STATUS_OPTIONS.map((o) => o.value)).toEqual([
-      'DRAFT', 'READY', 'RECEIVED', 'CANCELLED',
+      'DRAFT',
+      'READY',
+      'RECEIVED',
+      'CANCELLED',
     ])
-    expect(PURCHASING_ACTIVITY_STATUS_OPTIONS.map((o) => o.value)).toEqual([
-      'received', 'pending',
-    ])
+    expect(PURCHASING_ACTIVITY_STATUS_OPTIONS.map((o) => o.value)).toEqual(['received', 'pending'])
   })
 
   it('keeps sales order status uppercase', () => {
     expect(ORDER_STATUS_OPTIONS.map((o) => o.value)).toEqual([
-      'DRAFT', 'READY', 'FULFILLED', 'CANCELLED',
+      'DRAFT',
+      'READY',
+      'FULFILLED',
+      'CANCELLED',
     ])
   })
 })

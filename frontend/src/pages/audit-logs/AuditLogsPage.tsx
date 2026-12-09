@@ -1,13 +1,9 @@
 import React, { useEffect, useState } from 'react'
-import {
-  Box, Tabs, Tab,
-} from '@mui/material'
+import { Box, Tabs, Tab } from '@mui/material'
 import PageHeader from '@/components/common/PageHeader'
 import { useAppDispatch, useAppSelector } from '@/hooks/useRedux'
 import { useListUrlState } from '@/hooks/useListUrlState'
-import {
-  setActiveTab,
-} from '@/store/slices/auditLogSlice'
+import { setActiveTab } from '@/store/slices/auditLogSlice'
 import GenericOverviewPage from '@/components/common/GenericOverviewPage'
 import { useGetAuditLogsQuery, useGetAuditLogStatisticsQuery } from '@/store/api/auditLogApi'
 import { priceListApiSlice } from '@/store/api/priceListApi'
@@ -46,7 +42,7 @@ const AuditLogsPage: React.FC = () => {
     const loadPriceLists = async () => {
       try {
         const result = await dispatch(
-          priceListApiSlice.endpoints.getPriceLists.initiate({ sortBy: 'name', sortOrder: 'asc' })
+          priceListApiSlice.endpoints.getPriceLists.initiate({ sortBy: 'name', sortOrder: 'asc' }),
         )
         const data = result.data?.data ?? []
         const map: Record<string, string> = {}
@@ -175,9 +171,7 @@ const AuditLogsPage: React.FC = () => {
               onLimitChange={handleLimitChange}
             />
           )}
-          {activeTab === 'analytics' && (
-            <AnalyticsTab statistics={statistics} loading={loading} />
-          )}
+          {activeTab === 'analytics' && <AnalyticsTab statistics={statistics} loading={loading} />}
         </Box>
       </Box>
     </GenericOverviewPage>

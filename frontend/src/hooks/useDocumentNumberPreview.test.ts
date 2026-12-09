@@ -30,7 +30,13 @@ describe('useDocumentNumberPreview', () => {
     vi.clearAllMocks()
     mockGetDocumentNumberSettings.mockReturnValue(
       settings([
-        { documentName: 'Expenses', prefix: 'EXP', nextNumber: 1, paddingDigits: 3, lastResetYear: 26 },
+        {
+          documentName: 'Expenses',
+          prefix: 'EXP',
+          nextNumber: 1,
+          paddingDigits: 3,
+          lastResetYear: 26,
+        },
       ]),
     )
   })
@@ -43,7 +49,13 @@ describe('useDocumentNumberPreview', () => {
   it('honors a custom prefix and padding width', () => {
     mockGetDocumentNumberSettings.mockReturnValue(
       settings([
-        { documentName: 'Expenses', prefix: 'COST', nextNumber: 42, paddingDigits: 5, lastResetYear: 26 },
+        {
+          documentName: 'Expenses',
+          prefix: 'COST',
+          nextNumber: 42,
+          paddingDigits: 5,
+          lastResetYear: 26,
+        },
       ]),
     )
     const { result } = renderHook(() => useDocumentNumberPreview('Expenses'))
@@ -53,8 +65,20 @@ describe('useDocumentNumberPreview', () => {
   it('selects the configuration matching the requested documentName', () => {
     mockGetDocumentNumberSettings.mockReturnValue(
       settings([
-        { documentName: 'Sales Orders', prefix: 'SO', nextNumber: 7, paddingDigits: 3, lastResetYear: 26 },
-        { documentName: 'Expenses', prefix: 'EXP', nextNumber: 9, paddingDigits: 3, lastResetYear: 26 },
+        {
+          documentName: 'Sales Orders',
+          prefix: 'SO',
+          nextNumber: 7,
+          paddingDigits: 3,
+          lastResetYear: 26,
+        },
+        {
+          documentName: 'Expenses',
+          prefix: 'EXP',
+          nextNumber: 9,
+          paddingDigits: 3,
+          lastResetYear: 26,
+        },
       ]),
     )
     const { result } = renderHook(() => useDocumentNumberPreview('Expenses'))

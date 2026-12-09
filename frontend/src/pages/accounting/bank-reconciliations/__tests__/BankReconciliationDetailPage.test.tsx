@@ -42,7 +42,10 @@ vi.mock('@/store/api/accountingApi', () => ({
   useReopenBankReconciliationMutation: () => [trigger(vi.fn()), { isLoading: false }],
   useCancelReopenBankReconciliationMutation: () => [trigger(vi.fn()), { isLoading: false }],
   useDiscardBankReconciliationMutation: () => [trigger(vi.fn()), { isLoading: false }],
-  useSearchEligibleReconciliationLinesMutation: () => [trigger(mockSearchEligible), { isLoading: false }],
+  useSearchEligibleReconciliationLinesMutation: () => [
+    trigger(mockSearchEligible),
+    { isLoading: false },
+  ],
   usePreviewBankReconciliationMutation: () => [trigger(mockPreview), { isLoading: false }],
 }))
 
@@ -92,7 +95,10 @@ function renderPage(id = 'r-1') {
   return render(
     <MemoryRouter initialEntries={[`/accounting/bank-reconciliations/${id}/view`]}>
       <Routes>
-        <Route path="/accounting/bank-reconciliations/:id/view" element={<BankReconciliationDetailPage />} />
+        <Route
+          path="/accounting/bank-reconciliations/:id/view"
+          element={<BankReconciliationDetailPage />}
+        />
       </Routes>
     </MemoryRouter>,
   )

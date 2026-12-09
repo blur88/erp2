@@ -2,7 +2,7 @@ import { configureStore } from '@reduxjs/toolkit'
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { Provider } from 'react-redux'
-import { BrowserRouter, MemoryRouter, Route, Routes, useLocation  } from 'react-router-dom'
+import { BrowserRouter, MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { act, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -58,12 +58,28 @@ vi.mock('@/store/api/paymentMethodsApi', () => ({
 
 vi.mock('@/components/common/PaymentDialog', () => ({
   default: ({ open, onSubmit }: any) =>
-    open ? <div data-testid="expense-pay-dialog" onClick={() => onSubmit([{ paymentMethodId: 'pm-1', amount: '100.0000', paymentDate: '2024-01-01' }])}>PaymentDialog</div> : null,
+    open ? (
+      <div
+        data-testid="expense-pay-dialog"
+        onClick={() =>
+          onSubmit([{ paymentMethodId: 'pm-1', amount: '100.0000', paymentDate: '2024-01-01' }])
+        }
+      >
+        PaymentDialog
+      </div>
+    ) : null,
 }))
 
 vi.mock('@/components/common/RefundDialog', () => ({
   default: ({ open, onSubmit }: any) =>
-    open ? <div data-testid="expense-refund-dialog" onClick={() => onSubmit([{ sourceId: 'pmt-1', amount: 50 }])}>RefundDialog</div> : null,
+    open ? (
+      <div
+        data-testid="expense-refund-dialog"
+        onClick={() => onSubmit([{ sourceId: 'pmt-1', amount: 50 }])}
+      >
+        RefundDialog
+      </div>
+    ) : null,
   __esModule: true,
 }))
 
@@ -292,8 +308,7 @@ describe('ExpenseDetailPage', () => {
 
     it('renders Completed and Paid chips for a settled expense', () => {
       const chipTexts = () =>
-        Array.from(document.querySelectorAll('.MuiChip-root'))
-          .map((c) => c.textContent)
+        Array.from(document.querySelectorAll('.MuiChip-root')).map((c) => c.textContent)
       mockGetExpense.mockReturnValue({
         data: makeExpense({ documentStatus: 'COMPLETED', paymentStatus: 'PAID' }),
         isLoading: false,
@@ -305,8 +320,7 @@ describe('ExpenseDetailPage', () => {
 
     it('renders Completed and Overpaid chips for an overpaid expense', () => {
       const chipTexts = () =>
-        Array.from(document.querySelectorAll('.MuiChip-root'))
-          .map((c) => c.textContent)
+        Array.from(document.querySelectorAll('.MuiChip-root')).map((c) => c.textContent)
       mockGetExpense.mockReturnValue({
         data: makeExpense({ documentStatus: 'COMPLETED', paymentStatus: 'OVERPAID' }),
         isLoading: false,
@@ -439,7 +453,22 @@ describe('ExpenseDetailPage', () => {
 
     it('opens RefundDialog when Refund is clicked', async () => {
       mockGetExpense.mockReturnValue({
-        data: makeExpense({ documentStatus: 'COMPLETED', paymentStatus: 'PAID', payments: [{ id: 'pmt-1', expenseId: 'exp-1', paymentMethodId: 'pm-1', paymentDate: '2024-06-15', amount: '500.00', reference: null, sourcePaymentId: null, paymentMethod: { id: 'pm-1', code: 'CASH', name: 'Cash' } }] }),
+        data: makeExpense({
+          documentStatus: 'COMPLETED',
+          paymentStatus: 'PAID',
+          payments: [
+            {
+              id: 'pmt-1',
+              expenseId: 'exp-1',
+              paymentMethodId: 'pm-1',
+              paymentDate: '2024-06-15',
+              amount: '500.00',
+              reference: null,
+              sourcePaymentId: null,
+              paymentMethod: { id: 'pm-1', code: 'CASH', name: 'Cash' },
+            },
+          ],
+        }),
         isLoading: false,
       })
       renderPage()
@@ -482,7 +511,9 @@ describe('ExpenseDetailPage', () => {
       await userEvent.click(screen.getByRole('button', { name: 'Pay' }))
       const dialog = screen.getByTestId('expense-pay-dialog')
       // Click the dialog to trigger onSubmit (simulates pay dialog submit)
-      await act(async () => { dialog.click() })
+      await act(async () => {
+        dialog.click()
+      })
       await waitFor(() => expect(mockPayExpense).toHaveBeenCalled())
       expect(mockShowSuccess).toHaveBeenCalledWith(expect.stringContaining('EXP-001'))
     })
@@ -491,19 +522,38 @@ describe('ExpenseDetailPage', () => {
       const unwrap = vi.fn().mockResolvedValue(undefined)
       mockRefundExpense.mockReturnValue({ unwrap })
       mockGetExpense.mockReturnValue({
-        data: makeExpense({ documentStatus: 'COMPLETED', paymentStatus: 'PAID', payments: [{ id: 'pmt-1', expenseId: 'exp-1', paymentMethodId: 'pm-1', paymentDate: '2024-06-15', amount: '500.00', reference: null, sourcePaymentId: null, paymentMethod: { id: 'pm-1', code: 'CASH', name: 'Cash' } }] }),
+        data: makeExpense({
+          documentStatus: 'COMPLETED',
+          paymentStatus: 'PAID',
+          payments: [
+            {
+              id: 'pmt-1',
+              expenseId: 'exp-1',
+              paymentMethodId: 'pm-1',
+              paymentDate: '2024-06-15',
+              amount: '500.00',
+              reference: null,
+              sourcePaymentId: null,
+              paymentMethod: { id: 'pm-1', code: 'CASH', name: 'Cash' },
+            },
+          ],
+        }),
         isLoading: false,
       })
       renderPage()
       await userEvent.click(screen.getByRole('button', { name: 'Refund' }))
       const dialog = screen.getByTestId('expense-refund-dialog')
-      await act(async () => { dialog.click() })
+      await act(async () => {
+        dialog.click()
+      })
       await waitFor(() => expect(mockRefundExpense).toHaveBeenCalled())
       expect(mockShowSuccess).toHaveBeenCalledWith(expect.stringContaining('EXP-001'))
     })
 
     it('Cancel backend error shows error snackbar', async () => {
-      const unwrap = vi.fn().mockRejectedValue({ data: { message: 'Cannot cancel expense with payments' } })
+      const unwrap = vi
+        .fn()
+        .mockRejectedValue({ data: { message: 'Cannot cancel expense with payments' } })
       mockCancelExpense.mockReturnValue({ unwrap })
       mockGetExpense.mockReturnValue({
         data: makeExpense({ documentStatus: 'DRAFT', paymentStatus: 'UNPAID' }),

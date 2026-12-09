@@ -1,73 +1,67 @@
-import { createApi } from '@reduxjs/toolkit/query/react';
+import { createApi } from '@reduxjs/toolkit/query/react'
 
-import type { Customer, PaginatedResponse, Payment, SalesOrder, SalesOrderPayment } from '@/types';
+import type { Customer, PaginatedResponse, Payment, SalesOrder, SalesOrderPayment } from '@/types'
 
-import { axiosBaseQuery } from './baseQuery';
-import { normalizeSingle } from './normalizers';
+import { axiosBaseQuery } from './baseQuery'
+import { normalizeSingle } from './normalizers'
 import {
   invalidateAccountingReportsOnSuccess,
   invalidateSettlementEligibilityOnSuccess,
-} from './invalidateAccountingReports';
+} from './invalidateAccountingReports'
 
 const defaultMeta = {
   total: 0,
   page: undefined as number | undefined,
   limit: undefined as number | undefined,
-};
+}
 
 function normalizeNamedCollection<T>(
   response: any,
   key: 'customers' | 'orders' | 'payments' | 'data',
 ): PaginatedResponse<T> {
   if (!response) {
-    return { data: [], meta: defaultMeta };
+    return { data: [], meta: defaultMeta }
   }
 
   if (Array.isArray(response)) {
     return {
       data: response,
       meta: { total: response.length },
-    };
+    }
   }
 
-  const data = response[key] ?? response.data ?? [];
+  const data = response[key] ?? response.data ?? []
   const meta = {
     total: response.meta?.total ?? response.total ?? (Array.isArray(data) ? data.length : 0),
     page: response.meta?.page as number | undefined,
     limit: response.meta?.limit as number | undefined,
-  };
+  }
 
   return {
     data: Array.isArray(data) ? data : [],
     meta,
-  };
+  }
 }
 
 function withNormalizedSortOrder(params?: Record<string, unknown>) {
   if (!params) {
-    return {};
+    return {}
   }
 
   if (typeof params.sortOrder !== 'string') {
-    return params;
+    return params
   }
 
   return {
     ...params,
     sortOrder: params.sortOrder.toUpperCase(),
-  };
+  }
 }
 
 export const salesApiSlice = createApi({
   reducerPath: 'salesApi',
   baseQuery: axiosBaseQuery(),
-  tagTypes: [
-    'Customer',
-    'DeletedCustomer',
-    'SalesOrder',
-    'DeletedSalesOrder',
-    'Payment',
-  ],
+  tagTypes: ['Customer', 'DeletedCustomer', 'SalesOrder', 'DeletedSalesOrder', 'Payment'],
   endpoints: (builder) => ({
     getCustomers: builder.query<PaginatedResponse<Customer>, Record<string, unknown> | undefined>({
       query: (params) => ({ url: '/customers', params: params ?? {} }),
@@ -176,10 +170,10 @@ export const salesApiSlice = createApi({
     }),
     deleteSalesOrder: builder.mutation<
       {
-        data?: SalesOrder | null;
-        message?: string;
-        deletedOrderNumber?: string;
-        redirect?: string;
+        data?: SalesOrder | null
+        message?: string
+        deletedOrderNumber?: string
+        redirect?: string
       },
       string
     >({
@@ -231,13 +225,13 @@ export const salesApiSlice = createApi({
     recordOrderPayments: builder.mutation<
       SalesOrder,
       {
-        id: string;
+        id: string
         payments: {
-          paymentMethodId: string;
-          amount: string;
-          paymentDate: string;
-          reference?: string;
-        }[];
+          paymentMethodId: string
+          amount: string
+          paymentDate: string
+          reference?: string
+        }[]
       }
     >({
       query: ({ id, payments }) => ({
@@ -252,13 +246,13 @@ export const salesApiSlice = createApi({
     recordOrderRefunds: builder.mutation<
       SalesOrder,
       {
-        id: string;
+        id: string
         refunds: {
-          paymentMethodId: string;
-          amount: string;
-          paymentDate: string;
-          reference?: string;
-        }[];
+          paymentMethodId: string
+          amount: string
+          paymentDate: string
+          reference?: string
+        }[]
       }
     >({
       query: ({ id, refunds }) => ({
@@ -338,7 +332,7 @@ export const salesApiSlice = createApi({
       providesTags: ['Payment'],
     }),
   }),
-});
+})
 
 export const {
   useGetCustomersQuery,
@@ -381,4 +375,4 @@ export const {
   usePermanentDeleteSalesOrderMutation,
   useBulkPermanentDeleteSalesOrdersMutation,
   useGetPaymentsQuery,
-} = salesApiSlice;
+} = salesApiSlice

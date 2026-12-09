@@ -11,7 +11,7 @@ function renderPanel(props: Partial<React.ComponentProps<typeof TopBarUtilityPan
   render(
     <TopBarUtilityPanel anchorEl={anchorEl} onClose={onClose} title="Test Panel" {...props}>
       <div data-testid="panel-content">Content</div>
-    </TopBarUtilityPanel>
+    </TopBarUtilityPanel>,
   )
   return { onClose, anchorEl }
 }
@@ -43,7 +43,7 @@ describe('TopBarUtilityPanel', () => {
     render(
       <TopBarUtilityPanel anchorEl={null} onClose={onClose} title="Hidden Panel">
         <div data-testid="hidden-content">Content</div>
-      </TopBarUtilityPanel>
+      </TopBarUtilityPanel>,
     )
     expect(screen.queryByText('Hidden Panel')).not.toBeInTheDocument()
   })

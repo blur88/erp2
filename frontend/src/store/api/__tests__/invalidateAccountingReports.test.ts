@@ -16,7 +16,9 @@ describe('invalidateAccountingReportsOnSuccess', () => {
     // ProfitAndLoss is included because every posting that moves the Trial
     // Balance also moves the Profit & Loss figures.
     const expected = accountingApiSlice.util.invalidateTags([
-      'JournalEntry', 'TrialBalance', 'ProfitAndLoss',
+      'JournalEntry',
+      'TrialBalance',
+      'ProfitAndLoss',
     ])
     expect(dispatch).toHaveBeenCalledTimes(1)
     expect(dispatch.mock.calls[0][0]).toEqual(expected)
@@ -41,7 +43,10 @@ describe('invalidateSettlementEligibilityOnSuccess', () => {
     await invalidateSettlementEligibilityOnSuccess(undefined, { dispatch, queryFulfilled })
 
     const expected = accountingApiSlice.util.invalidateTags([
-      'JournalEntry', 'TrialBalance', 'ProfitAndLoss', 'ProviderSettlement',
+      'JournalEntry',
+      'TrialBalance',
+      'ProfitAndLoss',
+      'ProviderSettlement',
     ])
     expect(dispatch).toHaveBeenCalledTimes(1)
     expect(dispatch.mock.calls[0][0]).toEqual(expected)

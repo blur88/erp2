@@ -84,9 +84,7 @@ export function useListUrlState<const TSortField extends string = string>(
       page = Number.isInteger(rawPage) && rawPage >= 1 ? rawPage : 1
 
       const rawLimit = Number(params.get(limitKey))
-      limit = (PAGINATION.options as readonly number[]).includes(rawLimit)
-        ? rawLimit
-        : defaultLimit
+      limit = (PAGINATION.options as readonly number[]).includes(rawLimit) ? rawLimit : defaultLimit
     }
 
     let sortBy: TSortField | undefined
@@ -100,9 +98,7 @@ export function useListUrlState<const TSortField extends string = string>(
 
       const rawSortOrder = params.get(sortOrderKey)
       sortOrder =
-        rawSortOrder === 'asc' || rawSortOrder === 'desc'
-          ? rawSortOrder
-          : sortConfig.defaultOrder
+        rawSortOrder === 'asc' || rawSortOrder === 'desc' ? rawSortOrder : sortConfig.defaultOrder
     }
 
     return { page, limit, sortBy, sortOrder }
@@ -162,10 +158,21 @@ export function useListUrlState<const TSortField extends string = string>(
       window.history.replaceState(window.history.state, '', nextUrl)
     }
   }, [
-    page, limit, sortBy, sortOrder, location.pathname,
-    paginationEnabled, defaultLimit,
-    sortDefaultField, sortDefaultOrder, hasSort,
-    managedKeys, pageKey, limitKey, sortByKey, sortOrderKey,
+    page,
+    limit,
+    sortBy,
+    sortOrder,
+    location.pathname,
+    paginationEnabled,
+    defaultLimit,
+    sortDefaultField,
+    sortDefaultOrder,
+    hasSort,
+    managedKeys,
+    pageKey,
+    limitKey,
+    sortByKey,
+    sortOrderKey,
   ])
 
   const setPage = useCallback((next: number) => setPageState(next), [])

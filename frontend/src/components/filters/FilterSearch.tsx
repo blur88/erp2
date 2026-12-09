@@ -10,7 +10,13 @@ interface Props {
   inputRef?: React.RefObject<HTMLInputElement | null>
 }
 
-export function FilterSearch({ value, placeholder = 'Search...', onChange, onCommit, inputRef }: Props) {
+export function FilterSearch({
+  value,
+  placeholder = 'Search...',
+  onChange,
+  onCommit,
+  inputRef,
+}: Props) {
   return (
     <TextField
       inputRef={inputRef}
@@ -33,7 +39,12 @@ export function FilterSearch({ value, placeholder = 'Search...', onChange, onCom
           ),
           endAdornment: value ? (
             <InputAdornment position="end">
-              <IconButton size="small" onClick={() => onChange('')} edge="end" aria-label="clear search">
+              <IconButton
+                size="small"
+                onClick={() => onChange('')}
+                edge="end"
+                aria-label="clear search"
+              >
                 <ClearIcon fontSize="small" />
               </IconButton>
             </InputAdornment>

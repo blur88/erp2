@@ -21,7 +21,8 @@ function render(ui: ReactElement) {
   const result = rtlRender(<ThemeProvider theme={darkTheme}>{ui}</ThemeProvider>)
   return {
     ...result,
-    rerender: (next: ReactElement) => result.rerender(<ThemeProvider theme={darkTheme}>{next}</ThemeProvider>),
+    rerender: (next: ReactElement) =>
+      result.rerender(<ThemeProvider theme={darkTheme}>{next}</ThemeProvider>),
   }
 }
 
@@ -29,15 +30,32 @@ function render(ui: ReactElement) {
 const ERROR_MAIN = 'rgb(239, 83, 80)'
 
 const TIKTOK = {
-  salesOrderId: 'so-8', orderNumber: 'SO-26-008', paymentMethodId: 'pm-tt', paymentMethodName: 'TikTok',
+  salesOrderId: 'so-8',
+  orderNumber: 'SO-26-008',
+  paymentMethodId: 'pm-tt',
+  paymentMethodName: 'TikTok',
   netAmount: '70.0000',
   payments: [
     { id: 'p1', paymentDate: '2026-09-01', amount: '100.0000', referenceNumber: 'TT-1' },
     { id: 'r1', paymentDate: '2026-09-02', amount: '-30.0000', referenceNumber: 'TT-R' },
   ],
 }
-const DEDUCTION = { ...TIKTOK, salesOrderId: 'so-9', orderNumber: 'SO-26-009', netAmount: '-30.0000', payments: [] }
-const ATOME = { ...TIKTOK, salesOrderId: 'so-5', orderNumber: 'SO-26-005', paymentMethodId: 'pm-at', paymentMethodName: 'Atome', netAmount: '20.0000', payments: [] }
+const DEDUCTION = {
+  ...TIKTOK,
+  salesOrderId: 'so-9',
+  orderNumber: 'SO-26-009',
+  netAmount: '-30.0000',
+  payments: [],
+}
+const ATOME = {
+  ...TIKTOK,
+  salesOrderId: 'so-5',
+  orderNumber: 'SO-26-005',
+  paymentMethodId: 'pm-at',
+  paymentMethodName: 'Atome',
+  netAmount: '20.0000',
+  payments: [],
+}
 
 const METHODS = [
   { id: 'pm-tt', name: 'TikTok', isActive: true, deleted: false },
@@ -45,14 +63,23 @@ const METHODS = [
 ]
 
 function Harness({
-  entered = '', settlementDate = '2026-09-20', onSelectionChange,
-}: { entered?: string; settlementDate?: string; onSelectionChange?: (next: SelectedRow[]) => void }) {
+  entered = '',
+  settlementDate = '2026-09-20',
+  onSelectionChange,
+}: {
+  entered?: string
+  settlementDate?: string
+  onSelectionChange?: (next: SelectedRow[]) => void
+}) {
   const [selected, setSelected] = useState<SelectedRow[]>([])
   return (
     <SettlementRowPicker
       settlementDate={settlementDate}
       selected={selected}
-      onChange={(next) => { onSelectionChange?.(next); setSelected(next) }}
+      onChange={(next) => {
+        onSelectionChange?.(next)
+        setSelected(next)
+      }}
       enteredAmount={entered}
     />
   )
@@ -60,12 +87,16 @@ function Harness({
 
 /** Answer like the server: the rows of the requested method and search, or every row. */
 function serveRows(all: Array<typeof TIKTOK>, total?: number) {
-  mockRows.mockImplementation((args: { paymentMethodId?: string; search?: string; page?: number }) => {
-    const data = all
-      .filter((r) => !args.paymentMethodId || r.paymentMethodId === args.paymentMethodId)
-      .filter((r) => !args.search || r.orderNumber.includes(args.search))
-    return { data: { data, meta: { total: total ?? data.length, page: args.page ?? 1, limit: 25 } } }
-  })
+  mockRows.mockImplementation(
+    (args: { paymentMethodId?: string; search?: string; page?: number }) => {
+      const data = all
+        .filter((r) => !args.paymentMethodId || r.paymentMethodId === args.paymentMethodId)
+        .filter((r) => !args.search || r.orderNumber.includes(args.search))
+      return {
+        data: { data, meta: { total: total ?? data.length, page: args.page ?? 1, limit: 25 } },
+      }
+    },
+  )
 }
 
 const lastRowsArgs = () => mockRows.mock.calls.at(-1)![0] as Record<string, unknown>
@@ -187,7 +218,9 @@ describe('SettlementRowPicker', () => {
 
   it('keeps showing the current rows while a refetch is in flight', () => {
     mockRows.mockReturnValue({
-      data: { data: [TIKTOK], meta: { total: 1, page: 1, limit: 25 } }, isLoading: false, isFetching: true,
+      data: { data: [TIKTOK], meta: { total: 1, page: 1, limit: 25 } },
+      isLoading: false,
+      isFetching: true,
     })
     render(<Harness />)
     expect(screen.getByText('SO-26-008')).toBeInTheDocument()
@@ -221,7 +254,15 @@ describe('SettlementRowPicker', () => {
   })
 
   it('passes settlementId through so a draft sees its own claims', () => {
-    render(<SettlementRowPicker settlementDate="2026-09-20" settlementId="ps-1" selected={[]} onChange={() => {}} enteredAmount="" />)
+    render(
+      <SettlementRowPicker
+        settlementDate="2026-09-20"
+        settlementId="ps-1"
+        selected={[]}
+        onChange={() => {}}
+        enteredAmount=""
+      />,
+    )
     expect(mockRows.mock.calls[0][0]).toMatchObject({ settlementId: 'ps-1' })
   })
 
@@ -232,7 +273,9 @@ describe('SettlementRowPicker', () => {
     it('renders Search at the same size variant as the filter beside it', () => {
       render(<Harness />)
       const sizeOf = (el: HTMLElement) =>
-        [...el.closest('.MuiInputBase-root')!.classList].filter((c) => c.startsWith('MuiInputBase-size'))
+        [...el.closest('.MuiInputBase-root')!.classList].filter((c) =>
+          c.startsWith('MuiInputBase-size'),
+        )
       expect(sizeOf(methodFilter())).toEqual(['MuiInputBase-sizeXs'])
       expect(sizeOf(screen.getByLabelText('Search'))).toEqual(['MuiInputBase-sizeXs'])
     })
@@ -244,17 +287,30 @@ describe('SettlementRowPicker', () => {
           { id: 'pm-in', name: 'GrabPay', isActive: false, deleted: false },
           { id: 'pm-del', name: 'Lazada', isActive: true, deleted: true },
         ],
-        isLoading: false, isError: false,
+        isLoading: false,
+        isError: false,
       })
       render(<Harness />)
       await userEvent.click(methodFilter())
       expect(screen.getAllByRole('option').map((o) => o.textContent)).toEqual([
-        'All Payment Methods', 'TikTok', 'Atome', 'GrabPay (inactive)', 'Lazada (deleted)',
+        'All Payment Methods',
+        'TikTok',
+        'Atome',
+        'GrabPay (inactive)',
+        'Lazada (deleted)',
       ])
     })
 
     it('scopes the options to the settlement date and the draft, never to Search', async () => {
-      render(<SettlementRowPicker settlementDate="2026-09-20" settlementId="ps-1" selected={[]} onChange={() => {}} enteredAmount="" />)
+      render(
+        <SettlementRowPicker
+          settlementDate="2026-09-20"
+          settlementId="ps-1"
+          selected={[]}
+          onChange={() => {}}
+          enteredAmount=""
+        />,
+      )
       await userEvent.type(screen.getByLabelText('Search'), 'SO-26')
       await vi.waitFor(() => expect(lastRowsArgs()).toMatchObject({ search: 'SO-26' }))
       expect(mockMethods).toHaveBeenCalled()
@@ -295,9 +351,15 @@ describe('SettlementRowPicker', () => {
       render(<Harness />)
       await chooseMethod('TikTok')
       await userEvent.type(screen.getByLabelText('Search'), 'TT-1')
-      await vi.waitFor(() => expect(lastRowsArgs()).toEqual({
-        settlementDate: '2026-09-20', search: 'TT-1', paymentMethodId: 'pm-tt', page: 1, limit: 25,
-      }))
+      await vi.waitFor(() =>
+        expect(lastRowsArgs()).toEqual({
+          settlementDate: '2026-09-20',
+          search: 'TT-1',
+          paymentMethodId: 'pm-tt',
+          page: 1,
+          limit: 25,
+        }),
+      )
     })
 
     it('returns to page 1 when the filter changes', async () => {
@@ -306,7 +368,9 @@ describe('SettlementRowPicker', () => {
       await userEvent.click(screen.getByRole('button', { name: 'Go to page 2' }))
       expect(lastRowsArgs()).toMatchObject({ page: 2 })
       await chooseMethod('TikTok')
-      await vi.waitFor(() => expect(lastRowsArgs()).toMatchObject({ paymentMethodId: 'pm-tt', page: 1 }))
+      await vi.waitFor(() =>
+        expect(lastRowsArgs()).toMatchObject({ paymentMethodId: 'pm-tt', page: 1 }),
+      )
     })
 
     it('returns to page 1 when the settlement date changes, keeping the filter', async () => {
@@ -316,9 +380,13 @@ describe('SettlementRowPicker', () => {
       await userEvent.click(screen.getByRole('button', { name: 'Go to page 2' }))
       expect(lastRowsArgs()).toMatchObject({ page: 2 })
       rerender(<Harness settlementDate="2026-09-10" />)
-      await vi.waitFor(() => expect(lastRowsArgs()).toMatchObject({
-        settlementDate: '2026-09-10', paymentMethodId: 'pm-tt', page: 1,
-      }))
+      await vi.waitFor(() =>
+        expect(lastRowsArgs()).toMatchObject({
+          settlementDate: '2026-09-10',
+          paymentMethodId: 'pm-tt',
+          page: 1,
+        }),
+      )
     })
 
     it('keeps selections, count, total and difference when the filter hides the selected rows', async () => {
@@ -363,11 +431,18 @@ describe('SettlementRowPicker', () => {
       rerender(<Harness settlementDate="2026-09-10" />)
 
       expect(methodFilter()).toHaveTextContent('TikTok')
-      expect(lastRowsArgs()).toMatchObject({ settlementDate: '2026-09-10', paymentMethodId: 'pm-tt' })
-      expect(screen.getByText('No eligible payments match the current filters.')).toBeInTheDocument()
+      expect(lastRowsArgs()).toMatchObject({
+        settlementDate: '2026-09-10',
+        paymentMethodId: 'pm-tt',
+      })
+      expect(
+        screen.getByText('No eligible payments match the current filters.'),
+      ).toBeInTheDocument()
       await userEvent.click(methodFilter())
       expect(screen.getAllByRole('option').map((o) => o.textContent)).toEqual([
-        'All Payment Methods', 'Atome', 'TikTok',
+        'All Payment Methods',
+        'Atome',
+        'TikTok',
       ])
       // All Payment Methods is still there to broaden the view.
       await userEvent.click(screen.getByRole('option', { name: 'All Payment Methods' }))
@@ -381,17 +456,24 @@ describe('SettlementRowPicker', () => {
       rerender(<Harness settlementDate="2026-09-10" />)
       await chooseMethod('Atome')
       await userEvent.click(methodFilter())
-      expect(screen.getAllByRole('option').map((o) => o.textContent)).toEqual(['All Payment Methods', 'Atome'])
+      expect(screen.getAllByRole('option').map((o) => o.textContent)).toEqual([
+        'All Payment Methods',
+        'Atome',
+      ])
     })
 
     it('names the filters in the empty row when a method is chosen, with or without a search', async () => {
       serveRows([TIKTOK])
       render(<Harness />)
       await chooseMethod('Atome')
-      expect(screen.getByText('No eligible payments match the current filters.')).toBeInTheDocument()
+      expect(
+        screen.getByText('No eligible payments match the current filters.'),
+      ).toBeInTheDocument()
       await userEvent.type(screen.getByLabelText('Search'), 'zzz')
       await vi.waitFor(() => expect(lastRowsArgs()).toMatchObject({ search: 'zzz' }))
-      expect(screen.getByText('No eligible payments match the current filters.')).toBeInTheDocument()
+      expect(
+        screen.getByText('No eligible payments match the current filters.'),
+      ).toBeInTheDocument()
       expect(screen.queryByText('No payments match your search.')).not.toBeInTheDocument()
     })
 
@@ -431,7 +513,12 @@ describe('SettlementRowPicker', () => {
 
       await userEvent.click(clearSearch())
       expect(await screen.findByText('SO-26-008')).toBeInTheDocument()
-      expect(lastRowsArgs()).toEqual({ settlementDate: '2026-09-20', search: undefined, page: 1, limit: 25 })
+      expect(lastRowsArgs()).toEqual({
+        settlementDate: '2026-09-20',
+        search: undefined,
+        page: 1,
+        limit: 25,
+      })
     })
 
     it('returns to page 1 when Search clears', async () => {
@@ -491,15 +578,18 @@ describe('SettlementRowPicker', () => {
     it.each([
       ['Enter', '{Enter}'],
       ['Space', ' '],
-    ])('is reachable by Tab from Search and clears on %s, returning focus to Search', async (_key, press) => {
-      render(<Harness />)
-      await userEvent.type(searchInput(), 'SO-26-005')
-      await userEvent.tab()
-      expect(clearSearch()).toHaveFocus()
+    ])(
+      'is reachable by Tab from Search and clears on %s, returning focus to Search',
+      async (_key, press) => {
+        render(<Harness />)
+        await userEvent.type(searchInput(), 'SO-26-005')
+        await userEvent.tab()
+        expect(clearSearch()).toHaveFocus()
 
-      await userEvent.keyboard(press)
-      expect(searchInput()).toHaveValue('')
-      expect(searchInput()).toHaveFocus()
-    })
+        await userEvent.keyboard(press)
+        expect(searchInput()).toHaveValue('')
+        expect(searchInput()).toHaveFocus()
+      },
+    )
   })
 })

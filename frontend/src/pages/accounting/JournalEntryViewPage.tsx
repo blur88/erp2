@@ -1,13 +1,6 @@
 import { useLocation, useNavigate, useParams } from 'react-router-dom'
 import type { ReactNode } from 'react'
-import {
-  Box,
-  Card,
-  CardContent,
-  CircularProgress,
-  Grid,
-  Typography,
-} from '@mui/material'
+import { Box, Card, CardContent, CircularProgress, Grid, Typography } from '@mui/material'
 
 import PageHeader from '@/components/common/PageHeader'
 import { StatusChip } from '@/components/common/StatusChip'
@@ -61,10 +54,7 @@ export default function JournalEntryViewPage() {
   }
 
   const statusChip = (
-    <StatusChip
-      status={entry.status === 'Posted' ? 'active' : 'inactive'}
-      label={entry.status}
-    />
+    <StatusChip status={entry.status === 'Posted' ? 'active' : 'inactive'} label={entry.status} />
   )
 
   const lines = entry.lines.map((line, index) => ({
@@ -146,10 +136,7 @@ export default function JournalEntryViewPage() {
       <Box sx={{ display: 'flex', justifyContent: 'flex-end', mt: 2 }}>
         <Box sx={{ minWidth: 240 }}>
           {totals.map(({ label, value, bold }) => (
-            <Box
-              key={label}
-              sx={{ display: 'flex', justifyContent: 'space-between', mb: 0.5 }}
-            >
+            <Box key={label} sx={{ display: 'flex', justifyContent: 'space-between', mb: 0.5 }}>
               <Typography variant="body2" sx={{ fontWeight: bold ? 600 : 400 }}>
                 {label}
               </Typography>

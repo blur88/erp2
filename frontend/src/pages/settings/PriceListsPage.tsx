@@ -59,9 +59,7 @@ const PriceListsPage: React.FC = () => {
   const filterConfig = useMemo<FilterBarConfig<PriceListFilters>>(
     () => ({
       search: { placeholder: 'Search by code or name...' },
-      fields: [
-        { field: 'status', label: 'Status', type: 'select', options: STATUS_OPTIONS },
-      ],
+      fields: [{ field: 'status', label: 'Status', type: 'select', options: STATUS_OPTIONS }],
       defaults: {
         search: '',
         status: null,
@@ -73,7 +71,12 @@ const PriceListsPage: React.FC = () => {
     onApply: resetPage,
   })
 
-  const { data: priceListResponse, isLoading: loading, error, refetch } = useGetPriceListsQuery({
+  const {
+    data: priceListResponse,
+    isLoading: loading,
+    error,
+    refetch,
+  } = useGetPriceListsQuery({
     page,
     limit,
     search: appliedFilters.search || undefined,
@@ -133,7 +136,9 @@ const PriceListsPage: React.FC = () => {
   const handleFormSuccess = () => {
     setFormDialogOpen(false)
     setSelectedPriceList(null)
-    showSuccess(selectedPriceList ? 'Price list updated successfully' : 'Price list created successfully')
+    showSuccess(
+      selectedPriceList ? 'Price list updated successfully' : 'Price list created successfully',
+    )
   }
 
   const handleCopyClose = () => {
@@ -170,7 +175,9 @@ const PriceListsPage: React.FC = () => {
 
   const handleDeletePriceList = (priceList: PriceList) => {
     if (priceList.isDefault) {
-      showError('Cannot delete the default price list. Please set another price list as default first.')
+      showError(
+        'Cannot delete the default price list. Please set another price list as default first.',
+      )
       return
     }
 
@@ -208,17 +215,21 @@ const PriceListsPage: React.FC = () => {
         variant="workflow"
         secondaryAction={{ label: 'Refresh', onClick: () => refetch() }}
         primaryAction={{ label: 'Add Price List', onClick: handleAddPriceList }}
-        toolbar={(
+        toolbar={
           <FilterBar
             config={filterConfig}
             draftFilters={draftFilters}
             handlers={handlers}
             hasActiveFilters={hasActiveFilters}
           />
-        )}
+        }
       />
       {/* Error Alert */}
-      {error && <Alert severity="error" sx={{ mb: 2 }}>Failed to load price lists</Alert>}
+      {error && (
+        <Alert severity="error" sx={{ mb: 2 }}>
+          Failed to load price lists
+        </Alert>
+      )}
       {/* Price Lists Table */}
       <Paper sx={{ borderRadius: 2, overflow: 'hidden' }}>
         <TableContainer sx={{ overflowX: 'auto' }}>
@@ -236,7 +247,11 @@ const PriceListsPage: React.FC = () => {
             }}
           >
             <TableHead>
-              <TableRow sx={{ '& .MuiTableCell-head': { fontWeight: 600, backgroundColor: 'grey.50', py: 1 } }}>
+              <TableRow
+                sx={{
+                  '& .MuiTableCell-head': { fontWeight: 600, backgroundColor: 'grey.50', py: 1 },
+                }}
+              >
                 <TableCell>
                   <Typography
                     variant="caption"
@@ -347,9 +362,13 @@ const PriceListsPage: React.FC = () => {
               ) : priceLists.length === 0 ? (
                 <TableRow>
                   <TableCell colSpan={7} align="center" sx={{ py: 8 }}>
-                    <Typography sx={{
-                      color: "text.secondary"
-                    }}>No price lists found</Typography>
+                    <Typography
+                      sx={{
+                        color: 'text.secondary',
+                      }}
+                    >
+                      No price lists found
+                    </Typography>
                   </TableCell>
                 </TableRow>
               ) : (
@@ -412,7 +431,10 @@ const PriceListsPage: React.FC = () => {
                       </Typography>
                     </TableCell>
                     <TableCell>
-                      <StatusChip status={priceList.isActive ? 'active' : 'inactive'} sx={{ fontSize: '0.65rem', height: 20 }} />
+                      <StatusChip
+                        status={priceList.isActive ? 'active' : 'inactive'}
+                        sx={{ fontSize: '0.65rem', height: 20 }}
+                      />
                     </TableCell>
                     <TableCell align="right">
                       <Box
@@ -486,7 +508,9 @@ const PriceListsPage: React.FC = () => {
                             <CopyIcon sx={{ fontSize: `${TABLE_STYLES.row.height * 0.5}px` }} />
                           </IconButton>
                         </Tooltip>
-                        <Tooltip title={priceList.isDefault ? 'Default Price List' : 'Set as Default'}>
+                        <Tooltip
+                          title={priceList.isDefault ? 'Default Price List' : 'Set as Default'}
+                        >
                           <span>
                             <IconButton
                               size="small"
@@ -511,7 +535,9 @@ const PriceListsPage: React.FC = () => {
                               {priceList.isDefault ? (
                                 <StarIcon sx={{ fontSize: `${TABLE_STYLES.row.height * 0.5}px` }} />
                               ) : (
-                                <StarBorderIcon sx={{ fontSize: `${TABLE_STYLES.row.height * 0.5}px` }} />
+                                <StarBorderIcon
+                                  sx={{ fontSize: `${TABLE_STYLES.row.height * 0.5}px` }}
+                                />
                               )}
                             </IconButton>
                           </span>
@@ -581,7 +607,7 @@ const PriceListsPage: React.FC = () => {
         onCancel={handleConfirmClose}
       />
     </GenericOverviewPage>
-  );
+  )
 }
 
 export default PriceListsPage

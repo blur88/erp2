@@ -21,9 +21,7 @@ describe('useFormBMappingDraft', () => {
     expect(result.current.isDirty).toBe(true)
     expect(result.current.isRowDirty('a1')).toBe(true)
     expect(result.current.valueFor(row('a1', null))).toBe('RENT_LEASE')
-    expect(result.current.changedItems()).toEqual([
-      { accountId: 'a1', category: 'RENT_LEASE' },
-    ])
+    expect(result.current.changedItems()).toEqual([{ accountId: 'a1', category: 'RENT_LEASE' }])
   })
 
   it('treats a staged null as a real value, not as absent', () => {
@@ -34,9 +32,7 @@ describe('useFormBMappingDraft', () => {
 
     expect(result.current.isRowDirty('a1')).toBe(true)
     expect(result.current.valueFor(row('a1', 'RENT_LEASE'))).toBeNull()
-    expect(result.current.changedItems()).toEqual([
-      { accountId: 'a1', category: null },
-    ])
+    expect(result.current.changedItems()).toEqual([{ accountId: 'a1', category: null }])
   })
 
   it('reports clean when an edit returns to the persisted value', () => {

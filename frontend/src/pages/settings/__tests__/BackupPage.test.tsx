@@ -87,7 +87,11 @@ const listOk = {
       release: '1.2.3',
       archiveSize: 2 * 1024 * 1024,
       postgres: { serverMajor: 19, clientMajor: 19 },
-      checks: { uploadsReferences: 'passed', dumpReadable: 'passed', applicationRoleInGlobals: 'passed' },
+      checks: {
+        uploadsReferences: 'passed',
+        dumpReadable: 'passed',
+        applicationRoleInGlobals: 'passed',
+      },
     },
   ],
   malformed: [],
@@ -110,7 +114,12 @@ function setHooks({
   settingsValue?: Record<string, unknown>
 } = {}) {
   hooks.status.mockReturnValue({ data: statusValue, isError: false, refetch: hooks.refetchStatus })
-  hooks.list.mockReturnValue({ data: listValue, isLoading: listLoading, isError: listError, refetch: hooks.refetchList })
+  hooks.list.mockReturnValue({
+    data: listValue,
+    isLoading: listLoading,
+    isError: listError,
+    refetch: hooks.refetchList,
+  })
   hooks.start.mockReturnValue([hooks.trigger, { isLoading: false }])
   hooks.settings.mockReturnValue({ data: settingsValue, isError: false })
   hooks.saveSettings.mockReturnValue([hooks.saveTrigger, { isLoading: false }])
@@ -146,7 +155,7 @@ describe('BackupPage (#2111)', () => {
     )
     expect(link).toHaveAttribute('target', '_blank')
     expect(link).toHaveAttribute('rel', 'noopener noreferrer')
-  });
+  })
 
   it('lists Backups from storage', () => {
     setHooks()
@@ -154,7 +163,7 @@ describe('BackupPage (#2111)', () => {
     const table = screen.getByRole('table', { name: 'Backups' })
     expect(within(table).getByText('20261128T101500123Z')).toBeInTheDocument()
     expect(within(table).getByText('2.0 MiB')).toBeInTheDocument()
-  });
+  })
 
   it('shows the check results of each Backup, without a decryption field', () => {
     setHooks()
@@ -218,7 +227,9 @@ describe('BackupPage (#2111)', () => {
       }),
     })
     renderPage()
-    expect(screen.getByTestId('backup-last-attempt')).toHaveTextContent('Failed at Storing the archive: Could not store the archive')
+    expect(screen.getByTestId('backup-last-attempt')).toHaveTextContent(
+      'Failed at Storing the archive: Could not store the archive',
+    )
   })
 
   it('shows a failed retention pass separately from a successful last attempt', () => {
@@ -286,19 +297,24 @@ describe('BackupPage (#2111)', () => {
       }),
     })
     renderPage()
-    expect(screen.getByTestId('backup-retention')).toHaveTextContent('Skipped: Backup settings are missing or invalid')
+    expect(screen.getByTestId('backup-retention')).toHaveTextContent(
+      'Skipped: Backup settings are missing or invalid',
+    )
   })
 
   it('reads "no retention pass since restart" before the first pass', () => {
     setHooks()
     renderPage()
-    expect(screen.getByTestId('backup-retention')).toHaveTextContent('No retention pass since restart.')
+    expect(screen.getByTestId('backup-retention')).toHaveTextContent(
+      'No retention pass since restart.',
+    )
   })
-
 
   it('blocks Backups and says why on a PostgreSQL major mismatch', () => {
     setHooks({
-      statusValue: status({ postgresClient: { state: 'mismatch', clientMajor: 18, serverMajor: 19 } }),
+      statusValue: status({
+        postgresClient: { state: 'mismatch', clientMajor: 18, serverMajor: 19 },
+      }),
     })
     renderPage()
     expect(screen.getByText(/does not match the database server major 19/)).toBeInTheDocument()
@@ -307,12 +323,19 @@ describe('BackupPage (#2111)', () => {
   it('202 starts a Backup, then polls status until the run is recorded, then lists once', async () => {
     const user = userEvent.setup()
     hooks.trigger.mockReturnValue({
-      unwrap: () => Promise.resolve({ attemptId: '20261128T101500000Z', startedAt: '2026-11-28T10:15:00.123Z' }),
+      unwrap: () =>
+        Promise.resolve({
+          attemptId: '20261128T101500000Z',
+          startedAt: '2026-11-28T10:15:00.123Z',
+        }),
     })
     setHooks()
     const { rerender } = renderPage()
 
-    expect(hooks.status).toHaveBeenLastCalledWith(undefined, expect.objectContaining({ pollingInterval: 0 }))
+    expect(hooks.status).toHaveBeenLastCalledWith(
+      undefined,
+      expect.objectContaining({ pollingInterval: 0 }),
+    )
     await user.click(screen.getByRole('button', { name: 'Back up now' }))
     expect(hooks.trigger).toHaveBeenCalledTimes(1)
 
@@ -321,7 +344,10 @@ describe('BackupPage (#2111)', () => {
         <BackupPage />
       </LocalizationProvider>,
     )
-    expect(hooks.status).toHaveBeenLastCalledWith(undefined, expect.objectContaining({ pollingInterval: 2000 }))
+    expect(hooks.status).toHaveBeenLastCalledWith(
+      undefined,
+      expect.objectContaining({ pollingInterval: 2000 }),
+    )
     expect(hooks.refetchList).not.toHaveBeenCalled()
 
     hooks.status.mockReturnValue({
@@ -343,7 +369,10 @@ describe('BackupPage (#2111)', () => {
         <BackupPage />
       </LocalizationProvider>,
     )
-    expect(hooks.status).toHaveBeenLastCalledWith(undefined, expect.objectContaining({ pollingInterval: 0 }))
+    expect(hooks.status).toHaveBeenLastCalledWith(
+      undefined,
+      expect.objectContaining({ pollingInterval: 0 }),
+    )
     expect(hooks.refetchList).toHaveBeenCalledTimes(1)
   })
 
@@ -372,7 +401,10 @@ describe('BackupPage (#2111)', () => {
         <BackupPage />
       </LocalizationProvider>,
     )
-    expect(hooks.status).toHaveBeenLastCalledWith(undefined, expect.objectContaining({ pollingInterval: 2000 }))
+    expect(hooks.status).toHaveBeenLastCalledWith(
+      undefined,
+      expect.objectContaining({ pollingInterval: 2000 }),
+    )
     expect(screen.getByTestId('backup-running')).toBeInTheDocument()
   })
 
@@ -380,18 +412,25 @@ describe('BackupPage (#2111)', () => {
     authState.role = 'manager'
     setHooks()
     renderPage()
-    expect(screen.getByText('Administrator access is required to manage Backups.')).toBeInTheDocument()
-    expect(hooks.status).toHaveBeenLastCalledWith(undefined, expect.objectContaining({ skip: true }))
+    expect(
+      screen.getByText('Administrator access is required to manage Backups.'),
+    ).toBeInTheDocument()
+    expect(hooks.status).toHaveBeenLastCalledWith(
+      undefined,
+      expect.objectContaining({ skip: true }),
+    )
     expect(hooks.list).toHaveBeenLastCalledWith(undefined, expect.objectContaining({ skip: true }))
   })
 })
 
 describe('BackupPage scheduling and settings (#2112)', () => {
-
   it('says scheduling is unavailable and gives the reason', () => {
     setHooks({
       statusValue: status({
-        scheduling: { state: 'unavailable', reason: 'Backup settings are missing from the database.' },
+        scheduling: {
+          state: 'unavailable',
+          reason: 'Backup settings are missing from the database.',
+        },
       }),
     })
     renderPage()
@@ -401,7 +440,14 @@ describe('BackupPage scheduling and settings (#2112)', () => {
   })
 
   it('keeps Back up now available while scheduling is unavailable', () => {
-    setHooks({ statusValue: status({ scheduling: { state: 'unavailable', reason: 'Stored Backup settings are invalid (backupTime).' } }) })
+    setHooks({
+      statusValue: status({
+        scheduling: {
+          state: 'unavailable',
+          reason: 'Stored Backup settings are invalid (backupTime).',
+        },
+      }),
+    })
     renderPage()
     expect(screen.getByRole('button', { name: 'Back up now' })).toBeEnabled()
   })
@@ -422,7 +468,9 @@ describe('BackupPage scheduling and settings (#2112)', () => {
     renderPage()
     // 18:00 UTC on 28 Nov is 02:00 on 29 Nov in Malaysia.
     expect(screen.getByTestId('backup-scheduling')).toHaveTextContent('Next scheduled Backup:')
-    expect(screen.getByTestId('backup-scheduling')).toHaveTextContent('29 Nov 2026, 02:00 (Malaysia time)')
+    expect(screen.getByTestId('backup-scheduling')).toHaveTextContent(
+      '29 Nov 2026, 02:00 (Malaysia time)',
+    )
     expect(screen.getByTestId('backup-scheduling')).toHaveTextContent('Runs daily at 02:00.')
   })
 
@@ -430,7 +478,12 @@ describe('BackupPage scheduling and settings (#2112)', () => {
     setHooks({
       settingsValue: {
         state: 'invalid',
-        errors: [{ field: 'backupTime', message: 'Backup time must be a 24-hour time from 00:00 to 23:59, in HH:mm form' }],
+        errors: [
+          {
+            field: 'backupTime',
+            message: 'Backup time must be a 24-hour time from 00:00 to 23:59, in HH:mm form',
+          },
+        ],
         values: { ...VALID_SETTINGS, backupTime: '25:00' },
       },
     })
@@ -438,13 +491,17 @@ describe('BackupPage scheduling and settings (#2112)', () => {
     const alert = screen.getByTestId('backup-settings-invalid')
     expect(alert).toHaveTextContent('backupTime')
     expect(alert).toHaveTextContent('Scheduling is stopped')
-    expect(screen.getByText('Backup time must be a 24-hour time from 00:00 to 23:59, in HH:mm form')).toBeInTheDocument()
+    expect(
+      screen.getByText('Backup time must be a 24-hour time from 00:00 to 23:59, in HH:mm form'),
+    ).toBeInTheDocument()
   })
 
   it('says settings are missing and shows defaults that are not saved until the administrator saves', () => {
     setHooks({ settingsValue: { state: 'missing' } })
     renderPage()
-    expect(screen.getByTestId('backup-settings-missing')).toHaveTextContent('Backup settings are missing')
+    expect(screen.getByTestId('backup-settings-missing')).toHaveTextContent(
+      'Backup settings are missing',
+    )
     expect(timeValue()).toBe('02:00')
     expect(screen.getByText(/nothing is saved until you save/i)).toBeInTheDocument()
   })
@@ -468,7 +525,9 @@ describe('BackupPage scheduling and settings (#2112)', () => {
       unwrap: () =>
         Promise.reject({
           status: 400,
-          data: [{ field: 'retentionMonthlyCount', message: 'Monthly count must be between 1 and 120' }],
+          data: [
+            { field: 'retentionMonthlyCount', message: 'Monthly count must be between 1 and 120' },
+          ],
         }),
     })
     renderPage()
@@ -480,7 +539,9 @@ describe('BackupPage scheduling and settings (#2112)', () => {
   it('saves valid values and reports that scheduling was updated', async () => {
     const user = userEvent.setup()
     setHooks()
-    hooks.saveTrigger.mockReturnValue({ unwrap: () => Promise.resolve({ ...VALID_SETTINGS, backupTime: '19:00' }) })
+    hooks.saveTrigger.mockReturnValue({
+      unwrap: () => Promise.resolve({ ...VALID_SETTINGS, backupTime: '19:00' }),
+    })
     renderPage()
     await user.click(within(timeGroup()).getByRole('spinbutton', { name: 'Hours' }))
     await user.keyboard('1900')
@@ -489,7 +550,6 @@ describe('BackupPage scheduling and settings (#2112)', () => {
     expect(await screen.findByText('Settings saved. Scheduling is updated.')).toBeInTheDocument()
   })
 })
-
 
 describe('BackupPage recovery environment (#2113)', () => {
   const reason =
@@ -577,15 +637,21 @@ describe('BackupPage protection (#2115)', () => {
     renderPage()
     expect(screen.getByTestId('backup-rpo')).toHaveAttribute('data-state', 'overdue')
     expect(screen.getByTestId('backup-rpo')).toHaveTextContent('Overdue (RPO breach)')
-    expect(screen.getByTestId('backup-rpo-warning')).toHaveTextContent('past the 24-hour RPO target')
+    expect(screen.getByTestId('backup-rpo-warning')).toHaveTextContent(
+      'past the 24-hour RPO target',
+    )
   })
 
   it('shows No Verified Backup, with a warning, when storage is readable but holds none', () => {
-    setHooks({ listValue: okList({ backups: [], rpo: rpo('none', null, null), unreleasedCount: 0 }) })
+    setHooks({
+      listValue: okList({ backups: [], rpo: rpo('none', null, null), unreleasedCount: 0 }),
+    })
     renderPage()
     expect(screen.getByTestId('backup-rpo')).toHaveAttribute('data-state', 'none')
     expect(screen.getByTestId('backup-rpo')).toHaveTextContent('No Verified Backup')
-    expect(screen.getByTestId('backup-no-verified')).toHaveTextContent('No Verified Backup exists yet.')
+    expect(screen.getByTestId('backup-no-verified')).toHaveTextContent(
+      'No Verified Backup exists yet.',
+    )
   })
 
   it('shows Unknown, with no age, when the age cannot be established', () => {
@@ -598,7 +664,12 @@ describe('BackupPage protection (#2115)', () => {
 
   it('shows Unknown when storage is unreachable, and the storage warning', () => {
     setHooks({
-      listValue: { state: 'unavailable', reason: 'Backup storage is unavailable', rpo: rpo('unknown', null, null), storage: { available: false, reason: 'Backup storage directory is missing' } },
+      listValue: {
+        state: 'unavailable',
+        reason: 'Backup storage is unavailable',
+        rpo: rpo('unknown', null, null),
+        storage: { available: false, reason: 'Backup storage directory is missing' },
+      },
     })
     renderPage()
     expect(screen.getByTestId('backup-rpo')).toHaveAttribute('data-state', 'unknown')
@@ -607,7 +678,12 @@ describe('BackupPage protection (#2115)', () => {
 
   it('shows Unknown without crashing while the list has not loaded', () => {
     setHooks()
-    hooks.list.mockReturnValue({ data: undefined, isLoading: false, isError: true, refetch: hooks.refetchList })
+    hooks.list.mockReturnValue({
+      data: undefined,
+      isLoading: false,
+      isError: true,
+      refetch: hooks.refetchList,
+    })
     renderPage()
     expect(screen.getByTestId('backup-rpo')).toHaveAttribute('data-state', 'unknown')
   })
@@ -615,13 +691,17 @@ describe('BackupPage protection (#2115)', () => {
   it('lists unreleased Backups as not counting towards the RPO, and still warns that no Verified Backup exists', () => {
     setHooks({
       listValue: okList({
-        backups: [{ ...listOk.backups[0], recoveryPoint: '20261128T110000000Z', release: 'unreleased' }],
+        backups: [
+          { ...listOk.backups[0], recoveryPoint: '20261128T110000000Z', release: 'unreleased' },
+        ],
         rpo: rpo('none', null, null),
         unreleasedCount: 1,
       }),
     })
     renderPage()
-    expect(within(screen.getByRole('table', { name: 'Backups' })).getByText('unreleased')).toBeInTheDocument()
+    expect(
+      within(screen.getByRole('table', { name: 'Backups' })).getByText('unreleased'),
+    ).toBeInTheDocument()
     expect(screen.getByTestId('backup-unreleased')).toHaveTextContent(
       '1 unreleased Backup is listed but does not count towards the RPO.',
     )
@@ -631,14 +711,22 @@ describe('BackupPage protection (#2115)', () => {
   it('states that Backups are inside this VM and do not protect against losing this machine', () => {
     setHooks({ listValue: okList() })
     renderPage()
-    expect(screen.getByTestId('backup-location')).toHaveTextContent('stored inside this VM, on this machine')
-    expect(screen.getByTestId('backup-location')).toHaveTextContent('do not protect against losing this machine')
+    expect(screen.getByTestId('backup-location')).toHaveTextContent(
+      'stored inside this VM, on this machine',
+    )
+    expect(screen.getByTestId('backup-location')).toHaveTextContent(
+      'do not protect against losing this machine',
+    )
   })
 
   it('warns when the production build has no valid Release', () => {
     setHooks({
       statusValue: status({
-        release: { version: 'unreleased', status: 'misconfigured', configurationError: 'APP_VERSION must be X.Y.Z in production' },
+        release: {
+          version: 'unreleased',
+          status: 'misconfigured',
+          configurationError: 'APP_VERSION must be X.Y.Z in production',
+        },
       }),
     })
     renderPage()
@@ -649,15 +737,35 @@ describe('BackupPage protection (#2115)', () => {
     setHooks({
       statusValue: status({
         postgresClient: { state: 'mismatch', clientMajor: 18, serverMajor: 19 },
-        release: { version: 'unreleased', status: 'misconfigured', configurationError: 'APP_VERSION missing' },
+        release: {
+          version: 'unreleased',
+          status: 'misconfigured',
+          configurationError: 'APP_VERSION missing',
+        },
       }),
-      listValue: { state: 'unavailable', reason: 'Backup storage is unavailable', rpo: rpo('unknown', null, null), storage: { available: false, reason: 'Backup storage directory is missing' } },
-      settingsValue: { state: 'invalid', errors: [{ field: 'backupTime', message: 'Backup time must be a 24-hour time from 00:00 to 23:59, in HH:mm form' }], values: { backupTime: '25:00' } },
+      listValue: {
+        state: 'unavailable',
+        reason: 'Backup storage is unavailable',
+        rpo: rpo('unknown', null, null),
+        storage: { available: false, reason: 'Backup storage directory is missing' },
+      },
+      settingsValue: {
+        state: 'invalid',
+        errors: [
+          {
+            field: 'backupTime',
+            message: 'Backup time must be a 24-hour time from 00:00 to 23:59, in HH:mm form',
+          },
+        ],
+        values: { backupTime: '25:00' },
+      },
     })
     renderPage()
     expect(screen.getByText(/does not match the database server major 19/)).toBeInTheDocument()
     expect(screen.getByText('APP_VERSION missing')).toBeInTheDocument()
-    expect(screen.getByTestId('backup-storage')).toHaveTextContent('Backup storage is unavailable: Backup storage directory is missing.')
+    expect(screen.getByTestId('backup-storage')).toHaveTextContent(
+      'Backup storage is unavailable: Backup storage directory is missing.',
+    )
     expect(screen.getByTestId('backup-unavailable')).toBeInTheDocument()
     expect(screen.getByTestId('backup-settings-invalid')).toBeInTheDocument()
   })
@@ -669,8 +777,14 @@ describe('BackupPage protection (#2115)', () => {
   })
 
   it('shows Backup storage as unavailable with its fixed reason', () => {
-    setHooks({ listValue: okList({ storage: { available: false, reason: 'Backup storage is not a directory' } }) })
+    setHooks({
+      listValue: okList({
+        storage: { available: false, reason: 'Backup storage is not a directory' },
+      }),
+    })
     renderPage()
-    expect(screen.getByTestId('backup-storage')).toHaveTextContent('Backup storage is unavailable: Backup storage is not a directory.')
+    expect(screen.getByTestId('backup-storage')).toHaveTextContent(
+      'Backup storage is unavailable: Backup storage is not a directory.',
+    )
   })
 })

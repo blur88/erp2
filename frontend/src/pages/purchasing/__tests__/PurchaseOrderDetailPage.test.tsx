@@ -2,8 +2,8 @@ import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { configureStore } from '@reduxjs/toolkit'
 import { Provider } from 'react-redux'
-import { BrowserRouter, MemoryRouter, Route, Routes, useLocation  } from 'react-router-dom'
-import { beforeEach, describe, expect, it, vi  } from 'vitest'
+import { BrowserRouter, MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { PurchaseOrder } from '@/types'
 
@@ -73,7 +73,10 @@ function renderPage(search = '') {
     <Provider store={store}>
       <MemoryRouter initialEntries={[`/purchasing/orders/PO-26-001/view${search}`]}>
         <Routes>
-          <Route path="/purchasing/orders/:orderNumber/view" element={<PurchaseOrderDetailPage />} />
+          <Route
+            path="/purchasing/orders/:orderNumber/view"
+            element={<PurchaseOrderDetailPage />}
+          />
         </Routes>
       </MemoryRouter>
     </Provider>,
@@ -102,7 +105,10 @@ describe('PurchaseOrderDetailPage', () => {
       <Provider store={store}>
         <BrowserRouter>
           <Routes>
-            <Route path="/purchasing/orders/:orderNumber/view" element={<PurchaseOrderDetailPage />} />
+            <Route
+              path="/purchasing/orders/:orderNumber/view"
+              element={<PurchaseOrderDetailPage />}
+            />
           </Routes>
           <LocationProbe />
         </BrowserRouter>

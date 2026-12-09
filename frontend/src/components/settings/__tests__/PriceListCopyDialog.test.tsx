@@ -29,12 +29,7 @@ const sourcePriceList = {
 const renderDialog = () =>
   render(
     <LocalizationProvider dateAdapter={AdapterDateFns}>
-      <PriceListCopyDialog
-        open
-        priceList={sourcePriceList}
-        onClose={vi.fn()}
-        onSuccess={vi.fn()}
-      />
+      <PriceListCopyDialog open priceList={sourcePriceList} onClose={vi.fn()} onSuccess={vi.fn()} />
     </LocalizationProvider>,
   )
 

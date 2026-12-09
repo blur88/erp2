@@ -28,8 +28,10 @@ interface BaseFilterFieldConfig<TFilters, K extends keyof TFilters> {
   chipFormatter?: (value: TFilters[K], filters: TFilters) => string
 }
 
-export interface SelectFilterFieldConfig<TFilters, K extends keyof TFilters>
-  extends BaseFilterFieldConfig<TFilters, K> {
+export interface SelectFilterFieldConfig<
+  TFilters,
+  K extends keyof TFilters,
+> extends BaseFilterFieldConfig<TFilters, K> {
   type: 'select'
   options: readonly Readonly<FilterOption>[]
   emptyLabel?: string
@@ -81,23 +83,31 @@ export interface SelectFilterFieldConfig<TFilters, K extends keyof TFilters>
   optionsLoading?: boolean
 }
 
-export interface PeriodFilterFieldConfig<TFilters, K extends keyof TFilters>
-  extends BaseFilterFieldConfig<TFilters, K> {
+export interface PeriodFilterFieldConfig<
+  TFilters,
+  K extends keyof TFilters,
+> extends BaseFilterFieldConfig<TFilters, K> {
   type: 'period'
 }
 
-export interface CompareFilterFieldConfig<TFilters, K extends keyof TFilters>
-  extends BaseFilterFieldConfig<TFilters, K> {
+export interface CompareFilterFieldConfig<
+  TFilters,
+  K extends keyof TFilters,
+> extends BaseFilterFieldConfig<TFilters, K> {
   type: 'compare'
 }
 
-export interface CustomerFilterFieldConfig<TFilters, K extends keyof TFilters>
-  extends BaseFilterFieldConfig<TFilters, K> {
+export interface CustomerFilterFieldConfig<
+  TFilters,
+  K extends keyof TFilters,
+> extends BaseFilterFieldConfig<TFilters, K> {
   type: 'customer'
 }
 
-export interface PaymentStatusFilterFieldConfig<TFilters, K extends keyof TFilters>
-  extends BaseFilterFieldConfig<TFilters, K> {
+export interface PaymentStatusFilterFieldConfig<
+  TFilters,
+  K extends keyof TFilters,
+> extends BaseFilterFieldConfig<TFilters, K> {
   type: 'payment-status'
   includeOverpaid?: boolean
   /**
@@ -109,23 +119,31 @@ export interface PaymentStatusFilterFieldConfig<TFilters, K extends keyof TFilte
   valueCase: 'lower' | 'upper'
 }
 
-export interface SupplierFilterFieldConfig<TFilters, K extends keyof TFilters>
-  extends BaseFilterFieldConfig<TFilters, K> {
+export interface SupplierFilterFieldConfig<
+  TFilters,
+  K extends keyof TFilters,
+> extends BaseFilterFieldConfig<TFilters, K> {
   type: 'supplier'
 }
 
-export interface CategoryFilterFieldConfig<TFilters, K extends keyof TFilters>
-  extends BaseFilterFieldConfig<TFilters, K> {
+export interface CategoryFilterFieldConfig<
+  TFilters,
+  K extends keyof TFilters,
+> extends BaseFilterFieldConfig<TFilters, K> {
   type: 'category'
 }
 
-export interface PriceListFilterFieldConfig<TFilters, K extends keyof TFilters>
-  extends BaseFilterFieldConfig<TFilters, K> {
+export interface PriceListFilterFieldConfig<
+  TFilters,
+  K extends keyof TFilters,
+> extends BaseFilterFieldConfig<TFilters, K> {
   type: 'price-list'
 }
 
-export interface DateFilterFieldConfig<TFilters, K extends keyof TFilters>
-  extends BaseFilterFieldConfig<TFilters, K> {
+export interface DateFilterFieldConfig<
+  TFilters,
+  K extends keyof TFilters,
+> extends BaseFilterFieldConfig<TFilters, K> {
   type: 'date'
   /**
    * Date to restore when the field is cleared. Required in practice for any
@@ -136,8 +154,10 @@ export interface DateFilterFieldConfig<TFilters, K extends keyof TFilters>
   clearTo?: () => string | null
 }
 
-export interface BooleanFilterFieldConfig<TFilters, K extends keyof TFilters>
-  extends BaseFilterFieldConfig<TFilters, K> {
+export interface BooleanFilterFieldConfig<
+  TFilters,
+  K extends keyof TFilters,
+> extends BaseFilterFieldConfig<TFilters, K> {
   type: 'boolean'
 }
 

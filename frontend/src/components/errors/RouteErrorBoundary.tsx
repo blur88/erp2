@@ -30,9 +30,10 @@ export default function RouteErrorBoundary() {
           </Typography>
           <Typography
             sx={{
-              color: "text.secondary",
-              mb: 3
-            }}>
+              color: 'text.secondary',
+              mb: 3,
+            }}
+          >
             A new version of the app is available. Refresh the page to continue.
           </Typography>
           <Box sx={{ display: 'flex', gap: 2, justifyContent: 'center', flexWrap: 'wrap' }}>
@@ -45,7 +46,7 @@ export default function RouteErrorBoundary() {
           </Box>
         </Paper>
       </Box>
-    );
+    )
   }
 
   return (
@@ -64,9 +65,10 @@ export default function RouteErrorBoundary() {
         </Typography>
         <Typography
           sx={{
-            color: "text.secondary",
-            mb: 3
-          }}>
+            color: 'text.secondary',
+            mb: 3,
+          }}
+        >
           The app hit an unexpected error. You can reload the page or return to the dashboard.
         </Typography>
         <Box sx={{ display: 'flex', gap: 2, justifyContent: 'center', flexWrap: 'wrap' }}>
@@ -79,5 +81,5 @@ export default function RouteErrorBoundary() {
         </Box>
       </Paper>
     </Box>
-  );
+  )
 }

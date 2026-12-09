@@ -34,11 +34,7 @@ function toneBackground(theme: Theme, tone: 'success' | 'error'): string {
   return alpha(theme.palette.error.main, 0.22)
 }
 
-const DiffViewer: React.FC<DiffViewerProps> = ({
-  oldValues,
-  newValues,
-  priceListNameById,
-}) => {
+const DiffViewer: React.FC<DiffViewerProps> = ({ oldValues, newValues, priceListNameById }) => {
   // Single-side: CREATE (newValues only) or DELETE (oldValues only)
   if (!oldValues && newValues) {
     return (
@@ -49,15 +45,26 @@ const DiffViewer: React.FC<DiffViewerProps> = ({
         </colgroup>
         <TableHead>
           <TableRow>
-            <TableCell><strong>Field</strong></TableCell>
-            <TableCell sx={(theme) => ({ bgcolor: toneBackground(theme, 'success') })}><strong>Value</strong></TableCell>
+            <TableCell>
+              <strong>Field</strong>
+            </TableCell>
+            <TableCell sx={(theme) => ({ bgcolor: toneBackground(theme, 'success') })}>
+              <strong>Value</strong>
+            </TableCell>
           </TableRow>
         </TableHead>
         <TableBody>
           {Object.entries(newValues).map(([key, val]) => (
             <TableRow key={key}>
               <TableCell sx={{ fontSize: '0.8rem' }}>{formatFieldName(key)}</TableCell>
-              <TableCell sx={(theme) => ({ bgcolor: toneBackground(theme, 'success'), fontSize: '0.8rem', whiteSpace: 'pre-wrap', wordBreak: 'break-all' })}>
+              <TableCell
+                sx={(theme) => ({
+                  bgcolor: toneBackground(theme, 'success'),
+                  fontSize: '0.8rem',
+                  whiteSpace: 'pre-wrap',
+                  wordBreak: 'break-all',
+                })}
+              >
                 {formatValue(key, val, priceListNameById)}
               </TableCell>
             </TableRow>
@@ -76,15 +83,26 @@ const DiffViewer: React.FC<DiffViewerProps> = ({
         </colgroup>
         <TableHead>
           <TableRow>
-            <TableCell><strong>Field</strong></TableCell>
-            <TableCell sx={(theme) => ({ bgcolor: toneBackground(theme, 'error') })}><strong>Value</strong></TableCell>
+            <TableCell>
+              <strong>Field</strong>
+            </TableCell>
+            <TableCell sx={(theme) => ({ bgcolor: toneBackground(theme, 'error') })}>
+              <strong>Value</strong>
+            </TableCell>
           </TableRow>
         </TableHead>
         <TableBody>
           {Object.entries(oldValues).map(([key, val]) => (
             <TableRow key={key}>
               <TableCell sx={{ fontSize: '0.8rem' }}>{formatFieldName(key)}</TableCell>
-              <TableCell sx={(theme) => ({ bgcolor: toneBackground(theme, 'error'), fontSize: '0.8rem', whiteSpace: 'pre-wrap', wordBreak: 'break-all' })}>
+              <TableCell
+                sx={(theme) => ({
+                  bgcolor: toneBackground(theme, 'error'),
+                  fontSize: '0.8rem',
+                  whiteSpace: 'pre-wrap',
+                  wordBreak: 'break-all',
+                })}
+              >
                 {formatValue(key, val, priceListNameById)}
               </TableCell>
             </TableRow>
@@ -96,10 +114,15 @@ const DiffViewer: React.FC<DiffViewerProps> = ({
 
   if (!oldValues && !newValues) {
     return (
-      <Typography variant="body2" sx={{
-        color: "text.secondary"
-      }}>No value changes recorded.</Typography>
-    );
+      <Typography
+        variant="body2"
+        sx={{
+          color: 'text.secondary',
+        }}
+      >
+        No value changes recorded.
+      </Typography>
+    )
   }
 
   // Both sides: show diff
@@ -114,9 +137,15 @@ const DiffViewer: React.FC<DiffViewerProps> = ({
       </colgroup>
       <TableHead>
         <TableRow>
-          <TableCell><strong>Field</strong></TableCell>
-          <TableCell sx={(theme) => ({ bgcolor: toneBackground(theme, 'error') })}><strong>Old Value</strong></TableCell>
-          <TableCell sx={(theme) => ({ bgcolor: toneBackground(theme, 'success') })}><strong>New Value</strong></TableCell>
+          <TableCell>
+            <strong>Field</strong>
+          </TableCell>
+          <TableCell sx={(theme) => ({ bgcolor: toneBackground(theme, 'error') })}>
+            <strong>Old Value</strong>
+          </TableCell>
+          <TableCell sx={(theme) => ({ bgcolor: toneBackground(theme, 'success') })}>
+            <strong>New Value</strong>
+          </TableCell>
         </TableRow>
       </TableHead>
       <TableBody>
@@ -127,10 +156,24 @@ const DiffViewer: React.FC<DiffViewerProps> = ({
           return (
             <TableRow key={key} sx={{ opacity: changed ? 1 : 0.45 }}>
               <TableCell sx={{ fontSize: '0.8rem' }}>{formatFieldName(key)}</TableCell>
-              <TableCell sx={(theme) => ({ bgcolor: changed ? toneBackground(theme, 'error') : undefined, fontSize: '0.8rem', whiteSpace: 'pre-wrap', wordBreak: 'break-all' })}>
+              <TableCell
+                sx={(theme) => ({
+                  bgcolor: changed ? toneBackground(theme, 'error') : undefined,
+                  fontSize: '0.8rem',
+                  whiteSpace: 'pre-wrap',
+                  wordBreak: 'break-all',
+                })}
+              >
                 {formatValue(key, oldVal, priceListNameById)}
               </TableCell>
-              <TableCell sx={(theme) => ({ bgcolor: changed ? toneBackground(theme, 'success') : undefined, fontSize: '0.8rem', whiteSpace: 'pre-wrap', wordBreak: 'break-all' })}>
+              <TableCell
+                sx={(theme) => ({
+                  bgcolor: changed ? toneBackground(theme, 'success') : undefined,
+                  fontSize: '0.8rem',
+                  whiteSpace: 'pre-wrap',
+                  wordBreak: 'break-all',
+                })}
+              >
                 {formatValue(key, newVal, priceListNameById)}
               </TableCell>
             </TableRow>

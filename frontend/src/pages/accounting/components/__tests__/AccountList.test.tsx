@@ -68,13 +68,7 @@ function rowNames(): string[] {
 
 function renderList(props: Partial<React.ComponentProps<typeof AccountList>> = {}) {
   return render(
-    <AccountList
-      tree={[group]}
-      onAddChild={vi.fn()}
-      onEdit={vi.fn()}
-      isAdmin
-      {...props}
-    />,
+    <AccountList tree={[group]} onAddChild={vi.fn()} onEdit={vi.fn()} isAdmin {...props} />,
   )
 }
 

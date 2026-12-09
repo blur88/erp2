@@ -42,7 +42,7 @@ import type {
   ReconciliationLineDto,
   ReconciliationLineRole,
   SetupClassification,
-  } from '@/types'
+} from '@/types'
 
 import { axiosBaseQuery } from './baseQuery'
 import { inventoryApiSlice } from './inventoryApi'
@@ -168,7 +168,22 @@ type Paged<T> = { data: T[]; meta: { total: number; page: number; limit: number 
 export const accountingApiSlice = createApi({
   reducerPath: 'accountingApi',
   baseQuery: axiosBaseQuery(),
-  tagTypes: ['Account', 'AccountingSettings', 'Expense', 'JournalEntry', 'TrialBalance', 'ProfitAndLoss', 'BalanceSheet', 'FormB', 'FormBMapping', 'OwnerEquity', 'PaymentMethodMapping', 'BalanceSheetGroup', 'ProviderSettlement', 'BankReconciliation'],
+  tagTypes: [
+    'Account',
+    'AccountingSettings',
+    'Expense',
+    'JournalEntry',
+    'TrialBalance',
+    'ProfitAndLoss',
+    'BalanceSheet',
+    'FormB',
+    'FormBMapping',
+    'OwnerEquity',
+    'PaymentMethodMapping',
+    'BalanceSheetGroup',
+    'ProviderSettlement',
+    'BankReconciliation',
+  ],
   endpoints: (builder) => ({
     getAccountTree: builder.query<AccountTreeNode[], AccountTreeParams>({
       query: ({ search, type, isActive }) => {
@@ -192,7 +207,15 @@ export const accountingApiSlice = createApi({
     createAccount: builder.mutation<Account, Partial<Account>>({
       query: (body) => ({ url: '/accounting/accounts', method: 'POST', data: body }),
       transformResponse: normalizeSingle<Account>,
-      invalidatesTags: ['Account', 'JournalEntry', 'TrialBalance', 'ProfitAndLoss', 'BalanceSheet', 'FormB', 'ProviderSettlement'],
+      invalidatesTags: [
+        'Account',
+        'JournalEntry',
+        'TrialBalance',
+        'ProfitAndLoss',
+        'BalanceSheet',
+        'FormB',
+        'ProviderSettlement',
+      ],
     }),
     updateAccount: builder.mutation<Account, { id: string; data: Partial<Account> }>({
       query: ({ id, data }) => ({ url: `/accounting/accounts/${id}`, method: 'PATCH', data }),
@@ -252,7 +275,10 @@ export const accountingApiSlice = createApi({
       PaginatedResponse<JournalEntry>,
       JournalEntryListParams | undefined
     >({
-      query: (params) => ({ url: '/accounting/journal-entries', params: params as Record<string, unknown> | undefined }),
+      query: (params) => ({
+        url: '/accounting/journal-entries',
+        params: params as Record<string, unknown> | undefined,
+      }),
       transformResponse: normalizePaginated<JournalEntry>,
       providesTags: ['JournalEntry'],
     }),
@@ -262,423 +288,511 @@ export const accountingApiSlice = createApi({
       providesTags: (_result, _error, id) => [{ type: 'JournalEntry' as const, id }],
     }),
     getGeneralLedger: builder.query<GeneralLedgerResponse, GeneralLedgerQueryParams>({
-      query: (params) => ({ url: '/accounting/general-ledger', params: params as unknown as Record<string, unknown> }),
+      query: (params) => ({
+        url: '/accounting/general-ledger',
+        params: params as unknown as Record<string, unknown>,
+      }),
       transformResponse: normalizeSingle<GeneralLedgerResponse>,
     }),
-      getTrialBalance: builder.query<
-        TrialBalanceResponse,
-        { asOfDate?: string; showZero?: boolean }
-      >({
+    getTrialBalance: builder.query<TrialBalanceResponse, { asOfDate?: string; showZero?: boolean }>(
+      {
         query: (params) => ({ url: '/accounting/trial-balance', params }),
         transformResponse: normalizeSingle<TrialBalanceResponse>,
         providesTags: ['TrialBalance'],
+      },
+    ),
+    getProfitAndLoss: builder.query<ProfitAndLossResponse, { year: number }>({
+      query: (params) => ({ url: '/accounting/profit-and-loss', params }),
+      transformResponse: normalizeSingle<ProfitAndLossResponse>,
+      providesTags: ['ProfitAndLoss'],
+    }),
+    getBalanceSheet: builder.query<BalanceSheetResponse, { year: number }>({
+      query: (params) => ({ url: '/accounting/balance-sheet', params }),
+      transformResponse: normalizeSingle<BalanceSheetResponse>,
+      providesTags: ['BalanceSheet'],
+    }),
+    getFormB: builder.query<FormBResponse, { year: number }>({
+      query: (params) => ({ url: '/accounting/profit-and-loss/form-b', params }),
+      transformResponse: normalizeSingle<FormBResponse>,
+      // Also invalidated by mapping and identity writes, which change the
+      // report's classification and header without touching the ledger.
+      providesTags: ['FormB'],
+    }),
+    getFormBMappings: builder.query<FormBMappingRow[], void>({
+      query: () => ({ url: '/accounting/form-b-mappings' }),
+      // A plain array body — NOT wrapped in { data }. Using normalizeSingle
+      // here would yield undefined and render an empty list with no error.
+      providesTags: ['FormBMapping'],
+    }),
+    updateFormBMapping: builder.mutation<
+      unknown,
+      { accountId: string; category: FormBCategory | null }
+    >({
+      query: ({ accountId, category }) => ({
+        url: `/accounting/form-b-mappings/${accountId}`,
+        method: 'PUT',
+        body: { category },
       }),
-      getProfitAndLoss: builder.query<ProfitAndLossResponse, { year: number }>({
-        query: (params) => ({ url: '/accounting/profit-and-loss', params }),
-        transformResponse: normalizeSingle<ProfitAndLossResponse>,
-        providesTags: ['ProfitAndLoss'],
+      invalidatesTags: ['FormBMapping', 'FormB'],
+    }),
+    /*
+     * Atomic multi-row save. The response is the server's refreshed mapping
+     * list, which the page writes into the getFormBMappings cache BEFORE
+     * clearing its draft — tag invalidation alone refetches asynchronously,
+     * leaving a window where a cleared draft sits over stale rows.
+     *
+     * `FormB` is still invalidated: the report's classification changes.
+     */
+    bulkUpdateFormBMappings: builder.mutation<
+      FormBMappingRow[],
+      { mappings: { accountId: string; category: FormBCategory | null }[] }
+    >({
+      query: ({ mappings }) => ({
+        url: '/accounting/form-b-mappings',
+        method: 'PUT',
+        body: { mappings },
       }),
-      getBalanceSheet: builder.query<BalanceSheetResponse, { year: number }>({
-        query: (params) => ({ url: '/accounting/balance-sheet', params }),
-        transformResponse: normalizeSingle<BalanceSheetResponse>,
-        providesTags: ['BalanceSheet'],
+      invalidatesTags: ['FormBMapping', 'FormB'],
+    }),
+    getExpenses: builder.query<PaginatedResponse<Expense>, ExpenseListParams | undefined>({
+      query: (params) => ({
+        url: '/accounting/expenses',
+        params: params as Record<string, unknown> | undefined,
       }),
-      getFormB: builder.query<FormBResponse, { year: number }>({
-        query: (params) => ({ url: '/accounting/profit-and-loss/form-b', params }),
-        transformResponse: normalizeSingle<FormBResponse>,
-        // Also invalidated by mapping and identity writes, which change the
-        // report's classification and header without touching the ledger.
-        providesTags: ['FormB'],
+      transformResponse: normalizePaginated<Expense>,
+      providesTags: ['Expense'],
+    }),
+    getExpense: builder.query<Expense, string>({
+      query: (id) => ({ url: `/accounting/expenses/${id}` }),
+      transformResponse: normalizeSingle<Expense>,
+      providesTags: (_result, _error, id) => [{ type: 'Expense' as const, id }],
+    }),
+    createExpense: builder.mutation<Expense, Partial<Expense>>({
+      query: (body) => ({ url: '/accounting/expenses', method: 'POST', data: body }),
+      transformResponse: normalizeSingle<Expense>,
+      invalidatesTags: ['Expense'],
+    }),
+    updateExpense: builder.mutation<Expense, { id: string; data: Partial<Expense> }>({
+      query: ({ id, data }) => ({
+        url: `/accounting/expenses/${id}`,
+        method: 'PATCH',
+        data,
       }),
-      getFormBMappings: builder.query<FormBMappingRow[], void>({
-        query: () => ({ url: '/accounting/form-b-mappings' }),
-        // A plain array body — NOT wrapped in { data }. Using normalizeSingle
-        // here would yield undefined and render an empty list with no error.
-        providesTags: ['FormBMapping'],
+      transformResponse: normalizeSingle<Expense>,
+      invalidatesTags: ['Expense'],
+    }),
+    cancelExpense: builder.mutation<Expense, string>({
+      query: (id) => ({ url: `/accounting/expenses/${id}/cancel`, method: 'POST' }),
+      transformResponse: normalizeSingle<Expense>,
+      invalidatesTags: [
+        'Expense',
+        'JournalEntry',
+        'TrialBalance',
+        'ProfitAndLoss',
+        'BalanceSheet',
+        'FormB',
+      ],
+    }),
+    uncancelExpense: builder.mutation<Expense, string>({
+      query: (id) => ({ url: `/accounting/expenses/${id}/uncancel`, method: 'POST' }),
+      transformResponse: normalizeSingle<Expense>,
+      invalidatesTags: ['Expense'],
+    }),
+    payExpense: builder.mutation<Expense, { id: string; data: Record<string, unknown> }>({
+      query: ({ id, data }) => ({
+        url: `/accounting/expenses/${id}/pay`,
+        method: 'POST',
+        data,
       }),
-      updateFormBMapping: builder.mutation<
-        unknown, { accountId: string; category: FormBCategory | null }
-      >({
-        query: ({ accountId, category }) => ({
-          url: `/accounting/form-b-mappings/${accountId}`,
-          method: 'PUT',
-          body: { category },
-        }),
-        invalidatesTags: ['FormBMapping', 'FormB'],
+      transformResponse: normalizeSingle<Expense>,
+      invalidatesTags: [
+        'Expense',
+        'JournalEntry',
+        'TrialBalance',
+        'ProfitAndLoss',
+        'BalanceSheet',
+        'FormB',
+      ],
+    }),
+    refundExpense: builder.mutation<Expense, { id: string; data: Record<string, unknown> }>({
+      query: ({ id, data }) => ({
+        url: `/accounting/expenses/${id}/refund`,
+        method: 'POST',
+        data,
       }),
-      /*
-       * Atomic multi-row save. The response is the server's refreshed mapping
-       * list, which the page writes into the getFormBMappings cache BEFORE
-       * clearing its draft — tag invalidation alone refetches asynchronously,
-       * leaving a window where a cleared draft sits over stale rows.
-       *
-       * `FormB` is still invalidated: the report's classification changes.
-       */
-      bulkUpdateFormBMappings: builder.mutation<
-        FormBMappingRow[],
-        { mappings: { accountId: string; category: FormBCategory | null }[] }
-      >({
-        query: ({ mappings }) => ({
-          url: '/accounting/form-b-mappings',
-          method: 'PUT',
-          body: { mappings },
-        }),
-        invalidatesTags: ['FormBMapping', 'FormB'],
+      transformResponse: normalizeSingle<Expense>,
+      invalidatesTags: [
+        'Expense',
+        'JournalEntry',
+        'TrialBalance',
+        'ProfitAndLoss',
+        'BalanceSheet',
+        'FormB',
+      ],
+    }),
+    getOwnerEquityList: builder.query<
+      PaginatedResponse<OwnerEquityDocument>,
+      OwnerEquityListParams | undefined
+    >({
+      query: (params) => ({
+        url: '/accounting/owner-equity',
+        params: params as Record<string, unknown> | undefined,
       }),
-      getExpenses: builder.query<
-       PaginatedResponse<Expense>,
-       ExpenseListParams | undefined
-     >({
-       query: (params) => ({
-         url: '/accounting/expenses',
-         params: params as Record<string, unknown> | undefined,
-       }),
-       transformResponse: normalizePaginated<Expense>,
-       providesTags: ['Expense'],
-     }),
-     getExpense: builder.query<Expense, string>({
-       query: (id) => ({ url: `/accounting/expenses/${id}` }),
-       transformResponse: normalizeSingle<Expense>,
-       providesTags: (_result, _error, id) => [{ type: 'Expense' as const, id }],
-     }),
-     createExpense: builder.mutation<Expense, Partial<Expense>>({
-       query: (body) => ({ url: '/accounting/expenses', method: 'POST', data: body }),
-       transformResponse: normalizeSingle<Expense>,
-       invalidatesTags: ['Expense'],
-     }),
-     updateExpense: builder.mutation<Expense, { id: string; data: Partial<Expense> }>({
-       query: ({ id, data }) => ({
-         url: `/accounting/expenses/${id}`,
-         method: 'PATCH',
-         data,
-       }),
-       transformResponse: normalizeSingle<Expense>,
-       invalidatesTags: ['Expense'],
-     }),
-      cancelExpense: builder.mutation<Expense, string>({
-        query: (id) => ({ url: `/accounting/expenses/${id}/cancel`, method: 'POST' }),
-        transformResponse: normalizeSingle<Expense>,
-        invalidatesTags: ['Expense', 'JournalEntry', 'TrialBalance', 'ProfitAndLoss', 'BalanceSheet', 'FormB'],
+      transformResponse: normalizePaginated<OwnerEquityDocument>,
+      providesTags: ['OwnerEquity'],
+    }),
+    getOwnerEquity: builder.query<OwnerEquityDocument, string>({
+      query: (referenceNumber) => ({ url: `/accounting/owner-equity/${referenceNumber}` }),
+      transformResponse: normalizeSingle<OwnerEquityDocument>,
+      providesTags: (_r, _e, referenceNumber) => [{ type: 'OwnerEquity', id: referenceNumber }],
+    }),
+    createOwnerEquity: builder.mutation<OwnerEquityDocument, CreateOwnerEquityRequest>({
+      query: (body) => ({ url: '/accounting/owner-equity', method: 'POST', data: body }),
+      transformResponse: normalizeSingle<OwnerEquityDocument>,
+      invalidatesTags: ['OwnerEquity'],
+    }),
+    updateOwnerEquity: builder.mutation<
+      OwnerEquityDocument,
+      { referenceNumber: string; data: UpdateOwnerEquityRequest }
+    >({
+      query: ({ referenceNumber, data }) => ({
+        url: `/accounting/owner-equity/${referenceNumber}`,
+        method: 'PATCH',
+        data,
       }),
-     uncancelExpense: builder.mutation<Expense, string>({
-       query: (id) => ({ url: `/accounting/expenses/${id}/uncancel`, method: 'POST' }),
-       transformResponse: normalizeSingle<Expense>,
-       invalidatesTags: ['Expense'],
-     }),
-payExpense: builder.mutation<Expense, { id: string; data: Record<string, unknown> }>({
-         query: ({ id, data }) => ({
-           url: `/accounting/expenses/${id}/pay`,
-           method: 'POST',
-           data,
-         }),
-         transformResponse: normalizeSingle<Expense>,
-         invalidatesTags: ['Expense', 'JournalEntry', 'TrialBalance', 'ProfitAndLoss', 'BalanceSheet', 'FormB'],
-       }),
-       refundExpense: builder.mutation<Expense, { id: string; data: Record<string, unknown> }>({
-         query: ({ id, data }) => ({
-           url: `/accounting/expenses/${id}/refund`,
-           method: 'POST',
-           data,
-         }),
-         transformResponse: normalizeSingle<Expense>,
-         invalidatesTags: ['Expense', 'JournalEntry', 'TrialBalance', 'ProfitAndLoss', 'BalanceSheet', 'FormB'],
-       }),
-      getOwnerEquityList: builder.query<
-        PaginatedResponse<OwnerEquityDocument>,
-        OwnerEquityListParams | undefined
-      >({
-        query: (params) => ({
-          url: '/accounting/owner-equity',
-          params: params as Record<string, unknown> | undefined,
-        }),
-        transformResponse: normalizePaginated<OwnerEquityDocument>,
-        providesTags: ['OwnerEquity'],
+      transformResponse: normalizeSingle<OwnerEquityDocument>,
+      invalidatesTags: ['OwnerEquity'],
+    }),
+    settleOwnerEquity: builder.mutation<
+      OwnerEquityDocument,
+      { referenceNumber: string; data: SettleOwnerEquityRequest }
+    >({
+      query: ({ referenceNumber, data }) => ({
+        url: `/accounting/owner-equity/${referenceNumber}/settle`,
+        method: 'POST',
+        data,
       }),
-      getOwnerEquity: builder.query<OwnerEquityDocument, string>({
-        query: (referenceNumber) => ({ url: `/accounting/owner-equity/${referenceNumber}` }),
-        transformResponse: normalizeSingle<OwnerEquityDocument>,
-        providesTags: (_r, _e, referenceNumber) => [{ type: 'OwnerEquity', id: referenceNumber }],
+      transformResponse: normalizeSingle<OwnerEquityDocument>,
+      invalidatesTags: [
+        'OwnerEquity',
+        'JournalEntry',
+        'TrialBalance',
+        'ProfitAndLoss',
+        'BalanceSheet',
+        'FormB',
+      ],
+    }),
+    refundOwnerEquity: builder.mutation<
+      OwnerEquityDocument,
+      { referenceNumber: string; data: RefundOwnerEquityRequest }
+    >({
+      query: ({ referenceNumber, data }) => ({
+        url: `/accounting/owner-equity/${referenceNumber}/refund`,
+        method: 'POST',
+        data,
       }),
-      createOwnerEquity: builder.mutation<OwnerEquityDocument, CreateOwnerEquityRequest>({
-        query: (body) => ({ url: '/accounting/owner-equity', method: 'POST', data: body }),
-        transformResponse: normalizeSingle<OwnerEquityDocument>,
-        invalidatesTags: ['OwnerEquity'],
+      transformResponse: normalizeSingle<OwnerEquityDocument>,
+      invalidatesTags: [
+        'OwnerEquity',
+        'JournalEntry',
+        'TrialBalance',
+        'ProfitAndLoss',
+        'BalanceSheet',
+        'FormB',
+      ],
+    }),
+    completeOwnerEquity: builder.mutation<OwnerEquityDocument, { referenceNumber: string }>({
+      query: ({ referenceNumber }) => ({
+        url: `/accounting/owner-equity/${referenceNumber}/complete`,
+        method: 'POST',
       }),
-      updateOwnerEquity: builder.mutation<
-        OwnerEquityDocument,
-        { referenceNumber: string; data: UpdateOwnerEquityRequest }
-      >({
-        query: ({ referenceNumber, data }) => ({
-          url: `/accounting/owner-equity/${referenceNumber}`,
-          method: 'PATCH',
-          data,
-        }),
-        transformResponse: normalizeSingle<OwnerEquityDocument>,
-        invalidatesTags: ['OwnerEquity'],
-      }),
-      settleOwnerEquity: builder.mutation<
-        OwnerEquityDocument,
-        { referenceNumber: string; data: SettleOwnerEquityRequest }
-      >({
-        query: ({ referenceNumber, data }) => ({
-          url: `/accounting/owner-equity/${referenceNumber}/settle`,
-          method: 'POST',
-          data,
-        }),
-        transformResponse: normalizeSingle<OwnerEquityDocument>,
-        invalidatesTags: ['OwnerEquity', 'JournalEntry', 'TrialBalance', 'ProfitAndLoss', 'BalanceSheet', 'FormB'],
-      }),
-      refundOwnerEquity: builder.mutation<
-        OwnerEquityDocument,
-        { referenceNumber: string; data: RefundOwnerEquityRequest }
-      >({
-        query: ({ referenceNumber, data }) => ({
-          url: `/accounting/owner-equity/${referenceNumber}/refund`,
-          method: 'POST',
-          data,
-        }),
-        transformResponse: normalizeSingle<OwnerEquityDocument>,
-        invalidatesTags: ['OwnerEquity', 'JournalEntry', 'TrialBalance', 'ProfitAndLoss', 'BalanceSheet', 'FormB'],
-      }),
-      completeOwnerEquity: builder.mutation<OwnerEquityDocument, { referenceNumber: string }>({
-        query: ({ referenceNumber }) => ({
-          url: `/accounting/owner-equity/${referenceNumber}/complete`,
-          method: 'POST',
-        }),
-        transformResponse: normalizeSingle<OwnerEquityDocument>,
-        invalidatesTags: ['OwnerEquity', 'JournalEntry', 'TrialBalance', 'ProfitAndLoss', 'BalanceSheet', 'FormB'],
-        async onQueryStarted(_arg, { dispatch, queryFulfilled }) {
-          try {
-            const { data } = await queryFulfilled;
-            // Separate createApi instance — accountingApi tags cannot reach it.
-            // Only stock drawings move stock; skip inventory invalidation otherwise.
-            if (data.type === 'STOCK_DRAWING') {
-              dispatch(inventoryApiSlice.util.invalidateTags(['Product', 'StockMovement']));
-            }
-          } catch {
-            // Mutation failed — nothing to invalidate.
+      transformResponse: normalizeSingle<OwnerEquityDocument>,
+      invalidatesTags: [
+        'OwnerEquity',
+        'JournalEntry',
+        'TrialBalance',
+        'ProfitAndLoss',
+        'BalanceSheet',
+        'FormB',
+      ],
+      async onQueryStarted(_arg, { dispatch, queryFulfilled }) {
+        try {
+          const { data } = await queryFulfilled
+          // Separate createApi instance — accountingApi tags cannot reach it.
+          // Only stock drawings move stock; skip inventory invalidation otherwise.
+          if (data.type === 'STOCK_DRAWING') {
+            dispatch(inventoryApiSlice.util.invalidateTags(['Product', 'StockMovement']))
           }
-        },
-      }),
-      uncompleteOwnerEquity: builder.mutation<OwnerEquityDocument, { referenceNumber: string }>({
-        query: ({ referenceNumber }) => ({
-          url: `/accounting/owner-equity/${referenceNumber}/uncomplete`,
-          method: 'POST',
-        }),
-        transformResponse: normalizeSingle<OwnerEquityDocument>,
-        invalidatesTags: ['OwnerEquity', 'JournalEntry', 'TrialBalance', 'ProfitAndLoss', 'BalanceSheet', 'FormB'],
-        async onQueryStarted(_arg, { dispatch, queryFulfilled }) {
-          try {
-            const { data } = await queryFulfilled;
-            // Separate createApi instance — accountingApi tags cannot reach it.
-            // Only stock drawings move stock; skip inventory invalidation otherwise.
-            if (data.type === 'STOCK_DRAWING') {
-              dispatch(inventoryApiSlice.util.invalidateTags(['Product', 'StockMovement']));
-            }
-          } catch {
-            // Mutation failed — nothing to invalidate.
-          }
-        },
-      }),
-      cancelOwnerEquity: builder.mutation<OwnerEquityDocument, { referenceNumber: string }>({
-        query: ({ referenceNumber }) => ({
-          url: `/accounting/owner-equity/${referenceNumber}/cancel`,
-          method: 'POST',
-        }),
-        transformResponse: normalizeSingle<OwnerEquityDocument>,
-        invalidatesTags: ['OwnerEquity'],
-      }),
-      uncancelOwnerEquity: builder.mutation<OwnerEquityDocument, { referenceNumber: string }>({
-        query: ({ referenceNumber }) => ({
-          url: `/accounting/owner-equity/${referenceNumber}/uncancel`,
-          method: 'POST',
-        }),
-        transformResponse: normalizeSingle<OwnerEquityDocument>,
-        invalidatesTags: ['OwnerEquity'],
-      }),
-      getProviderSettlements: builder.query<
-        { data: ProviderSettlement[]; meta: { total: number; page: number; limit: number } },
-        ProviderSettlementListParams
-      >({
-        query: (params) => ({
-          url: '/accounting/provider-settlements',
-          params: params as Record<string, unknown>,
-        }),
-        providesTags: ['ProviderSettlement'],
-      }),
-      // A plain array, like the mappings endpoint. Tagged so a create (a method
-      // may own its first settlement) or discard (its last) refreshes it.
-      getProviderSettlementProviders: builder.query<ProviderSettlementProvider[], void>({
-        query: () => ({ url: '/accounting/provider-settlements/providers' }),
-        providesTags: ['ProviderSettlement'],
-      }),
-      getProviderSettlement: builder.query<ProviderSettlement, string>({
-        query: (id) => ({ url: `/accounting/provider-settlements/${id}` }),
-        transformResponse: (r: { data: ProviderSettlement }) => r.data,
-        providesTags: (_r, _e, id) => [{ type: 'ProviderSettlement' as const, id }],
-      }),
-      getEligibleSettlementRows: builder.query<
-        { data: EligibleSettlementRow[]; meta: { total: number; page: number; limit: number } },
-        EligibleRowsParams
-      >({
-        // salesOrderIds travels comma-separated: the backend's simple query parser
-        // does not build arrays from `a[]=`.
-        query: ({ salesOrderIds, ...params }) => ({
-          url: '/accounting/provider-settlements/eligible-rows',
-          params: { ...params, ...(salesOrderIds?.length ? { salesOrderIds: salesOrderIds.join(',') } : {}) },
-        }),
-        providesTags: ['ProviderSettlement'],
-      }),
-      // A plain array, like the providers endpoint. Tagged like the rows it
-      // describes, so a sales payment or a saved settlement refreshes both.
-      getEligibleSettlementMethods: builder.query<
-        EligibleSettlementMethod[],
-        { settlementDate: string; settlementId?: string }
-      >({
-        query: (params) => ({ url: '/accounting/provider-settlements/eligible-methods', params }),
-        providesTags: ['ProviderSettlement'],
-      }),
-      getClaimedSettlementRows: builder.query<
-        { data: ClaimedSettlementRow[] },
-        { settlementId: string; settlementDate: string }
-      >({
-        query: (params) => ({
-          url: '/accounting/provider-settlements/eligible-rows',
-          params: { ...params, scope: 'claimed' },
-        }),
-        providesTags: ['ProviderSettlement'],
-      }),
-      createProviderSettlement: builder.mutation<ProviderSettlement, CreateProviderSettlementBody>({
-        query: (body) => ({ url: '/accounting/provider-settlements', method: 'POST', body }),
-        transformResponse: (r: { data: ProviderSettlement }) => r.data,
-        invalidatesTags: ['ProviderSettlement'],
-      }),
-      updateProviderSettlement: builder.mutation<
-        ProviderSettlement,
-        {
-          id: string
-          // rows is REQUIRED on update (full replacement of the selection,
-          // never a delta), so it is omitted from Partial and re-added
-          // unconditionally.
-          body: Partial<Omit<CreateProviderSettlementBody, 'rows'>> & {
-            rows: SettlementRowInput[]
-          }
+        } catch {
+          // Mutation failed — nothing to invalidate.
         }
-      >({
-        query: ({ id, body }) => ({
-          url: `/accounting/provider-settlements/${id}`, method: 'PATCH', body,
-        }),
-        transformResponse: (r: { data: ProviderSettlement }) => r.data,
-        invalidatesTags: ['ProviderSettlement'],
+      },
+    }),
+    uncompleteOwnerEquity: builder.mutation<OwnerEquityDocument, { referenceNumber: string }>({
+      query: ({ referenceNumber }) => ({
+        url: `/accounting/owner-equity/${referenceNumber}/uncomplete`,
+        method: 'POST',
       }),
-      discardProviderSettlement: builder.mutation<void, string>({
-        query: (id) => ({ url: `/accounting/provider-settlements/${id}`, method: 'DELETE' }),
-        invalidatesTags: ['ProviderSettlement'],
+      transformResponse: normalizeSingle<OwnerEquityDocument>,
+      invalidatesTags: [
+        'OwnerEquity',
+        'JournalEntry',
+        'TrialBalance',
+        'ProfitAndLoss',
+        'BalanceSheet',
+        'FormB',
+      ],
+      async onQueryStarted(_arg, { dispatch, queryFulfilled }) {
+        try {
+          const { data } = await queryFulfilled
+          // Separate createApi instance — accountingApi tags cannot reach it.
+          // Only stock drawings move stock; skip inventory invalidation otherwise.
+          if (data.type === 'STOCK_DRAWING') {
+            dispatch(inventoryApiSlice.util.invalidateTags(['Product', 'StockMovement']))
+          }
+        } catch {
+          // Mutation failed — nothing to invalidate.
+        }
+      },
+    }),
+    cancelOwnerEquity: builder.mutation<OwnerEquityDocument, { referenceNumber: string }>({
+      query: ({ referenceNumber }) => ({
+        url: `/accounting/owner-equity/${referenceNumber}/cancel`,
+        method: 'POST',
       }),
-      postProviderSettlement: builder.mutation<ProviderSettlement, string>({
-        query: (id) => ({ url: `/accounting/provider-settlements/${id}/post`, method: 'POST' }),
-        transformResponse: (r: { data: ProviderSettlement }) => r.data,
-        invalidatesTags: [
-          'ProviderSettlement', 'JournalEntry', 'TrialBalance',
-          'ProfitAndLoss', 'BalanceSheet', 'FormB',
-        ],
+      transformResponse: normalizeSingle<OwnerEquityDocument>,
+      invalidatesTags: ['OwnerEquity'],
+    }),
+    uncancelOwnerEquity: builder.mutation<OwnerEquityDocument, { referenceNumber: string }>({
+      query: ({ referenceNumber }) => ({
+        url: `/accounting/owner-equity/${referenceNumber}/uncancel`,
+        method: 'POST',
       }),
-      reverseProviderSettlement: builder.mutation<ProviderSettlement, string>({
-        query: (id) => ({ url: `/accounting/provider-settlements/${id}/reverse`, method: 'POST' }),
-        transformResponse: (r: { data: ProviderSettlement }) => r.data,
-        invalidatesTags: [
-          'ProviderSettlement', 'JournalEntry', 'TrialBalance',
-          'ProfitAndLoss', 'BalanceSheet', 'FormB',
-        ],
+      transformResponse: normalizeSingle<OwnerEquityDocument>,
+      invalidatesTags: ['OwnerEquity'],
+    }),
+    getProviderSettlements: builder.query<
+      { data: ProviderSettlement[]; meta: { total: number; page: number; limit: number } },
+      ProviderSettlementListParams
+    >({
+      query: (params) => ({
+        url: '/accounting/provider-settlements',
+        params: params as Record<string, unknown>,
       }),
-      getBankReconciliations: builder.query<Paged<BankReconciliationDto>, BankReconciliationListParams | void>({
-        query: (params) => ({
-          url: '/accounting/bank-reconciliations',
-          params: (params ?? undefined) as Record<string, unknown> | undefined,
-        }),
-        providesTags: ['BankReconciliation'],
+      providesTags: ['ProviderSettlement'],
+    }),
+    // A plain array, like the mappings endpoint. Tagged so a create (a method
+    // may own its first settlement) or discard (its last) refreshes it.
+    getProviderSettlementProviders: builder.query<ProviderSettlementProvider[], void>({
+      query: () => ({ url: '/accounting/provider-settlements/providers' }),
+      providesTags: ['ProviderSettlement'],
+    }),
+    getProviderSettlement: builder.query<ProviderSettlement, string>({
+      query: (id) => ({ url: `/accounting/provider-settlements/${id}` }),
+      transformResponse: (r: { data: ProviderSettlement }) => r.data,
+      providesTags: (_r, _e, id) => [{ type: 'ProviderSettlement' as const, id }],
+    }),
+    getEligibleSettlementRows: builder.query<
+      { data: EligibleSettlementRow[]; meta: { total: number; page: number; limit: number } },
+      EligibleRowsParams
+    >({
+      // salesOrderIds travels comma-separated: the backend's simple query parser
+      // does not build arrays from `a[]=`.
+      query: ({ salesOrderIds, ...params }) => ({
+        url: '/accounting/provider-settlements/eligible-rows',
+        params: {
+          ...params,
+          ...(salesOrderIds?.length ? { salesOrderIds: salesOrderIds.join(',') } : {}),
+        },
       }),
-      getBankReconciliation: builder.query<BankReconciliationDetailDto, string>({
-        query: (id) => ({ url: `/accounting/bank-reconciliations/${id}` }),
-        transformResponse: (r: { data: BankReconciliationDetailDto }) => r.data,
-        providesTags: (_r, _e, id) => [{ type: 'BankReconciliation' as const, id }],
+      providesTags: ['ProviderSettlement'],
+    }),
+    // A plain array, like the providers endpoint. Tagged like the rows it
+    // describes, so a sales payment or a saved settlement refreshes both.
+    getEligibleSettlementMethods: builder.query<
+      EligibleSettlementMethod[],
+      { settlementDate: string; settlementId?: string }
+    >({
+      query: (params) => ({ url: '/accounting/provider-settlements/eligible-methods', params }),
+      providesTags: ['ProviderSettlement'],
+    }),
+    getClaimedSettlementRows: builder.query<
+      { data: ClaimedSettlementRow[] },
+      { settlementId: string; settlementDate: string }
+    >({
+      query: (params) => ({
+        url: '/accounting/provider-settlements/eligible-rows',
+        params: { ...params, scope: 'claimed' },
       }),
-      getBankReconciliationLines: builder.query<
-        Paged<ReconciliationLineDto>,
-        { id: string; role?: ReconciliationLineRole; page?: number; limit?: number }
-      >({
-        query: ({ id, ...params }) => ({
-          url: `/accounting/bank-reconciliations/${id}/lines`,
-          params,
-        }),
-        providesTags: (_r, _e, { id }) => [{ type: 'BankReconciliation' as const, id }],
+      providesTags: ['ProviderSettlement'],
+    }),
+    createProviderSettlement: builder.mutation<ProviderSettlement, CreateProviderSettlementBody>({
+      query: (body) => ({ url: '/accounting/provider-settlements', method: 'POST', body }),
+      transformResponse: (r: { data: ProviderSettlement }) => r.data,
+      invalidatesTags: ['ProviderSettlement'],
+    }),
+    updateProviderSettlement: builder.mutation<
+      ProviderSettlement,
+      {
+        id: string
+        // rows is REQUIRED on update (full replacement of the selection,
+        // never a delta), so it is omitted from Partial and re-added
+        // unconditionally.
+        body: Partial<Omit<CreateProviderSettlementBody, 'rows'>> & {
+          rows: SettlementRowInput[]
+        }
+      }
+    >({
+      query: ({ id, body }) => ({
+        url: `/accounting/provider-settlements/${id}`,
+        method: 'PATCH',
+        body,
       }),
-      getBankReconciliationNextPeriod: builder.query<NextPeriodDto, string>({
-        query: (bankAccountId) => ({
-          url: '/accounting/bank-reconciliations/next-period',
-          params: { bankAccountId },
-        }),
-        transformResponse: (r: { data: NextPeriodDto }) => r.data,
-        providesTags: ['BankReconciliation'],
+      transformResponse: (r: { data: ProviderSettlement }) => r.data,
+      invalidatesTags: ['ProviderSettlement'],
+    }),
+    discardProviderSettlement: builder.mutation<void, string>({
+      query: (id) => ({ url: `/accounting/provider-settlements/${id}`, method: 'DELETE' }),
+      invalidatesTags: ['ProviderSettlement'],
+    }),
+    postProviderSettlement: builder.mutation<ProviderSettlement, string>({
+      query: (id) => ({ url: `/accounting/provider-settlements/${id}/post`, method: 'POST' }),
+      transformResponse: (r: { data: ProviderSettlement }) => r.data,
+      invalidatesTags: [
+        'ProviderSettlement',
+        'JournalEntry',
+        'TrialBalance',
+        'ProfitAndLoss',
+        'BalanceSheet',
+        'FormB',
+      ],
+    }),
+    reverseProviderSettlement: builder.mutation<ProviderSettlement, string>({
+      query: (id) => ({ url: `/accounting/provider-settlements/${id}/reverse`, method: 'POST' }),
+      transformResponse: (r: { data: ProviderSettlement }) => r.data,
+      invalidatesTags: [
+        'ProviderSettlement',
+        'JournalEntry',
+        'TrialBalance',
+        'ProfitAndLoss',
+        'BalanceSheet',
+        'FormB',
+      ],
+    }),
+    getBankReconciliations: builder.query<
+      Paged<BankReconciliationDto>,
+      BankReconciliationListParams | void
+    >({
+      query: (params) => ({
+        url: '/accounting/bank-reconciliations',
+        params: (params ?? undefined) as Record<string, unknown> | undefined,
       }),
-      // Search and preview are mutations: never cached, never tag-invalidated.
-      searchEligibleReconciliationLines: builder.mutation<Paged<ReconciliationLineDto>, EligibleLinesSearchBody>({
-        query: (body) => ({ url: '/accounting/bank-reconciliations/eligible-lines/search', method: 'POST', body }),
+      providesTags: ['BankReconciliation'],
+    }),
+    getBankReconciliation: builder.query<BankReconciliationDetailDto, string>({
+      query: (id) => ({ url: `/accounting/bank-reconciliations/${id}` }),
+      transformResponse: (r: { data: BankReconciliationDetailDto }) => r.data,
+      providesTags: (_r, _e, id) => [{ type: 'BankReconciliation' as const, id }],
+    }),
+    getBankReconciliationLines: builder.query<
+      Paged<ReconciliationLineDto>,
+      { id: string; role?: ReconciliationLineRole; page?: number; limit?: number }
+    >({
+      query: ({ id, ...params }) => ({
+        url: `/accounting/bank-reconciliations/${id}/lines`,
+        params,
       }),
-      previewBankReconciliation: builder.mutation<PreviewResultDto, PreviewBody>({
-        query: (body) => ({ url: '/accounting/bank-reconciliations/preview', method: 'POST', body }),
-        transformResponse: (r: { data: PreviewResultDto }) => r.data,
+      providesTags: (_r, _e, { id }) => [{ type: 'BankReconciliation' as const, id }],
+    }),
+    getBankReconciliationNextPeriod: builder.query<NextPeriodDto, string>({
+      query: (bankAccountId) => ({
+        url: '/accounting/bank-reconciliations/next-period',
+        params: { bankAccountId },
       }),
-      createBankReconciliation: builder.mutation<BankReconciliationDetailDto, CreateBankReconciliationBody>({
-        query: (body) => ({ url: '/accounting/bank-reconciliations', method: 'POST', body }),
-        transformResponse: (r: { data: BankReconciliationDetailDto }) => r.data,
-        invalidatesTags: ['BankReconciliation'],
-      }),
-      updateBankReconciliation: builder.mutation<
-        BankReconciliationDetailDto,
-        { id: string; body: UpdateBankReconciliationBody }
-      >({
-        query: ({ id, body }) => ({ url: `/accounting/bank-reconciliations/${id}`, method: 'PATCH', body }),
-        transformResponse: (r: { data: BankReconciliationDetailDto }) => r.data,
-        invalidatesTags: ['BankReconciliation'],
-      }),
-      discardBankReconciliation: builder.mutation<void, { id: string; lockVersion: number }>({
-        query: ({ id, lockVersion }) => ({
-          url: `/accounting/bank-reconciliations/${id}`,
-          method: 'DELETE',
-          params: { lockVersion },
-        }),
-        invalidatesTags: ['BankReconciliation'],
-      }),
-      completeBankReconciliation: builder.mutation<BankReconciliationDetailDto, { id: string; lockVersion: number }>({
-        query: ({ id, lockVersion }) => ({
-          url: `/accounting/bank-reconciliations/${id}/complete`,
-          method: 'POST',
-          body: { lockVersion },
-        }),
-        transformResponse: (r: { data: BankReconciliationDetailDto }) => r.data,
-        invalidatesTags: ['BankReconciliation'],
-      }),
-      reopenBankReconciliation: builder.mutation<BankReconciliationDetailDto, { id: string; lockVersion: number }>({
-        query: ({ id, lockVersion }) => ({
-          url: `/accounting/bank-reconciliations/${id}/reopen`,
-          method: 'POST',
-          body: { lockVersion },
-        }),
-        transformResponse: (r: { data: BankReconciliationDetailDto }) => r.data,
-        invalidatesTags: ['BankReconciliation'],
-      }),
-      cancelReopenBankReconciliation: builder.mutation<BankReconciliationDetailDto, { id: string; lockVersion: number }>({
-        query: ({ id, lockVersion }) => ({
-          url: `/accounting/bank-reconciliations/${id}/cancel-reopen`,
-          method: 'POST',
-          body: { lockVersion },
-        }),
-        transformResponse: (r: { data: BankReconciliationDetailDto }) => r.data,
-        invalidatesTags: ['BankReconciliation'],
+      transformResponse: (r: { data: NextPeriodDto }) => r.data,
+      providesTags: ['BankReconciliation'],
+    }),
+    // Search and preview are mutations: never cached, never tag-invalidated.
+    searchEligibleReconciliationLines: builder.mutation<
+      Paged<ReconciliationLineDto>,
+      EligibleLinesSearchBody
+    >({
+      query: (body) => ({
+        url: '/accounting/bank-reconciliations/eligible-lines/search',
+        method: 'POST',
+        body,
       }),
     }),
-  })
+    previewBankReconciliation: builder.mutation<PreviewResultDto, PreviewBody>({
+      query: (body) => ({ url: '/accounting/bank-reconciliations/preview', method: 'POST', body }),
+      transformResponse: (r: { data: PreviewResultDto }) => r.data,
+    }),
+    createBankReconciliation: builder.mutation<
+      BankReconciliationDetailDto,
+      CreateBankReconciliationBody
+    >({
+      query: (body) => ({ url: '/accounting/bank-reconciliations', method: 'POST', body }),
+      transformResponse: (r: { data: BankReconciliationDetailDto }) => r.data,
+      invalidatesTags: ['BankReconciliation'],
+    }),
+    updateBankReconciliation: builder.mutation<
+      BankReconciliationDetailDto,
+      { id: string; body: UpdateBankReconciliationBody }
+    >({
+      query: ({ id, body }) => ({
+        url: `/accounting/bank-reconciliations/${id}`,
+        method: 'PATCH',
+        body,
+      }),
+      transformResponse: (r: { data: BankReconciliationDetailDto }) => r.data,
+      invalidatesTags: ['BankReconciliation'],
+    }),
+    discardBankReconciliation: builder.mutation<void, { id: string; lockVersion: number }>({
+      query: ({ id, lockVersion }) => ({
+        url: `/accounting/bank-reconciliations/${id}`,
+        method: 'DELETE',
+        params: { lockVersion },
+      }),
+      invalidatesTags: ['BankReconciliation'],
+    }),
+    completeBankReconciliation: builder.mutation<
+      BankReconciliationDetailDto,
+      { id: string; lockVersion: number }
+    >({
+      query: ({ id, lockVersion }) => ({
+        url: `/accounting/bank-reconciliations/${id}/complete`,
+        method: 'POST',
+        body: { lockVersion },
+      }),
+      transformResponse: (r: { data: BankReconciliationDetailDto }) => r.data,
+      invalidatesTags: ['BankReconciliation'],
+    }),
+    reopenBankReconciliation: builder.mutation<
+      BankReconciliationDetailDto,
+      { id: string; lockVersion: number }
+    >({
+      query: ({ id, lockVersion }) => ({
+        url: `/accounting/bank-reconciliations/${id}/reopen`,
+        method: 'POST',
+        body: { lockVersion },
+      }),
+      transformResponse: (r: { data: BankReconciliationDetailDto }) => r.data,
+      invalidatesTags: ['BankReconciliation'],
+    }),
+    cancelReopenBankReconciliation: builder.mutation<
+      BankReconciliationDetailDto,
+      { id: string; lockVersion: number }
+    >({
+      query: ({ id, lockVersion }) => ({
+        url: `/accounting/bank-reconciliations/${id}/cancel-reopen`,
+        method: 'POST',
+        body: { lockVersion },
+      }),
+      transformResponse: (r: { data: BankReconciliationDetailDto }) => r.data,
+      invalidatesTags: ['BankReconciliation'],
+    }),
+  }),
+})
 
 export const {
   useGetAccountTreeQuery,
@@ -761,9 +875,37 @@ export const accountingApi = accountingApiSlice
 // to keep `formBApi.test.ts`'s `endpoint.query(...)` assertions working without
 // duplicating the query logic elsewhere.
 ;(() => {
-  const ep = accountingApiSlice.endpoints as unknown as Record<string, { query?: (...args: unknown[]) => unknown }>
-  if (ep.getFormB) ep.getFormB.query = (params: { year: number }) => ({ url: '/accounting/profit-and-loss/form-b', params }) as unknown as never
-  if (ep.getFormBMappings) ep.getFormBMappings.query = () => ({ url: '/accounting/form-b-mappings' }) as unknown as never
-  if (ep.updateFormBMapping) ep.updateFormBMapping.query = ({ accountId, category }: { accountId: string; category: FormBCategory | null }) => ({ url: `/accounting/form-b-mappings/${accountId}`, method: 'PUT', body: { category } }) as unknown as never
-  if (ep.bulkUpdateFormBMappings) ep.bulkUpdateFormBMappings.query = ({ mappings }: { mappings: { accountId: string; category: FormBCategory | null }[] }) => ({ url: '/accounting/form-b-mappings', method: 'PUT', body: { mappings } }) as unknown as never
+  const ep = accountingApiSlice.endpoints as unknown as Record<
+    string,
+    { query?: (...args: unknown[]) => unknown }
+  >
+  if (ep.getFormB)
+    ep.getFormB.query = (params: { year: number }) =>
+      ({ url: '/accounting/profit-and-loss/form-b', params }) as unknown as never
+  if (ep.getFormBMappings)
+    ep.getFormBMappings.query = () => ({ url: '/accounting/form-b-mappings' }) as unknown as never
+  if (ep.updateFormBMapping)
+    ep.updateFormBMapping.query = ({
+      accountId,
+      category,
+    }: {
+      accountId: string
+      category: FormBCategory | null
+    }) =>
+      ({
+        url: `/accounting/form-b-mappings/${accountId}`,
+        method: 'PUT',
+        body: { category },
+      }) as unknown as never
+  if (ep.bulkUpdateFormBMappings)
+    ep.bulkUpdateFormBMappings.query = ({
+      mappings,
+    }: {
+      mappings: { accountId: string; category: FormBCategory | null }[]
+    }) =>
+      ({
+        url: '/accounting/form-b-mappings',
+        method: 'PUT',
+        body: { mappings },
+      }) as unknown as never
 })()

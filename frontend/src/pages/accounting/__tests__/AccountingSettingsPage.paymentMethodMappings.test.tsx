@@ -41,17 +41,171 @@ const {
 
   const mockAccounts = {
     data: [
-      { id: 'cash-1', code: '1100', name: 'Cash on Hand', type: 'Asset' as const, parentId: null, description: null, isActive: true, createdBy: null, isSystem: false, isPostable: true, openingBalance: '0.0000', createdAt: '', updatedAt: '' },
-      { id: 'bank-1', code: '1200', name: 'Checking Account', type: 'Asset' as const, parentId: null, description: null, isActive: true, createdBy: null, isSystem: false, isPostable: true, openingBalance: '0.0000', createdAt: '', updatedAt: '' },
-      { id: 'supp-dep-1', code: '1300', name: 'Supplier Deposits', type: 'Asset' as const, parentId: null, description: null, isActive: true, createdBy: null, isSystem: false, isPostable: true, openingBalance: '0.0000', createdAt: '', updatedAt: '' },
-      { id: 'inv-1', code: '1400', name: 'Inventory Asset', type: 'Asset' as const, parentId: null, description: null, isActive: true, createdBy: null, isSystem: false, isPostable: true, openingBalance: '0.0000', createdAt: '', updatedAt: '' },
-      { id: 'cust-dep-1', code: '2100', name: 'Customer Deposits', type: 'Liability' as const, parentId: null, description: null, isActive: true, createdBy: null, isSystem: false, isPostable: true, openingBalance: '0.0000', createdAt: '', updatedAt: '' },
-      { id: 'obe-1', code: '3100', name: 'Opening Balance Equity', type: 'Equity' as const, parentId: null, description: null, isActive: true, createdBy: null, isSystem: false, isPostable: true, openingBalance: '0.0000', createdAt: '', updatedAt: '' },
-      { id: 'sales-rev-1', code: '4100', name: 'Sales Revenue', type: 'Income' as const, parentId: null, description: null, isActive: true, createdBy: null, isSystem: false, isPostable: true, openingBalance: '0.0000', createdAt: '', updatedAt: '' },
-      { id: 'cogs-1', code: '5100', name: 'Cost of Goods Sold', type: 'Expense' as const, parentId: null, description: null, isActive: true, createdBy: null, isSystem: false, isPostable: true, openingBalance: '0.0000', createdAt: '', updatedAt: '' },
-      { id: 'expense-1', code: '5200', name: 'Default Expense', type: 'Expense' as const, parentId: null, description: null, isActive: true, createdBy: null, isSystem: false, isPostable: true, openingBalance: '0.0000', createdAt: '', updatedAt: '' },
-      { id: 'owner-cap-1', code: '3200', name: 'Owner Capital', type: 'Equity' as const, parentId: null, description: null, isActive: true, createdBy: null, isSystem: false, isPostable: true, openingBalance: '0.0000', createdAt: '', updatedAt: '' },
-      { id: 'owner-draw-1', code: '3300', name: 'Owner Drawings', type: 'Equity' as const, parentId: null, description: null, isActive: true, createdBy: null, isSystem: false, isPostable: true, openingBalance: '0.0000', createdAt: '', updatedAt: '' },
+      {
+        id: 'cash-1',
+        code: '1100',
+        name: 'Cash on Hand',
+        type: 'Asset' as const,
+        parentId: null,
+        description: null,
+        isActive: true,
+        createdBy: null,
+        isSystem: false,
+        isPostable: true,
+        openingBalance: '0.0000',
+        createdAt: '',
+        updatedAt: '',
+      },
+      {
+        id: 'bank-1',
+        code: '1200',
+        name: 'Checking Account',
+        type: 'Asset' as const,
+        parentId: null,
+        description: null,
+        isActive: true,
+        createdBy: null,
+        isSystem: false,
+        isPostable: true,
+        openingBalance: '0.0000',
+        createdAt: '',
+        updatedAt: '',
+      },
+      {
+        id: 'supp-dep-1',
+        code: '1300',
+        name: 'Supplier Deposits',
+        type: 'Asset' as const,
+        parentId: null,
+        description: null,
+        isActive: true,
+        createdBy: null,
+        isSystem: false,
+        isPostable: true,
+        openingBalance: '0.0000',
+        createdAt: '',
+        updatedAt: '',
+      },
+      {
+        id: 'inv-1',
+        code: '1400',
+        name: 'Inventory Asset',
+        type: 'Asset' as const,
+        parentId: null,
+        description: null,
+        isActive: true,
+        createdBy: null,
+        isSystem: false,
+        isPostable: true,
+        openingBalance: '0.0000',
+        createdAt: '',
+        updatedAt: '',
+      },
+      {
+        id: 'cust-dep-1',
+        code: '2100',
+        name: 'Customer Deposits',
+        type: 'Liability' as const,
+        parentId: null,
+        description: null,
+        isActive: true,
+        createdBy: null,
+        isSystem: false,
+        isPostable: true,
+        openingBalance: '0.0000',
+        createdAt: '',
+        updatedAt: '',
+      },
+      {
+        id: 'obe-1',
+        code: '3100',
+        name: 'Opening Balance Equity',
+        type: 'Equity' as const,
+        parentId: null,
+        description: null,
+        isActive: true,
+        createdBy: null,
+        isSystem: false,
+        isPostable: true,
+        openingBalance: '0.0000',
+        createdAt: '',
+        updatedAt: '',
+      },
+      {
+        id: 'sales-rev-1',
+        code: '4100',
+        name: 'Sales Revenue',
+        type: 'Income' as const,
+        parentId: null,
+        description: null,
+        isActive: true,
+        createdBy: null,
+        isSystem: false,
+        isPostable: true,
+        openingBalance: '0.0000',
+        createdAt: '',
+        updatedAt: '',
+      },
+      {
+        id: 'cogs-1',
+        code: '5100',
+        name: 'Cost of Goods Sold',
+        type: 'Expense' as const,
+        parentId: null,
+        description: null,
+        isActive: true,
+        createdBy: null,
+        isSystem: false,
+        isPostable: true,
+        openingBalance: '0.0000',
+        createdAt: '',
+        updatedAt: '',
+      },
+      {
+        id: 'expense-1',
+        code: '5200',
+        name: 'Default Expense',
+        type: 'Expense' as const,
+        parentId: null,
+        description: null,
+        isActive: true,
+        createdBy: null,
+        isSystem: false,
+        isPostable: true,
+        openingBalance: '0.0000',
+        createdAt: '',
+        updatedAt: '',
+      },
+      {
+        id: 'owner-cap-1',
+        code: '3200',
+        name: 'Owner Capital',
+        type: 'Equity' as const,
+        parentId: null,
+        description: null,
+        isActive: true,
+        createdBy: null,
+        isSystem: false,
+        isPostable: true,
+        openingBalance: '0.0000',
+        createdAt: '',
+        updatedAt: '',
+      },
+      {
+        id: 'owner-draw-1',
+        code: '3300',
+        name: 'Owner Drawings',
+        type: 'Equity' as const,
+        parentId: null,
+        description: null,
+        isActive: true,
+        createdBy: null,
+        isSystem: false,
+        isPostable: true,
+        openingBalance: '0.0000',
+        createdAt: '',
+        updatedAt: '',
+      },
     ],
     meta: { total: 11 },
   }
@@ -72,9 +226,39 @@ const {
   }
 
   const pmRows = [
-    { paymentMethodId: 'pm-1', paymentMethodName: 'Maybank', paymentMethodCode: 'MB', accountingChannel: 'BANK' as const, accountId: 'a-1', accountCode: '1210', accountName: 'Maybank', status: 'mapped' as const, invalidReason: null },
-    { paymentMethodId: 'pm-2', paymentMethodName: 'Atome', paymentMethodCode: 'ATM', accountingChannel: 'BANK' as const, accountId: null, accountCode: null, accountName: null, status: 'unmapped' as const, invalidReason: null },
-    { paymentMethodId: 'pm-3', paymentMethodName: 'Shopee', paymentMethodCode: 'SHP', accountingChannel: 'BANK' as const, accountId: 'a-3', accountCode: '1230', accountName: 'Shopee', status: 'invalid' as const, invalidReason: 'inactive' as const },
+    {
+      paymentMethodId: 'pm-1',
+      paymentMethodName: 'Maybank',
+      paymentMethodCode: 'MB',
+      accountingChannel: 'BANK' as const,
+      accountId: 'a-1',
+      accountCode: '1210',
+      accountName: 'Maybank',
+      status: 'mapped' as const,
+      invalidReason: null,
+    },
+    {
+      paymentMethodId: 'pm-2',
+      paymentMethodName: 'Atome',
+      paymentMethodCode: 'ATM',
+      accountingChannel: 'BANK' as const,
+      accountId: null,
+      accountCode: null,
+      accountName: null,
+      status: 'unmapped' as const,
+      invalidReason: null,
+    },
+    {
+      paymentMethodId: 'pm-3',
+      paymentMethodName: 'Shopee',
+      paymentMethodCode: 'SHP',
+      accountingChannel: 'BANK' as const,
+      accountId: 'a-3',
+      accountCode: '1230',
+      accountName: 'Shopee',
+      status: 'invalid' as const,
+      invalidReason: 'inactive' as const,
+    },
   ]
 
   // The page writes the authoritative response into the RTK cache before
@@ -89,11 +273,18 @@ const {
     },
   )
 
-  mockGetAccountingSettingsQuery.mockReturnValue({ data: mockSettings, isLoading: false, error: undefined })
+  mockGetAccountingSettingsQuery.mockReturnValue({
+    data: mockSettings,
+    isLoading: false,
+    error: undefined,
+  })
   mockGetAccountsQuery.mockReturnValue({ data: mockAccounts, isLoading: false, error: undefined })
   mockGetFormBMappingsQuery.mockReturnValue({ data: [], isLoading: false, isError: false })
   mockGetPaymentMethodMappingsQuery.mockImplementation(() => ({
-    data: pmState.rows, isLoading: false, isError: false, error: undefined,
+    data: pmState.rows,
+    isLoading: false,
+    isError: false,
+    error: undefined,
   }))
 
   return {
@@ -126,16 +317,29 @@ vi.mock('@/store/api/accountingApi', () => ({
    * before these two lines existed.
    */
   useGetBalanceSheetGroupsQuery: vi.fn(() => ({
-    data: [], isLoading: false, isError: false, error: undefined,
+    data: [],
+    isLoading: false,
+    isError: false,
+    error: undefined,
   })),
-  useSetBalanceSheetGroupsMutation: vi.fn().mockReturnValue([
-    vi.fn(() => ({ unwrap: () => Promise.resolve([]) })),
-    { isLoading: false },
-  ]),
-  useUpdateAccountingSettingsMutation: vi.fn().mockReturnValue([mockUpdateSettings, { isLoading: false }]),
-  useUpdateFormBMappingMutation: vi.fn().mockReturnValue([vi.fn(() => ({ unwrap: () => Promise.resolve(undefined) })), { isLoading: false }]),
-  useBulkUpdateFormBMappingsMutation: vi.fn().mockReturnValue([vi.fn(() => ({ unwrap: () => Promise.resolve([]) })), { isLoading: false }]),
-  useBulkUpdatePaymentMethodMappingsMutation: vi.fn().mockReturnValue([mockBulkUpdatePaymentMappings, { isLoading: false }]),
+  useSetBalanceSheetGroupsMutation: vi
+    .fn()
+    .mockReturnValue([vi.fn(() => ({ unwrap: () => Promise.resolve([]) })), { isLoading: false }]),
+  useUpdateAccountingSettingsMutation: vi
+    .fn()
+    .mockReturnValue([mockUpdateSettings, { isLoading: false }]),
+  useUpdateFormBMappingMutation: vi
+    .fn()
+    .mockReturnValue([
+      vi.fn(() => ({ unwrap: () => Promise.resolve(undefined) })),
+      { isLoading: false },
+    ]),
+  useBulkUpdateFormBMappingsMutation: vi
+    .fn()
+    .mockReturnValue([vi.fn(() => ({ unwrap: () => Promise.resolve([]) })), { isLoading: false }]),
+  useBulkUpdatePaymentMethodMappingsMutation: vi
+    .fn()
+    .mockReturnValue([mockBulkUpdatePaymentMappings, { isLoading: false }]),
   accountingApi: { util: { updateQueryData: mockUpdateQueryData } },
 }))
 
@@ -144,7 +348,7 @@ vi.mock('@/hooks/useNotification', () => ({
 }))
 
 vi.mock('@/hooks/useRedux', async (importOriginal) => {
-  const actual = await importOriginal() as any
+  const actual = (await importOriginal()) as any
   return { ...actual, useAppDispatch: () => mockDispatch }
 })
 
@@ -190,15 +394,25 @@ beforeEach(() => {
     },
   )
   pmState.rows = pmRows
-  mockGetAccountingSettingsQuery.mockReturnValue({ data: mockSettings, isLoading: false, error: undefined })
+  mockGetAccountingSettingsQuery.mockReturnValue({
+    data: mockSettings,
+    isLoading: false,
+    error: undefined,
+  })
   mockGetAccountsQuery.mockReturnValue({ data: mockAccounts, isLoading: false, error: undefined })
   mockGetFormBMappingsQuery.mockReturnValue({ data: [], isLoading: false, isError: false })
   mockGetPaymentMethodMappingsQuery.mockImplementation(() => ({
-    data: pmState.rows, isLoading: false, isError: false, error: undefined,
+    data: pmState.rows,
+    isLoading: false,
+    isError: false,
+    error: undefined,
   }))
 })
 
-async function stageMappingChange(user: ReturnType<typeof userEvent.setup>, paymentMethodId: string) {
+async function stageMappingChange(
+  user: ReturnType<typeof userEvent.setup>,
+  paymentMethodId: string,
+) {
   await user.click(
     within(screen.getByTestId(`pm-map-select-${paymentMethodId}`)).getByRole('combobox'),
   )
@@ -327,10 +541,18 @@ describe('AccountingSettingsPage — payment method mappings', () => {
   it('writes the server response into the cache before clearing the draft', async () => {
     const order: string[] = []
     const realUseDraft = pmDraftModule.usePaymentMethodMappingDraft
-    const draftSpy = vi.spyOn(pmDraftModule, 'usePaymentMethodMappingDraft').mockImplementation(() => {
-      const value = realUseDraft()
-      return { ...value, reset: () => { order.push('draft-reset'); value.reset() } }
-    })
+    const draftSpy = vi
+      .spyOn(pmDraftModule, 'usePaymentMethodMappingDraft')
+      .mockImplementation(() => {
+        const value = realUseDraft()
+        return {
+          ...value,
+          reset: () => {
+            order.push('draft-reset')
+            value.reset()
+          },
+        }
+      })
     mockUpdateQueryData.mockImplementationOnce((...args: any[]) => {
       order.push('cache-write')
       // Resolving the recipe here catches a no-op that would ship as a
@@ -363,7 +585,10 @@ describe('AccountingSettingsPage — payment method mappings', () => {
    */
   it('surfaces a failed mappings query instead of rendering an empty table', async () => {
     mockGetPaymentMethodMappingsQuery.mockImplementation(() => ({
-      data: undefined, isLoading: false, isError: true, error: { status: 500, data: 'Mappings exploded' },
+      data: undefined,
+      isLoading: false,
+      isError: true,
+      error: { status: 500, data: 'Mappings exploded' },
     }))
 
     try {
@@ -372,7 +597,10 @@ describe('AccountingSettingsPage — payment method mappings', () => {
       expect(screen.queryByTestId('pm-map-select-pm-1')).not.toBeInTheDocument()
     } finally {
       mockGetPaymentMethodMappingsQuery.mockImplementation(() => ({
-        data: pmState.rows, isLoading: false, isError: false, error: undefined,
+        data: pmState.rows,
+        isLoading: false,
+        isError: false,
+        error: undefined,
       }))
     }
   })

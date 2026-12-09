@@ -1,15 +1,7 @@
 import type { PurchaseOrder } from '@/types'
 
 export type PurchaseOrderAction =
-  | 'pay'
-  | 'receive'
-  | 'return'
-  | 'refund'
-  | 'edit'
-  | 'cancel'
-  | 'uncancel'
-  | 'duplicate'
-  | 'print'
+  'pay' | 'receive' | 'return' | 'refund' | 'edit' | 'cancel' | 'uncancel' | 'duplicate' | 'print'
 
 export interface PurchaseOrderActionMeta {
   action: PurchaseOrderAction
@@ -79,4 +71,3 @@ export function getPurchaseOrderActionMetas(order: PurchaseOrder): PurchaseOrder
 
   return metas
 }
-

@@ -80,9 +80,9 @@ describe('RefundDialog', () => {
 
   it('remove button is disabled when only one row remains', () => {
     renderDialog()
-    const removeButtons = screen.getAllByRole('button').filter((btn) =>
-      btn.querySelector('svg[data-testid="DeleteIcon"]'),
-    )
+    const removeButtons = screen
+      .getAllByRole('button')
+      .filter((btn) => btn.querySelector('svg[data-testid="DeleteIcon"]'))
     expect(removeButtons[0]).toBeDisabled()
   })
 
@@ -204,9 +204,11 @@ describe('RefundDialog', () => {
 
     await userEvent.click(screen.getByRole('button', { name: 'Refund' }))
 
-    await waitFor(() => expect(onSubmit).toHaveBeenCalledWith([
-      { paymentMethodId: 'pm-1', amount: '200', reference: undefined },
-    ]))
+    await waitFor(() =>
+      expect(onSubmit).toHaveBeenCalledWith([
+        { paymentMethodId: 'pm-1', amount: '200', reference: undefined },
+      ]),
+    )
   })
 
   it('offers every active method, including ones absent from the seed', async () => {
@@ -226,16 +228,12 @@ describe('RefundDialog', () => {
 
     it('does not render a date picker when showDateField is false/undefined', () => {
       renderDialog({ showDateField: false })
-      expect(
-        screen.queryByRole('group', { name: 'Refund date, line 1' }),
-      ).not.toBeInTheDocument()
+      expect(screen.queryByRole('group', { name: 'Refund date, line 1' })).not.toBeInTheDocument()
     })
 
     it('defaults to no date fields when showDateField is not provided', () => {
       renderDialog()
-      expect(
-        screen.queryByRole('group', { name: 'Refund date, line 1' }),
-      ).not.toBeInTheDocument()
+      expect(screen.queryByRole('group', { name: 'Refund date, line 1' })).not.toBeInTheDocument()
     })
 
     it('submits date value when showDateField is true', async () => {
@@ -302,9 +300,7 @@ describe('money formatting and precision', () => {
     await userEvent.click(screen.getByRole('button', { name: /^refund$/i }))
 
     await waitFor(() =>
-      expect(onSubmit).toHaveBeenCalledWith([
-        expect.objectContaining({ amount: '499.0001' }),
-      ]),
+      expect(onSubmit).toHaveBeenCalledWith([expect.objectContaining({ amount: '499.0001' })]),
     )
   })
 
@@ -318,9 +314,7 @@ describe('money formatting and precision', () => {
     await userEvent.click(screen.getByRole('button', { name: /^refund$/i }))
 
     await waitFor(() =>
-      expect(onSubmit).toHaveBeenCalledWith([
-        expect.objectContaining({ amount: '0.0101' }),
-      ]),
+      expect(onSubmit).toHaveBeenCalledWith([expect.objectContaining({ amount: '0.0101' })]),
     )
   })
 

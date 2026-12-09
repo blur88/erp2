@@ -50,14 +50,18 @@ function getFilterConfig(
     fields: [
       { field: 'period', label: 'Period', type: 'period' },
       {
-        field: 'providerPaymentMethodId', label: 'Provider', type: 'select',
+        field: 'providerPaymentMethodId',
+        label: 'Provider',
+        type: 'select',
         options: providerOptions,
         optionsReady: providersReady,
         optionsLoading: providersLoading,
         emptyLabel: 'All providers',
       },
       {
-        field: 'status', label: 'Status', type: 'select',
+        field: 'status',
+        label: 'Status',
+        type: 'select',
         options: [
           { value: 'DRAFT', label: 'Draft' },
           { value: 'POSTED', label: 'Posted' },
@@ -70,9 +74,15 @@ function getFilterConfig(
 }
 
 export const HEADERS = [
-  'Settlement No', 'Date', 'Provider', 'Provider Reference',
-  'Provider Clearing Account', 'Bank Account', 'Settlement Amount',
-  'Status', 'Actions',
+  'Settlement No',
+  'Date',
+  'Provider',
+  'Provider Reference',
+  'Provider Clearing Account',
+  'Bank Account',
+  'Settlement Amount',
+  'Status',
+  'Actions',
 ]
 
 export default function ProviderSettlementsPage() {
@@ -119,8 +129,9 @@ export default function ProviderSettlementsPage() {
     [providerOptions, providersLoading],
   )
 
-  const { appliedFilters, draftFilters, handlers, hasActiveFilters } =
-    useFilterBar(filterConfig, { onApply: resetPage })
+  const { appliedFilters, draftFilters, handlers, hasActiveFilters } = useFilterBar(filterConfig, {
+    onApply: resetPage,
+  })
 
   // getPeriodDateRange takes a PeriodKey (dateRange.ts:23), but
   // appliedFilters.period is a PeriodValue — an object carrying `key` plus
@@ -154,9 +165,10 @@ export default function ProviderSettlementsPage() {
   const [discard] = useDiscardProviderSettlementMutation()
   const [postSettlement] = usePostProviderSettlementMutation()
   const [reverse] = useReverseProviderSettlementMutation()
-  const [confirm, setConfirm] = useState<
-    { action: 'post' | 'discard' | 'reverse'; row: ProviderSettlement } | null
-  >(null)
+  const [confirm, setConfirm] = useState<{
+    action: 'post' | 'discard' | 'reverse'
+    row: ProviderSettlement
+  } | null>(null)
 
   // Detail and Edit carry the list query as a ticket so every return trip
   // restores the filters. Edit also marks its origin, so the form's
@@ -213,7 +225,8 @@ export default function ProviderSettlementsPage() {
       render: (r) => (r.bankAccount ? `${r.bankAccount.code} ${r.bankAccount.name}` : '—'),
     },
     {
-      key: 'settlementAmount', align: 'right',
+      key: 'settlementAmount',
+      align: 'right',
       render: (r) => (
         <span data-testid="settlement-amount">{formatCurrency(r.settlementAmount)}</span>
       ),
@@ -221,7 +234,8 @@ export default function ProviderSettlementsPage() {
     // `raw` skips EntityTable's Typography wrapper: a Chip is a <div> and
     // cannot nest inside that wrapper's <p>.
     {
-      key: 'status', raw: true,
+      key: 'status',
+      raw: true,
       render: (r) => (
         <Box component="span" sx={{ display: 'inline-flex', gap: 1 }}>
           <StatusChip status={r.status} />
@@ -232,7 +246,8 @@ export default function ProviderSettlementsPage() {
       ),
     },
     {
-      key: 'actions', raw: true,
+      key: 'actions',
+      raw: true,
       render: (r) => (
         <RowActionMenu
           actions={getProviderSettlementActionMetas(r.status).map((m) => ({

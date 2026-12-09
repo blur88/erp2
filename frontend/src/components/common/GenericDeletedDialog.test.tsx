@@ -46,9 +46,7 @@ const makeBulkMutationHook = (
   })),
 ) => vi.fn(() => [fn, { isLoading: false }] as const)
 
-function renderDialog(
-  overrides: Partial<GenericDeletedDialogProps<TestEntity>> = {},
-) {
+function renderDialog(overrides: Partial<GenericDeletedDialogProps<TestEntity>> = {}) {
   const props: GenericDeletedDialogProps<TestEntity> = {
     open: true,
     onClose: vi.fn(),
@@ -135,7 +133,9 @@ describe('GenericDeletedDialog', () => {
       usePermanentDeleteMutation: vi.fn(() => [deleteFn, { isLoading: false }] as const),
     })
 
-    await userEvent.click(screen.getAllByRole('button', { name: 'Permanently Delete (Cannot be undone)' })[0])
+    await userEvent.click(
+      screen.getAllByRole('button', { name: 'Permanently Delete (Cannot be undone)' })[0],
+    )
 
     expect(screen.getByText('Permanently Delete item')).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'Permanently Delete' }))
@@ -286,7 +286,9 @@ describe('GenericDeletedDialog', () => {
         usePermanentDeleteMutation: vi.fn(() => [permanentDeleteFn, { isLoading: false }] as const),
       })
 
-      await userEvent.click(screen.getAllByRole('button', { name: 'Permanently Delete (Cannot be undone)' })[0])
+      await userEvent.click(
+        screen.getAllByRole('button', { name: 'Permanently Delete (Cannot be undone)' })[0],
+      )
       await userEvent.click(screen.getByRole('button', { name: 'Permanently Delete' }))
 
       await waitFor(() => {
@@ -334,7 +336,9 @@ describe('GenericDeletedDialog', () => {
       }))
 
       renderDialog({
-        useBulkPermanentDeleteMutation: vi.fn(() => [bulkPermanentDeleteFn, { isLoading: false }] as const),
+        useBulkPermanentDeleteMutation: vi.fn(
+          () => [bulkPermanentDeleteFn, { isLoading: false }] as const,
+        ),
       })
 
       await userEvent.click(screen.getAllByRole('checkbox')[1])

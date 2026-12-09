@@ -1,12 +1,6 @@
 import { useMemo, useRef } from 'react'
 import { Link as RouterLink, useNavigate } from 'react-router-dom'
-import {
-  Box,
-  Chip,
-  Link,
-  Paper,
-  Typography,
-} from '@mui/material'
+import { Box, Chip, Link, Paper, Typography } from '@mui/material'
 
 import EntityTable, { type ColumnConfig } from '@/components/common/EntityTable'
 import PagePagination from '@/components/common/PagePagination'
@@ -89,8 +83,9 @@ export default function GeneralLedgerPage() {
     [accounts, accountsReady, accountsFetching],
   )
 
-  const { appliedFilters, draftFilters, handlers, hasActiveFilters } =
-    useFilterBar(filterConfig, { onApply: resetPage })
+  const { appliedFilters, draftFilters, handlers, hasActiveFilters } = useFilterBar(filterConfig, {
+    onApply: resetPage,
+  })
 
   const weekStartsOn = getStartOfWeek()
 
@@ -115,7 +110,11 @@ export default function GeneralLedgerPage() {
     ...(appliedFilters.sourceType ? { sourceType: appliedFilters.sourceType } : {}),
   }
 
-  const { data: glData, isFetching, error } = useGetGeneralLedgerQuery(glParams, {
+  const {
+    data: glData,
+    isFetching,
+    error,
+  } = useGetGeneralLedgerQuery(glParams, {
     skip: !effectiveAccountId,
   })
 
@@ -239,7 +238,7 @@ export default function GeneralLedgerPage() {
       hasActiveFilters={hasActiveFilters}
       isFetching={isFetching}
       error={error ? 'Unable to load the general ledger. Please try again.' : null}
-      tableSlot={(
+      tableSlot={
         <Box sx={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0 }}>
           {!hasSelection ? (
             <Paper sx={{ p: 6, textAlign: 'center' }}>
@@ -262,7 +261,15 @@ export default function GeneralLedgerPage() {
                   focusedIndex={-1}
                   onSelect={(m) => navigate(journalEntryHref(m))}
                   listRef={listRef}
-                  headers={['Date', 'Journal No.', 'Description', 'Debit', 'Credit', 'Balance', 'Source']}
+                  headers={[
+                    'Date',
+                    'Journal No.',
+                    'Description',
+                    'Debit',
+                    'Credit',
+                    'Balance',
+                    'Source',
+                  ]}
                   paginationSlot={
                     (glData?.meta.total ?? 0) > 0 ? (
                       <PagePagination
@@ -280,7 +287,7 @@ export default function GeneralLedgerPage() {
             </>
           )}
         </Box>
-      )}
+      }
     />
   )
 }

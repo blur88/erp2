@@ -16,8 +16,12 @@ export function useLineItemKeyNav(
   // even when the keydown fires before React re-renders with updated props.
   const rowCountRef = useRef(rowCount)
   const onAddRowRef = useRef(onAddRow)
-  useEffect(() => { rowCountRef.current = rowCount }, [rowCount])
-  useEffect(() => { onAddRowRef.current = onAddRow }, [onAddRow])
+  useEffect(() => {
+    rowCountRef.current = rowCount
+  }, [rowCount])
+  useEffect(() => {
+    onAddRowRef.current = onAddRow
+  }, [onAddRow])
 
   return useCallback(
     (rowIndex: number, colIndex: number) => (e: React.KeyboardEvent<HTMLElement>) => {

@@ -101,9 +101,15 @@ function renderWithDraft(overrideRows: any = rows, opts: any = {}) {
     )
   }
   vi.mocked(useGetFormBMappingsQuery).mockReturnValue({
-    data: overrideRows, isLoading: false, isError: false,
+    data: overrideRows,
+    isLoading: false,
+    isError: false,
   } as any)
-  return render(<MemoryRouter><Harness /></MemoryRouter>)
+  return render(
+    <MemoryRouter>
+      <Harness />
+    </MemoryRouter>,
+  )
 }
 
 beforeEach(() => {
@@ -122,20 +128,39 @@ describe('FormBMappingSection — failure and permission states', () => {
 
   it('surfaces a rejected save rather than silently closing the control', () => {
     renderSection(
-      [{ accountId: 'a1', code: '6100', name: 'Salaries', type: 'Expense',
-         isActive: true, category: null, eligibility: { eligible: true } }],
+      [
+        {
+          accountId: 'a1',
+          code: '6100',
+          name: 'Salaries',
+          type: 'Expense',
+          isActive: true,
+          category: null,
+          eligibility: { eligible: true },
+        },
+      ],
       { saveError: 'Account 6100 cannot be mapped: INACTIVE' },
     )
-    expect(screen.getByTestId('formb-mapping-save-error'))
-      .toHaveTextContent('Account 6100 cannot be mapped: INACTIVE')
+    expect(screen.getByTestId('formb-mapping-save-error')).toHaveTextContent(
+      'Account 6100 cannot be mapped: INACTIVE',
+    )
   })
 
   // Writes are @Auth(UserRole.ADMIN) server-side; the UI must not invite a
   // change that can only 403.
   it('is read-only for a non-admin', () => {
     renderSection(
-      [{ accountId: 'a1', code: '6100', name: 'Salaries', type: 'Expense',
-         isActive: true, category: 'RENT_LEASE', eligibility: { eligible: true } }],
+      [
+        {
+          accountId: 'a1',
+          code: '6100',
+          name: 'Salaries',
+          type: 'Expense',
+          isActive: true,
+          category: 'RENT_LEASE',
+          eligibility: { eligible: true },
+        },
+      ],
       { isAdmin: false },
     )
     expect(screen.getByTestId('formb-mapping-readonly')).toBeInTheDocument()
@@ -215,11 +240,11 @@ describe('FormBMappingSection', () => {
 
   it('still explains an inactive account in the Account cell, and allows clearing it', () => {
     renderSection(rows)
-    expect(within(screen.getByTestId('formb-map-row-i1')).getByText(/account is inactive/i))
-      .toBeInTheDocument()
+    expect(
+      within(screen.getByTestId('formb-map-row-i1')).getByText(/account is inactive/i),
+    ).toBeInTheDocument()
     expect(screen.getByTestId('formb-map-clear-i1')).toBeEnabled()
   })
-
 })
 
 describe('FormBMappingSection — explaining the rules', () => {
@@ -252,8 +277,10 @@ describe('FormBMappingSection — explaining the rules', () => {
     renderSection(rows)
     const note = screen.getByTestId('formb-identity-note')
     expect(note).toHaveTextContent(/Company Settings/i)
-    expect(within(note).getByRole('link', { name: /company settings/i }))
-      .toHaveAttribute('href', '/settings/company')
+    expect(within(note).getByRole('link', { name: /company settings/i })).toHaveAttribute(
+      'href',
+      '/settings/company',
+    )
   })
 
   // The report falls unmapped accounts back to N24/N13 automatically. A blank
@@ -269,8 +296,15 @@ describe('FormBMappingSection — explaining the rules', () => {
 
   it('distinguishes an explicit N24 mapping from the automatic fallback', () => {
     renderSection([
-      { accountId: 'e1', code: '6900', name: 'Sundry', type: 'Expense',
-        isActive: true, category: 'OTHER_EXPENSES', eligibility: { eligible: true } },
+      {
+        accountId: 'e1',
+        code: '6900',
+        name: 'Sundry',
+        type: 'Expense',
+        isActive: true,
+        category: 'OTHER_EXPENSES',
+        eligibility: { eligible: true },
+      },
     ] as any)
     const cell = screen.getByTestId('formb-map-line-e1')
     expect(cell).toHaveTextContent(/N24 — Other Expenses/)
@@ -281,8 +315,15 @@ describe('FormBMappingSection — explaining the rules', () => {
   it('shows income accounts the income lines, not the expense lines', async () => {
     const user = userEvent.setup()
     renderSection([
-      { accountId: 'in1', code: '4200', name: 'Interest Received', type: 'Income',
-        isActive: true, category: null, eligibility: { eligible: true } },
+      {
+        accountId: 'in1',
+        code: '4200',
+        name: 'Interest Received',
+        type: 'Income',
+        isActive: true,
+        category: null,
+        eligibility: { eligible: true },
+      },
     ] as any)
     await user.click(within(screen.getByTestId('formb-map-select-in1')).getByRole('combobox'))
     expect(screen.getByRole('option', { name: /N11 — Interest and Discounts/ })).toBeInTheDocument()
@@ -356,14 +397,18 @@ describe('FormBMappingSection — staged drafts', () => {
   it('disables every control while a page save is in flight', () => {
     renderWithDraft(rows, { disabled: true })
 
-    expect(within(screen.getByTestId('formb-map-select-a1')).getByRole('combobox')).toHaveAttribute('aria-disabled', 'true')
+    expect(within(screen.getByTestId('formb-map-select-a1')).getByRole('combobox')).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    )
     expect(screen.getByTestId('formb-map-clear-i1')).toBeDisabled()
   })
 
   it('surfaces a save error passed down from the page', () => {
     renderWithDraft(rows, { saveError: 'Account 5150 cannot be mapped' })
 
-    expect(screen.getByTestId('formb-mapping-save-error'))
-      .toHaveTextContent('Account 5150 cannot be mapped')
+    expect(screen.getByTestId('formb-mapping-save-error')).toHaveTextContent(
+      'Account 5150 cannot be mapped',
+    )
   })
 })

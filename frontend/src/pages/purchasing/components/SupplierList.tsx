@@ -39,9 +39,7 @@ export default function SupplierList({
       key: 'status',
       width: '12%',
       raw: true,
-      render: (supplier) => (
-        <StatusChip status={supplier.isActive ? 'active' : 'inactive'} />
-      ),
+      render: (supplier) => <StatusChip status={supplier.isActive ? 'active' : 'inactive'} />,
     },
     {
       key: 'actions',
@@ -52,11 +50,13 @@ export default function SupplierList({
           actions={[
             {
               label: 'View Supplier',
-              onClick: () => navigate(withCurrentListQuery(`/purchasing/suppliers/${supplier.slug}/view`)),
+              onClick: () =>
+                navigate(withCurrentListQuery(`/purchasing/suppliers/${supplier.slug}/view`)),
             },
             {
               label: 'Edit Supplier',
-              onClick: () => navigate(withCurrentListQuery(`/purchasing/suppliers/${supplier.slug}/edit`)),
+              onClick: () =>
+                navigate(withCurrentListQuery(`/purchasing/suppliers/${supplier.slug}/edit`)),
             },
             supplier.isActive
               ? { label: 'Set as Inactive', onClick: () => onStatusToggle(supplier) }
@@ -78,7 +78,9 @@ export default function SupplierList({
       headers={['Company Name', 'Contact Person', 'Type', 'Status', 'Actions']}
       selectedId={undefined}
       focusedIndex={-1}
-      onSelect={(supplier) => navigate(withCurrentListQuery(`/purchasing/suppliers/${supplier.slug}/view`))}
+      onSelect={(supplier) =>
+        navigate(withCurrentListQuery(`/purchasing/suppliers/${supplier.slug}/view`))
+      }
       listRef={{ current: null }}
       dataAttr="supplier"
       paginationSlot={paginationSlot}

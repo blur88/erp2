@@ -1,7 +1,15 @@
 import React from 'react'
 import {
-  Paper, Table, TableBody, TableCell, TableContainer, TableHead,
-  TableRow, CircularProgress, Typography, Alert,
+  Paper,
+  Table,
+  TableBody,
+  TableCell,
+  TableContainer,
+  TableHead,
+  TableRow,
+  CircularProgress,
+  Typography,
+  Alert,
 } from '@mui/material'
 import PagePagination from '@/components/common/PagePagination'
 import type { AuditLog } from '@/types'
@@ -13,19 +21,30 @@ interface LogsTabProps {
   error: string | null
   priceListNameById: Record<string, string>
   total: number
-  page: number          // 1-based
+  page: number // 1-based
   limit: number
   onPageChange: (page: number) => void
   onLimitChange: (limit: number) => void
 }
 
 const LogsTab: React.FC<LogsTabProps> = ({
-  logs, loading, error, total, page, limit, onPageChange, onLimitChange,
+  logs,
+  loading,
+  error,
+  total,
+  page,
+  limit,
+  onPageChange,
+  onLimitChange,
   priceListNameById,
 }) => {
   return (
     <>
-      {error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
+      {error && (
+        <Alert severity="error" sx={{ mb: 2 }}>
+          {error}
+        </Alert>
+      )}
       <Paper>
         <TableContainer>
           <Table>
@@ -49,9 +68,12 @@ const LogsTab: React.FC<LogsTabProps> = ({
               ) : logs.length === 0 ? (
                 <TableRow>
                   <TableCell colSpan={6} align="center" sx={{ py: 6 }}>
-                    <Typography variant="body2" sx={{
-                      color: "text.secondary"
-                    }}>
+                    <Typography
+                      variant="body2"
+                      sx={{
+                        color: 'text.secondary',
+                      }}
+                    >
                       No audit logs found
                     </Typography>
                   </TableCell>
@@ -73,7 +95,7 @@ const LogsTab: React.FC<LogsTabProps> = ({
         />
       </Paper>
     </>
-  );
+  )
 }
 
 export default LogsTab

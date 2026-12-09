@@ -28,11 +28,7 @@ import {
   useGetActivePaymentMethodsForPurchasesQuery,
   useGetActivePaymentMethodsQuery,
 } from '@/store/api/paymentMethodsApi'
-import type {
-  OwnerEquityDocument,
-  OwnerEquityListParams,
-  OwnerEquityType,
-} from '@/types'
+import type { OwnerEquityDocument, OwnerEquityListParams, OwnerEquityType } from '@/types'
 import type { FilterBarConfig, PeriodValue } from '@/types/filterBar.types'
 import { fromScaledAmount, toScaledAmount } from '@/utils/currency'
 import { formatCurrency, formatDate } from '@/utils/formatters'
@@ -110,14 +106,15 @@ export default function OwnerEquityPage() {
   const navigate = useNavigate()
   const location = useLocation()
   const [highlightId, setHighlightId] = useState<string | null>(null)
-  const { page, limit, sortBy, sortOrder, setPage, setLimit, setSort, resetPage } =
-    useListUrlState({
+  const { page, limit, sortBy, sortOrder, setPage, setLimit, setSort, resetPage } = useListUrlState(
+    {
       sort: {
         fields: [EQUITY_SORT_FIELD],
         defaultField: EQUITY_SORT_FIELD,
         defaultOrder: 'desc',
       },
-    })
+    },
+  )
   const [settleRow, setSettleRow] = useState<OwnerEquityDocument | null>(null)
   const [refundRow, setRefundRow] = useState<OwnerEquityDocument | null>(null)
   const [completeRow, setCompleteRow] = useState<OwnerEquityDocument | null>(null)
@@ -237,7 +234,8 @@ export default function OwnerEquityPage() {
   }, [refundDetail])
 
   const netSettledMinor = useMemo(
-    () => (refundDetail?.settlements ?? []).reduce((s, r) => s + (toScaledAmount(r.amount) ?? 0n), 0n),
+    () =>
+      (refundDetail?.settlements ?? []).reduce((s, r) => s + (toScaledAmount(r.amount) ?? 0n), 0n),
     [refundDetail],
   )
   const availableForRefund = fromScaledAmount(netSettledMinor > 0n ? netSettledMinor : 0n)
@@ -250,7 +248,12 @@ export default function OwnerEquityPage() {
     if (!settleRow) return undefined
     // Capital injections are received; cash drawings are paid.
     return settleRow.type === 'CAPITAL_INJECTION'
-      ? { noun: 'Receipt', verbPast: 'Received', submitLabel: 'Record Receipt', lineNoun: 'Receipt' }
+      ? {
+          noun: 'Receipt',
+          verbPast: 'Received',
+          submitLabel: 'Record Receipt',
+          lineNoun: 'Receipt',
+        }
       : { noun: 'Payment', verbPast: 'Paid', submitLabel: 'Record Payment', lineNoun: 'Payment' }
   }, [settleRow])
 
@@ -259,7 +262,14 @@ export default function OwnerEquityPage() {
   }
 
   const handleSettleSubmit = useCallback(
-    async (payments: { paymentMethodId: string; amount: string; paymentDate: string; reference?: string }[]) => {
+    async (
+      payments: {
+        paymentMethodId: string
+        amount: string
+        paymentDate: string
+        reference?: string
+      }[],
+    ) => {
       if (!settleRow) return
       try {
         await doSettleOwnerEquity({
@@ -284,7 +294,9 @@ export default function OwnerEquityPage() {
   )
 
   const handleRefundSubmit = useCallback(
-    async (lines: { paymentMethodId: string; amount: string; reference?: string; date?: string }[]) => {
+    async (
+      lines: { paymentMethodId: string; amount: string; reference?: string; date?: string }[],
+    ) => {
       if (!refundRow) return
       try {
         await doRefundOwnerEquity({
@@ -312,7 +324,9 @@ export default function OwnerEquityPage() {
     if (!completeRow) return
     try {
       await doComplete({ referenceNumber: completeRow.referenceNumber }).unwrap()
-      showSuccess(`${OWNER_EQUITY_TYPE_LABELS[completeRow.type]} ${completeRow.referenceNumber} completed`)
+      showSuccess(
+        `${OWNER_EQUITY_TYPE_LABELS[completeRow.type]} ${completeRow.referenceNumber} completed`,
+      )
       setCompleteRow(null)
     } catch (error) {
       showError(rtkErrorMessage(error, 'Failed to complete'))
@@ -323,7 +337,9 @@ export default function OwnerEquityPage() {
     if (!cancelRow) return
     try {
       await doCancel({ referenceNumber: cancelRow.referenceNumber }).unwrap()
-      showSuccess(`${OWNER_EQUITY_TYPE_LABELS[cancelRow.type]} ${cancelRow.referenceNumber} cancelled`)
+      showSuccess(
+        `${OWNER_EQUITY_TYPE_LABELS[cancelRow.type]} ${cancelRow.referenceNumber} cancelled`,
+      )
       setCancelRow(null)
     } catch (error) {
       showError(rtkErrorMessage(error, 'Failed to cancel'))
@@ -347,51 +363,49 @@ export default function OwnerEquityPage() {
     if (!uncancelRow) return
     try {
       await doUncancel({ referenceNumber: uncancelRow.referenceNumber }).unwrap()
-      showSuccess(`${OWNER_EQUITY_TYPE_LABELS[uncancelRow.type]} ${uncancelRow.referenceNumber} uncancelled`)
+      showSuccess(
+        `${OWNER_EQUITY_TYPE_LABELS[uncancelRow.type]} ${uncancelRow.referenceNumber} uncancelled`,
+      )
       setUncancelRow(null)
     } catch (error) {
       showError(rtkErrorMessage(error, 'Failed to uncancel'))
     }
   }, [uncancelRow, doUncancel, showSuccess, showError])
 
-  const buildRowActions = useCallback(
-    (row: OwnerEquityDocument): RowAction[] => {
-      const metas = getOwnerEquityActionMetas(row)
-      const actions: RowAction[] = [{ label: 'View', onClick: () => handleView(row) }]
-      for (const meta of metas) {
-        actions.push({
-          label: meta.action.charAt(0).toUpperCase() + meta.action.slice(1),
-          onClick: () => {
-            if (meta.action === 'edit') {
-              // Tell the form where Edit was opened from so Save/Cancel/Back
-              // can come back here instead of falling through to Detail.
-              // Issue #1090.
-              navigate(
-                withCurrentListQuery(`/accounting/owner-equity/${row.referenceNumber}/edit`),
-                { state: { ownerEquityEditOrigin: 'list' } },
-              )
-            } else if (meta.action === 'complete') {
-              setCompleteRow(row)
-            } else if (meta.action === 'uncomplete') {
-              setUncompleteRow(row)
-            } else if (meta.action === 'settle') {
-              setSettleRow(row)
-            } else if (meta.action === 'refund') {
-              setRefundRow(row)
-            } else if (meta.action === 'cancel') {
-              setCancelRow(row)
-            } else if (meta.action === 'uncancel') {
-              setUncancelRow(row)
-            }
-          },
-          disabled: meta.disabled,
-          tooltip: meta.tooltip,
-        })
-      }
-      return actions
-    },
-    [],
-  )
+  const buildRowActions = useCallback((row: OwnerEquityDocument): RowAction[] => {
+    const metas = getOwnerEquityActionMetas(row)
+    const actions: RowAction[] = [{ label: 'View', onClick: () => handleView(row) }]
+    for (const meta of metas) {
+      actions.push({
+        label: meta.action.charAt(0).toUpperCase() + meta.action.slice(1),
+        onClick: () => {
+          if (meta.action === 'edit') {
+            // Tell the form where Edit was opened from so Save/Cancel/Back
+            // can come back here instead of falling through to Detail.
+            // Issue #1090.
+            navigate(withCurrentListQuery(`/accounting/owner-equity/${row.referenceNumber}/edit`), {
+              state: { ownerEquityEditOrigin: 'list' },
+            })
+          } else if (meta.action === 'complete') {
+            setCompleteRow(row)
+          } else if (meta.action === 'uncomplete') {
+            setUncompleteRow(row)
+          } else if (meta.action === 'settle') {
+            setSettleRow(row)
+          } else if (meta.action === 'refund') {
+            setRefundRow(row)
+          } else if (meta.action === 'cancel') {
+            setCancelRow(row)
+          } else if (meta.action === 'uncancel') {
+            setUncancelRow(row)
+          }
+        },
+        disabled: meta.disabled,
+        tooltip: meta.tooltip,
+      })
+    }
+    return actions
+  }, [])
 
   const isMonetary = (row: OwnerEquityDocument) =>
     row.type === 'CAPITAL_INJECTION' || row.type === 'CASH_DRAWING'

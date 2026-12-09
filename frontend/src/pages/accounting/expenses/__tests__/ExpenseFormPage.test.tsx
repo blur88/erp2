@@ -31,12 +31,14 @@ const {
   mockGetDocumentNumberSettings: vi.fn(),
 }))
 
-const { mockBlockerState, mockBlockerProceed, mockBlockerReset, mockLocationState } = vi.hoisted(() => ({
-  mockBlockerState: { current: 'idle' as 'idle' | 'blocked' },
-  mockBlockerProceed: vi.fn(),
-  mockBlockerReset: vi.fn(),
-  mockLocationState: { current: null as Record<string, unknown> | null },
-}))
+const { mockBlockerState, mockBlockerProceed, mockBlockerReset, mockLocationState } = vi.hoisted(
+  () => ({
+    mockBlockerState: { current: 'idle' as 'idle' | 'blocked' },
+    mockBlockerProceed: vi.fn(),
+    mockBlockerReset: vi.fn(),
+    mockLocationState: { current: null as Record<string, unknown> | null },
+  }),
+)
 
 vi.mock('react-router-dom', async (importOriginal) => {
   const actual = await importOriginal<typeof import('react-router-dom')>()
@@ -92,17 +94,58 @@ const yy = String(new Date().getFullYear() % 100).padStart(2, '0')
 const EXPENSE_DOC_SETTINGS = {
   data: {
     configurations: [
-      { documentName: 'Expenses', prefix: 'EXP', nextNumber: 1, paddingDigits: 3, lastResetYear: 26 },
+      {
+        documentName: 'Expenses',
+        prefix: 'EXP',
+        nextNumber: 1,
+        paddingDigits: 3,
+        lastResetYear: 26,
+      },
     ],
   },
   isLoading: false,
 }
 
 const defaultAccounts = [
-  { id: 'exp-acc-1', code: '5000', name: 'Office Supplies', type: 'Expense', isActive: true, isPostable: true, balance: '0', children: [] },
-  { id: 'exp-acc-2', code: '5010', name: 'Utilities', type: 'Expense', isActive: true, balance: '0', children: [] },
-  { id: 'cogs-acc', code: '5100', name: 'Cost of Goods Sold', type: 'Expense', isActive: true, isPostable: true, balance: '0', children: [] },
-  { id: 'exp-acc-3', code: '6990', name: 'Other Expenses', type: 'Expense', isActive: true, isPostable: true, balance: '0', children: [] },
+  {
+    id: 'exp-acc-1',
+    code: '5000',
+    name: 'Office Supplies',
+    type: 'Expense',
+    isActive: true,
+    isPostable: true,
+    balance: '0',
+    children: [],
+  },
+  {
+    id: 'exp-acc-2',
+    code: '5010',
+    name: 'Utilities',
+    type: 'Expense',
+    isActive: true,
+    balance: '0',
+    children: [],
+  },
+  {
+    id: 'cogs-acc',
+    code: '5100',
+    name: 'Cost of Goods Sold',
+    type: 'Expense',
+    isActive: true,
+    isPostable: true,
+    balance: '0',
+    children: [],
+  },
+  {
+    id: 'exp-acc-3',
+    code: '6990',
+    name: 'Other Expenses',
+    type: 'Expense',
+    isActive: true,
+    isPostable: true,
+    balance: '0',
+    children: [],
+  },
 ]
 
 const defaultExpense = {
@@ -166,11 +209,21 @@ describe('ExpenseFormPage - Create mode', () => {
     vi.clearAllMocks()
     mockLocationState.current = null
     mockBlockerState.current = 'idle'
-    mockCreateExpense.mockReturnValue({ unwrap: vi.fn().mockResolvedValue({ id: 'new-exp-1', expenseNumber: 'EXP-002' }) })
+    mockCreateExpense.mockReturnValue({
+      unwrap: vi.fn().mockResolvedValue({ id: 'new-exp-1', expenseNumber: 'EXP-002' }),
+    })
     mockUpdateExpense.mockReturnValue({ unwrap: vi.fn().mockResolvedValue({ id: 'exp-1' }) })
     mockGetExpense.mockReturnValue({ data: defaultExpense, isLoading: false, isFetching: false })
-    mockGetAccountTree.mockReturnValue({ data: defaultAccounts, isLoading: false, isFetching: false })
-    mockGetAccountingSettings.mockReturnValue({ data: { defaultExpenseAccountId: 'exp-acc-1', cogsAccountId: 'cogs-acc' }, isLoading: false, isFetching: false })
+    mockGetAccountTree.mockReturnValue({
+      data: defaultAccounts,
+      isLoading: false,
+      isFetching: false,
+    })
+    mockGetAccountingSettings.mockReturnValue({
+      data: { defaultExpenseAccountId: 'exp-acc-1', cogsAccountId: 'cogs-acc' },
+      isLoading: false,
+      isFetching: false,
+    })
     mockGetDocumentNumberSettings.mockReturnValue(EXPENSE_DOC_SETTINGS)
   })
 
@@ -190,7 +243,13 @@ describe('ExpenseFormPage - Create mode', () => {
     mockGetDocumentNumberSettings.mockReturnValue({
       data: {
         configurations: [
-          { documentName: 'Expenses', prefix: 'COST', nextNumber: 42, paddingDigits: 5, lastResetYear: 26 },
+          {
+            documentName: 'Expenses',
+            prefix: 'COST',
+            nextNumber: 42,
+            paddingDigits: 5,
+            lastResetYear: 26,
+          },
         ],
       },
       isLoading: false,
@@ -206,7 +265,10 @@ describe('ExpenseFormPage - Create mode', () => {
   })
 
   it('falls back to Auto-generated when no Expenses configuration exists', () => {
-    mockGetDocumentNumberSettings.mockReturnValue({ data: { configurations: [] }, isLoading: false })
+    mockGetDocumentNumberSettings.mockReturnValue({
+      data: { configurations: [] },
+      isLoading: false,
+    })
     renderCreatePage()
     expect(screen.getByLabelText(/expense no/i)).toHaveValue('Auto-generated')
   })
@@ -236,7 +298,8 @@ describe('ExpenseFormPage - Create mode', () => {
   it('excludes by configured id, not by the 5100 code', async () => {
     mockGetAccountingSettings.mockReturnValue({
       data: { defaultExpenseAccountId: 'exp-acc-1', cogsAccountId: 'exp-acc-3' },
-      isLoading: false, isFetching: false,
+      isLoading: false,
+      isFetching: false,
     })
     const user = userEvent.setup()
     renderCreatePage()
@@ -249,11 +312,14 @@ describe('ExpenseFormPage - Create mode', () => {
   it('keeps 6990 Other Expenses selected by default when it is the configured default', async () => {
     mockGetAccountingSettings.mockReturnValue({
       data: { defaultExpenseAccountId: 'exp-acc-3', cogsAccountId: 'cogs-acc' },
-      isLoading: false, isFetching: false,
+      isLoading: false,
+      isFetching: false,
     })
     renderCreatePage()
     await waitFor(() => {
-      expect(screen.getByRole('combobox', { name: /account/i })).toHaveTextContent('6990 Other Expenses')
+      expect(screen.getByRole('combobox', { name: /account/i })).toHaveTextContent(
+        '6990 Other Expenses',
+      )
     })
   })
 
@@ -281,27 +347,24 @@ describe('ExpenseFormPage - Create mode', () => {
     expect(mockCreateExpense).not.toHaveBeenCalled()
   })
 
-  it.each([
-    ['1e3'],
-    ['.5'],
-    ['+1000'],
-    ['-5'],
-    ['1.00000'],
-    ['abc'],
-    [' 1000 '],
-  ])('rejects malformed amount %j with a format error and no API call', async (amount) => {
-    const user = userEvent.setup()
-    renderCreatePage()
-    await user.type(screen.getByLabelText(/description/i), 'Test expense')
-    await user.click(screen.getByRole('combobox', { name: /account/i }))
-    await user.click(screen.getByRole('option', { name: /5000 office supplies/i }))
-    await user.type(screen.getByLabelText(/amount/i), amount)
-    await user.click(screen.getByRole('button', { name: /create expense/i }))
-    await waitFor(() => {
-      expect(screen.getByText('Enter a valid amount (up to 4 decimal places)')).toBeInTheDocument()
-    })
-    expect(mockCreateExpense).not.toHaveBeenCalled()
-  })
+  it.each([['1e3'], ['.5'], ['+1000'], ['-5'], ['1.00000'], ['abc'], [' 1000 ']])(
+    'rejects malformed amount %j with a format error and no API call',
+    async (amount) => {
+      const user = userEvent.setup()
+      renderCreatePage()
+      await user.type(screen.getByLabelText(/description/i), 'Test expense')
+      await user.click(screen.getByRole('combobox', { name: /account/i }))
+      await user.click(screen.getByRole('option', { name: /5000 office supplies/i }))
+      await user.type(screen.getByLabelText(/amount/i), amount)
+      await user.click(screen.getByRole('button', { name: /create expense/i }))
+      await waitFor(() => {
+        expect(
+          screen.getByText('Enter a valid amount (up to 4 decimal places)'),
+        ).toBeInTheDocument()
+      })
+      expect(mockCreateExpense).not.toHaveBeenCalled()
+    },
+  )
 
   // `' 1000 '` above is the whitespace case: the grammar has no \s, and
   // normalizeAmountInput deliberately does not trim, so it must surface a format
@@ -318,7 +381,9 @@ describe('ExpenseFormPage - Create mode', () => {
     await waitFor(() => {
       expect(screen.getByText('Amount is required')).toBeInTheDocument()
     })
-    expect(screen.queryByText('Enter a valid amount (up to 4 decimal places)')).not.toBeInTheDocument()
+    expect(
+      screen.queryByText('Enter a valid amount (up to 4 decimal places)'),
+    ).not.toBeInTheDocument()
     expect(mockCreateExpense).not.toHaveBeenCalled()
   })
 
@@ -361,7 +426,9 @@ describe('ExpenseFormPage - Create mode', () => {
         expect.objectContaining({ totalAmount: '1000.00' }),
       )
     })
-    expect(screen.queryByText('Enter a valid amount (up to 4 decimal places)')).not.toBeInTheDocument()
+    expect(
+      screen.queryByText('Enter a valid amount (up to 4 decimal places)'),
+    ).not.toBeInTheDocument()
   })
 
   it.each([
@@ -427,7 +494,9 @@ describe('ExpenseFormPage - Create mode', () => {
         expect.objectContaining({ totalAmount: '1000.00' }),
       )
     })
-    expect(screen.queryByText('Enter a valid amount (up to 4 decimal places)')).not.toBeInTheDocument()
+    expect(
+      screen.queryByText('Enter a valid amount (up to 4 decimal places)'),
+    ).not.toBeInTheDocument()
   })
 
   it('still blocks a malformed value submitted with Enter', async () => {
@@ -465,28 +534,28 @@ describe('ExpenseFormPage - Create mode', () => {
     const originalTZ = process.env.TZ
     process.env.TZ = 'Asia/Kuala_Lumpur'
     try {
-    const user = userEvent.setup()
-    // Pin the regional format: the picker's section order follows it, and the
-    // fixed Month-first keystrokes below are only valid under MM/DD/YYYY.
-    localStorage.setItem('dateFormat', 'MM/DD/YYYY')
-    renderCreatePage()
-    await user.type(screen.getByLabelText(/description/i), 'Dated expense')
-    await user.click(screen.getByRole('combobox', { name: /account/i }))
-    await user.click(screen.getByRole('option', { name: /5000 office supplies/i }))
-    await user.type(screen.getByLabelText(/amount/i), '10')
-    // Type a date into the picker's text field; the picker hands the form a
-    // local-midnight Date. On a UTC+ host, formatting that Date via
-    // toISOString would submit the previous day.
-    // MUI X renders the date as Month/Day/Year spinbutton sections; typing
-    // digits auto-advances through them.
-    await user.click(screen.getByRole('spinbutton', { name: 'Month' }))
-    await user.keyboard('07262026')
-    await user.click(screen.getByRole('button', { name: /create expense/i }))
-    await waitFor(() => {
-      expect(mockCreateExpense).toHaveBeenCalledWith(
-        expect.objectContaining({ expenseDate: '2026-07-26' }),
-      )
-    })
+      const user = userEvent.setup()
+      // Pin the regional format: the picker's section order follows it, and the
+      // fixed Month-first keystrokes below are only valid under MM/DD/YYYY.
+      localStorage.setItem('dateFormat', 'MM/DD/YYYY')
+      renderCreatePage()
+      await user.type(screen.getByLabelText(/description/i), 'Dated expense')
+      await user.click(screen.getByRole('combobox', { name: /account/i }))
+      await user.click(screen.getByRole('option', { name: /5000 office supplies/i }))
+      await user.type(screen.getByLabelText(/amount/i), '10')
+      // Type a date into the picker's text field; the picker hands the form a
+      // local-midnight Date. On a UTC+ host, formatting that Date via
+      // toISOString would submit the previous day.
+      // MUI X renders the date as Month/Day/Year spinbutton sections; typing
+      // digits auto-advances through them.
+      await user.click(screen.getByRole('spinbutton', { name: 'Month' }))
+      await user.keyboard('07262026')
+      await user.click(screen.getByRole('button', { name: /create expense/i }))
+      await waitFor(() => {
+        expect(mockCreateExpense).toHaveBeenCalledWith(
+          expect.objectContaining({ expenseDate: '2026-07-26' }),
+        )
+      })
     } finally {
       if (originalTZ === undefined) delete process.env.TZ
       else process.env.TZ = originalTZ
@@ -600,8 +669,16 @@ describe('ExpenseFormPage - Edit mode', () => {
     mockCreateExpense.mockReturnValue({ unwrap: vi.fn().mockResolvedValue({ id: 'new-exp-1' }) })
     mockUpdateExpense.mockReturnValue({ unwrap: vi.fn().mockResolvedValue({ id: 'exp-1' }) })
     mockGetExpense.mockReturnValue({ data: defaultExpense, isLoading: false, isFetching: false })
-    mockGetAccountTree.mockReturnValue({ data: defaultAccounts, isLoading: false, isFetching: false })
-    mockGetAccountingSettings.mockReturnValue({ data: { defaultExpenseAccountId: 'exp-acc-1', cogsAccountId: 'cogs-acc' }, isLoading: false, isFetching: false })
+    mockGetAccountTree.mockReturnValue({
+      data: defaultAccounts,
+      isLoading: false,
+      isFetching: false,
+    })
+    mockGetAccountingSettings.mockReturnValue({
+      data: { defaultExpenseAccountId: 'exp-acc-1', cogsAccountId: 'cogs-acc' },
+      isLoading: false,
+      isFetching: false,
+    })
     mockGetDocumentNumberSettings.mockReturnValue(EXPENSE_DOC_SETTINGS)
   })
 
@@ -676,34 +753,55 @@ describe('ExpenseFormPage - Edit mode', () => {
 
   it('still displays a legacy COGS account on an expense already booked to it', async () => {
     mockGetExpense.mockReturnValue({
-      data: { ...defaultExpense, expenseAccountId: 'cogs-acc', expenseAccount: { id: 'cogs-acc', code: '5100', name: 'Cost of Goods Sold' } },
-      isLoading: false, isFetching: false,
+      data: {
+        ...defaultExpense,
+        expenseAccountId: 'cogs-acc',
+        expenseAccount: { id: 'cogs-acc', code: '5100', name: 'Cost of Goods Sold' },
+      },
+      isLoading: false,
+      isFetching: false,
     })
     renderEditPage()
     await waitFor(() => {
-      expect(screen.getByRole('combobox', { name: /account/i })).toHaveTextContent('5100 Cost of Goods Sold')
+      expect(screen.getByRole('combobox', { name: /account/i })).toHaveTextContent(
+        '5100 Cost of Goods Sold',
+      )
     })
   })
 
   it('drops the legacy COGS option once the user switches away from it', async () => {
     mockGetExpense.mockReturnValue({
-      data: { ...defaultExpense, expenseAccountId: 'cogs-acc', expenseAccount: { id: 'cogs-acc', code: '5100', name: 'Cost of Goods Sold' } },
-      isLoading: false, isFetching: false,
+      data: {
+        ...defaultExpense,
+        expenseAccountId: 'cogs-acc',
+        expenseAccount: { id: 'cogs-acc', code: '5100', name: 'Cost of Goods Sold' },
+      },
+      isLoading: false,
+      isFetching: false,
     })
     const user = userEvent.setup()
     renderEditPage()
     await waitFor(() => {
-      expect(screen.getByRole('combobox', { name: /account/i })).toHaveTextContent('5100 Cost of Goods Sold')
+      expect(screen.getByRole('combobox', { name: /account/i })).toHaveTextContent(
+        '5100 Cost of Goods Sold',
+      )
     })
     await user.click(screen.getByRole('combobox', { name: /account/i }))
     await user.click(within(screen.getByRole('listbox')).getByText('6990 Other Expenses'))
     await user.click(screen.getByRole('combobox', { name: /account/i }))
-    expect(within(screen.getByRole('listbox')).queryByText('5100 Cost of Goods Sold')).not.toBeInTheDocument()
+    expect(
+      within(screen.getByRole('listbox')).queryByText('5100 Cost of Goods Sold'),
+    ).not.toBeInTheDocument()
   })
 
   it('displays a NUMERIC(18,4) amount without its trailing zeros', async () => {
     mockGetExpense.mockReturnValue({
-      data: { ...defaultExpense, totalAmount: '1000.0000', paidAmount: '0.00', balance: '1000.0000' },
+      data: {
+        ...defaultExpense,
+        totalAmount: '1000.0000',
+        paidAmount: '0.00',
+        balance: '1000.0000',
+      },
       isLoading: false,
       isFetching: false,
     })
@@ -717,7 +815,12 @@ describe('ExpenseFormPage - Edit mode', () => {
   it('submits the normalized amount when the field is left untouched', async () => {
     const user = userEvent.setup()
     mockGetExpense.mockReturnValue({
-      data: { ...defaultExpense, totalAmount: '1000.0000', paidAmount: '0.00', balance: '1000.0000' },
+      data: {
+        ...defaultExpense,
+        totalAmount: '1000.0000',
+        paidAmount: '0.00',
+        balance: '1000.0000',
+      },
       isLoading: false,
       isFetching: false,
     })
@@ -774,25 +877,51 @@ describe('ExpenseFormPage - Edit locks', () => {
     mockLocationState.current = null
     mockBlockerState.current = 'idle'
     mockUpdateExpense.mockReturnValue({ unwrap: vi.fn().mockResolvedValue({ id: 'exp-1' }) })
-    mockGetAccountTree.mockReturnValue({ data: defaultAccounts, isLoading: false, isFetching: false })
-    mockGetAccountingSettings.mockReturnValue({ data: { defaultExpenseAccountId: 'exp-acc-1', cogsAccountId: 'cogs-acc' }, isLoading: false, isFetching: false })
+    mockGetAccountTree.mockReturnValue({
+      data: defaultAccounts,
+      isLoading: false,
+      isFetching: false,
+    })
+    mockGetAccountingSettings.mockReturnValue({
+      data: { defaultExpenseAccountId: 'exp-acc-1', cogsAccountId: 'cogs-acc' },
+      isLoading: false,
+      isFetching: false,
+    })
     mockGetDocumentNumberSettings.mockReturnValue(EXPENSE_DOC_SETTINGS)
   })
 
   it('disables account select when expense has payments', async () => {
     const expenseWithPayments = {
       ...defaultExpense,
-      payments: [{ id: 'pmt-1', paymentMethodId: 'pm-1', paymentDate: '2024-06-15', amount: '50.00', reference: null, sourcePaymentId: null }],
+      payments: [
+        {
+          id: 'pmt-1',
+          paymentMethodId: 'pm-1',
+          paymentDate: '2024-06-15',
+          amount: '50.00',
+          reference: null,
+          sourcePaymentId: null,
+        },
+      ],
     }
-    mockGetExpense.mockReturnValue({ data: expenseWithPayments, isLoading: false, isFetching: false })
+    mockGetExpense.mockReturnValue({
+      data: expenseWithPayments,
+      isLoading: false,
+      isFetching: false,
+    })
     renderEditPage()
 
     await waitFor(() => {
-      expect(screen.getByRole('combobox', { name: /account/i })).toHaveAttribute('aria-disabled', 'true')
+      expect(screen.getByRole('combobox', { name: /account/i })).toHaveAttribute(
+        'aria-disabled',
+        'true',
+      )
     })
     const user = userEvent.setup()
     await user.hover(screen.getByRole('combobox', { name: /account/i }))
-    expect(await screen.findByRole('tooltip', { name: /locked after first payment/i })).toBeInTheDocument()
+    expect(
+      await screen.findByRole('tooltip', { name: /locked after first payment/i }),
+    ).toBeInTheDocument()
   })
 
   it('rejects amount below paidAmount when partially paid', async () => {
@@ -802,7 +931,11 @@ describe('ExpenseFormPage - Edit locks', () => {
       balance: '100.00',
       paymentStatus: 'PARTIAL' as const,
     }
-    mockGetExpense.mockReturnValue({ data: partiallyPaidExpense, isLoading: false, isFetching: false })
+    mockGetExpense.mockReturnValue({
+      data: partiallyPaidExpense,
+      isLoading: false,
+      isFetching: false,
+    })
     const user = userEvent.setup()
     renderEditPage()
 
@@ -827,8 +960,16 @@ describe('ExpenseFormPage - Dirty cancel', () => {
     mockLocationState.current = null
     mockCreateExpense.mockReturnValue({ unwrap: vi.fn().mockResolvedValue({ id: 'new-exp-1' }) })
     mockGetExpense.mockReturnValue({ data: defaultExpense, isLoading: false, isFetching: false })
-    mockGetAccountTree.mockReturnValue({ data: defaultAccounts, isLoading: false, isFetching: false })
-    mockGetAccountingSettings.mockReturnValue({ data: { defaultExpenseAccountId: 'exp-acc-1', cogsAccountId: 'cogs-acc' }, isLoading: false, isFetching: false })
+    mockGetAccountTree.mockReturnValue({
+      data: defaultAccounts,
+      isLoading: false,
+      isFetching: false,
+    })
+    mockGetAccountingSettings.mockReturnValue({
+      data: { defaultExpenseAccountId: 'exp-acc-1', cogsAccountId: 'cogs-acc' },
+      isLoading: false,
+      isFetching: false,
+    })
     mockGetDocumentNumberSettings.mockReturnValue(EXPENSE_DOC_SETTINGS)
   })
 
@@ -862,13 +1003,25 @@ describe('ExpenseFormPage - PAID/CANCELLED redirect', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     mockLocationState.current = null
-    mockGetAccountTree.mockReturnValue({ data: defaultAccounts, isLoading: false, isFetching: false })
-    mockGetAccountingSettings.mockReturnValue({ data: { defaultExpenseAccountId: 'exp-acc-1', cogsAccountId: 'cogs-acc' }, isLoading: false, isFetching: false })
+    mockGetAccountTree.mockReturnValue({
+      data: defaultAccounts,
+      isLoading: false,
+      isFetching: false,
+    })
+    mockGetAccountingSettings.mockReturnValue({
+      data: { defaultExpenseAccountId: 'exp-acc-1', cogsAccountId: 'cogs-acc' },
+      isLoading: false,
+      isFetching: false,
+    })
     mockGetDocumentNumberSettings.mockReturnValue(EXPENSE_DOC_SETTINGS)
   })
 
   it('redirects to detail page for a settled expense edit URL', async () => {
-    const paidExpense = { ...defaultExpense, paymentStatus: 'PAID' as const, documentStatus: 'COMPLETED' as const }
+    const paidExpense = {
+      ...defaultExpense,
+      paymentStatus: 'PAID' as const,
+      documentStatus: 'COMPLETED' as const,
+    }
     mockGetExpense.mockReturnValue({ data: paidExpense, isLoading: false, isFetching: false })
     renderEditPage()
     await waitFor(() => {
@@ -877,7 +1030,11 @@ describe('ExpenseFormPage - PAID/CANCELLED redirect', () => {
   })
 
   it('redirects to detail page for CANCELLED expense edit URL', async () => {
-    const cancelledExpense = { ...defaultExpense, documentStatus: 'CANCELLED' as const, paymentStatus: 'UNPAID' as const }
+    const cancelledExpense = {
+      ...defaultExpense,
+      documentStatus: 'CANCELLED' as const,
+      paymentStatus: 'UNPAID' as const,
+    }
     mockGetExpense.mockReturnValue({ data: cancelledExpense, isLoading: false, isFetching: false })
     renderEditPage()
     await waitFor(() => {
@@ -912,7 +1069,11 @@ describe('ExpenseFormPage - PAID/CANCELLED redirect', () => {
   })
 
   it('does not redirect for DRAFT + UNPAID expense edit URL', async () => {
-    const draftExpense = { ...defaultExpense, documentStatus: 'DRAFT' as const, paymentStatus: 'UNPAID' as const }
+    const draftExpense = {
+      ...defaultExpense,
+      documentStatus: 'DRAFT' as const,
+      paymentStatus: 'UNPAID' as const,
+    }
     mockGetExpense.mockReturnValue({ data: draftExpense, isLoading: false, isFetching: false })
     renderEditPage()
     await waitFor(() => {
@@ -929,8 +1090,16 @@ describe('ExpenseFormPage - Edit origin', () => {
     mockBlockerState.current = 'idle'
     mockUpdateExpense.mockReturnValue({ unwrap: vi.fn().mockResolvedValue({ id: 'exp-1' }) })
     mockGetExpense.mockReturnValue({ data: defaultExpense, isLoading: false, isFetching: false })
-    mockGetAccountTree.mockReturnValue({ data: defaultAccounts, isLoading: false, isFetching: false })
-    mockGetAccountingSettings.mockReturnValue({ data: { defaultExpenseAccountId: 'exp-acc-1', cogsAccountId: 'cogs-acc' }, isLoading: false, isFetching: false })
+    mockGetAccountTree.mockReturnValue({
+      data: defaultAccounts,
+      isLoading: false,
+      isFetching: false,
+    })
+    mockGetAccountingSettings.mockReturnValue({
+      data: { defaultExpenseAccountId: 'exp-acc-1', cogsAccountId: 'cogs-acc' },
+      isLoading: false,
+      isFetching: false,
+    })
     mockGetDocumentNumberSettings.mockReturnValue(EXPENSE_DOC_SETTINGS)
   })
 
@@ -1065,8 +1234,16 @@ describe('ExpenseFormPage - Amount normalization in Edit mode', () => {
     mockCreateExpense.mockReturnValue({ unwrap: vi.fn().mockResolvedValue({ id: 'new-exp-1' }) })
     mockUpdateExpense.mockReturnValue({ unwrap: vi.fn().mockResolvedValue({ id: 'exp-1' }) })
     mockGetExpense.mockReturnValue({ data: defaultExpense, isLoading: false, isFetching: false })
-    mockGetAccountTree.mockReturnValue({ data: defaultAccounts, isLoading: false, isFetching: false })
-    mockGetAccountingSettings.mockReturnValue({ data: { defaultExpenseAccountId: 'exp-acc-1', cogsAccountId: 'cogs-acc' }, isLoading: false, isFetching: false })
+    mockGetAccountTree.mockReturnValue({
+      data: defaultAccounts,
+      isLoading: false,
+      isFetching: false,
+    })
+    mockGetAccountingSettings.mockReturnValue({
+      data: { defaultExpenseAccountId: 'exp-acc-1', cogsAccountId: 'cogs-acc' },
+      isLoading: false,
+      isFetching: false,
+    })
     mockGetDocumentNumberSettings.mockReturnValue(EXPENSE_DOC_SETTINGS)
   })
 
@@ -1122,7 +1299,13 @@ describe('ExpenseFormPage - Amount normalization in Edit mode', () => {
   it('still rejects an amount below the paid amount', async () => {
     const user = userEvent.setup()
     mockGetExpense.mockReturnValue({
-      data: { ...defaultExpense, totalAmount: '1000.00', paidAmount: '400.0000', balance: '600.0000', paymentStatus: 'PARTIAL' as const },
+      data: {
+        ...defaultExpense,
+        totalAmount: '1000.00',
+        paidAmount: '400.0000',
+        balance: '600.0000',
+        paymentStatus: 'PARTIAL' as const,
+      },
       isLoading: false,
       isFetching: false,
     })
@@ -1141,7 +1324,13 @@ describe('ExpenseFormPage - Amount normalization in Edit mode', () => {
   it('accepts an amount exactly equal to the paid amount', async () => {
     const user = userEvent.setup()
     mockGetExpense.mockReturnValue({
-      data: { ...defaultExpense, totalAmount: '1000.00', paidAmount: '400.0000', balance: '600.0000', paymentStatus: 'PARTIAL' as const },
+      data: {
+        ...defaultExpense,
+        totalAmount: '1000.00',
+        paidAmount: '400.0000',
+        balance: '600.0000',
+        paymentStatus: 'PARTIAL' as const,
+      },
       isLoading: false,
       isFetching: false,
     })
@@ -1159,5 +1348,4 @@ describe('ExpenseFormPage - Amount normalization in Edit mode', () => {
       )
     })
   })
-
 })

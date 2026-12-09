@@ -48,9 +48,7 @@ function AccountControl({
     row.accountId !== null &&
     !accounts.some((account) => account.id === row.accountId)
   const mappedLabel =
-    row.accountCode && row.accountName
-      ? `${row.accountCode} ${row.accountName}`
-      : row.accountId
+    row.accountCode && row.accountName ? `${row.accountCode} ${row.accountName}` : row.accountId
 
   return (
     <Box
@@ -170,12 +168,7 @@ export default function PaymentMethodMappingSection({
       width: 280,
       raw: true,
       render: (row) => (
-        <AccountControl
-          row={row}
-          accounts={accounts}
-          draft={draft}
-          disabled={disabled}
-        />
+        <AccountControl row={row} accounts={accounts} draft={draft} disabled={disabled} />
       ),
     },
   ]
@@ -184,10 +177,9 @@ export default function PaymentMethodMappingSection({
     <PageSection label="Payment Method Mapping">
       <Box sx={{ p: 2, display: 'flex', flexDirection: 'column', gap: 2 }}>
         <Typography variant="body2" color="text.secondary">
-          Each active payment method posts into the account mapped here. A method
-          with no mapping falls back to its channel default configured under
-          Default Accounts — cash methods to the Cash Account, bank methods to
-          the Bank Account.
+          Each active payment method posts into the account mapped here. A method with no mapping
+          falls back to its channel default configured under Default Accounts — cash methods to the
+          Cash Account, bank methods to the Bank Account.
         </Typography>
 
         <SettingsTableFrame>

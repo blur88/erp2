@@ -118,13 +118,15 @@ export default function PaymentDialog({
   useEffect(() => {
     if (!open || loading || lines.length > 0 || paymentMethods.length === 0) return
     const cashMethod = paymentMethods.find((m) => m.code === 'CASH')
-    setLines([{
-      id: newId(),
-      paymentMethodId: cashMethod?.id || paymentMethods[0]?.id || '',
-      amount: outstandingMinor > 0n ? toAmountInputValue(fromScaledAmount(outstandingMinor)) : '',
-      paymentDate: getCurrentDate(),
-      reference: '',
-    }])
+    setLines([
+      {
+        id: newId(),
+        paymentMethodId: cashMethod?.id || paymentMethods[0]?.id || '',
+        amount: outstandingMinor > 0n ? toAmountInputValue(fromScaledAmount(outstandingMinor)) : '',
+        paymentDate: getCurrentDate(),
+        reference: '',
+      },
+    ])
   }, [open, loading, paymentMethods, lines.length, outstandingMinor])
 
   const enteredMinor = sumScaledAmounts(lines.map((l) => l.amount))
@@ -146,13 +148,16 @@ export default function PaymentDialog({
   const addLine = useCallback(() => {
     setUserHasEdited(true)
     const cashMethod = paymentMethods.find((m) => m.code === 'CASH')
-    setLines((prev) => [...prev, {
-      id: newId(),
-      paymentMethodId: cashMethod?.id || paymentMethods[0]?.id || '',
-      amount: remainingMinor > 0n ? toAmountInputValue(fromScaledAmount(remainingMinor)) : '',
-      paymentDate: getCurrentDate(),
-      reference: '',
-    }])
+    setLines((prev) => [
+      ...prev,
+      {
+        id: newId(),
+        paymentMethodId: cashMethod?.id || paymentMethods[0]?.id || '',
+        amount: remainingMinor > 0n ? toAmountInputValue(fromScaledAmount(remainingMinor)) : '',
+        paymentDate: getCurrentDate(),
+        reference: '',
+      },
+    ])
   }, [paymentMethods, remainingMinor])
 
   const removeLine = useCallback((index: number) => {
@@ -218,15 +223,21 @@ export default function PaymentDialog({
       summary={
         <>
           <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 1 }}>
-            <Typography variant="body2" sx={{ color: 'text.secondary' }}>Total</Typography>
+            <Typography variant="body2" sx={{ color: 'text.secondary' }}>
+              Total
+            </Typography>
             <Typography variant="body2">{formatCurrency(totalAmount)}</Typography>
           </Box>
           <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 1 }}>
-            <Typography variant="body2" sx={{ color: 'text.secondary' }}>Previously {terms.verbPast}</Typography>
+            <Typography variant="body2" sx={{ color: 'text.secondary' }}>
+              Previously {terms.verbPast}
+            </Typography>
             <Typography variant="body2">{formatCurrency(paidAmount)}</Typography>
           </Box>
           <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 2 }}>
-            <Typography variant="body2" sx={{ fontWeight: 'bold' }}>Outstanding Balance</Typography>
+            <Typography variant="body2" sx={{ fontWeight: 'bold' }}>
+              Outstanding Balance
+            </Typography>
             <Typography variant="body2" sx={{ fontWeight: 'bold' }}>
               {formatCurrency(fromScaledAmount(outstandingMinor))}
             </Typography>
@@ -236,14 +247,21 @@ export default function PaymentDialog({
       totals={
         <>
           <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 0.5 }}>
-            <Typography variant="body2" sx={{ fontWeight: 'bold' }}>Total {terms.noun}</Typography>
+            <Typography variant="body2" sx={{ fontWeight: 'bold' }}>
+              Total {terms.noun}
+            </Typography>
             <Typography variant="body2" sx={{ fontWeight: 'bold' }}>
               {formatCurrency(fromScaledAmount(totalEnteredMinor))}
             </Typography>
           </Box>
           <Box sx={{ display: 'flex', justifyContent: 'space-between' }}>
-            <Typography variant="body2" sx={{ color: 'text.secondary' }}>Remaining</Typography>
-            <Typography variant="body2" color={remainingMinor < 0n ? 'error.main' : 'text.secondary'}>
+            <Typography variant="body2" sx={{ color: 'text.secondary' }}>
+              Remaining
+            </Typography>
+            <Typography
+              variant="body2"
+              color={remainingMinor < 0n ? 'error.main' : 'text.secondary'}
+            >
               {formatCurrency(fromScaledAmount(absRemaining))}
               {remainingMinor < 0n ? ' (overpayment)' : ''}
             </Typography>
@@ -254,19 +272,28 @@ export default function PaymentDialog({
         <>
           {isOverpaying && (
             <Alert severity="warning" sx={{ mt: 2 }}>
-              Total payment exceeds outstanding balance by {formatCurrency(fromScaledAmount(absRemaining))}.
+              Total payment exceeds outstanding balance by{' '}
+              {formatCurrency(fromScaledAmount(absRemaining))}.
             </Alert>
           )}
-          {error && <Alert severity="error" sx={{ mt: 2 }}>{error}</Alert>}
+          {error && (
+            <Alert severity="error" sx={{ mt: 2 }}>
+              {error}
+            </Alert>
+          )}
         </>
       }
       actions={
         <>
-          <Button onClick={handleRequestClose} disabled={submitting}>Cancel</Button>
+          <Button onClick={handleRequestClose} disabled={submitting}>
+            Cancel
+          </Button>
           <Button
             variant="contained"
             onClick={handleSubmit}
-            disabled={submitting || loading || noMethods || hasInvalidAmount || totalEnteredMinor <= 0n}
+            disabled={
+              submitting || loading || noMethods || hasInvalidAmount || totalEnteredMinor <= 0n
+            }
             startIcon={submitting ? <CircularProgress size={16} /> : undefined}
           >
             {submitting ? 'Recording...' : terms.submitLabel}
@@ -312,7 +339,9 @@ export default function PaymentDialog({
               displayEmpty
               inputProps={{ 'aria-label': `${terms.lineNoun} method, line ${index + 1}` }}
             >
-              <MenuItem value="" disabled>Method</MenuItem>
+              <MenuItem value="" disabled>
+                Method
+              </MenuItem>
               {paymentMethods.map((pm) => (
                 <MenuItem key={pm.id} value={pm.id}>
                   {pm.name}

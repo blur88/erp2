@@ -2,7 +2,7 @@ import { configureStore } from '@reduxjs/toolkit'
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { Provider } from 'react-redux'
-import { BrowserRouter, MemoryRouter, Route, Routes, useLocation  } from 'react-router-dom'
+import { BrowserRouter, MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { SalesOrder } from '@/types'
@@ -213,7 +213,10 @@ describe('SalesOrderDetailPage', () => {
   })
 
   it('shows confirm dialog when Fulfill is clicked', async () => {
-    mockGetSalesOrderByNumber.mockReturnValue({ data: makeOrder({ status: 'DRAFT', paymentStatus: 'PAID' }), isLoading: false })
+    mockGetSalesOrderByNumber.mockReturnValue({
+      data: makeOrder({ status: 'DRAFT', paymentStatus: 'PAID' }),
+      isLoading: false,
+    })
     renderPage()
     await userEvent.click(screen.getByRole('button', { name: 'Fulfill' }))
     expect(screen.getByText(/Fulfill this order/i)).toBeInTheDocument()
@@ -236,7 +239,10 @@ describe('SalesOrderDetailPage', () => {
   })
 
   it('shows confirm dialog when Unfulfill is clicked', async () => {
-    mockGetSalesOrderByNumber.mockReturnValue({ data: makeOrder({ status: 'FULFILLED', paymentStatus: 'PAID' }), isLoading: false })
+    mockGetSalesOrderByNumber.mockReturnValue({
+      data: makeOrder({ status: 'FULFILLED', paymentStatus: 'PAID' }),
+      isLoading: false,
+    })
     renderPage()
     await userEvent.click(screen.getByRole('button', { name: 'Unfulfill' }))
     expect(screen.getByText(/Revert this order/i)).toBeInTheDocument()
@@ -261,7 +267,10 @@ describe('SalesOrderDetailPage', () => {
   })
 
   it('opens RefundDialog when Refund is clicked', async () => {
-    mockGetSalesOrderByNumber.mockReturnValue({ data: makeOrder({ status: 'DRAFT', paymentStatus: 'PAID' }), isLoading: false })
+    mockGetSalesOrderByNumber.mockReturnValue({
+      data: makeOrder({ status: 'DRAFT', paymentStatus: 'PAID' }),
+      isLoading: false,
+    })
     renderPage()
     await userEvent.click(screen.getByRole('button', { name: 'Refund' }))
     expect(screen.getByText('RefundDialog')).toBeInTheDocument()

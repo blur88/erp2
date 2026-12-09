@@ -57,22 +57,23 @@ describe('NotificationPanel copy button', () => {
     anchorEl.style.left = '12px'
     anchorEl.style.width = '40px'
     anchorEl.style.height = '20px'
-    anchorEl.getBoundingClientRect = vi.fn(() => ({
-      x: 12,
-      y: 12,
-      top: 12,
-      left: 12,
-      right: 52,
-      bottom: 32,
-      width: 40,
-      height: 20,
-      toJSON: () => ({}),
-    } as DOMRect))
+    anchorEl.getBoundingClientRect = vi.fn(
+      () =>
+        ({
+          x: 12,
+          y: 12,
+          top: 12,
+          left: 12,
+          right: 52,
+          bottom: 32,
+          width: 40,
+          height: 20,
+          toJSON: () => ({}),
+        }) as DOMRect,
+    )
     document.body.appendChild(anchorEl)
 
-    render(
-      <NotificationPanel anchorEl={anchorEl} open={true} onClose={vi.fn()} />,
-    )
+    render(<NotificationPanel anchorEl={anchorEl} open={true} onClose={vi.fn()} />)
 
     const copyButton = screen.getByTestId('ContentCopyIcon').closest('button')
     expect(copyButton).not.toBeNull()
@@ -88,10 +89,20 @@ describe('NotificationPanel copy button', () => {
     const copyToClipboardSpy = vi.spyOn(clipboardUtils, 'copyToClipboard').mockResolvedValue(true)
 
     const anchorEl = document.createElement('button')
-    anchorEl.getBoundingClientRect = vi.fn(() => ({
-      x: 12, y: 12, top: 12, left: 12, right: 52, bottom: 32, width: 40, height: 20,
-      toJSON: () => ({}),
-    } as DOMRect))
+    anchorEl.getBoundingClientRect = vi.fn(
+      () =>
+        ({
+          x: 12,
+          y: 12,
+          top: 12,
+          left: 12,
+          right: 52,
+          bottom: 32,
+          width: 40,
+          height: 20,
+          toJSON: () => ({}),
+        }) as DOMRect,
+    )
     document.body.appendChild(anchorEl)
 
     render(<NotificationPanel anchorEl={anchorEl} open={true} onClose={vi.fn()} />)

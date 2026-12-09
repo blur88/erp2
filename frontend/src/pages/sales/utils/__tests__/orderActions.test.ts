@@ -2,8 +2,10 @@ import { describe, expect, it } from 'vitest'
 import type { SalesOrder } from '@/types'
 import { getOrderActions, getOrderActionMetas } from '../orderActions'
 
-const makeOrder = (status: SalesOrder['status'], paymentStatus: SalesOrder['paymentStatus']): SalesOrder =>
-  ({ id: 'o1', orderNumber: 'SO-26-001', status, paymentStatus } as SalesOrder)
+const makeOrder = (
+  status: SalesOrder['status'],
+  paymentStatus: SalesOrder['paymentStatus'],
+): SalesOrder => ({ id: 'o1', orderNumber: 'SO-26-001', status, paymentStatus }) as SalesOrder
 
 describe('getOrderActions', () => {
   it('DRAFT + UNPAID: pay, edit, cancel, duplicate, print — no fulfill, refund, uncancel', () => {

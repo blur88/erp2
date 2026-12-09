@@ -54,8 +54,12 @@ const CategoryFormPage: React.FC = () => {
 
   const preselectedParentId = searchParams.get('parentId')
 
-  const { data: category, isFetching: isFetchingCategory } = useGetCategoryBySlugQuery(slug!, { skip: !slug })
-  const { data: allCategories } = useGetCategoriesQuery(undefined, { skip: isEditMode || !preselectedParentId })
+  const { data: category, isFetching: isFetchingCategory } = useGetCategoryBySlugQuery(slug!, {
+    skip: !slug,
+  })
+  const { data: allCategories } = useGetCategoriesQuery(undefined, {
+    skip: isEditMode || !preselectedParentId,
+  })
   const [createCategory, { isLoading: isCreating }] = useCreateCategoryMutation()
   const [updateCategory, { isLoading: isUpdating }] = useUpdateCategoryMutation()
   const { showSuccess, showError } = useNotification()
@@ -107,9 +111,7 @@ const CategoryFormPage: React.FC = () => {
     if (!isEditMode && preselectedParentId) {
       setValue('parentId', preselectedParentId)
       const resolved = allCategories?.find((c) => c.id === preselectedParentId)
-      setSelectedParent(
-        resolved ?? ({ id: preselectedParentId, name: '' } as Category),
-      )
+      setSelectedParent(resolved ?? ({ id: preselectedParentId, name: '' } as Category))
     }
   }, [isEditMode, preselectedParentId, setValue, allCategories])
 
@@ -160,7 +162,9 @@ const CategoryFormPage: React.FC = () => {
     <>
       <PageHeader
         title={isEditMode ? 'Edit Category' : 'Create Category'}
-        subtitle={isEditMode ? `Editing ${category?.name ?? ''}` : 'Add a new category to organize products'}
+        subtitle={
+          isEditMode ? `Editing ${category?.name ?? ''}` : 'Add a new category to organize products'
+        }
         variant="workflow"
         backAction={handleCancel}
       />
@@ -170,7 +174,9 @@ const CategoryFormPage: React.FC = () => {
           <Grid size={{ xs: 12, md: 6 }} sx={{ display: 'flex', flexDirection: 'column' }}>
             <Card sx={{ flex: 1 }}>
               <CardContent>
-                <Typography variant="h6" gutterBottom>Category Information</Typography>
+                <Typography variant="h6" gutterBottom>
+                  Category Information
+                </Typography>
                 <Grid container spacing={2}>
                   <Grid size={12}>
                     <Controller
@@ -185,10 +191,7 @@ const CategoryFormPage: React.FC = () => {
                           size="small"
                           disabled={isSaving}
                           error={!!errors.name || hasNameDuplicate}
-                          helperText={
-                            errors.name?.message ||
-                            (hasNameDuplicate ? nameError : '')
-                          }
+                          helperText={errors.name?.message || (hasNameDuplicate ? nameError : '')}
                         />
                       )}
                     />
@@ -208,9 +211,7 @@ const CategoryFormPage: React.FC = () => {
                           label="Parent Category"
                           size="small"
                           disabled={isSaving}
-                          excludeCategories={
-                            isEditMode && editId ? [editId] : undefined
-                          }
+                          excludeCategories={isEditMode && editId ? [editId] : undefined}
                         />
                       )}
                     />
@@ -222,8 +223,17 @@ const CategoryFormPage: React.FC = () => {
 
           <Grid size={{ xs: 12, md: 6 }} sx={{ display: 'flex', flexDirection: 'column' }}>
             <Card sx={{ display: 'flex', flexDirection: 'column', flexGrow: 1 }}>
-              <CardContent sx={{ display: 'flex', flexDirection: 'column', height: '100%', boxSizing: 'border-box' }}>
-                <Typography variant="h6" gutterBottom>Description</Typography>
+              <CardContent
+                sx={{
+                  display: 'flex',
+                  flexDirection: 'column',
+                  height: '100%',
+                  boxSizing: 'border-box',
+                }}
+              >
+                <Typography variant="h6" gutterBottom>
+                  Description
+                </Typography>
                 <Box sx={{ flexGrow: 1, display: 'flex', flexDirection: 'column', mt: 1 }}>
                   <Controller
                     name="description"
@@ -258,21 +268,17 @@ const CategoryFormPage: React.FC = () => {
 
           <Grid size={12}>
             <Box sx={{ display: 'flex', gap: 2, justifyContent: 'flex-end' }}>
-              <AppButton
-                variant="secondary"
-                onClick={handleCancel}
-                disabled={isSaving}
-              >
+              <AppButton variant="secondary" onClick={handleCancel} disabled={isSaving}>
                 Cancel
               </AppButton>
-              <AppButton
-                variant="primary"
-                type="submit"
-                disabled={isSaving || hasNameDuplicate}
-              >
+              <AppButton variant="primary" type="submit" disabled={isSaving || hasNameDuplicate}>
                 {isSaving
-                  ? (isEditMode ? 'Updating...' : 'Creating...')
-                  : (isEditMode ? 'Update Category' : 'Create Category')}
+                  ? isEditMode
+                    ? 'Updating...'
+                    : 'Creating...'
+                  : isEditMode
+                    ? 'Update Category'
+                    : 'Create Category'}
               </AppButton>
             </Box>
           </Grid>

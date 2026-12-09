@@ -1,31 +1,31 @@
-import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
-import { Provider } from 'react-redux';
-import { BrowserRouter, MemoryRouter, Routes, Route } from 'react-router-dom';
-import { configureStore } from '@reduxjs/toolkit';
-import '@testing-library/jest-dom/vitest';
-import ProtectedRoute from '../ProtectedRoute';
-import authReducer from '../../../store/slices/authSlice';
+import { describe, it, expect, beforeEach, vi } from 'vitest'
+import { render, screen } from '@testing-library/react'
+import { Provider } from 'react-redux'
+import { BrowserRouter, MemoryRouter, Routes, Route } from 'react-router-dom'
+import { configureStore } from '@reduxjs/toolkit'
+import '@testing-library/jest-dom/vitest'
+import ProtectedRoute from '../ProtectedRoute'
+import authReducer from '../../../store/slices/authSlice'
 
 // Mock navigate
-const mockNavigate = vi.fn();
+const mockNavigate = vi.fn()
 vi.mock('react-router-dom', async () => {
-  const actual = await vi.importActual('react-router-dom');
+  const actual = await vi.importActual('react-router-dom')
   return {
     ...actual,
     Navigate: ({ to }: { to: string }) => {
-      mockNavigate(to);
-      return <div>Redirected to {to}</div>;
+      mockNavigate(to)
+      return <div>Redirected to {to}</div>
     },
-  };
-});
+  }
+})
 
 describe('ProtectedRoute', () => {
-  const TestComponent = () => <div>Protected Content</div>;
+  const TestComponent = () => <div>Protected Content</div>
 
   beforeEach(() => {
-    vi.clearAllMocks();
-  });
+    vi.clearAllMocks()
+  })
 
   it('should render children when user is authenticated', () => {
     const store = configureStore({
@@ -54,7 +54,7 @@ describe('ProtectedRoute', () => {
           error: null,
         },
       },
-    });
+    })
 
     render(
       <Provider store={store}>
@@ -63,11 +63,11 @@ describe('ProtectedRoute', () => {
             <TestComponent />
           </ProtectedRoute>
         </BrowserRouter>
-      </Provider>
-    );
+      </Provider>,
+    )
 
-    expect(screen.getByText('Protected Content')).toBeInTheDocument();
-  });
+    expect(screen.getByText('Protected Content')).toBeInTheDocument()
+  })
 
   it('should redirect to login when user is not authenticated', () => {
     const store = configureStore({
@@ -84,7 +84,7 @@ describe('ProtectedRoute', () => {
           error: null,
         },
       },
-    });
+    })
 
     render(
       <Provider store={store}>
@@ -100,12 +100,12 @@ describe('ProtectedRoute', () => {
             />
           </Routes>
         </BrowserRouter>
-      </Provider>
-    );
+      </Provider>,
+    )
 
-    expect(screen.queryByText('Protected Content')).not.toBeInTheDocument();
-    expect(screen.getByText(/redirected to \/login/i)).toBeInTheDocument();
-  });
+    expect(screen.queryByText('Protected Content')).not.toBeInTheDocument()
+    expect(screen.getByText(/redirected to \/login/i)).toBeInTheDocument()
+  })
 
   it('should show loading spinner while loading', () => {
     const store = configureStore({
@@ -122,7 +122,7 @@ describe('ProtectedRoute', () => {
           error: null,
         },
       },
-    });
+    })
 
     render(
       <Provider store={store}>
@@ -131,12 +131,12 @@ describe('ProtectedRoute', () => {
             <TestComponent />
           </ProtectedRoute>
         </BrowserRouter>
-      </Provider>
-    );
+      </Provider>,
+    )
 
-    expect(screen.getByRole('progressbar')).toBeInTheDocument();
-    expect(screen.queryByText('Protected Content')).not.toBeInTheDocument();
-  });
+    expect(screen.getByRole('progressbar')).toBeInTheDocument()
+    expect(screen.queryByText('Protected Content')).not.toBeInTheDocument()
+  })
 
   it('should preserve return URL when redirecting to login', () => {
     const store = configureStore({
@@ -153,7 +153,7 @@ describe('ProtectedRoute', () => {
           error: null,
         },
       },
-    });
+    })
 
     render(
       <Provider store={store}>
@@ -169,12 +169,12 @@ describe('ProtectedRoute', () => {
             />
           </Routes>
         </MemoryRouter>
-      </Provider>
-    );
+      </Provider>,
+    )
 
     // The redirect should include the return URL as state
-    expect(screen.queryByText('Protected Content')).not.toBeInTheDocument();
-  });
+    expect(screen.queryByText('Protected Content')).not.toBeInTheDocument()
+  })
 
   it('should not render children if authentication is in progress', () => {
     const store = configureStore({
@@ -191,7 +191,7 @@ describe('ProtectedRoute', () => {
           error: null,
         },
       },
-    });
+    })
 
     render(
       <Provider store={store}>
@@ -200,10 +200,10 @@ describe('ProtectedRoute', () => {
             <TestComponent />
           </ProtectedRoute>
         </BrowserRouter>
-      </Provider>
-    );
+      </Provider>,
+    )
 
-    expect(screen.queryByText('Protected Content')).not.toBeInTheDocument();
-    expect(screen.getByRole('progressbar')).toBeInTheDocument();
-  });
-});
+    expect(screen.queryByText('Protected Content')).not.toBeInTheDocument()
+    expect(screen.getByRole('progressbar')).toBeInTheDocument()
+  })
+})

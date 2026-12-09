@@ -71,8 +71,7 @@ export const ELIGIBILITY_REASON_TEXT: Record<FormBEligibilityReason, string> = {
     'Holds an expense category but is not an Expense account. Clear the mapping, or correct the account type.',
   NOT_INCOME_TYPE:
     'Holds an income category but is not an Income account. Clear the mapping, or correct the account type.',
-  NOT_POSTABLE:
-    'Header account — map its child accounts instead.',
+  NOT_POSTABLE: 'Header account — map its child accounts instead.',
   INACTIVE:
     'Account is inactive, so its mapping can no longer be changed. Existing mappings still apply to past years.',
   IS_CONFIGURED_ROOT:

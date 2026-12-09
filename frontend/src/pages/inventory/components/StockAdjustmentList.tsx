@@ -20,7 +20,15 @@ interface Props {
   onRevert?: (a: StockAdjustment) => void
 }
 
-export default function StockAdjustmentList({ rows, total, loading, paginationSlot, hasActiveFilters, onComplete, onRevert }: Props) {
+export default function StockAdjustmentList({
+  rows,
+  total,
+  loading,
+  paginationSlot,
+  hasActiveFilters,
+  onComplete,
+  onRevert,
+}: Props) {
   const navigate = useNavigate()
   // Rendered by the stock adjustments list page, so location.search IS the list's query.
   const { search } = useLocation()
@@ -29,16 +37,35 @@ export default function StockAdjustmentList({ rows, total, loading, paginationSl
     { key: 'adjustmentNumber', width: '30%', render: (a) => a.adjustmentNumber },
     { key: 'date', width: '16%', render: (a) => formatDate(a.adjustmentDate) },
     { key: 'status', width: '14%', raw: true, render: (a) => <StatusChip status={a.status} /> },
-    { key: 'itemCount', width: '14%', raw: true, render: (a) => <StockAdjustmentItemsPopover adjustment={a} /> },
+    {
+      key: 'itemCount',
+      width: '14%',
+      raw: true,
+      render: (a) => <StockAdjustmentItemsPopover adjustment={a} />,
+    },
     { key: 'totalValue', width: '18%', render: (a) => formatCurrency(a.totalValue) },
     {
-      key: 'actions', width: '8%', raw: true,
+      key: 'actions',
+      width: '8%',
+      raw: true,
       render: (a) => {
         const isDraft = a.status === 'draft'
         const isCompleted = a.status === 'completed'
         const actions = [
-          { label: 'View', onClick: () => navigate(withCurrentListQuery(`/inventory/stock-adjustments/${a.id}/view`)) },
-          ...(isDraft ? [{ label: 'Edit', onClick: () => navigate(withCurrentListQuery(`/inventory/stock-adjustments/${a.id}/edit`)) }] : []),
+          {
+            label: 'View',
+            onClick: () =>
+              navigate(withCurrentListQuery(`/inventory/stock-adjustments/${a.id}/view`)),
+          },
+          ...(isDraft
+            ? [
+                {
+                  label: 'Edit',
+                  onClick: () =>
+                    navigate(withCurrentListQuery(`/inventory/stock-adjustments/${a.id}/edit`)),
+                },
+              ]
+            : []),
           ...(isDraft && onComplete ? [{ label: 'Complete', onClick: () => onComplete(a) }] : []),
           ...(isCompleted && onRevert ? [{ label: 'Revert', onClick: () => onRevert(a) }] : []),
         ]

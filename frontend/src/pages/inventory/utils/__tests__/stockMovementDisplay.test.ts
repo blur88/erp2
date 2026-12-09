@@ -69,12 +69,20 @@ describe('isMovementNavigable', () => {
   it('requires the resolved referenceNumber for owner_equity, not referenceId', () => {
     expect(
       isMovementNavigable(
-        movement({ referenceType: 'owner_equity', referenceId: 'oe-uuid', referenceNumber: 'OE-5' }),
+        movement({
+          referenceType: 'owner_equity',
+          referenceId: 'oe-uuid',
+          referenceNumber: 'OE-5',
+        }),
       ),
     ).toBe(true)
     expect(
       isMovementNavigable(
-        movement({ referenceType: 'owner_equity', referenceId: 'oe-uuid', referenceNumber: undefined }),
+        movement({
+          referenceType: 'owner_equity',
+          referenceId: 'oe-uuid',
+          referenceNumber: undefined,
+        }),
       ),
     ).toBe(false)
   })

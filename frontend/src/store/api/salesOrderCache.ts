@@ -15,15 +15,19 @@ export function patchSalesOrderCaches(
 
   for (const args of cachedListArgs) {
     ;(dispatch as any)(
-      salesApiSlice.util.updateQueryData('getSalesOrders', args, (draft: PaginatedResponse<SalesOrder>) => {
-        const index = draft.data.findIndex((item) => item.id === order.id)
-        if (index >= 0) {
-          draft.data[index] = {
-            ...draft.data[index],
-            ...order,
+      salesApiSlice.util.updateQueryData(
+        'getSalesOrders',
+        args,
+        (draft: PaginatedResponse<SalesOrder>) => {
+          const index = draft.data.findIndex((item) => item.id === order.id)
+          if (index >= 0) {
+            draft.data[index] = {
+              ...draft.data[index],
+              ...order,
+            }
           }
-        }
-      }),
+        },
+      ),
     )
   }
 

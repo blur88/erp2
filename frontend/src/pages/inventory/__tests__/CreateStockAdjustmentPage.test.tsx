@@ -52,10 +52,8 @@ const stableProductsEmpty = { data: { data: [], total: 0 }, isLoading: false }
 const stableAdjNull = { data: null, isLoading: false, isError: false }
 
 vi.mock('@/store/api/inventoryApi', () => ({
-  useGetProductsQuery: (params?: any) =>
-    (mockProductsQuery as any)(params) ?? stableProductsEmpty,
-  useGetStockAdjustmentQuery: (id?: string) =>
-    (mockAdjustmentQuery as any)(id) ?? stableAdjNull,
+  useGetProductsQuery: (params?: any) => (mockProductsQuery as any)(params) ?? stableProductsEmpty,
+  useGetStockAdjustmentQuery: (id?: string) => (mockAdjustmentQuery as any)(id) ?? stableAdjNull,
   useCreateStockAdjustmentMutation: () => [mockCreateAdjustment, { isLoading: false }],
   useUpdateStockAdjustmentMutation: () => [mockUpdateAdjustment, { isLoading: false }],
 }))
@@ -65,13 +63,22 @@ vi.mock('@/store/api/settingsApi', () => ({
 }))
 
 const baseProduct1 = Object.freeze({
-  id: 'p1', name: 'Alpha Widget', stockQuantity: 10, baseCost: 5,
+  id: 'p1',
+  name: 'Alpha Widget',
+  stockQuantity: 10,
+  baseCost: 5,
 })
 const baseProduct2 = Object.freeze({
-  id: 'p2', name: 'Beta Gadget', stockQuantity: 5, baseCost: 3,
+  id: 'p2',
+  name: 'Beta Gadget',
+  stockQuantity: 5,
+  baseCost: 3,
 })
 const baseProduct3 = Object.freeze({
-  id: 'p3', name: 'Low Stock Widget', stockQuantity: 3, baseCost: 8,
+  id: 'p3',
+  name: 'Low Stock Widget',
+  stockQuantity: 3,
+  baseCost: 8,
 })
 
 const stableAllProducts = Object.freeze({
@@ -241,10 +248,16 @@ describe('CreateStockAdjustmentPage', { timeout: 30000 }, () => {
                 adjustmentNumber: 'SA-001',
                 adjustmentDate: '2026-03-15T00:00:00.000Z',
                 notes: '',
-                items: [{
-                  product: { id: 'p1', name: 'Alpha Widget', barcode: 'A1' },
-                  difference: 5, unitCost: 5, oldQuantity: 10, newQuantity: 15, liveStock: 10,
-                }],
+                items: [
+                  {
+                    product: { id: 'p1', name: 'Alpha Widget', barcode: 'A1' },
+                    difference: 5,
+                    unitCost: 5,
+                    oldQuantity: 10,
+                    newQuantity: 15,
+                    liveStock: 10,
+                  },
+                ],
               },
               isLoading: false,
               isError: false,
@@ -277,7 +290,9 @@ describe('CreateStockAdjustmentPage', { timeout: 30000 }, () => {
     // #1300: axiosBaseQuery rejects .unwrap() with data = the message STRING.
     it('shows the server reason when create is rejected (RTK string error)', async () => {
       mockCreateAdjustment.mockReturnValue({
-        unwrap: vi.fn().mockRejectedValue({ status: 400, data: 'Insufficient stock for Alpha Widget' }),
+        unwrap: vi
+          .fn()
+          .mockRejectedValue({ status: 400, data: 'Insufficient stock for Alpha Widget' }),
       })
       const user = userEvent.setup()
       renderPage()
@@ -416,16 +431,12 @@ describe('CreateStockAdjustmentPage', { timeout: 30000 }, () => {
 
       const row1 = row1Input.closest('tr') as HTMLElement
       await waitFor(() => {
-        expect(
-          within(row1).getByText(/quantity change cannot be zero/i),
-        ).toBeInTheDocument()
+        expect(within(row1).getByText(/quantity change cannot be zero/i)).toBeInTheDocument()
       })
 
       // The error belongs to row 1 alone — it must not leak onto the valid row.
       const row0 = row0Input.closest('tr') as HTMLElement
-      expect(
-        within(row0).queryByText(/quantity change cannot be zero/i),
-      ).not.toBeInTheDocument()
+      expect(within(row0).queryByText(/quantity change cannot be zero/i)).not.toBeInTheDocument()
 
       // The field-array root Alert (CreateStockAdjustmentPage.tsx) renders only
       // when errors.items is a non-array (root) error. It must stay absent when
@@ -534,7 +545,11 @@ describe('CreateStockAdjustmentPage', { timeout: 30000 }, () => {
     it('restores the product name when the DTO item is nested-only (product.id, no flat productId)', async () => {
       editWith({
         product: { id: 'p1', name: 'Alpha Widget', barcode: 'A1' },
-        difference: 5, unitCost: 5, oldQuantity: 10, newQuantity: 15, liveStock: 10,
+        difference: 5,
+        unitCost: 5,
+        oldQuantity: 10,
+        newQuantity: 15,
+        liveStock: 10,
       })
       renderPage()
       await waitFor(() => {
@@ -545,7 +560,11 @@ describe('CreateStockAdjustmentPage', { timeout: 30000 }, () => {
     it('still shows the name when the restored product is absent from the products query', async () => {
       editWith({
         product: { id: 'gone', name: 'Retired Widget', barcode: 'Z9' },
-        difference: 2, unitCost: 7, oldQuantity: 4, newQuantity: 6, liveStock: 4,
+        difference: 2,
+        unitCost: 7,
+        oldQuantity: 4,
+        newQuantity: 6,
+        liveStock: 4,
       })
       renderPage()
       await waitFor(() => {
@@ -556,14 +575,20 @@ describe('CreateStockAdjustmentPage', { timeout: 30000 }, () => {
     it('preserves liveStock/unitCost for a fallback-only product (no zeroing)', async () => {
       editWith({
         product: { id: 'gone', name: 'Retired Widget', barcode: 'Z9' },
-        difference: 2, unitCost: 7, oldQuantity: 4, newQuantity: 6, liveStock: 4,
+        difference: 2,
+        unitCost: 7,
+        oldQuantity: 4,
+        newQuantity: 6,
+        liveStock: 4,
       })
       renderPage()
       await waitFor(() => {
         expect(screen.getByPlaceholderText('Search product...')).toHaveValue('Retired Widget')
       })
       expect(screen.getByTestId('liveStock-0')).toHaveTextContent('4')
-      const row = (screen.getByTestId('items.0.difference') as HTMLInputElement).closest('tr') as HTMLElement
+      const row = (screen.getByTestId('items.0.difference') as HTMLInputElement).closest(
+        'tr',
+      ) as HTMLElement
       expect(within(row).getByText(formatCurrency(7))).toBeInTheDocument()
     })
 
@@ -590,8 +615,14 @@ describe('CreateStockAdjustmentPage', { timeout: 30000 }, () => {
                 id: 'source-1',
                 status: 'completed',
                 items: [
-                  { product: { id: 'p1', name: 'Alpha Widget', barcode: 'A1' },
-                    difference: 10, unitCost: 5, oldQuantity: 20, newQuantity: 30, liveStock: 30 },
+                  {
+                    product: { id: 'p1', name: 'Alpha Widget', barcode: 'A1' },
+                    difference: 10,
+                    unitCost: 5,
+                    oldQuantity: 20,
+                    newQuantity: 30,
+                    liveStock: 30,
+                  },
                 ],
               },
               isLoading: false,
@@ -616,8 +647,14 @@ describe('CreateStockAdjustmentPage', { timeout: 30000 }, () => {
                 id: 'source-1',
                 status: 'completed',
                 items: [
-                  { product: { id: 'gone', name: 'Retired Widget', barcode: 'Z9' },
-                    difference: 10, unitCost: 5, oldQuantity: 20, newQuantity: 30, liveStock: 30 },
+                  {
+                    product: { id: 'gone', name: 'Retired Widget', barcode: 'Z9' },
+                    difference: 10,
+                    unitCost: 5,
+                    oldQuantity: 20,
+                    newQuantity: 30,
+                    liveStock: 30,
+                  },
                 ],
               },
               isLoading: false,
@@ -655,7 +692,14 @@ describe('CreateStockAdjustmentPage', { timeout: 30000 }, () => {
           adjustmentDate: '2026-03-15T00:00:00.000Z',
           notes: '',
           items: [
-            { productId: 'p1', difference: 0, unitCost: 5, oldQuantity: 10, newQuantity: 10, liveStock: 10 },
+            {
+              productId: 'p1',
+              difference: 0,
+              unitCost: 5,
+              oldQuantity: 10,
+              newQuantity: 10,
+              liveStock: 10,
+            },
           ],
         },
         isLoading: false,
@@ -680,7 +724,14 @@ describe('CreateStockAdjustmentPage', { timeout: 30000 }, () => {
         data: {
           ...initialEdit.data,
           items: [
-            { productId: 'p1', difference: 0, unitCost: 5, oldQuantity: 10, newQuantity: 10, liveStock: 25 },
+            {
+              productId: 'p1',
+              difference: 0,
+              unitCost: 5,
+              oldQuantity: 10,
+              newQuantity: 10,
+              liveStock: 25,
+            },
           ],
         },
         isLoading: false,
@@ -723,8 +774,22 @@ describe('CreateStockAdjustmentPage', { timeout: 30000 }, () => {
           adjustmentDate: '2026-03-15T00:00:00.000Z',
           notes: '',
           items: [
-            { productId: 'p1', difference: 0, unitCost: 5, oldQuantity: 10, newQuantity: 10, liveStock: 10 },
-            { productId: 'p2', difference: 0, unitCost: 3, oldQuantity: 5, newQuantity: 5, liveStock: 5 },
+            {
+              productId: 'p1',
+              difference: 0,
+              unitCost: 5,
+              oldQuantity: 10,
+              newQuantity: 10,
+              liveStock: 10,
+            },
+            {
+              productId: 'p2',
+              difference: 0,
+              unitCost: 3,
+              oldQuantity: 5,
+              newQuantity: 5,
+              liveStock: 5,
+            },
           ],
         },
         isLoading: false,
@@ -749,8 +814,22 @@ describe('CreateStockAdjustmentPage', { timeout: 30000 }, () => {
         data: {
           ...initialEdit.data,
           items: [
-            { productId: 'p2', difference: 0, unitCost: 3, oldQuantity: 5, newQuantity: 5, liveStock: 8 },
-            { productId: 'p1', difference: 0, unitCost: 5, oldQuantity: 10, newQuantity: 10, liveStock: 25 },
+            {
+              productId: 'p2',
+              difference: 0,
+              unitCost: 3,
+              oldQuantity: 5,
+              newQuantity: 5,
+              liveStock: 8,
+            },
+            {
+              productId: 'p1',
+              difference: 0,
+              unitCost: 5,
+              oldQuantity: 10,
+              newQuantity: 10,
+              liveStock: 25,
+            },
           ],
         },
         isLoading: false,

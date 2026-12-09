@@ -19,7 +19,7 @@ describe('buildLedgerLink', () => {
   it('uses the account/period/period_from/period_to shape and ends at asOfDate', () => {
     expect(buildLedgerLink('abc', 2026, '2026-09-08')).toBe(
       '/accounting/general-ledger?account=abc&period=custom' +
-      '&period_from=2026-01-01&period_to=2026-09-08',
+        '&period_from=2026-01-01&period_to=2026-09-08',
     )
   })
 })

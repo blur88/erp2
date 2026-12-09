@@ -11,7 +11,10 @@ interface PurchaseOrderPaymentsTabProps {
   totalAmount: string
 }
 
-export default function PurchaseOrderPaymentsTab({ orderId, totalAmount }: PurchaseOrderPaymentsTabProps) {
+export default function PurchaseOrderPaymentsTab({
+  orderId,
+  totalAmount,
+}: PurchaseOrderPaymentsTabProps) {
   const { data: payments = [], isLoading, isError } = useGetPurchaseOrderPaymentsQuery(orderId)
 
   const totalPaidMinor = sumScaledAmounts(payments.map((p) => p.amount)) ?? 0n

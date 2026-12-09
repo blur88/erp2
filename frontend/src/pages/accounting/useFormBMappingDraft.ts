@@ -43,14 +43,10 @@ export function useFormBMappingDraft() {
     [],
   )
 
-  const isRowDirty = useCallback(
-    (accountId: string) => Object.hasOwn(draft, accountId),
-    [draft],
-  )
+  const isRowDirty = useCallback((accountId: string) => Object.hasOwn(draft, accountId), [draft])
 
   const valueFor = useCallback(
-    (row: DraftRow) =>
-      Object.hasOwn(draft, row.accountId) ? draft[row.accountId] : row.category,
+    (row: DraftRow) => (Object.hasOwn(draft, row.accountId) ? draft[row.accountId] : row.category),
     [draft],
   )
 

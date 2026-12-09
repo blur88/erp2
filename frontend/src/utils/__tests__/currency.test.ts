@@ -15,11 +15,7 @@ import {
   allocate,
   reconcileToCents,
 } from '../currency'
-import {
-  QUANTIZE_VECTORS,
-  FORMAT_VECTORS,
-  ALLOCATE_VECTORS,
-} from '../money-vectors'
+import { QUANTIZE_VECTORS, FORMAT_VECTORS, ALLOCATE_VECTORS } from '../money-vectors'
 
 describe('formatCurrency', () => {
   beforeEach(() => {
@@ -354,20 +350,18 @@ describe('frontend/backend kernel parity', () => {
     'quantizeToCents %s',
     (_name, input, expected) => {
       expect(quantizeToCents(input)).toBe(expected)
-    }
+    },
   )
 
   it.each(FORMAT_VECTORS.map((v) => [v.name, v.inputMinor, v.expected] as const))(
     'formatMoney %s',
     (_name, input, expected) => {
       expect(formatMoney(input)).toBe(expected)
-    }
+    },
   )
 
   it.each(
-    ALLOCATE_VECTORS.map(
-      (v) => [v.name, v.targetMinor, v.weightsMinor, v.expectedMinor] as const
-    )
+    ALLOCATE_VECTORS.map((v) => [v.name, v.targetMinor, v.weightsMinor, v.expectedMinor] as const),
   )('allocate %s', (_name, target, weights, expected) => {
     expect(allocate(target, weights)).toEqual([...expected])
   })

@@ -42,8 +42,18 @@ export interface SectionField {
  * only accounts payments can post into.
  */
 export const PAYMENT_FIELDS: SectionField[] = [
-  { name: 'cashAccountId', label: 'Cash Account', accountType: 'Asset', help: 'Fallback when a payment method has no mapping.' },
-  { name: 'bankAccountId', label: 'Bank Account', accountType: 'Asset', help: 'Fallback when a payment method has no mapping.' },
+  {
+    name: 'cashAccountId',
+    label: 'Cash Account',
+    accountType: 'Asset',
+    help: 'Fallback when a payment method has no mapping.',
+  },
+  {
+    name: 'bankAccountId',
+    label: 'Bank Account',
+    accountType: 'Asset',
+    help: 'Fallback when a payment method has no mapping.',
+  },
 ]
 
 export const SALES_FIELDS: SectionField[] = [
@@ -90,7 +100,11 @@ export const OWNER_EQUITY_FIELDS: SectionField[] = [
  * accounts and one Expense account, named after no concept any of them shared.
  */
 export const SETUP_FIELDS: SectionField[] = [
-  { name: 'openingBalanceEquityAccountId', label: 'Opening Balance Equity Account', accountType: 'Equity' },
+  {
+    name: 'openingBalanceEquityAccountId',
+    label: 'Opening Balance Equity Account',
+    accountType: 'Equity',
+  },
 ]
 
 /*
@@ -107,8 +121,7 @@ export const SETUP_FIELDS: SectionField[] = [
  * empty; the background, rules and tracking are what make it read as a break.
  */
 type FieldRow =
-  | ({ kind: 'field'; id: string } & SectionField)
-  | { kind: 'section'; id: string; label: string }
+  ({ kind: 'field'; id: string } & SectionField) | { kind: 'section'; id: string; label: string }
 
 /**
  * Rows are inert: the interaction lives in the Select inside the cell, not in
@@ -165,7 +178,10 @@ const SECTIONS: { label: string; fields: SectionField[] }[] = [
 ]
 
 export default function DefaultAccountsSection({
-  accounts, control, errors, disabled,
+  accounts,
+  control,
+  errors,
+  disabled,
 }: {
   accounts: Account[]
   control: Control<FormValues>
@@ -227,7 +243,12 @@ export default function DefaultAccountsSection({
                 disabled={disabled}
                 error={!!errors[row.name]}
                 helperText={errors[row.name]?.message || row.help || ''}
-                slotProps={{ htmlInput: { 'aria-label': row.label }, select: { 'aria-label': row.label } } as any}
+                slotProps={
+                  {
+                    htmlInput: { 'aria-label': row.label },
+                    select: { 'aria-label': row.label },
+                  } as any
+                }
               >
                 <MenuItem value="">
                   <em>Select {row.label}</em>

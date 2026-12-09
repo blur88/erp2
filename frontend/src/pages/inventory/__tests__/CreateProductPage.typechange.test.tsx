@@ -5,22 +5,31 @@ import { Provider } from 'react-redux'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { describe, expect, it, vi } from 'vitest'
 
-const { mockNavigate, mockUpdateProduct, mockFetchProductBySlug, productState } =
-  vi.hoisted(() => {
-    const productState = { stockQuantity: 5, type: 'Stocked Product' as 'Stocked Product' | 'Service' }
-    return {
-      mockNavigate: vi.fn(),
-      mockUpdateProduct: vi.fn(() => ({ unwrap: () => Promise.resolve({ id: 'p1' }) })),
-      mockFetchProductBySlug: vi.fn(() => ({
-        unwrap: () => Promise.resolve({
-          id: 'p1', slug: 'widget', name: 'Widget', type: productState.type,
-          categoryId: 'c1', baseCost: 10, stockQuantity: productState.stockQuantity,
-          isActive: true, priceListItems: [],
+const { mockNavigate, mockUpdateProduct, mockFetchProductBySlug, productState } = vi.hoisted(() => {
+  const productState = {
+    stockQuantity: 5,
+    type: 'Stocked Product' as 'Stocked Product' | 'Service',
+  }
+  return {
+    mockNavigate: vi.fn(),
+    mockUpdateProduct: vi.fn(() => ({ unwrap: () => Promise.resolve({ id: 'p1' }) })),
+    mockFetchProductBySlug: vi.fn(() => ({
+      unwrap: () =>
+        Promise.resolve({
+          id: 'p1',
+          slug: 'widget',
+          name: 'Widget',
+          type: productState.type,
+          categoryId: 'c1',
+          baseCost: 10,
+          stockQuantity: productState.stockQuantity,
+          isActive: true,
+          priceListItems: [],
         }),
-      })),
-      productState,
-    }
-  })
+    })),
+    productState,
+  }
+})
 
 vi.mock('react-router-dom', async (importOriginal) => {
   const actual = await importOriginal<typeof import('react-router-dom')>()
@@ -99,7 +108,9 @@ describe('CreateProductPage type change', () => {
     await user.click(await screen.findByRole('option', { name: 'Service' }))
 
     expect(
-      await screen.findByText(/Reduce stock to 0 via a Stock Adjustment before converting to a Service/i),
+      await screen.findByText(
+        /Reduce stock to 0 via a Stock Adjustment before converting to a Service/i,
+      ),
     ).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /^Confirm$/i })).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: /^Close$/i })).toBeInTheDocument()

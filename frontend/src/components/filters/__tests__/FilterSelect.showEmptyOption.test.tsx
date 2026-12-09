@@ -12,7 +12,13 @@ const options = [
 describe('FilterSelect showEmptyOption', () => {
   it('offers the empty choice by default, so existing filters are unchanged', async () => {
     render(
-      <FilterSelect field="status" label="Status" value={null} options={options} onChange={vi.fn()} />,
+      <FilterSelect
+        field="status"
+        label="Status"
+        value={null}
+        options={options}
+        onChange={vi.fn()}
+      />,
     )
     await userEvent.click(screen.getByRole('combobox'))
     expect(screen.getAllByRole('option').map((o) => o.textContent)).toEqual(['All', '2026', '2025'])

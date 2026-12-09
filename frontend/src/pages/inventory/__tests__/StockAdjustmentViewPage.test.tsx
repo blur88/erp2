@@ -1,7 +1,7 @@
 import '@testing-library/jest-dom/vitest'
 import { fireEvent, render, screen } from '@testing-library/react'
-import { BrowserRouter, MemoryRouter, Route, Routes  } from 'react-router-dom'
-import { beforeEach, describe, it, vi, expect  } from 'vitest'
+import { BrowserRouter, MemoryRouter, Route, Routes } from 'react-router-dom'
+import { beforeEach, describe, it, vi, expect } from 'vitest'
 
 const { mockNavigate } = vi.hoisted(() => ({ mockNavigate: vi.fn() }))
 
@@ -38,7 +38,9 @@ const { mockAdjustment } = vi.hoisted(() => ({
 }))
 
 vi.mock('@/store/api/inventoryApi', () => ({
-  useGetStockAdjustmentQuery: vi.fn().mockReturnValue({ data: mockAdjustment, isLoading: false, isError: false }),
+  useGetStockAdjustmentQuery: vi
+    .fn()
+    .mockReturnValue({ data: mockAdjustment, isLoading: false, isError: false }),
   useUpdateStockAdjustmentNotesMutation: vi.fn().mockReturnValue([vi.fn(), { isLoading: false }]),
   useRevertStockAdjustmentMutation: vi.fn().mockReturnValue([vi.fn(), { isLoading: false }]),
 }))
@@ -60,7 +62,10 @@ describe('StockAdjustmentViewPage', () => {
     render(
       <MemoryRouter initialEntries={['/inventory/stock-adjustments/a1/view']}>
         <Routes>
-          <Route path="/inventory/stock-adjustments/:id/view" element={<StockAdjustmentViewPage />} />
+          <Route
+            path="/inventory/stock-adjustments/:id/view"
+            element={<StockAdjustmentViewPage />}
+          />
         </Routes>
       </MemoryRouter>,
     )
@@ -81,7 +86,10 @@ describe('StockAdjustmentViewPage', () => {
       render(
         <MemoryRouter initialEntries={['/inventory/stock-adjustments/a1/view']}>
           <Routes>
-            <Route path="/inventory/stock-adjustments/:id/view" element={<StockAdjustmentViewPage />} />
+            <Route
+              path="/inventory/stock-adjustments/:id/view"
+              element={<StockAdjustmentViewPage />}
+            />
           </Routes>
         </MemoryRouter>,
       )
@@ -99,7 +107,10 @@ describe('StockAdjustmentViewPage', () => {
       render(
         <MemoryRouter initialEntries={['/inventory/stock-adjustments/a1/view']}>
           <Routes>
-            <Route path="/inventory/stock-adjustments/:id/view" element={<StockAdjustmentViewPage />} />
+            <Route
+              path="/inventory/stock-adjustments/:id/view"
+              element={<StockAdjustmentViewPage />}
+            />
           </Routes>
         </MemoryRouter>,
       )
@@ -117,11 +128,18 @@ describe('StockAdjustmentViewPage', () => {
     mockAdjustment.status = 'draft'
     mockNavigate.mockClear()
     try {
-      window.history.replaceState(null, '', '/inventory/stock-adjustments/a1/view?listQuery=page%3D2')
-    render(
+      window.history.replaceState(
+        null,
+        '',
+        '/inventory/stock-adjustments/a1/view?listQuery=page%3D2',
+      )
+      render(
         <BrowserRouter>
           <Routes>
-            <Route path="/inventory/stock-adjustments/:id/view" element={<StockAdjustmentViewPage />} />
+            <Route
+              path="/inventory/stock-adjustments/:id/view"
+              element={<StockAdjustmentViewPage />}
+            />
           </Routes>
         </BrowserRouter>,
       )
@@ -144,7 +162,10 @@ describe('StockAdjustmentViewPage', () => {
     render(
       <BrowserRouter>
         <Routes>
-          <Route path="/inventory/stock-adjustments/:id/view" element={<StockAdjustmentViewPage />} />
+          <Route
+            path="/inventory/stock-adjustments/:id/view"
+            element={<StockAdjustmentViewPage />}
+          />
         </Routes>
       </BrowserRouter>,
     )
@@ -158,7 +179,10 @@ describe('StockAdjustmentViewPage', () => {
     render(
       <MemoryRouter initialEntries={['/inventory/stock-adjustments/a1/view']}>
         <Routes>
-          <Route path="/inventory/stock-adjustments/:id/view" element={<StockAdjustmentViewPage />} />
+          <Route
+            path="/inventory/stock-adjustments/:id/view"
+            element={<StockAdjustmentViewPage />}
+          />
         </Routes>
       </MemoryRouter>,
     )

@@ -105,14 +105,14 @@ const PriceListDetailsPage: React.FC = () => {
             changes.costBasis !== undefined
               ? Number(changes.costBasis)
               : originalItem?.costBasis !== undefined
-              ? originalItem.costBasis
-              : undefined,
+                ? originalItem.costBasis
+                : undefined,
           marginPercent:
             changes.marginPercent !== undefined
               ? Number(changes.marginPercent)
               : originalItem?.marginPercent !== undefined
-              ? originalItem.marginPercent
-              : undefined,
+                ? originalItem.marginPercent
+                : undefined,
           minQuantity:
             changes.minQuantity !== undefined
               ? Number(changes.minQuantity)
@@ -156,7 +156,9 @@ const PriceListDetailsPage: React.FC = () => {
         },
       }).unwrap()
 
-      showSuccess(`Prices ${adjustmentType === 'increase' ? 'increased' : 'decreased'} by ${percentage}%`)
+      showSuccess(
+        `Prices ${adjustmentType === 'increase' ? 'increased' : 'decreased'} by ${percentage}%`,
+      )
       setAdjustmentDialogOpen(false)
       setAdjustmentPercentage('')
       refetchPriceListItems()
@@ -174,7 +176,9 @@ const PriceListDetailsPage: React.FC = () => {
   // Format date
   if (!selectedPriceList && priceListLoading) {
     return (
-      <Box sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: '400px' }}>
+      <Box
+        sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: '400px' }}
+      >
         <CircularProgress />
       </Box>
     )
@@ -184,7 +188,12 @@ const PriceListDetailsPage: React.FC = () => {
     return (
       <Box>
         <Alert severity="error">Price list not found</Alert>
-        <AppButton variant="secondary" startIcon={<BackIcon />} onClick={() => navigate(currentListPath('/settings/price-lists'))} sx={{ mt: 2 }}>
+        <AppButton
+          variant="secondary"
+          startIcon={<BackIcon />}
+          onClick={() => navigate(currentListPath('/settings/price-lists'))}
+          sx={{ mt: 2 }}
+        >
           Back to Price Lists
         </AppButton>
       </Box>
@@ -195,33 +204,42 @@ const PriceListDetailsPage: React.FC = () => {
     <>
       {/* Header */}
       <Box sx={{ mb: 3 }}>
-        <AppButton variant="secondary" startIcon={<BackIcon />} onClick={() => navigate(currentListPath('/settings/price-lists'))} sx={{ mb: 2 }}>
+        <AppButton
+          variant="secondary"
+          startIcon={<BackIcon />}
+          onClick={() => navigate(currentListPath('/settings/price-lists'))}
+          sx={{ mb: 2 }}
+        >
           Back to Price Lists
         </AppButton>
 
-        <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', mb: 2 }}>
+        <Box
+          sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', mb: 2 }}
+        >
           <Box>
             <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, mb: 1 }}>
               <Typography variant="h4" sx={{ fontWeight: 700 }}>
                 {selectedPriceList.name}
               </Typography>
-              {selectedPriceList.isDefault && (
-                <Chip label="Default" color="warning" size="small" />
-              )}
+              {selectedPriceList.isDefault && <Chip label="Default" color="warning" size="small" />}
               <StatusChip status={selectedPriceList.isActive ? 'active' : 'inactive'} />
             </Box>
-            <Typography variant="body2" sx={{
-              color: "text.secondary"
-            }}>
+            <Typography
+              variant="body2"
+              sx={{
+                color: 'text.secondary',
+              }}
+            >
               Code: {selectedPriceList.code}
             </Typography>
             {selectedPriceList.description && (
               <Typography
                 variant="body2"
                 sx={{
-                  color: "text.secondary",
-                  mt: 1
-                }}>
+                  color: 'text.secondary',
+                  mt: 1,
+                }}
+              >
                 {selectedPriceList.description}
               </Typography>
             )}
@@ -240,14 +258,24 @@ const PriceListDetailsPage: React.FC = () => {
                 >
                   Adjust Prices
                 </AppButton>
-                <AppButton variant="secondary" startIcon={<EditIcon />} onClick={() => setEditMode(true)}>
+                <AppButton
+                  variant="secondary"
+                  startIcon={<EditIcon />}
+                  onClick={() => setEditMode(true)}
+                >
                   Edit Prices
                 </AppButton>
               </>
             )}
             {editMode && (
               <>
-                <AppButton variant="secondary" onClick={() => { setEditMode(false); setEditedItems(new Map()); }}>
+                <AppButton
+                  variant="secondary"
+                  onClick={() => {
+                    setEditMode(false)
+                    setEditedItems(new Map())
+                  }}
+                >
                   Cancel
                 </AppButton>
                 <AppButton
@@ -267,25 +295,38 @@ const PriceListDetailsPage: React.FC = () => {
         <Paper sx={{ p: 2, mb: 2 }}>
           <Stack direction="row" spacing={4}>
             <Box>
-              <Typography variant="caption" sx={{
-                color: "text.secondary"
-              }}>
+              <Typography
+                variant="caption"
+                sx={{
+                  color: 'text.secondary',
+                }}
+              >
                 Effective From
               </Typography>
-              <Typography variant="body2">{formatDisplayDate(selectedPriceList.effectiveFrom)}</Typography>
+              <Typography variant="body2">
+                {formatDisplayDate(selectedPriceList.effectiveFrom)}
+              </Typography>
             </Box>
             <Box>
-              <Typography variant="caption" sx={{
-                color: "text.secondary"
-              }}>
+              <Typography
+                variant="caption"
+                sx={{
+                  color: 'text.secondary',
+                }}
+              >
                 Effective To
               </Typography>
-              <Typography variant="body2">{formatDisplayDate(selectedPriceList.effectiveTo)}</Typography>
+              <Typography variant="body2">
+                {formatDisplayDate(selectedPriceList.effectiveTo)}
+              </Typography>
             </Box>
             <Box>
-              <Typography variant="caption" sx={{
-                color: "text.secondary"
-              }}>
+              <Typography
+                variant="caption"
+                sx={{
+                  color: 'text.secondary',
+                }}
+              >
                 Total Items
               </Typography>
               <Typography variant="body2">{priceListItems.length}</Typography>
@@ -294,7 +335,11 @@ const PriceListDetailsPage: React.FC = () => {
         </Paper>
       </Box>
       {/* Error Alert */}
-      {error && <Alert severity="error" sx={{ mb: 2 }}>Failed to load price list data</Alert>}
+      {error && (
+        <Alert severity="error" sx={{ mb: 2 }}>
+          Failed to load price list data
+        </Alert>
+      )}
       {/* Price List Items Table */}
       <Paper sx={{ borderRadius: 2, overflow: 'hidden' }}>
         <TableContainer sx={{ overflowX: 'auto' }}>
@@ -312,39 +357,99 @@ const PriceListDetailsPage: React.FC = () => {
             }}
           >
             <TableHead>
-              <TableRow sx={{ '& .MuiTableCell-head': { fontWeight: 600, backgroundColor: 'grey.50', py: 1 } }}>
+              <TableRow
+                sx={{
+                  '& .MuiTableCell-head': { fontWeight: 600, backgroundColor: 'grey.50', py: 1 },
+                }}
+              >
                 <TableCell>
-                  <Typography variant="caption" sx={{ fontWeight: 600, color: 'text.secondary', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
+                  <Typography
+                    variant="caption"
+                    sx={{
+                      fontWeight: 600,
+                      color: 'text.secondary',
+                      textTransform: 'uppercase',
+                      letterSpacing: '0.5px',
+                    }}
+                  >
                     Product
                   </Typography>
                 </TableCell>
                 <TableCell>
-                  <Typography variant="caption" sx={{ fontWeight: 600, color: 'text.secondary', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
+                  <Typography
+                    variant="caption"
+                    sx={{
+                      fontWeight: 600,
+                      color: 'text.secondary',
+                      textTransform: 'uppercase',
+                      letterSpacing: '0.5px',
+                    }}
+                  >
                     Price
                   </Typography>
                 </TableCell>
                 <TableCell>
-                  <Typography variant="caption" sx={{ fontWeight: 600, color: 'text.secondary', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
+                  <Typography
+                    variant="caption"
+                    sx={{
+                      fontWeight: 600,
+                      color: 'text.secondary',
+                      textTransform: 'uppercase',
+                      letterSpacing: '0.5px',
+                    }}
+                  >
                     Cost Basis
                   </Typography>
                 </TableCell>
                 <TableCell>
-                  <Typography variant="caption" sx={{ fontWeight: 600, color: 'text.secondary', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
+                  <Typography
+                    variant="caption"
+                    sx={{
+                      fontWeight: 600,
+                      color: 'text.secondary',
+                      textTransform: 'uppercase',
+                      letterSpacing: '0.5px',
+                    }}
+                  >
                     Margin %
                   </Typography>
                 </TableCell>
                 <TableCell>
-                  <Typography variant="caption" sx={{ fontWeight: 600, color: 'text.secondary', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
+                  <Typography
+                    variant="caption"
+                    sx={{
+                      fontWeight: 600,
+                      color: 'text.secondary',
+                      textTransform: 'uppercase',
+                      letterSpacing: '0.5px',
+                    }}
+                  >
                     Min Qty
                   </Typography>
                 </TableCell>
                 <TableCell>
-                  <Typography variant="caption" sx={{ fontWeight: 600, color: 'text.secondary', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
+                  <Typography
+                    variant="caption"
+                    sx={{
+                      fontWeight: 600,
+                      color: 'text.secondary',
+                      textTransform: 'uppercase',
+                      letterSpacing: '0.5px',
+                    }}
+                  >
                     Max Qty
                   </Typography>
                 </TableCell>
                 <TableCell>
-                  <Typography variant="caption" sx={{ fontWeight: 600, color: 'text.secondary', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
+                  <Typography
+                    variant="caption"
+                    sx={{
+                      fontWeight: 600,
+                      color: 'text.secondary',
+                      textTransform: 'uppercase',
+                      letterSpacing: '0.5px',
+                    }}
+                  >
                     Notes
                   </Typography>
                 </TableCell>
@@ -360,9 +465,13 @@ const PriceListDetailsPage: React.FC = () => {
               ) : priceListItems.length === 0 ? (
                 <TableRow>
                   <TableCell colSpan={7} align="center" sx={{ py: 8 }}>
-                    <Typography sx={{
-                      color: "text.secondary"
-                    }}>No items in this price list</Typography>
+                    <Typography
+                      sx={{
+                        color: 'text.secondary',
+                      }}
+                    >
+                      No items in this price list
+                    </Typography>
                   </TableCell>
                 </TableRow>
               ) : (
@@ -506,15 +615,21 @@ const PriceListDetailsPage: React.FC = () => {
         </TableContainer>
       </Paper>
       {/* Percentage Adjustment Dialog */}
-      <Dialog open={adjustmentDialogOpen} onClose={() => setAdjustmentDialogOpen(false)} maxWidth="sm" fullWidth>
+      <Dialog
+        open={adjustmentDialogOpen}
+        onClose={() => setAdjustmentDialogOpen(false)}
+        maxWidth="sm"
+        fullWidth
+      >
         <DialogTitle>Apply Percentage Adjustment</DialogTitle>
         <DialogContent dividers>
           <Typography
             variant="body2"
             sx={{
-              color: "text.secondary",
-              mb: 3
-            }}>
+              color: 'text.secondary',
+              mb: 3,
+            }}
+          >
             Apply a percentage increase or decrease to all prices in this price list.
           </Typography>
 
@@ -570,7 +685,9 @@ const PriceListDetailsPage: React.FC = () => {
           </Stack>
         </DialogContent>
         <DialogActions>
-          <AppButton variant="secondary" onClick={() => setAdjustmentDialogOpen(false)}>Cancel</AppButton>
+          <AppButton variant="secondary" onClick={() => setAdjustmentDialogOpen(false)}>
+            Cancel
+          </AppButton>
           <AppButton
             variant="success"
             startIcon={<CheckCircleIcon />}
@@ -582,7 +699,7 @@ const PriceListDetailsPage: React.FC = () => {
         </DialogActions>
       </Dialog>
     </>
-  );
+  )
 }
 
 export default PriceListDetailsPage

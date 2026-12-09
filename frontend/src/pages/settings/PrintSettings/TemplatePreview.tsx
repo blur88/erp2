@@ -46,33 +46,77 @@ const TemplatePreview: React.FC<TemplatePreviewProps> = ({ template, settings })
     setDisplayCurrency(currency)
   }, [currency])
   // Separate sample data for sales and purchasing
-  const isSalesTemplate = template.id === 'salesOrder' || template.id === 'invoice' || template.id === 'paymentReceipt'
-  const isPurchasingTemplate = template.id === 'purchaseOrder' || template.id === 'grn' || template.id === 'vendorPayment'
+  const isSalesTemplate =
+    template.id === 'salesOrder' || template.id === 'invoice' || template.id === 'paymentReceipt'
+  const isPurchasingTemplate =
+    template.id === 'purchaseOrder' || template.id === 'grn' || template.id === 'vendorPayment'
 
   // Sales templates: with discounts (Amount = Qty × Unit Price - Qty × Discount)
   const salesItems = [
-    { no: 1, description: 'Sample Product 1', quantity: 2, unitPrice: 100.00, discount: 10.00, amount: 180.00 },
-    { no: 2, description: 'Sample Product 2', quantity: 1, unitPrice: 150.00, discount: 0, amount: 150.00 },
-    { no: 3, description: 'Sample Product 3', quantity: 3, unitPrice: 75.00, discount: 15.00, amount: 180.00 },
+    {
+      no: 1,
+      description: 'Sample Product 1',
+      quantity: 2,
+      unitPrice: 100.0,
+      discount: 10.0,
+      amount: 180.0,
+    },
+    {
+      no: 2,
+      description: 'Sample Product 2',
+      quantity: 1,
+      unitPrice: 150.0,
+      discount: 0,
+      amount: 150.0,
+    },
+    {
+      no: 3,
+      description: 'Sample Product 3',
+      quantity: 3,
+      unitPrice: 75.0,
+      discount: 15.0,
+      amount: 180.0,
+    },
   ]
 
   // Purchasing templates: no discounts (Amount = Qty × Unit Price)
   const purchasingItems = [
-    { no: 1, description: 'Sample Product 1', quantity: 2, unitPrice: 100.00, discount: 0, amount: 200.00 },
-    { no: 2, description: 'Sample Product 2', quantity: 1, unitPrice: 150.00, discount: 0, amount: 150.00 },
-    { no: 3, description: 'Sample Product 3', quantity: 3, unitPrice: 75.00, discount: 0, amount: 225.00 },
+    {
+      no: 1,
+      description: 'Sample Product 1',
+      quantity: 2,
+      unitPrice: 100.0,
+      discount: 0,
+      amount: 200.0,
+    },
+    {
+      no: 2,
+      description: 'Sample Product 2',
+      quantity: 1,
+      unitPrice: 150.0,
+      discount: 0,
+      amount: 150.0,
+    },
+    {
+      no: 3,
+      description: 'Sample Product 3',
+      quantity: 3,
+      unitPrice: 75.0,
+      discount: 0,
+      amount: 225.0,
+    },
   ]
 
   // Use appropriate sample data based on template type
   const sampleItems = isPurchasingTemplate ? purchasingItems : salesItems
 
   // Calculate totals based on template type
-  const subtotal = isPurchasingTemplate ? 575.00 : 510.00
-  const tax = isPurchasingTemplate ? 57.50 : 51.00
-  const shipping = 25.00
-  const total = isPurchasingTemplate ? 600.00 : 535.00
-  const paid = 300.00
-  const balance = isPurchasingTemplate ? 300.00 : 235.00
+  const subtotal = isPurchasingTemplate ? 575.0 : 510.0
+  const tax = isPurchasingTemplate ? 57.5 : 51.0
+  const shipping = 25.0
+  const total = isPurchasingTemplate ? 600.0 : 535.0
+  const paid = 300.0
+  const balance = isPurchasingTemplate ? 300.0 : 235.0
   const totalQuantity = sampleItems.reduce((sum, item) => sum + item.quantity, 0)
 
   // Always show discount column for sales orders, invoices, and payment receipts
@@ -118,7 +162,7 @@ const TemplatePreview: React.FC<TemplatePreviewProps> = ({ template, settings })
           '@media print': {
             boxShadow: 'none',
             p: 2,
-          }
+          },
         }}
       >
         {/* Header */}
@@ -187,15 +231,20 @@ const TemplatePreview: React.FC<TemplatePreviewProps> = ({ template, settings })
               {template.title.toUpperCase()}
             </Typography>
             <Typography variant="body2" sx={{ color: printColors.text, mb: 0.5 }}>
-              <strong>Document No:</strong> {
-                template.id === 'salesOrder' ? 'SO-000001' :
-                template.id === 'invoice' ? 'INV-000001' :
-                template.id === 'paymentReceipt' ? 'INV-000001' :
-                template.id === 'purchaseOrder' ? 'PO-000001' :
-                template.id === 'grn' ? 'PO-000001' :
-                template.id === 'vendorPayment' ? 'PO-000001' :
-                'DOC-000001'
-              }
+              <strong>Document No:</strong>{' '}
+              {template.id === 'salesOrder'
+                ? 'SO-000001'
+                : template.id === 'invoice'
+                  ? 'INV-000001'
+                  : template.id === 'paymentReceipt'
+                    ? 'INV-000001'
+                    : template.id === 'purchaseOrder'
+                      ? 'PO-000001'
+                      : template.id === 'grn'
+                        ? 'PO-000001'
+                        : template.id === 'vendorPayment'
+                          ? 'PO-000001'
+                          : 'DOC-000001'}
             </Typography>
             <Typography variant="body2" sx={{ color: printColors.text }}>
               <strong>Date:</strong> {formatDate(new Date())}
@@ -207,12 +256,13 @@ const TemplatePreview: React.FC<TemplatePreviewProps> = ({ template, settings })
 
         {/* Customer Details */}
         <Grid container spacing={3} sx={{ mb: 3 }}>
-          <Grid size={6}>
-            {/* Empty space for alignment */}
-          </Grid>
+          <Grid size={6}>{/* Empty space for alignment */}</Grid>
           <Grid size={6}>
             <Box sx={{ border: `1px solid ${printColors.border}`, p: 2, borderRadius: 1 }}>
-              <Typography variant="body2" sx={{ color: printColors.text, fontWeight: 600, mb: 0.5 }}>
+              <Typography
+                variant="body2"
+                sx={{ color: printColors.text, fontWeight: 600, mb: 0.5 }}
+              >
                 ABC Trading Sdn Bhd
               </Typography>
               <Typography variant="body2" sx={{ color: printColors.text, mb: 0.5 }}>
@@ -236,15 +286,59 @@ const TemplatePreview: React.FC<TemplatePreviewProps> = ({ template, settings })
           <Table size="small">
             <TableHead>
               <TableRow sx={{ bgcolor: printColors.tableRowAlt }}>
-                <TableCell sx={{ fontWeight: 600, color: printColors.text, border: `1px solid ${printColors.border}` }}>Product</TableCell>
-                <TableCell align="right" sx={{ fontWeight: 600, color: printColors.text, border: `1px solid ${printColors.border}` }}>Qty</TableCell>
+                <TableCell
+                  sx={{
+                    fontWeight: 600,
+                    color: printColors.text,
+                    border: `1px solid ${printColors.border}`,
+                  }}
+                >
+                  Product
+                </TableCell>
+                <TableCell
+                  align="right"
+                  sx={{
+                    fontWeight: 600,
+                    color: printColors.text,
+                    border: `1px solid ${printColors.border}`,
+                  }}
+                >
+                  Qty
+                </TableCell>
                 {!isGRN && (
                   <>
-                    <TableCell align="right" sx={{ fontWeight: 600, color: printColors.text, border: `1px solid ${printColors.border}` }}>Unit Price</TableCell>
+                    <TableCell
+                      align="right"
+                      sx={{
+                        fontWeight: 600,
+                        color: printColors.text,
+                        border: `1px solid ${printColors.border}`,
+                      }}
+                    >
+                      Unit Price
+                    </TableCell>
                     {showDiscountColumn && (
-                      <TableCell align="right" sx={{ fontWeight: 600, color: printColors.text, border: `1px solid ${printColors.border}` }}>Discount</TableCell>
+                      <TableCell
+                        align="right"
+                        sx={{
+                          fontWeight: 600,
+                          color: printColors.text,
+                          border: `1px solid ${printColors.border}`,
+                        }}
+                      >
+                        Discount
+                      </TableCell>
                     )}
-                    <TableCell align="right" sx={{ fontWeight: 600, color: printColors.text, border: `1px solid ${printColors.border}` }}>Amount</TableCell>
+                    <TableCell
+                      align="right"
+                      sx={{
+                        fontWeight: 600,
+                        color: printColors.text,
+                        border: `1px solid ${printColors.border}`,
+                      }}
+                    >
+                      Amount
+                    </TableCell>
                   </>
                 )}
               </TableRow>
@@ -252,15 +346,42 @@ const TemplatePreview: React.FC<TemplatePreviewProps> = ({ template, settings })
             <TableBody>
               {sampleItems.map((item) => (
                 <TableRow key={item.no}>
-                  <TableCell sx={{ color: printColors.text, border: `1px solid ${printColors.border}` }}>{item.description}</TableCell>
-                  <TableCell align="right" sx={{ color: printColors.text, border: `1px solid ${printColors.border}` }}>{item.quantity}</TableCell>
+                  <TableCell
+                    sx={{ color: printColors.text, border: `1px solid ${printColors.border}` }}
+                  >
+                    {item.description}
+                  </TableCell>
+                  <TableCell
+                    align="right"
+                    sx={{ color: printColors.text, border: `1px solid ${printColors.border}` }}
+                  >
+                    {item.quantity}
+                  </TableCell>
                   {!isGRN && (
                     <>
-                      <TableCell align="right" sx={{ color: printColors.text, border: `1px solid ${printColors.border}` }}>{formatCurrency(item.unitPrice, { currency: displayCurrency })}</TableCell>
+                      <TableCell
+                        align="right"
+                        sx={{ color: printColors.text, border: `1px solid ${printColors.border}` }}
+                      >
+                        {formatCurrency(item.unitPrice, { currency: displayCurrency })}
+                      </TableCell>
                       {showDiscountColumn && (
-                        <TableCell align="right" sx={{ color: printColors.text, border: `1px solid ${printColors.border}` }}>{formatCurrency(item.discount, { currency: displayCurrency })}</TableCell>
+                        <TableCell
+                          align="right"
+                          sx={{
+                            color: printColors.text,
+                            border: `1px solid ${printColors.border}`,
+                          }}
+                        >
+                          {formatCurrency(item.discount, { currency: displayCurrency })}
+                        </TableCell>
                       )}
-                      <TableCell align="right" sx={{ color: printColors.text, border: `1px solid ${printColors.border}` }}>{formatCurrency(item.amount, { currency: displayCurrency })}</TableCell>
+                      <TableCell
+                        align="right"
+                        sx={{ color: printColors.text, border: `1px solid ${printColors.border}` }}
+                      >
+                        {formatCurrency(item.amount, { currency: displayCurrency })}
+                      </TableCell>
                     </>
                   )}
                 </TableRow>
@@ -272,7 +393,7 @@ const TemplatePreview: React.FC<TemplatePreviewProps> = ({ template, settings })
         {/* Totals */}
         {isGRN ? (
           // GRN: Show only total quantity
-          (<Box sx={{ display: 'flex', justifyContent: 'flex-end', mb: 3 }}>
+          <Box sx={{ display: 'flex', justifyContent: 'flex-end', mb: 3 }}>
             <Box sx={{ width: 300, border: `1px solid ${printColors.border}`, p: 2 }}>
               <Box sx={{ display: 'flex', justifyContent: 'space-between' }}>
                 <Typography variant="body1" sx={{ fontWeight: 700, color: printColors.text }}>
@@ -283,18 +404,26 @@ const TemplatePreview: React.FC<TemplatePreviewProps> = ({ template, settings })
                 </Typography>
               </Box>
             </Box>
-          </Box>)
+          </Box>
         ) : (
           // Other templates: Show standard totals
-          (<Box sx={{ display: 'flex', justifyContent: 'flex-end', mb: 3 }}>
+          <Box sx={{ display: 'flex', justifyContent: 'flex-end', mb: 3 }}>
             <Box sx={{ width: 300, border: `1px solid ${printColors.border}`, p: 2 }}>
               <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 1 }}>
-                <Typography variant="body2" sx={{ color: printColors.text }}>Subtotal:</Typography>
-                <Typography variant="body2" sx={{ color: printColors.text }}>{formatCurrency(subtotal, { currency: displayCurrency })}</Typography>
+                <Typography variant="body2" sx={{ color: printColors.text }}>
+                  Subtotal:
+                </Typography>
+                <Typography variant="body2" sx={{ color: printColors.text }}>
+                  {formatCurrency(subtotal, { currency: displayCurrency })}
+                </Typography>
               </Box>
               <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 1 }}>
-                <Typography variant="body2" sx={{ color: printColors.text }}>Shipping Cost:</Typography>
-                <Typography variant="body2" sx={{ color: printColors.text }}>{formatCurrency(shipping, { currency: displayCurrency })}</Typography>
+                <Typography variant="body2" sx={{ color: printColors.text }}>
+                  Shipping Cost:
+                </Typography>
+                <Typography variant="body2" sx={{ color: printColors.text }}>
+                  {formatCurrency(shipping, { currency: displayCurrency })}
+                </Typography>
               </Box>
               <Divider sx={{ my: 1, borderColor: printColors.border }} />
               <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 1 }}>
@@ -305,11 +434,17 @@ const TemplatePreview: React.FC<TemplatePreviewProps> = ({ template, settings })
                   {formatCurrency(total, { currency: displayCurrency })}
                 </Typography>
               </Box>
-              {(template.id === 'invoice' || template.id === 'paymentReceipt' || template.id === 'vendorPayment') && (
+              {(template.id === 'invoice' ||
+                template.id === 'paymentReceipt' ||
+                template.id === 'vendorPayment') && (
                 <>
                   <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 1 }}>
-                    <Typography variant="body2" sx={{ color: printColors.text }}>Paid:</Typography>
-                    <Typography variant="body2" sx={{ color: printColors.text }}>{formatCurrency(paid, { currency: displayCurrency })}</Typography>
+                    <Typography variant="body2" sx={{ color: printColors.text }}>
+                      Paid:
+                    </Typography>
+                    <Typography variant="body2" sx={{ color: printColors.text }}>
+                      {formatCurrency(paid, { currency: displayCurrency })}
+                    </Typography>
                   </Box>
                   <Divider sx={{ my: 1, borderColor: printColors.border }} />
                   <Box sx={{ display: 'flex', justifyContent: 'space-between' }}>
@@ -323,7 +458,7 @@ const TemplatePreview: React.FC<TemplatePreviewProps> = ({ template, settings })
                 </>
               )}
             </Box>
-          </Box>)
+          </Box>
         )}
 
         {/* Notes */}
@@ -344,9 +479,10 @@ const TemplatePreview: React.FC<TemplatePreviewProps> = ({ template, settings })
               variant="caption"
               align="center"
               sx={{
-                display: "block",
-                color: printColors.text
-              }}>
+                display: 'block',
+                color: printColors.text,
+              }}
+            >
               {footers.perPage}
             </Typography>
           </>
@@ -356,7 +492,14 @@ const TemplatePreview: React.FC<TemplatePreviewProps> = ({ template, settings })
         {footers.endOfDoc && (
           <>
             <Divider sx={{ my: 2, borderColor: printColors.border }} />
-            <Box sx={{ bgcolor: printColors.tableRowAlt, p: 2, borderRadius: 1, border: `1px solid ${printColors.border}` }}>
+            <Box
+              sx={{
+                bgcolor: printColors.tableRowAlt,
+                p: 2,
+                borderRadius: 1,
+                border: `1px solid ${printColors.border}`,
+              }}
+            >
               <Typography variant="body2" sx={{ color: printColors.text }} align="center">
                 {footers.endOfDoc}
               </Typography>
@@ -365,7 +508,7 @@ const TemplatePreview: React.FC<TemplatePreviewProps> = ({ template, settings })
         )}
       </Paper>
     </Box>
-  );
+  )
 }
 
 export default TemplatePreview

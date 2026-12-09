@@ -3,8 +3,8 @@ import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { Provider } from 'react-redux'
 import { configureStore } from '@reduxjs/toolkit'
-import { BrowserRouter, MemoryRouter, useLocation  } from 'react-router-dom'
-import { beforeEach, describe, expect, it, vi  } from 'vitest'
+import { BrowserRouter, MemoryRouter, useLocation } from 'react-router-dom'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { OwnerEquityDocument, OwnerEquityType } from '@/types'
 
@@ -18,12 +18,42 @@ vi.mock('react-router-dom', async (importOriginal) => {
 })
 
 vi.mock('@/store/api/accountingApi', () => ({
-  useCompleteOwnerEquityMutation: vi.fn().mockReturnValue([vi.fn(() => ({ unwrap: vi.fn().mockResolvedValue(undefined) })), { isLoading: false }]),
-  useUncompleteOwnerEquityMutation: vi.fn().mockReturnValue([vi.fn(() => ({ unwrap: vi.fn().mockResolvedValue(undefined) })), { isLoading: false }]),
-  useCancelOwnerEquityMutation: vi.fn().mockReturnValue([vi.fn(() => ({ unwrap: vi.fn().mockResolvedValue(undefined) })), { isLoading: false }]),
-  useUncancelOwnerEquityMutation: vi.fn().mockReturnValue([vi.fn(() => ({ unwrap: vi.fn().mockResolvedValue(undefined) })), { isLoading: false }]),
-  useSettleOwnerEquityMutation: vi.fn().mockReturnValue([vi.fn(() => ({ unwrap: vi.fn().mockResolvedValue(undefined) })), { isLoading: false }]),
-  useRefundOwnerEquityMutation: vi.fn().mockReturnValue([vi.fn(() => ({ unwrap: vi.fn().mockResolvedValue(undefined) })), { isLoading: false }]),
+  useCompleteOwnerEquityMutation: vi
+    .fn()
+    .mockReturnValue([
+      vi.fn(() => ({ unwrap: vi.fn().mockResolvedValue(undefined) })),
+      { isLoading: false },
+    ]),
+  useUncompleteOwnerEquityMutation: vi
+    .fn()
+    .mockReturnValue([
+      vi.fn(() => ({ unwrap: vi.fn().mockResolvedValue(undefined) })),
+      { isLoading: false },
+    ]),
+  useCancelOwnerEquityMutation: vi
+    .fn()
+    .mockReturnValue([
+      vi.fn(() => ({ unwrap: vi.fn().mockResolvedValue(undefined) })),
+      { isLoading: false },
+    ]),
+  useUncancelOwnerEquityMutation: vi
+    .fn()
+    .mockReturnValue([
+      vi.fn(() => ({ unwrap: vi.fn().mockResolvedValue(undefined) })),
+      { isLoading: false },
+    ]),
+  useSettleOwnerEquityMutation: vi
+    .fn()
+    .mockReturnValue([
+      vi.fn(() => ({ unwrap: vi.fn().mockResolvedValue(undefined) })),
+      { isLoading: false },
+    ]),
+  useRefundOwnerEquityMutation: vi
+    .fn()
+    .mockReturnValue([
+      vi.fn(() => ({ unwrap: vi.fn().mockResolvedValue(undefined) })),
+      { isLoading: false },
+    ]),
 }))
 
 vi.mock('@/store/api/paymentMethodsApi', () => ({
@@ -31,7 +61,14 @@ vi.mock('@/store/api/paymentMethodsApi', () => ({
   // dialog: Capital Injection accepts any active method, Cash Drawing only
   // purchase-enabled ones. Both hooks are mounted; one is always skipped.
   useGetActivePaymentMethodsForPurchasesQuery: () => ({
-    data: [{ id: 'pm-purchases', code: 'BANK', name: 'Purchases Only Method', accountingChannel: 'BANK' }],
+    data: [
+      {
+        id: 'pm-purchases',
+        code: 'BANK',
+        name: 'Purchases Only Method',
+        accountingChannel: 'BANK',
+      },
+    ],
   }),
   useGetActivePaymentMethodsQuery: () => ({
     data: [{ id: 'pm-all', code: 'CASH', name: 'Any Active Method', accountingChannel: 'CASH' }],
@@ -58,7 +95,11 @@ vi.mock('@/components/common/PaymentDialog', () => ({
 
 vi.mock('@/components/common/RefundDialog', () => ({
   default: ({ open, onSubmit }: any) =>
-    open ? <div data-testid="oe-refund-dialog" onClick={() => onSubmit([])}>RefundDialog</div> : null,
+    open ? (
+      <div data-testid="oe-refund-dialog" onClick={() => onSubmit([])}>
+        RefundDialog
+      </div>
+    ) : null,
 }))
 
 function buildDoc(overrides: Partial<OwnerEquityDocument> = {}): OwnerEquityDocument {
@@ -90,7 +131,10 @@ function buildDoc(overrides: Partial<OwnerEquityDocument> = {}): OwnerEquityDocu
   }
 }
 
-function renderDetail(overrides: Partial<OwnerEquityDocument> = {}, initialUrl = '/accounting/owner-equity/EQ-26-001/view') {
+function renderDetail(
+  overrides: Partial<OwnerEquityDocument> = {},
+  initialUrl = '/accounting/owner-equity/EQ-26-001/view',
+) {
   // Seed the REAL url too: listQuery helpers read window.location.search,
   // which MemoryRouter never populates (#1131 review).
   window.history.replaceState(null, '', initialUrl)
@@ -162,7 +206,11 @@ describe('OwnerEquityDetailView', () => {
   // receipts but not enabled for purchases — those methods were simply missing
   // from the dialog.
   it('offers ALL active payment methods when settling a capital injection', async () => {
-    renderDetail({ type: 'CAPITAL_INJECTION', documentStatus: 'DRAFT', settlementStatus: 'UNSETTLED' })
+    renderDetail({
+      type: 'CAPITAL_INJECTION',
+      documentStatus: 'DRAFT',
+      settlementStatus: 'UNSETTLED',
+    })
 
     await userEvent.click(screen.getByRole('button', { name: /Settle|Receive/i }))
     const dialog = await screen.findByTestId('oe-settle-dialog')

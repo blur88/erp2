@@ -32,24 +32,180 @@ const {
   const mockUpdateQueryData = vi.fn()
   const mockUpdateSettings = vi.fn(() => ({ unwrap: () => Promise.resolve(undefined) }))
   const mockBulkUpdate = vi.fn(() => ({ unwrap: () => Promise.resolve([] as any[]) }))
-  const mockBulkUpdatePaymentMappings = vi.fn(() => ({ unwrap: () => Promise.resolve([] as any[]) }))
+  const mockBulkUpdatePaymentMappings = vi.fn(() => ({
+    unwrap: () => Promise.resolve([] as any[]),
+  }))
   const mockGetAccountingSettingsQuery = vi.fn()
   const mockGetAccountsQuery = vi.fn()
   const mockGetFormBMappingsQuery = vi.fn()
   const mockGetPaymentMethodMappingsQuery = vi.fn()
   const mockAccounts = {
     data: [
-      { id: 'cash-1', code: '1100', name: 'Cash on Hand', type: 'Asset' as const, parentId: null, description: null, isActive: true, createdBy: null, isSystem: false, isPostable: true, openingBalance: '0.0000', createdAt: '', updatedAt: '' },
-      { id: 'bank-1', code: '1200', name: 'Checking Account', type: 'Asset' as const, parentId: null, description: null, isActive: true, createdBy: null, isSystem: false, isPostable: true, openingBalance: '0.0000', createdAt: '', updatedAt: '' },
-      { id: 'supp-dep-1', code: '1300', name: 'Supplier Deposits', type: 'Asset' as const, parentId: null, description: null, isActive: true, createdBy: null, isSystem: false, isPostable: true, openingBalance: '0.0000', createdAt: '', updatedAt: '' },
-      { id: 'inv-1', code: '1400', name: 'Inventory Asset', type: 'Asset' as const, parentId: null, description: null, isActive: true, createdBy: null, isSystem: false, isPostable: true, openingBalance: '0.0000', createdAt: '', updatedAt: '' },
-      { id: 'cust-dep-1', code: '2100', name: 'Customer Deposits', type: 'Liability' as const, parentId: null, description: null, isActive: true, createdBy: null, isSystem: false, isPostable: true, openingBalance: '0.0000', createdAt: '', updatedAt: '' },
-      { id: 'obe-1', code: '3100', name: 'Opening Balance Equity', type: 'Equity' as const, parentId: null, description: null, isActive: true, createdBy: null, isSystem: false, isPostable: true, openingBalance: '0.0000', createdAt: '', updatedAt: '' },
-      { id: 'sales-rev-1', code: '4100', name: 'Sales Revenue', type: 'Income' as const, parentId: null, description: null, isActive: true, createdBy: null, isSystem: false, isPostable: true, openingBalance: '0.0000', createdAt: '', updatedAt: '' },
-      { id: 'cogs-1', code: '5100', name: 'Cost of Goods Sold', type: 'Expense' as const, parentId: null, description: null, isActive: true, createdBy: null, isSystem: false, isPostable: true, openingBalance: '0.0000', createdAt: '', updatedAt: '' },
-      { id: 'expense-1', code: '5200', name: 'Default Expense', type: 'Expense' as const, parentId: null, description: null, isActive: true, createdBy: null, isSystem: false, isPostable: true, openingBalance: '0.0000', createdAt: '', updatedAt: '' },
-      { id: 'owner-cap-1', code: '3200', name: 'Owner Capital', type: 'Equity' as const, parentId: null, description: null, isActive: true, createdBy: null, isSystem: false, isPostable: true, openingBalance: '0.0000', createdAt: '', updatedAt: '' },
-      { id: 'owner-draw-1', code: '3300', name: 'Owner Drawings', type: 'Equity' as const, parentId: null, description: null, isActive: true, createdBy: null, isSystem: false, isPostable: true, openingBalance: '0.0000', createdAt: '', updatedAt: '' },
+      {
+        id: 'cash-1',
+        code: '1100',
+        name: 'Cash on Hand',
+        type: 'Asset' as const,
+        parentId: null,
+        description: null,
+        isActive: true,
+        createdBy: null,
+        isSystem: false,
+        isPostable: true,
+        openingBalance: '0.0000',
+        createdAt: '',
+        updatedAt: '',
+      },
+      {
+        id: 'bank-1',
+        code: '1200',
+        name: 'Checking Account',
+        type: 'Asset' as const,
+        parentId: null,
+        description: null,
+        isActive: true,
+        createdBy: null,
+        isSystem: false,
+        isPostable: true,
+        openingBalance: '0.0000',
+        createdAt: '',
+        updatedAt: '',
+      },
+      {
+        id: 'supp-dep-1',
+        code: '1300',
+        name: 'Supplier Deposits',
+        type: 'Asset' as const,
+        parentId: null,
+        description: null,
+        isActive: true,
+        createdBy: null,
+        isSystem: false,
+        isPostable: true,
+        openingBalance: '0.0000',
+        createdAt: '',
+        updatedAt: '',
+      },
+      {
+        id: 'inv-1',
+        code: '1400',
+        name: 'Inventory Asset',
+        type: 'Asset' as const,
+        parentId: null,
+        description: null,
+        isActive: true,
+        createdBy: null,
+        isSystem: false,
+        isPostable: true,
+        openingBalance: '0.0000',
+        createdAt: '',
+        updatedAt: '',
+      },
+      {
+        id: 'cust-dep-1',
+        code: '2100',
+        name: 'Customer Deposits',
+        type: 'Liability' as const,
+        parentId: null,
+        description: null,
+        isActive: true,
+        createdBy: null,
+        isSystem: false,
+        isPostable: true,
+        openingBalance: '0.0000',
+        createdAt: '',
+        updatedAt: '',
+      },
+      {
+        id: 'obe-1',
+        code: '3100',
+        name: 'Opening Balance Equity',
+        type: 'Equity' as const,
+        parentId: null,
+        description: null,
+        isActive: true,
+        createdBy: null,
+        isSystem: false,
+        isPostable: true,
+        openingBalance: '0.0000',
+        createdAt: '',
+        updatedAt: '',
+      },
+      {
+        id: 'sales-rev-1',
+        code: '4100',
+        name: 'Sales Revenue',
+        type: 'Income' as const,
+        parentId: null,
+        description: null,
+        isActive: true,
+        createdBy: null,
+        isSystem: false,
+        isPostable: true,
+        openingBalance: '0.0000',
+        createdAt: '',
+        updatedAt: '',
+      },
+      {
+        id: 'cogs-1',
+        code: '5100',
+        name: 'Cost of Goods Sold',
+        type: 'Expense' as const,
+        parentId: null,
+        description: null,
+        isActive: true,
+        createdBy: null,
+        isSystem: false,
+        isPostable: true,
+        openingBalance: '0.0000',
+        createdAt: '',
+        updatedAt: '',
+      },
+      {
+        id: 'expense-1',
+        code: '5200',
+        name: 'Default Expense',
+        type: 'Expense' as const,
+        parentId: null,
+        description: null,
+        isActive: true,
+        createdBy: null,
+        isSystem: false,
+        isPostable: true,
+        openingBalance: '0.0000',
+        createdAt: '',
+        updatedAt: '',
+      },
+      {
+        id: 'owner-cap-1',
+        code: '3200',
+        name: 'Owner Capital',
+        type: 'Equity' as const,
+        parentId: null,
+        description: null,
+        isActive: true,
+        createdBy: null,
+        isSystem: false,
+        isPostable: true,
+        openingBalance: '0.0000',
+        createdAt: '',
+        updatedAt: '',
+      },
+      {
+        id: 'owner-draw-1',
+        code: '3300',
+        name: 'Owner Drawings',
+        type: 'Equity' as const,
+        parentId: null,
+        description: null,
+        isActive: true,
+        createdBy: null,
+        isSystem: false,
+        isPostable: true,
+        openingBalance: '0.0000',
+        createdAt: '',
+        updatedAt: '',
+      },
     ],
     meta: { total: 11 },
   }
@@ -68,16 +224,53 @@ const {
     defaultExpenseAccountId: 'expense-1',
   }
   const formBRows = [
-    { accountId: 'a1', code: '6100', name: 'Salaries', type: 'Expense', isActive: true, category: null, eligibility: { eligible: true } },
-    { accountId: 'b1', code: '6200', name: 'Office Rent', type: 'Expense', isActive: true, category: null, eligibility: { eligible: true } },
-    { accountId: 'i1', code: '6300', name: 'Old Rent', type: 'Expense', isActive: false, category: 'RENT_LEASE', eligibility: { eligible: false, reason: 'INACTIVE' } },
+    {
+      accountId: 'a1',
+      code: '6100',
+      name: 'Salaries',
+      type: 'Expense',
+      isActive: true,
+      category: null,
+      eligibility: { eligible: true },
+    },
+    {
+      accountId: 'b1',
+      code: '6200',
+      name: 'Office Rent',
+      type: 'Expense',
+      isActive: true,
+      category: null,
+      eligibility: { eligible: true },
+    },
+    {
+      accountId: 'i1',
+      code: '6300',
+      name: 'Old Rent',
+      type: 'Expense',
+      isActive: false,
+      category: 'RENT_LEASE',
+      eligibility: { eligible: false, reason: 'INACTIVE' },
+    },
   ] as any[]
   const mockFormBMappings: any[] = []
   // default return values
-  mockGetAccountingSettingsQuery.mockReturnValue({ data: mockSettings, isLoading: false, error: undefined })
+  mockGetAccountingSettingsQuery.mockReturnValue({
+    data: mockSettings,
+    isLoading: false,
+    error: undefined,
+  })
   mockGetAccountsQuery.mockReturnValue({ data: mockAccounts, isLoading: false, error: undefined })
-  mockGetFormBMappingsQuery.mockReturnValue({ data: mockFormBMappings, isLoading: false, isError: false })
-  mockGetPaymentMethodMappingsQuery.mockReturnValue({ data: [], isLoading: false, isError: false, error: undefined })
+  mockGetFormBMappingsQuery.mockReturnValue({
+    data: mockFormBMappings,
+    isLoading: false,
+    isError: false,
+  })
+  mockGetPaymentMethodMappingsQuery.mockReturnValue({
+    data: [],
+    isLoading: false,
+    isError: false,
+    error: undefined,
+  })
   return {
     mockAccounts,
     mockSettings,
@@ -109,16 +302,29 @@ vi.mock('@/store/api/accountingApi', () => ({
    * before these two lines existed.
    */
   useGetBalanceSheetGroupsQuery: vi.fn(() => ({
-    data: [], isLoading: false, isError: false, error: undefined,
+    data: [],
+    isLoading: false,
+    isError: false,
+    error: undefined,
   })),
-  useSetBalanceSheetGroupsMutation: vi.fn().mockReturnValue([
-    vi.fn(() => ({ unwrap: () => Promise.resolve([]) })),
-    { isLoading: false },
-  ]),
-  useUpdateAccountingSettingsMutation: vi.fn().mockReturnValue([mockUpdateSettings, { isLoading: false }]),
-  useUpdateFormBMappingMutation: vi.fn().mockReturnValue([vi.fn(() => ({ unwrap: () => Promise.resolve(undefined) })), { isLoading: false }]),
-  useBulkUpdateFormBMappingsMutation: vi.fn().mockReturnValue([mockBulkUpdate, { isLoading: false }]),
-  useBulkUpdatePaymentMethodMappingsMutation: vi.fn().mockReturnValue([mockBulkUpdatePaymentMappings, { isLoading: false }]),
+  useSetBalanceSheetGroupsMutation: vi
+    .fn()
+    .mockReturnValue([vi.fn(() => ({ unwrap: () => Promise.resolve([]) })), { isLoading: false }]),
+  useUpdateAccountingSettingsMutation: vi
+    .fn()
+    .mockReturnValue([mockUpdateSettings, { isLoading: false }]),
+  useUpdateFormBMappingMutation: vi
+    .fn()
+    .mockReturnValue([
+      vi.fn(() => ({ unwrap: () => Promise.resolve(undefined) })),
+      { isLoading: false },
+    ]),
+  useBulkUpdateFormBMappingsMutation: vi
+    .fn()
+    .mockReturnValue([mockBulkUpdate, { isLoading: false }]),
+  useBulkUpdatePaymentMethodMappingsMutation: vi
+    .fn()
+    .mockReturnValue([mockBulkUpdatePaymentMappings, { isLoading: false }]),
   accountingApi: { util: { updateQueryData: mockUpdateQueryData } },
 }))
 
@@ -127,7 +333,7 @@ vi.mock('@/hooks/useNotification', () => ({
 }))
 
 vi.mock('@/hooks/useRedux', async (importOriginal) => {
-  const actual = await importOriginal() as any
+  const actual = (await importOriginal()) as any
   return { ...actual, useAppDispatch: () => mockDispatch }
 })
 
@@ -162,10 +368,18 @@ function renderPage(opts: any = 'admin') {
 
   // apply mocks for this render
   if (formBMappings !== undefined) {
-    mockGetFormBMappingsQuery.mockReturnValue({ data: formBMappings, isLoading: false, isError: false } as any)
+    mockGetFormBMappingsQuery.mockReturnValue({
+      data: formBMappings,
+      isLoading: false,
+      isError: false,
+    } as any)
   }
   if (settingsOverride !== undefined) {
-    mockGetAccountingSettingsQuery.mockReturnValue({ data: settingsOverride, isLoading: false, error: undefined } as any)
+    mockGetAccountingSettingsQuery.mockReturnValue({
+      data: settingsOverride,
+      isLoading: false,
+      error: undefined,
+    } as any)
   }
 
   const store = configureStore({
@@ -188,10 +402,27 @@ beforeEach(() => {
   mockDispatch.mockClear()
   mockUpdateQueryData.mockClear()
   // reset default mocks
-  mockGetAccountingSettingsQuery.mockReturnValue({ data: mockSettings, isLoading: false, error: undefined } as any)
-  mockGetFormBMappingsQuery.mockReturnValue({ data: mockFormBMappings, isLoading: false, isError: false } as any)
-  mockGetPaymentMethodMappingsQuery.mockReturnValue({ data: [], isLoading: false, isError: false, error: undefined } as any)
-  mockGetAccountsQuery.mockReturnValue({ data: mockAccounts, isLoading: false, error: undefined } as any)
+  mockGetAccountingSettingsQuery.mockReturnValue({
+    data: mockSettings,
+    isLoading: false,
+    error: undefined,
+  } as any)
+  mockGetFormBMappingsQuery.mockReturnValue({
+    data: mockFormBMappings,
+    isLoading: false,
+    isError: false,
+  } as any)
+  mockGetPaymentMethodMappingsQuery.mockReturnValue({
+    data: [],
+    isLoading: false,
+    isError: false,
+    error: undefined,
+  } as any)
+  mockGetAccountsQuery.mockReturnValue({
+    data: mockAccounts,
+    isLoading: false,
+    error: undefined,
+  } as any)
   // default bulk resolves to empty array (no change)
   mockBulkUpdate.mockReturnValue({ unwrap: () => Promise.resolve([] as any[]) } as any)
 })
@@ -236,8 +467,12 @@ describe('AccountingSettingsPage', () => {
      * band precedes it and whose next band follows it.
      */
     const BANDS = [
-      'Payment', 'Sales', 'Inventory & Purchasing',
-      'Expenses', 'Owner Equity', 'Setup',
+      'Payment',
+      'Sales',
+      'Inventory & Purchasing',
+      'Expenses',
+      'Owner Equity',
+      'Setup',
     ]
     const fieldsUnder = (group: string): string[] => {
       const rows = Array.from(document.querySelectorAll('tbody tr'))
@@ -262,10 +497,11 @@ describe('AccountingSettingsPage', () => {
      * vacuous, because the COGS field's label is "COGS Account" and contains no
      * such word — it passes with COGS still sitting in Inventory.
      */
-    expect(fieldsUnder('Inventory & Purchasing'))
-      .toEqual(['Inventory Account', 'Supplier Deposit Account'])
-    expect(fieldsUnder('Owner Equity'))
-      .toEqual(['Owner Capital Account', 'Owner Drawings Account'])
+    expect(fieldsUnder('Inventory & Purchasing')).toEqual([
+      'Inventory Account',
+      'Supplier Deposit Account',
+    ])
+    expect(fieldsUnder('Owner Equity')).toEqual(['Owner Capital Account', 'Owner Drawings Account'])
     expect(fieldsUnder('Setup')).toEqual(['Opening Balance Equity Account'])
     // Make dirty to enable Save
     await user.click(screen.getByLabelText('Cash Account'))
@@ -288,9 +524,7 @@ describe('AccountingSettingsPage', () => {
     expect(
       screen.queryByRole('option', { name: /3100 - Opening Balance Equity/i }),
     ).not.toBeInTheDocument()
-    expect(
-      screen.queryByRole('option', { name: /4100 - Sales Revenue/i }),
-    ).not.toBeInTheDocument()
+    expect(screen.queryByRole('option', { name: /4100 - Sales Revenue/i })).not.toBeInTheDocument()
   })
 
   it('keeps the page header mounted and shows a skeleton while loading', async () => {
@@ -565,11 +799,17 @@ describe('AccountingSettingsPage — page structure (#1177)', () => {
     const formB = screen.getByText('Form B Tax Filing')
     // Document order: the posting sections sit between the two headings.
     expect(heading.compareDocumentPosition(formB) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-    ;['Payment', 'Sales', 'Inventory & Purchasing', 'Expenses', 'Owner Equity', 'Setup'].forEach((label) => {
-      const section = screen.getByText(label)
-      expect(heading.compareDocumentPosition(section) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-      expect(formB.compareDocumentPosition(section) & Node.DOCUMENT_POSITION_PRECEDING).toBeTruthy()
-    })
+    ;['Payment', 'Sales', 'Inventory & Purchasing', 'Expenses', 'Owner Equity', 'Setup'].forEach(
+      (label) => {
+        const section = screen.getByText(label)
+        expect(
+          heading.compareDocumentPosition(section) & Node.DOCUMENT_POSITION_FOLLOWING,
+        ).toBeTruthy()
+        expect(
+          formB.compareDocumentPosition(section) & Node.DOCUMENT_POSITION_PRECEDING,
+        ).toBeTruthy()
+      },
+    )
   })
 
   it('renders the header and a subtitle naming both halves', () => {
@@ -600,7 +840,12 @@ describe('AccountingSettingsPage — Default Accounts as tables', () => {
   it('keeps all six categories', async () => {
     renderPage({ isAdmin: true })
     for (const label of [
-      'Payment', 'Sales', 'Inventory & Purchasing', 'Expenses', 'Owner Equity', 'Setup',
+      'Payment',
+      'Sales',
+      'Inventory & Purchasing',
+      'Expenses',
+      'Owner Equity',
+      'Setup',
     ]) {
       expect(await screen.findByText(label)).toBeInTheDocument()
     }
@@ -680,9 +925,11 @@ describe('AccountingSettingsPage — page-level save', () => {
     await user.click(await screen.findByRole('option', { name: /N16 — Salaries/i }))
     await user.click(screen.getByRole('button', { name: /save changes/i }))
 
-    await waitFor(() => expect(mockBulkUpdate).toHaveBeenCalledWith({
-      mappings: [{ accountId: 'a1', category: 'SALARIES_AND_WAGES' }],
-    }))
+    await waitFor(() =>
+      expect(mockBulkUpdate).toHaveBeenCalledWith({
+        mappings: [{ accountId: 'a1', category: 'SALARIES_AND_WAGES' }],
+      }),
+    )
     // Default Accounts was untouched, so its endpoint must not be called.
     expect(mockUpdateSettings).not.toHaveBeenCalled()
   })
@@ -697,7 +944,8 @@ describe('AccountingSettingsPage — page-level save', () => {
 
     await waitFor(() => expect(mockShowSuccess).toHaveBeenCalled())
     await waitFor(() =>
-      expect(screen.getByRole('button', { name: /save changes/i })).toBeDisabled())
+      expect(screen.getByRole('button', { name: /save changes/i })).toBeDisabled(),
+    )
     expect(screen.getByRole('button', { name: /cancel/i })).toBeDisabled()
   })
 
@@ -716,24 +964,32 @@ describe('AccountingSettingsPage — page-level save', () => {
      * even when launched concurrently. Verified by reverting to allSettled.
      */
     let releaseMappings: (rows: any) => void = () => {}
-    mockBulkUpdate.mockImplementationOnce(() => ({
-      unwrap: () => {
-        order.push('mappings:start')
-        return new Promise((res) => { releaseMappings = res }).then((r) => {
-          order.push('mappings:end')
-          return r
-        })
-      },
-    }) as any)
-    mockUpdateSettings.mockImplementationOnce(() => ({
-      unwrap: () => {
-        order.push('settings:start')
-        return Promise.resolve({}).then((r) => {
-          order.push('settings:end')
-          return r
-        })
-      },
-    }) as any)
+    mockBulkUpdate.mockImplementationOnce(
+      () =>
+        ({
+          unwrap: () => {
+            order.push('mappings:start')
+            return new Promise((res) => {
+              releaseMappings = res
+            }).then((r) => {
+              order.push('mappings:end')
+              return r
+            })
+          },
+        }) as any,
+    )
+    mockUpdateSettings.mockImplementationOnce(
+      () =>
+        ({
+          unwrap: () => {
+            order.push('settings:start')
+            return Promise.resolve({}).then((r) => {
+              order.push('settings:end')
+              return r
+            })
+          },
+        }) as any,
+    )
 
     renderPage({ isAdmin: true, formBMappings: formBRows })
 
@@ -761,9 +1017,7 @@ describe('AccountingSettingsPage — page-level save', () => {
      * roots capture an already-mapped account — so both can pass and both
      * commit, landing a mapped account inside an excluded subtree.
      */
-    expect(order).toEqual([
-      'mappings:start', 'mappings:end', 'settings:start', 'settings:end',
-    ])
+    expect(order).toEqual(['mappings:start', 'mappings:end', 'settings:start', 'settings:end'])
   })
 
   it('still saves settings when the mappings save fails', async () => {
@@ -806,7 +1060,13 @@ describe('AccountingSettingsPage — page-level save', () => {
     const realUseDraft = draftModule.useFormBMappingDraft
     const draftSpy = vi.spyOn(draftModule, 'useFormBMappingDraft').mockImplementation(() => {
       const value = realUseDraft()
-      return { ...value, reset: () => { order.push('draft-reset'); value.reset() } }
+      return {
+        ...value,
+        reset: () => {
+          order.push('draft-reset')
+          value.reset()
+        },
+      }
     })
 
     const saved = [{ ...formBRows[0], category: 'SALARIES_AND_WAGES' }]
@@ -880,8 +1140,7 @@ describe('AccountingSettingsPage — page-level save', () => {
 
     await waitFor(() => expect(mockUpdateSettings).toHaveBeenCalledTimes(1))
     // Form B stays dirty for retry; Default Accounts does not.
-    await waitFor(() =>
-      expect(screen.getByRole('button', { name: /save changes/i })).toBeEnabled())
+    await waitFor(() => expect(screen.getByRole('button', { name: /save changes/i })).toBeEnabled())
     expect(screen.getByTestId('formb-map-select-a1')).toHaveTextContent(/N16 — Salaries/)
 
     mockUpdateSettings.mockClear()
@@ -922,7 +1181,10 @@ describe('AccountingSettingsPage — page-level save', () => {
     const user = userEvent.setup()
     let release: (v: unknown) => void = () => {}
     mockBulkUpdate.mockReturnValueOnce({
-      unwrap: () => new Promise((res) => { release = res as any }),
+      unwrap: () =>
+        new Promise((res) => {
+          release = res as any
+        }),
     } as any)
     renderPage({ isAdmin: true, formBMappings: formBRows })
 
@@ -933,7 +1195,10 @@ describe('AccountingSettingsPage — page-level save', () => {
     // Not just the buttons: an edit made mid-flight would be erased by the
     // success reset, which applies the snapshot taken at submit time.
     await waitFor(() =>
-      expect(within(screen.getByTestId('formb-map-select-a1')).getByRole('combobox')).toHaveAttribute('aria-disabled', 'true'))
+      expect(
+        within(screen.getByTestId('formb-map-select-a1')).getByRole('combobox'),
+      ).toHaveAttribute('aria-disabled', 'true'),
+    )
     expect(screen.getByLabelText('Cash Account')).toHaveAttribute('aria-disabled', 'true')
     expect(screen.getByRole('button', { name: /cancel/i })).toBeDisabled()
 

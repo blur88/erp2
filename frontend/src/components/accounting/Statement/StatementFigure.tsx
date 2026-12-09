@@ -132,7 +132,14 @@ interface StatementFigureProps {
  * association — text clipped out of the table's cell structure would lose the
  * row/column relationship the table exists to provide.
  */
-export function StatementFigure({ amount, testId, amountHook, blank, topBorder, emphasized }: StatementFigureProps) {
+export function StatementFigure({
+  amount,
+  testId,
+  amountHook,
+  blank,
+  topBorder,
+  emphasized,
+}: StatementFigureProps) {
   const cellSx = {
     ...FIGURE_CELL_SX,
     // Override the table's border reset; losses keep a text-primary rule even
@@ -145,33 +152,26 @@ export function StatementFigure({ amount, testId, amountHook, blank, topBorder, 
     // figure renders at one font size, NOTHING now distinguishes the bottom line
     // visually — that is the accepted trade-off, not an oversight. Restoring a
     // marker means reintroducing a rule here, not changing the figure size.
-    ...(!blank && topBorder ? {
-      '&&': {
-        borderTop: '1px solid',
-        borderTopColor: 'text.primary',
-      },
-    } : {}),
+    ...(!blank && topBorder
+      ? {
+          '&&': {
+            borderTop: '1px solid',
+            borderTopColor: 'text.primary',
+          },
+        }
+      : {}),
     ...(emphasized ? { fontWeight: 700 } : {}),
   }
 
   if (blank) {
-    return (
-      <TableCell
-        sx={cellSx}
-        data-testid={testId}
-      />
-    )
+    return <TableCell sx={cellSx} data-testid={testId} />
   }
 
   if (amount === null) {
     // null means UNKNOWN, not zero. Rendering '0.00' would assert a figure the
     // backend explicitly declined to compute.
     return (
-      <TableCell
-        sx={cellSx}
-        data-testid={testId}
-        data-role="figure"
-      >
+      <TableCell sx={cellSx} data-testid={testId} data-role="figure">
         <Box component="span" data-a11y="statement-value" sx={a11yOnlySx} data-testid={amountHook}>
           not available
         </Box>

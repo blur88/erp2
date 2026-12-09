@@ -1,7 +1,15 @@
 import React, { useState } from 'react'
 import {
-  TableRow, TableCell, Chip, Box, Typography, Collapse,
-  IconButton, Link, Divider, Stack,
+  TableRow,
+  TableCell,
+  Chip,
+  Box,
+  Typography,
+  Collapse,
+  IconButton,
+  Link,
+  Divider,
+  Stack,
 } from '@mui/material'
 import { default as KeyboardArrowDown } from '@mui/icons-material/KeyboardArrowDown'
 import { default as KeyboardArrowRight } from '@mui/icons-material/KeyboardArrowRight'
@@ -16,14 +24,25 @@ interface LogRowProps {
   priceListNameById: Record<string, string>
 }
 
-function getActionColor(action: string): 'default' | 'primary' | 'secondary' | 'error' | 'info' | 'success' | 'warning' {
+function getActionColor(
+  action: string,
+): 'default' | 'primary' | 'secondary' | 'error' | 'info' | 'success' | 'warning' {
   switch (action) {
-    case 'CREATE': return 'success'
-    case 'UPDATE': return 'info'
-    case 'DELETE': case 'BULK_DELETE': return 'error'
-    case 'RESTORE': case 'BULK_RESTORE': return 'warning'
-    case 'EXPORT': case 'IMPORT': return 'primary'
-    default: return 'default'
+    case 'CREATE':
+      return 'success'
+    case 'UPDATE':
+      return 'info'
+    case 'DELETE':
+    case 'BULK_DELETE':
+      return 'error'
+    case 'RESTORE':
+    case 'BULK_RESTORE':
+      return 'warning'
+    case 'EXPORT':
+    case 'IMPORT':
+      return 'primary'
+    default:
+      return 'default'
   }
 }
 
@@ -32,7 +51,9 @@ function getEntityLink(entityType: string, entityId?: string | null): string | n
   const map: Record<string, string> = {
     Product: id ? `/inventory/products/${id}/edit` : '/inventory/products',
     Category: '/inventory/categories',
-    StockAdjustment: id ? `/inventory/stock-adjustments/${id}/edit` : '/inventory/stock-adjustments',
+    StockAdjustment: id
+      ? `/inventory/stock-adjustments/${id}/edit`
+      : '/inventory/stock-adjustments',
     Customer: '/sales/customers',
     Order: id ? `/sales/orders/${id}/edit` : '/sales/orders',
     SalesOrder: id ? `/sales/orders/${id}/edit` : '/sales/orders',
@@ -93,7 +114,9 @@ const LogRow: React.FC<LogRowProps> = ({ log, priceListNameById }) => {
           <Typography variant="body2">{log.username || log.userId}</Typography>
         </TableCell>
         <TableCell sx={{ maxWidth: 360 }}>
-          <Typography variant="body2" noWrap>{log.description}</Typography>
+          <Typography variant="body2" noWrap>
+            {log.description}
+          </Typography>
         </TableCell>
       </TableRow>
       {/* Expanded detail row */}
@@ -106,27 +129,37 @@ const LogRow: React.FC<LogRowProps> = ({ log, priceListNameById }) => {
                 direction="row"
                 spacing={3}
                 sx={{
-                  flexWrap: "wrap",
-                  mb: 2
-                }}>
+                  flexWrap: 'wrap',
+                  mb: 2,
+                }}
+              >
                 {log.ipAddress && (
-                  <Typography variant="caption" sx={{
-                    color: "text.secondary"
-                  }}>
+                  <Typography
+                    variant="caption"
+                    sx={{
+                      color: 'text.secondary',
+                    }}
+                  >
                     IP: <strong>{log.ipAddress}</strong>
                   </Typography>
                 )}
                 {log.userAgent && (
-                  <Typography variant="caption" sx={{
-                    color: "text.secondary"
-                  }}>
+                  <Typography
+                    variant="caption"
+                    sx={{
+                      color: 'text.secondary',
+                    }}
+                  >
                     Browser: <strong>{parseUserAgent(log.userAgent)}</strong>
                   </Typography>
                 )}
                 {log.entityId && (
-                  <Typography variant="caption" sx={{
-                    color: "text.secondary"
-                  }}>
+                  <Typography
+                    variant="caption"
+                    sx={{
+                      color: 'text.secondary',
+                    }}
+                  >
                     Entity ID: {log.entityId}
                   </Typography>
                 )}
@@ -135,7 +168,10 @@ const LogRow: React.FC<LogRowProps> = ({ log, priceListNameById }) => {
                     component="button"
                     variant="caption"
                     sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}
-                    onClick={(e) => { e.stopPropagation(); navigate(entityLink) }}
+                    onClick={(e) => {
+                      e.stopPropagation()
+                      navigate(entityLink)
+                    }}
                   >
                     Go to {log.entityType} <OpenInNew sx={{ fontSize: 12 }} />
                   </Link>
@@ -152,9 +188,14 @@ const LogRow: React.FC<LogRowProps> = ({ log, priceListNameById }) => {
                   priceListNameById={priceListNameById}
                 />
               ) : (
-                <Typography variant="body2" sx={{
-                  color: "text.secondary"
-                }}>{log.description}</Typography>
+                <Typography
+                  variant="body2"
+                  sx={{
+                    color: 'text.secondary',
+                  }}
+                >
+                  {log.description}
+                </Typography>
               )}
 
               {/* Metadata */}
@@ -163,12 +204,21 @@ const LogRow: React.FC<LogRowProps> = ({ log, priceListNameById }) => {
                   <Typography
                     variant="caption"
                     sx={{
-                      color: "text.secondary",
-                      fontWeight: 600
-                    }}>
+                      color: 'text.secondary',
+                      fontWeight: 600,
+                    }}
+                  >
                     Metadata
                   </Typography>
-                  <Box sx={{ fontSize: '0.75rem', mt: 0.5, overflow: 'auto', whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>
+                  <Box
+                    sx={{
+                      fontSize: '0.75rem',
+                      mt: 0.5,
+                      overflow: 'auto',
+                      whiteSpace: 'pre-wrap',
+                      wordBreak: 'break-word',
+                    }}
+                  >
                     {JSON.stringify(log.metadata, null, 2)}
                   </Box>
                 </Box>
@@ -178,7 +228,7 @@ const LogRow: React.FC<LogRowProps> = ({ log, priceListNameById }) => {
         </TableCell>
       </TableRow>
     </>
-  );
+  )
 }
 
 export default LogRow

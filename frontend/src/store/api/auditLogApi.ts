@@ -34,12 +34,17 @@ export const auditLogApiSlice = createApi({
   tagTypes: ['AuditLog', 'AuditLogStats'],
   endpoints: (builder) => ({
     getAuditLogs: builder.query<PaginatedResponse<AuditLog>, AuditLogFilters | undefined>({
-      query: (params) => ({ url: '/audit-logs', params: (params ?? {}) as Record<string, unknown> }),
+      query: (params) => ({
+        url: '/audit-logs',
+        params: (params ?? {}) as Record<string, unknown>,
+      }),
       transformResponse: normalizePaginated<AuditLog>,
       providesTags: ['AuditLog'],
     }),
     getAuditLogsByEntity: builder.query<AuditLog[], { entityType: string; entityId: string }>({
-      query: ({ entityType, entityId }) => ({ url: `/audit-logs/entity/${entityType}/${entityId}` }),
+      query: ({ entityType, entityId }) => ({
+        url: `/audit-logs/entity/${entityType}/${entityId}`,
+      }),
       transformResponse: (response: any) => response?.data ?? [],
       providesTags: ['AuditLog'],
     }),
@@ -48,7 +53,10 @@ export const auditLogApiSlice = createApi({
       transformResponse: (response: any) => response?.data ?? [],
       providesTags: ['AuditLog'],
     }),
-    getAuditLogStatistics: builder.query<AuditLogStatistics, { startDate?: string; endDate?: string } | undefined>({
+    getAuditLogStatistics: builder.query<
+      AuditLogStatistics,
+      { startDate?: string; endDate?: string } | undefined
+    >({
       query: (params) => ({
         url: '/audit-logs/statistics',
         params: (params ?? {}) as Record<string, unknown>,

@@ -1,9 +1,6 @@
 import { useMemo } from 'react'
 
-import {
-  useGetAccountTreeQuery,
-  useGetAccountingSettingsQuery,
-} from '@/store/api/accountingApi'
+import { useGetAccountTreeQuery, useGetAccountingSettingsQuery } from '@/store/api/accountingApi'
 import type { AccountTreeNode } from '@/types'
 
 export interface ExpenseAccountOption {
@@ -41,9 +38,7 @@ export function buildEligibleExpenseAccountOptions(
   flatten(tree)
 
   if (!cogsAccountId) return options
-  return options.filter(
-    (option) => option.value !== cogsAccountId || option.value === keepId,
-  )
+  return options.filter((option) => option.value !== cogsAccountId || option.value === keepId)
 }
 
 /**
@@ -55,9 +50,7 @@ export function buildEligibleExpenseAccountOptions(
  * resolved would either expose COGS or clear a valid filter. Until ready, the
  * option list is empty rather than partially filtered, so COGS cannot flash in.
  */
-export function useExpenseAccountOptions(
-  args?: { keepId?: string | null },
-): {
+export function useExpenseAccountOptions(args?: { keepId?: string | null }): {
   options: ExpenseAccountOption[]
   isLoading: boolean
   isReady: boolean

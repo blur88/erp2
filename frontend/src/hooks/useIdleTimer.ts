@@ -185,7 +185,9 @@ export function useIdleTimer(options: UseIdleTimerOptions = {}): UseIdleTimerRet
 
         // If more time has passed than the timeout, force logout
         if (elapsed >= timeout) {
-          console.warn(`[useIdleTimer] Laptop was asleep for ${Math.floor(elapsed / 1000 / 60)} minutes, forcing logout`)
+          console.warn(
+            `[useIdleTimer] Laptop was asleep for ${Math.floor(elapsed / 1000 / 60)} minutes, forcing logout`,
+          )
           clearTimers()
           setIsIdle(false)
           isIdleRef.current = false
@@ -197,7 +199,9 @@ export function useIdleTimer(options: UseIdleTimerOptions = {}): UseIdleTimerRet
         const idleDelay = timeout - warningTime
         if (elapsed >= idleDelay && elapsed < timeout) {
           const timeRemaining = timeout - elapsed
-          console.warn(`[useIdleTimer] Laptop was asleep, showing warning with ${Math.floor(timeRemaining / 1000)} seconds remaining`)
+          console.warn(
+            `[useIdleTimer] Laptop was asleep, showing warning with ${Math.floor(timeRemaining / 1000)} seconds remaining`,
+          )
           setIsIdle(true)
           isIdleRef.current = true
           onIdle?.()

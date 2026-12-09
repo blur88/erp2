@@ -83,7 +83,7 @@ function GenericDeletedDialog<T extends { id: string }>({
   useGetDeletedQuery,
   queryArg = {},
   queryOptions = { skip: !open },
-  getItems = (data) => ((data as { data?: T[] } | undefined)?.data ?? []),
+  getItems = (data) => (data as { data?: T[] } | undefined)?.data ?? [],
   useRestoreMutation,
   usePermanentDeleteMutation,
   useBulkRestoreMutation,
@@ -99,7 +99,10 @@ function GenericDeletedDialog<T extends { id: string }>({
   const restoreTuple = useRestoreMutation?.() ?? [null, { isLoading: false }]
   const permanentDeleteTuple = usePermanentDeleteMutation?.() ?? [null, { isLoading: false }]
   const bulkRestoreTuple = useBulkRestoreMutation?.() ?? [null, { isLoading: false }]
-  const bulkPermanentDeleteTuple = useBulkPermanentDeleteMutation?.() ?? [null, { isLoading: false }]
+  const bulkPermanentDeleteTuple = useBulkPermanentDeleteMutation?.() ?? [
+    null,
+    { isLoading: false },
+  ]
   const restore = restoreTuple[0]
   const restoreState = restoreTuple[1] ?? { isLoading: false }
   const permanentDelete = permanentDeleteTuple[0]
@@ -111,11 +114,12 @@ function GenericDeletedDialog<T extends { id: string }>({
   const loading = Boolean(isFetching || isLoading)
   const hasRowActions = Boolean(restore || permanentDelete)
   const hasBulkActions = Boolean(bulkRestore || bulkPermanentDelete)
-  const defaultInfoMessage = restore && permanentDelete
-    ? `These ${entityLabelPlural} have been soft-deleted. You can restore them or permanently delete them from the database.`
-    : restore
-      ? `These ${entityLabelPlural} have been soft-deleted. You can restore them to make them active again.`
-      : `These ${entityLabelPlural} are shown here for review. Restore and permanent delete actions are not available for this record type.`
+  const defaultInfoMessage =
+    restore && permanentDelete
+      ? `These ${entityLabelPlural} have been soft-deleted. You can restore them or permanently delete them from the database.`
+      : restore
+        ? `These ${entityLabelPlural} have been soft-deleted. You can restore them to make them active again.`
+        : `These ${entityLabelPlural} are shown here for review. Restore and permanent delete actions are not available for this record type.`
 
   const [searchTerm, setSearchTerm] = useState('')
   const [restoringId, setRestoringId] = useState<string | null>(null)
@@ -265,7 +269,13 @@ function GenericDeletedDialog<T extends { id: string }>({
   }
 
   return (
-    <Dialog open={open} onClose={onClose} maxWidth="lg" fullWidth slotProps={{ paper: { sx: { height: '80vh' } } }}>
+    <Dialog
+      open={open}
+      onClose={onClose}
+      maxWidth="lg"
+      fullWidth
+      slotProps={{ paper: { sx: { height: '80vh' } } }}
+    >
       <DialogTitle>
         <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
@@ -275,7 +285,8 @@ function GenericDeletedDialog<T extends { id: string }>({
                 {title}
               </Typography>
               <Typography variant="body2" sx={{ color: 'text.secondary', mt: 0.5 }}>
-                Manage soft-deleted {entityLabelPlural} ({filteredItems.length} {searchTerm ? 'found' : 'total'})
+                Manage soft-deleted {entityLabelPlural} ({filteredItems.length}{' '}
+                {searchTerm ? 'found' : 'total'})
               </Typography>
             </Box>
           </Box>
@@ -347,7 +358,11 @@ function GenericDeletedDialog<T extends { id: string }>({
               }}
             >
               <TableHead>
-                <TableRow sx={{ '& .MuiTableCell-head': { backgroundColor: 'grey.50', fontWeight: 600, py: 1 } }}>
+                <TableRow
+                  sx={{
+                    '& .MuiTableCell-head': { backgroundColor: 'grey.50', fontWeight: 600, py: 1 },
+                  }}
+                >
                   {hasBulkActions && (
                     <TableCell sx={{ padding: '8px', width: '48px' }}>
                       <Checkbox
@@ -359,15 +374,25 @@ function GenericDeletedDialog<T extends { id: string }>({
                     </TableCell>
                   )}
                   {visibleColumns.map((column) => (
-                    <TableCell key={column.label} sx={{ width: column.width }} align={column.align ?? 'left'}>
-                      <Typography variant="body2" sx={{ color: 'text.primary', fontSize: '0.8rem', fontWeight: 600 }}>
+                    <TableCell
+                      key={column.label}
+                      sx={{ width: column.width }}
+                      align={column.align ?? 'left'}
+                    >
+                      <Typography
+                        variant="body2"
+                        sx={{ color: 'text.primary', fontSize: '0.8rem', fontWeight: 600 }}
+                      >
                         {column.label}
                       </Typography>
                     </TableCell>
                   ))}
                   {hasRowActions && (
                     <TableCell align="right" sx={{ width: isMobile ? '45%' : '13%' }}>
-                      <Typography variant="body2" sx={{ color: 'text.primary', fontSize: '0.8rem', fontWeight: 600 }}>
+                      <Typography
+                        variant="body2"
+                        sx={{ color: 'text.primary', fontSize: '0.8rem', fontWeight: 600 }}
+                      >
                         Actions
                       </Typography>
                     </TableCell>
@@ -377,9 +402,17 @@ function GenericDeletedDialog<T extends { id: string }>({
               <TableBody>
                 {filteredItems.length === 0 ? (
                   <TableRow>
-                    <TableCell colSpan={visibleColumns.length + (hasBulkActions ? 1 : 0) + (hasRowActions ? 1 : 0)} align="center" sx={{ py: 4 }}>
+                    <TableCell
+                      colSpan={
+                        visibleColumns.length + (hasBulkActions ? 1 : 0) + (hasRowActions ? 1 : 0)
+                      }
+                      align="center"
+                      sx={{ py: 4 }}
+                    >
                       <Typography variant="body1" sx={{ color: 'text.secondary' }}>
-                        {searchTerm ? `No deleted ${entityLabelPlural} match your search.` : `No deleted ${entityLabelPlural} found.`}
+                        {searchTerm
+                          ? `No deleted ${entityLabelPlural} match your search.`
+                          : `No deleted ${entityLabelPlural} found.`}
                       </Typography>
                     </TableCell>
                   </TableRow>
@@ -429,15 +462,26 @@ function GenericDeletedDialog<T extends { id: string }>({
                                 <IconButton
                                   aria-label={`Restore ${entityLabel}`}
                                   onClick={() => handleRestore(item)}
-                                  disabled={restoringId === item.id || deletingId === item.id || restoreState.isLoading}
+                                  disabled={
+                                    restoringId === item.id ||
+                                    deletingId === item.id ||
+                                    restoreState.isLoading
+                                  }
                                   size="small"
                                   sx={{
-                                    '&:hover': { backgroundColor: 'success.light', color: 'success.dark' },
+                                    '&:hover': {
+                                      backgroundColor: 'success.light',
+                                      color: 'success.dark',
+                                    },
                                     color: 'success.main',
                                     p: 0.5,
                                   }}
                                 >
-                                  {restoringId === item.id ? <CircularProgress size={16} /> : <RestoreIcon fontSize="small" />}
+                                  {restoringId === item.id ? (
+                                    <CircularProgress size={16} />
+                                  ) : (
+                                    <RestoreIcon fontSize="small" />
+                                  )}
                                 </IconButton>
                               </Tooltip>
                             )}
@@ -446,10 +490,17 @@ function GenericDeletedDialog<T extends { id: string }>({
                                 <IconButton
                                   aria-label="Permanently Delete (Cannot be undone)"
                                   onClick={() => setConfirmDelete(item)}
-                                  disabled={restoringId === item.id || deletingId === item.id || permanentDeleteState.isLoading}
+                                  disabled={
+                                    restoringId === item.id ||
+                                    deletingId === item.id ||
+                                    permanentDeleteState.isLoading
+                                  }
                                   size="small"
                                   sx={{
-                                    '&:hover': { backgroundColor: 'error.light', color: 'error.dark' },
+                                    '&:hover': {
+                                      backgroundColor: 'error.light',
+                                      color: 'error.dark',
+                                    },
                                     color: 'error.main',
                                     p: 0.5,
                                   }}
@@ -476,7 +527,12 @@ function GenericDeletedDialog<T extends { id: string }>({
         </AppButton>
       </DialogActions>
 
-      <Dialog open={Boolean(confirmDelete)} onClose={() => setConfirmDelete(null)} maxWidth="sm" fullWidth>
+      <Dialog
+        open={Boolean(confirmDelete)}
+        onClose={() => setConfirmDelete(null)}
+        maxWidth="sm"
+        fullWidth
+      >
         <DialogTitle color="error">
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
             <DeleteForeverIcon color="error" />
@@ -485,7 +541,8 @@ function GenericDeletedDialog<T extends { id: string }>({
         </DialogTitle>
         <DialogContent>
           <Alert severity="error" sx={{ mb: 2 }}>
-            This action cannot be undone. The {entityLabel} will be completely removed from the database.
+            This action cannot be undone. The {entityLabel} will be completely removed from the
+            database.
           </Alert>
           {confirmDelete && (
             <Box>
@@ -501,7 +558,11 @@ function GenericDeletedDialog<T extends { id: string }>({
           )}
         </DialogContent>
         <DialogActions>
-          <AppButton onClick={() => setConfirmDelete(null)} variant="outlined" disabled={deletingId === confirmDelete?.id}>
+          <AppButton
+            onClick={() => setConfirmDelete(null)}
+            variant="outlined"
+            disabled={deletingId === confirmDelete?.id}
+          >
             Cancel
           </AppButton>
           <AppButton
@@ -515,7 +576,12 @@ function GenericDeletedDialog<T extends { id: string }>({
         </DialogActions>
       </Dialog>
 
-      <Dialog open={showBulkRestoreConfirm} onClose={() => !bulkRestoring && setShowBulkRestoreConfirm(false)} maxWidth="sm" fullWidth>
+      <Dialog
+        open={showBulkRestoreConfirm}
+        onClose={() => !bulkRestoring && setShowBulkRestoreConfirm(false)}
+        maxWidth="sm"
+        fullWidth
+      >
         <DialogTitle color="success">
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
             <RestoreIcon color="success" />
@@ -527,11 +593,16 @@ function GenericDeletedDialog<T extends { id: string }>({
             This will restore the selected {entityLabelPlural} back to active status.
           </Alert>
           <Typography variant="body1" gutterBottom>
-            Are you sure you want to restore <strong>{selectedCount}</strong> selected {entityLabelPlural}?
+            Are you sure you want to restore <strong>{selectedCount}</strong> selected{' '}
+            {entityLabelPlural}?
           </Typography>
         </DialogContent>
         <DialogActions>
-          <AppButton onClick={() => setShowBulkRestoreConfirm(false)} variant="outlined" disabled={bulkRestoring}>
+          <AppButton
+            onClick={() => setShowBulkRestoreConfirm(false)}
+            variant="outlined"
+            disabled={bulkRestoring}
+          >
             Cancel
           </AppButton>
           <AppButton
@@ -545,7 +616,12 @@ function GenericDeletedDialog<T extends { id: string }>({
         </DialogActions>
       </Dialog>
 
-      <Dialog open={showBulkDeleteConfirm} onClose={() => !bulkDeleting && setShowBulkDeleteConfirm(false)} maxWidth="sm" fullWidth>
+      <Dialog
+        open={showBulkDeleteConfirm}
+        onClose={() => !bulkDeleting && setShowBulkDeleteConfirm(false)}
+        maxWidth="sm"
+        fullWidth
+      >
         <DialogTitle color="error">
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
             <DeleteForeverIcon color="error" />
@@ -554,14 +630,20 @@ function GenericDeletedDialog<T extends { id: string }>({
         </DialogTitle>
         <DialogContent>
           <Alert severity="error" sx={{ mb: 2 }}>
-            This action cannot be undone. The selected {entityLabelPlural} will be completely removed from the database.
+            This action cannot be undone. The selected {entityLabelPlural} will be completely
+            removed from the database.
           </Alert>
           <Typography variant="body1" gutterBottom>
-            Are you sure you want to permanently delete <strong>{selectedCount}</strong> selected {entityLabelPlural}?
+            Are you sure you want to permanently delete <strong>{selectedCount}</strong> selected{' '}
+            {entityLabelPlural}?
           </Typography>
         </DialogContent>
         <DialogActions>
-          <AppButton onClick={() => setShowBulkDeleteConfirm(false)} variant="outlined" disabled={bulkDeleting}>
+          <AppButton
+            onClick={() => setShowBulkDeleteConfirm(false)}
+            variant="outlined"
+            disabled={bulkDeleting}
+          >
             Cancel
           </AppButton>
           <AppButton

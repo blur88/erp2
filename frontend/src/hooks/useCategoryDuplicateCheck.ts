@@ -32,27 +32,32 @@ interface UseCategoryDuplicateCheckProps {
   excludeId?: string
 }
 
-export const useCategoryDuplicateCheck = (props?: UseCategoryDuplicateCheckProps): UseCategoryDuplicateCheckReturn => {
+export const useCategoryDuplicateCheck = (
+  props?: UseCategoryDuplicateCheckProps,
+): UseCategoryDuplicateCheckReturn => {
   const [checkDuplicateRequest] = useLazyCheckCategoryDuplicateQuery()
 
-  const nameCheckFn = useCallback(async (value: string, excludeId?: string) => {
-    const result = await checkDuplicateRequest({
-      name: value,
-      parentId: props?.parentId,
-      excludeId,
-    }).unwrap()
+  const nameCheckFn = useCallback(
+    async (value: string, excludeId?: string) => {
+      const result = await checkDuplicateRequest({
+        name: value,
+        parentId: props?.parentId,
+        excludeId,
+      }).unwrap()
 
-    if (result.nameExists && result.nameConflict) {
-      const conflict = result.nameConflict
+      if (result.nameExists && result.nameConflict) {
+        const conflict = result.nameConflict
 
-      return {
-        exists: true,
-        message: `Category with name '${conflict.name}' already exists at this level`,
+        return {
+          exists: true,
+          message: `Category with name '${conflict.name}' already exists at this level`,
+        }
       }
-    }
 
-    return { exists: false }
-  }, [checkDuplicateRequest, props?.parentId])
+      return { exists: false }
+    },
+    [checkDuplicateRequest, props?.parentId],
+  )
 
   const {
     isChecking,
@@ -64,21 +69,24 @@ export const useCategoryDuplicateCheck = (props?: UseCategoryDuplicateCheckProps
     skipCheck: !props?.name,
   })
 
-  const checkDuplicate = useCallback(async (params: {
-    name?: string
-    parentId?: string
-    excludeId?: string
-  }): Promise<CategoryDuplicateCheckResult | null> => {
-    if (!params.name) {
-      return null
-    }
+  const checkDuplicate = useCallback(
+    async (params: {
+      name?: string
+      parentId?: string
+      excludeId?: string
+    }): Promise<CategoryDuplicateCheckResult | null> => {
+      if (!params.name) {
+        return null
+      }
 
-    try {
-      return await checkDuplicateRequest(params).unwrap()
-    } catch {
-      return null
-    }
-  }, [checkDuplicateRequest])
+      try {
+        return await checkDuplicateRequest(params).unwrap()
+      } catch {
+        return null
+      }
+    },
+    [checkDuplicateRequest],
+  )
 
   return {
     checkDuplicate,

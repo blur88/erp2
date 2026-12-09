@@ -69,10 +69,15 @@ export default function OrderOverviewTab({ order }: OrderOverviewTabProps) {
                 label="Customer"
                 value={
                   order.customer ? (
-                    <Link component={RouterLink} to={`/sales/customers/${order.customer.slug}/view`}>
+                    <Link
+                      component={RouterLink}
+                      to={`/sales/customers/${order.customer.slug}/view`}
+                    >
                       {order.customer.name}
                     </Link>
-                  ) : '—'
+                  ) : (
+                    '—'
+                  )
                 }
               />
               <Field label="Notes" value={order.notes} />
@@ -109,9 +114,17 @@ export default function OrderOverviewTab({ order }: OrderOverviewTabProps) {
           [
             { header: 'Product', render: (item) => item.product?.name ?? '—' },
             { header: 'Quantity', align: 'right', render: (item) => item.quantity },
-            { header: 'Unit Price', align: 'right', render: (item) => formatCurrency(item.unitPrice) },
+            {
+              header: 'Unit Price',
+              align: 'right',
+              render: (item) => formatCurrency(item.unitPrice),
+            },
             { header: 'Discount', align: 'right', render: (item) => formatDiscount(item) },
-            { header: 'Subtotal', align: 'right', render: (item) => formatCurrency(item.totalAmount) },
+            {
+              header: 'Subtotal',
+              align: 'right',
+              render: (item) => formatCurrency(item.totalAmount),
+            },
           ] as Column<(typeof items)[number]>[]
         }
         rows={items}

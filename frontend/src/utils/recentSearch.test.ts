@@ -11,10 +11,7 @@ import {
 const USER_ID = 'user-123'
 const KEY = `global_search_recent_${USER_ID}`
 
-function makeItem(
-  route: string,
-  label = 'Label',
-): Omit<RecentSearchItem, 'timestamp'> {
+function makeItem(route: string, label = 'Label'): Omit<RecentSearchItem, 'timestamp'> {
   return { label, description: 'Desc', route, type: 'customer' }
 }
 
@@ -75,7 +72,12 @@ it('drops stored vendor_payment entries no longer supported', () => {
   localStorage.setItem(
     'global_search_recent_u1',
     JSON.stringify([
-      { label: 'VP-001', route: '/purchasing/vendor-payments/x', type: 'vendor_payment', timestamp: 1 },
+      {
+        label: 'VP-001',
+        route: '/purchasing/vendor-payments/x',
+        type: 'vendor_payment',
+        timestamp: 1,
+      },
       { label: 'Acme', route: '/sales/customers/acme', type: 'customer', timestamp: 2 },
     ]),
   )

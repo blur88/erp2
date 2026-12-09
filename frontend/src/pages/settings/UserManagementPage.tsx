@@ -84,8 +84,7 @@ const UserManagementPage: React.FC = () => {
     }),
     [],
   )
-  const { appliedFilters, draftFilters, handlers, hasActiveFilters } =
-    useFilterBar(filterConfig)
+  const { appliedFilters, draftFilters, handlers, hasActiveFilters } = useFilterBar(filterConfig)
 
   const userQueryParams = useMemo(
     () => ({
@@ -97,8 +96,13 @@ const UserManagementPage: React.FC = () => {
     }),
     [appliedFilters, page, limit],
   )
-  const { data: usersResponse, isLoading, isFetching, error, refetch: refetchUsers } =
-    useGetUsersQuery(userQueryParams)
+  const {
+    data: usersResponse,
+    isLoading,
+    isFetching,
+    error,
+    refetch: refetchUsers,
+  } = useGetUsersQuery(userQueryParams)
   const { data: statistics, refetch: refetchStatistics } = useGetStatisticsQuery()
   const [unlockUser] = useUnlockUserMutation()
   const [deactivateUser] = useDeactivateUserMutation()
@@ -254,47 +258,89 @@ const UserManagementPage: React.FC = () => {
           },
         }}
         primaryAction={{ label: 'Add User', onClick: handleAddUser }}
-        toolbar={(
+        toolbar={
           <FilterBar
             config={filterConfig}
             draftFilters={draftFilters}
             handlers={filterHandlers}
             hasActiveFilters={hasActiveFilters}
           />
-        )}
+        }
       />
       {/* Statistics Cards */}
       {statistics && (
-        <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: 'repeat(2, 1fr)', md: 'repeat(4, 1fr)' }, gap: 2, mb: 3 }}>
+        <Box
+          sx={{
+            display: 'grid',
+            gridTemplateColumns: { xs: '1fr', sm: 'repeat(2, 1fr)', md: 'repeat(4, 1fr)' },
+            gap: 2,
+            mb: 3,
+          }}
+        >
           <Paper sx={{ p: 2 }}>
-            <Typography variant="body2" sx={{
-              color: "text.secondary"
-            }}>Total Users</Typography>
+            <Typography
+              variant="body2"
+              sx={{
+                color: 'text.secondary',
+              }}
+            >
+              Total Users
+            </Typography>
             <Typography variant="h4">{statistics.total}</Typography>
           </Paper>
           <Paper sx={{ p: 2 }}>
-            <Typography variant="body2" sx={{
-              color: "text.secondary"
-            }}>Active</Typography>
-            <Typography variant="h4" sx={{
-              color: "success.main"
-            }}>{statistics.active}</Typography>
+            <Typography
+              variant="body2"
+              sx={{
+                color: 'text.secondary',
+              }}
+            >
+              Active
+            </Typography>
+            <Typography
+              variant="h4"
+              sx={{
+                color: 'success.main',
+              }}
+            >
+              {statistics.active}
+            </Typography>
           </Paper>
           <Paper sx={{ p: 2 }}>
-            <Typography variant="body2" sx={{
-              color: "text.secondary"
-            }}>Inactive</Typography>
-            <Typography variant="h4" sx={{
-              color: "error.main"
-            }}>{statistics.inactive}</Typography>
+            <Typography
+              variant="body2"
+              sx={{
+                color: 'text.secondary',
+              }}
+            >
+              Inactive
+            </Typography>
+            <Typography
+              variant="h4"
+              sx={{
+                color: 'error.main',
+              }}
+            >
+              {statistics.inactive}
+            </Typography>
           </Paper>
           <Paper sx={{ p: 2 }}>
-            <Typography variant="body2" sx={{
-              color: "text.secondary"
-            }}>Locked</Typography>
-            <Typography variant="h4" sx={{
-              color: "warning.main"
-            }}>{statistics.locked}</Typography>
+            <Typography
+              variant="body2"
+              sx={{
+                color: 'text.secondary',
+              }}
+            >
+              Locked
+            </Typography>
+            <Typography
+              variant="h4"
+              sx={{
+                color: 'warning.main',
+              }}
+            >
+              {statistics.locked}
+            </Typography>
           </Paper>
         </Box>
       )}
@@ -306,11 +352,13 @@ const UserManagementPage: React.FC = () => {
       )}
       {/* Users Table */}
       <Paper sx={{ borderRadius: 2, overflow: 'hidden' }}>
-        {(isLoading || (isFetching && !usersResponse)) ? (
+        {isLoading || (isFetching && !usersResponse) ? (
           <ListSkeleton rows={8} columns={4} />
         ) : (
           <Box sx={{ opacity: isFetching ? 0.6 : 1, position: 'relative' }}>
-            {isFetching && <CircularProgress size={16} sx={{ position: 'absolute', top: 8, right: 8 }} />}
+            {isFetching && (
+              <CircularProgress size={16} sx={{ position: 'absolute', top: 8, right: 8 }} />
+            )}
             <TableContainer sx={{ overflowX: 'auto' }}>
               <Table
                 size={TABLE_STYLES.size}
@@ -326,92 +374,124 @@ const UserManagementPage: React.FC = () => {
                 }}
               >
                 <TableHead>
-                  <TableRow sx={{ '& .MuiTableCell-head': { fontWeight: 600, backgroundColor: 'grey.50', py: 1 } }}>
-                    <TableCell>
-                      <Typography variant="caption" sx={{
+                  <TableRow
+                    sx={{
+                      '& .MuiTableCell-head': {
                         fontWeight: 600,
-                        color: 'text.secondary',
-                        fontSize: '0.75rem',
-                        textTransform: 'uppercase',
-                        letterSpacing: '0.5px',
-                      }}>
+                        backgroundColor: 'grey.50',
+                        py: 1,
+                      },
+                    }}
+                  >
+                    <TableCell>
+                      <Typography
+                        variant="caption"
+                        sx={{
+                          fontWeight: 600,
+                          color: 'text.secondary',
+                          fontSize: '0.75rem',
+                          textTransform: 'uppercase',
+                          letterSpacing: '0.5px',
+                        }}
+                      >
                         Username
                       </Typography>
                     </TableCell>
                     <TableCell>
-                      <Typography variant="caption" sx={{
-                        fontWeight: 600,
-                        color: 'text.secondary',
-                        fontSize: '0.75rem',
-                        textTransform: 'uppercase',
-                        letterSpacing: '0.5px',
-                      }}>
+                      <Typography
+                        variant="caption"
+                        sx={{
+                          fontWeight: 600,
+                          color: 'text.secondary',
+                          fontSize: '0.75rem',
+                          textTransform: 'uppercase',
+                          letterSpacing: '0.5px',
+                        }}
+                      >
                         Name
                       </Typography>
                     </TableCell>
                     <TableCell>
-                      <Typography variant="caption" sx={{
-                        fontWeight: 600,
-                        color: 'text.secondary',
-                        fontSize: '0.75rem',
-                        textTransform: 'uppercase',
-                        letterSpacing: '0.5px',
-                      }}>
+                      <Typography
+                        variant="caption"
+                        sx={{
+                          fontWeight: 600,
+                          color: 'text.secondary',
+                          fontSize: '0.75rem',
+                          textTransform: 'uppercase',
+                          letterSpacing: '0.5px',
+                        }}
+                      >
                         Email
                       </Typography>
                     </TableCell>
                     <TableCell>
-                      <Typography variant="caption" sx={{
-                        fontWeight: 600,
-                        color: 'text.secondary',
-                        fontSize: '0.75rem',
-                        textTransform: 'uppercase',
-                        letterSpacing: '0.5px',
-                      }}>
+                      <Typography
+                        variant="caption"
+                        sx={{
+                          fontWeight: 600,
+                          color: 'text.secondary',
+                          fontSize: '0.75rem',
+                          textTransform: 'uppercase',
+                          letterSpacing: '0.5px',
+                        }}
+                      >
                         Role
                       </Typography>
                     </TableCell>
                     <TableCell>
-                      <Typography variant="caption" sx={{
-                        fontWeight: 600,
-                        color: 'text.secondary',
-                        fontSize: '0.75rem',
-                        textTransform: 'uppercase',
-                        letterSpacing: '0.5px',
-                      }}>
+                      <Typography
+                        variant="caption"
+                        sx={{
+                          fontWeight: 600,
+                          color: 'text.secondary',
+                          fontSize: '0.75rem',
+                          textTransform: 'uppercase',
+                          letterSpacing: '0.5px',
+                        }}
+                      >
                         Status
                       </Typography>
                     </TableCell>
                     <TableCell>
-                      <Typography variant="caption" sx={{
-                        fontWeight: 600,
-                        color: 'text.secondary',
-                        fontSize: '0.75rem',
-                        textTransform: 'uppercase',
-                        letterSpacing: '0.5px',
-                      }}>
+                      <Typography
+                        variant="caption"
+                        sx={{
+                          fontWeight: 600,
+                          color: 'text.secondary',
+                          fontSize: '0.75rem',
+                          textTransform: 'uppercase',
+                          letterSpacing: '0.5px',
+                        }}
+                      >
                         Last Login
                       </Typography>
                     </TableCell>
                     <TableCell>
-                      <Typography variant="caption" sx={{
-                        fontWeight: 600,
-                        color: 'text.secondary',
-                        fontSize: '0.75rem',
-                        textTransform: 'uppercase',
-                        letterSpacing: '0.5px',
-                      }}>
+                      <Typography
+                        variant="caption"
+                        sx={{
+                          fontWeight: 600,
+                          color: 'text.secondary',
+                          fontSize: '0.75rem',
+                          textTransform: 'uppercase',
+                          letterSpacing: '0.5px',
+                        }}
+                      >
                         Failed Attempts
                       </Typography>
                     </TableCell>
                     <TableCell align="right">
-                      <Typography variant="caption" sx={{
-                        fontWeight: 600,
-                        color: 'text.secondary',
-                        fontSize: '0.75rem',
-                        textTransform: 'uppercase',
-                        letterSpacing: '0.5px',
-                      }}>
+                      <Typography
+                        variant="caption"
+                        sx={{
+                          fontWeight: 600,
+                          color: 'text.secondary',
+                          fontSize: '0.75rem',
+                          textTransform: 'uppercase',
+                          letterSpacing: '0.5px',
+                        }}
+                      >
                         Actions
                       </Typography>
                     </TableCell>
@@ -421,9 +501,13 @@ const UserManagementPage: React.FC = () => {
                   {users.length === 0 ? (
                     <TableRow>
                       <TableCell colSpan={8} align="center" sx={{ py: 8 }}>
-                        <Typography sx={{
-                          color: "text.secondary"
-                        }}>No users found</Typography>
+                        <Typography
+                          sx={{
+                            color: 'text.secondary',
+                          }}
+                        >
+                          No users found
+                        </Typography>
                       </TableCell>
                     </TableRow>
                   ) : (
@@ -445,7 +529,10 @@ const UserManagementPage: React.FC = () => {
                       >
                         <TableCell>
                           <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                            <Typography variant="body2" sx={{ fontSize: '0.8rem', fontWeight: 400 }}>
+                            <Typography
+                              variant="body2"
+                              sx={{ fontSize: '0.8rem', fontWeight: 400 }}
+                            >
                               {user.username}
                             </Typography>
                             {user.isLocked && (
@@ -467,8 +554,10 @@ const UserManagementPage: React.FC = () => {
                           <Typography variant="body2" sx={{ fontSize: '0.8rem', fontWeight: 400 }}>
                             {(() => {
                               if (user.fullName && user.fullName !== 'null') return user.fullName
-                              const firstName = user.firstName && user.firstName !== 'null' ? user.firstName : ''
-                              const lastName = user.lastName && user.lastName !== 'null' ? user.lastName : ''
+                              const firstName =
+                                user.firstName && user.firstName !== 'null' ? user.firstName : ''
+                              const lastName =
+                                user.lastName && user.lastName !== 'null' ? user.lastName : ''
                               return `${firstName} ${lastName}`.trim()
                             })()}
                           </Typography>
@@ -491,7 +580,10 @@ const UserManagementPage: React.FC = () => {
                           />
                         </TableCell>
                         <TableCell>
-                          <StatusChip status={user.status} sx={{ fontSize: '0.65rem', height: 20, fontWeight: 500 }} />
+                          <StatusChip
+                            status={user.status}
+                            sx={{ fontSize: '0.65rem', height: 20, fontWeight: 500 }}
+                          />
                         </TableCell>
                         <TableCell>
                           <Typography variant="body2" sx={{ fontSize: '0.8rem', fontWeight: 400 }}>
@@ -501,10 +593,11 @@ const UserManagementPage: React.FC = () => {
                             <Typography
                               variant="caption"
                               sx={{
-                                display: "block",
-                                color: "text.secondary",
-                                fontSize: '0.7rem'
-                              }}>
+                                display: 'block',
+                                color: 'text.secondary',
+                                fontSize: '0.7rem',
+                              }}
+                            >
                               {user.lastLoginIp}
                             </Typography>
                           )}
@@ -535,7 +628,9 @@ const UserManagementPage: React.FC = () => {
                               transition: 'opacity 0.2s ease',
                             }}
                           >
-                            <Tooltip title={user.id === currentUser?.id ? 'Edit Profile' : 'Edit User'}>
+                            <Tooltip
+                              title={user.id === currentUser?.id ? 'Edit Profile' : 'Edit User'}
+                            >
                               <IconButton
                                 size="small"
                                 onClick={() => handleEditUser(user)}
@@ -573,7 +668,9 @@ const UserManagementPage: React.FC = () => {
                                     },
                                   }}
                                 >
-                                  <UnlockIcon sx={{ fontSize: `${TABLE_STYLES.row.height * 0.5}px` }} />
+                                  <UnlockIcon
+                                    sx={{ fontSize: `${TABLE_STYLES.row.height * 0.5}px` }}
+                                  />
                                 </IconButton>
                               </Tooltip>
                             )}
@@ -590,7 +687,8 @@ const UserManagementPage: React.FC = () => {
                                   p: 0.125,
                                   color: user.status === 'active' ? 'error.main' : 'success.main',
                                   '&:hover': {
-                                    backgroundColor: user.status === 'active' ? 'error.light' : 'success.light',
+                                    backgroundColor:
+                                      user.status === 'active' ? 'error.light' : 'success.light',
                                     color: user.status === 'active' ? 'error.dark' : 'success.dark',
                                   },
                                   '&.Mui-disabled': {
@@ -598,7 +696,9 @@ const UserManagementPage: React.FC = () => {
                                   },
                                 }}
                               >
-                                <DeleteIcon sx={{ fontSize: `${TABLE_STYLES.row.height * 0.5}px` }} />
+                                <DeleteIcon
+                                  sx={{ fontSize: `${TABLE_STYLES.row.height * 0.5}px` }}
+                                />
                               </IconButton>
                             </Tooltip>
                           </Box>
@@ -630,7 +730,7 @@ const UserManagementPage: React.FC = () => {
         onCancel={handleConfirmClose}
       />
     </GenericOverviewPage>
-  );
+  )
 }
 
 export default UserManagementPage

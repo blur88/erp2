@@ -17,7 +17,9 @@ export const invalidateAccountingReportsOnSuccess = async (
   } catch {
     return
   }
-  dispatch(accountingApiSlice.util.invalidateTags(['JournalEntry', 'TrialBalance', 'ProfitAndLoss']))
+  dispatch(
+    accountingApiSlice.util.invalidateTags(['JournalEntry', 'TrialBalance', 'ProfitAndLoss']),
+  )
 }
 
 /**
@@ -36,5 +38,12 @@ export const invalidateSettlementEligibilityOnSuccess = async (
   } catch {
     return
   }
-  dispatch(accountingApiSlice.util.invalidateTags(['JournalEntry', 'TrialBalance', 'ProfitAndLoss', 'ProviderSettlement']))
+  dispatch(
+    accountingApiSlice.util.invalidateTags([
+      'JournalEntry',
+      'TrialBalance',
+      'ProfitAndLoss',
+      'ProviderSettlement',
+    ]),
+  )
 }

@@ -11,9 +11,7 @@ export function buildSourceLink(
     case 'PURCHASE_ORDER':
       return sourceRef ? `/purchasing/orders/${sourceRef}/view` : null
     case 'STOCK_ADJUSTMENT':
-      return sourceDocumentId
-        ? `/inventory/stock-adjustments/${sourceDocumentId}/view`
-        : null
+      return sourceDocumentId ? `/inventory/stock-adjustments/${sourceDocumentId}/view` : null
     case 'OPENING_BALANCE':
       return null
     case 'EXPENSE':
@@ -22,8 +20,6 @@ export function buildSourceLink(
       return sourceRef ? `/accounting/owner-equity/${sourceRef}/view` : null
     case 'PROVIDER_SETTLEMENT':
       // The detail route is id-based; the Settlement No (sourceRef) is display-only.
-      return sourceDocumentId
-        ? `/accounting/provider-settlements/${sourceDocumentId}/view`
-        : null
+      return sourceDocumentId ? `/accounting/provider-settlements/${sourceDocumentId}/view` : null
   }
 }

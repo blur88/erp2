@@ -1,7 +1,14 @@
 import '@testing-library/jest-dom/vitest'
 import type { ReactElement } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { fireEvent, render as rtlRender, screen, waitFor, within, act } from '@testing-library/react'
+import {
+  fireEvent,
+  render as rtlRender,
+  screen,
+  waitFor,
+  within,
+  act,
+} from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { BrowserRouter, MemoryRouter, Route, Routes } from 'react-router-dom'
 import { LocalizationProvider } from '@mui/x-date-pickers/LocalizationProvider'
@@ -149,7 +156,7 @@ describe('CreateSalesOrderPage product search', { timeout: 60000 }, () => {
     render(
       <BrowserRouter>
         <CreateSalesOrderPage />
-      </BrowserRouter>
+      </BrowserRouter>,
     )
 
     const productInput = screen.getByPlaceholderText('Search by name or barcode...')
@@ -162,7 +169,12 @@ describe('CreateSalesOrderPage product search', { timeout: 60000 }, () => {
 
     await waitFor(() => {
       expect(mockGet).toHaveBeenCalledWith('/inventory/products', {
-        params: { sortBy: 'name', sortOrder: 'ASC', search: replacementSearchTerm, isActive: 'true' },
+        params: {
+          sortBy: 'name',
+          sortOrder: 'ASC',
+          search: replacementSearchTerm,
+          isActive: 'true',
+        },
       })
     })
 
@@ -177,7 +189,7 @@ describe('CreateSalesOrderPage product search', { timeout: 60000 }, () => {
     render(
       <BrowserRouter>
         <CreateSalesOrderPage />
-      </BrowserRouter>
+      </BrowserRouter>,
     )
 
     const [firstProductInput] = screen.getAllByPlaceholderText('Search by name or barcode...')
@@ -200,7 +212,12 @@ describe('CreateSalesOrderPage product search', { timeout: 60000 }, () => {
 
     await waitFor(() => {
       expect(mockGet).toHaveBeenCalledWith('/inventory/products', {
-        params: { sortBy: 'name', sortOrder: 'ASC', search: replacementSearchTerm, isActive: 'true' },
+        params: {
+          sortBy: 'name',
+          sortOrder: 'ASC',
+          search: replacementSearchTerm,
+          isActive: 'true',
+        },
       })
     })
 
@@ -238,10 +255,12 @@ describe('CreateSalesOrderPage product search', { timeout: 60000 }, () => {
     render(
       <BrowserRouter>
         <CreateSalesOrderPage />
-      </BrowserRouter>
+      </BrowserRouter>,
     )
 
-    const [firstProductInput] = await screen.findAllByPlaceholderText('Search by name or barcode...')
+    const [firstProductInput] = await screen.findAllByPlaceholderText(
+      'Search by name or barcode...',
+    )
     await waitFor(() => {
       expect(firstProductInput).toHaveValue('Hydrated Product')
     })
@@ -256,7 +275,12 @@ describe('CreateSalesOrderPage product search', { timeout: 60000 }, () => {
 
     await waitFor(() => {
       expect(mockGet).toHaveBeenCalledWith('/inventory/products', {
-        params: { sortBy: 'name', sortOrder: 'ASC', search: replacementSearchTerm, isActive: 'true' },
+        params: {
+          sortBy: 'name',
+          sortOrder: 'ASC',
+          search: replacementSearchTerm,
+          isActive: 'true',
+        },
       })
     })
 
@@ -301,10 +325,12 @@ describe('CreateSalesOrderPage product search', { timeout: 60000 }, () => {
     render(
       <BrowserRouter>
         <CreateSalesOrderPage />
-      </BrowserRouter>
+      </BrowserRouter>,
     )
 
-    const [firstProductInput] = await screen.findAllByPlaceholderText('Search by name or barcode...')
+    const [firstProductInput] = await screen.findAllByPlaceholderText(
+      'Search by name or barcode...',
+    )
     await waitFor(() => {
       expect(firstProductInput).toHaveValue('Hydrated Product')
     })
@@ -324,7 +350,7 @@ describe('CreateSalesOrderPage product search', { timeout: 60000 }, () => {
     render(
       <BrowserRouter>
         <CreateSalesOrderPage />
-      </BrowserRouter>
+      </BrowserRouter>,
     )
 
     const customerInput = screen.getByLabelText(/customer/i)
@@ -400,13 +426,25 @@ describe('CreateSalesOrderPage product search', { timeout: 60000 }, () => {
     })
 
     it('prefers the customer price-list match over the default', async () => {
-      customersResponse.data.data = [{ id: 'customer-1', name: 'Test Customer', priceListId: 'pl-vip' }]
+      customersResponse.data.data = [
+        { id: 'customer-1', name: 'Test Customer', priceListId: 'pl-vip' },
+      ]
       mockGet.mockResolvedValue({
         data: [
           priceProduct({
             priceListItems: [
-              { id: 'a', priceListId: 'pl-default', price: 30, priceList: { isDefault: true, isActive: true, priority: 1 } },
-              { id: 'b', priceListId: 'pl-vip', price: 22, priceList: { isDefault: false, isActive: true, priority: 9 } },
+              {
+                id: 'a',
+                priceListId: 'pl-default',
+                price: 30,
+                priceList: { isDefault: true, isActive: true, priority: 1 },
+              },
+              {
+                id: 'b',
+                priceListId: 'pl-vip',
+                price: 22,
+                priceList: { isDefault: false, isActive: true, priority: 9 },
+              },
             ],
           }),
         ],
@@ -428,8 +466,18 @@ describe('CreateSalesOrderPage product search', { timeout: 60000 }, () => {
         data: [
           priceProduct({
             priceListItems: [
-              { id: 'z', priceListId: 'pl-b', price: 40, priceList: { isDefault: false, isActive: true, priority: 8 } },
-              { id: 'a', priceListId: 'pl-a', price: 15, priceList: { isDefault: false, isActive: true, priority: 3 } },
+              {
+                id: 'z',
+                priceListId: 'pl-b',
+                price: 40,
+                priceList: { isDefault: false, isActive: true, priority: 8 },
+              },
+              {
+                id: 'a',
+                priceListId: 'pl-a',
+                price: 15,
+                priceList: { isDefault: false, isActive: true, priority: 3 },
+              },
             ],
           }),
         ],
@@ -448,8 +496,18 @@ describe('CreateSalesOrderPage product search', { timeout: 60000 }, () => {
         data: [
           priceProduct({
             priceListItems: [
-              { id: 'b', priceListId: 'pl-b', price: 40, priceList: { isDefault: false, isActive: true, priority: 5 } },
-              { id: 'a', priceListId: 'pl-a', price: 15, priceList: { isDefault: false, isActive: true, priority: 5 } },
+              {
+                id: 'b',
+                priceListId: 'pl-b',
+                price: 40,
+                priceList: { isDefault: false, isActive: true, priority: 5 },
+              },
+              {
+                id: 'a',
+                priceListId: 'pl-a',
+                price: 15,
+                priceList: { isDefault: false, isActive: true, priority: 5 },
+              },
             ],
           }),
         ],
@@ -497,7 +555,12 @@ describe('CreateSalesOrderPage product search', { timeout: 60000 }, () => {
         data: [
           priceProduct({
             priceListItems: [
-              { id: 'pli-1', priceListId: 'pl-default', price: 30, priceList: { isDefault: true, isActive: true, priority: 5 } },
+              {
+                id: 'pli-1',
+                priceListId: 'pl-default',
+                price: 30,
+                priceList: { isDefault: true, isActive: true, priority: 5 },
+              },
             ],
           }),
         ],
@@ -532,7 +595,11 @@ describe('CreateSalesOrderPage - preselectCustomerId', () => {
 
   it('pre-selects the customer from location state on mount', async () => {
     render(
-      <MemoryRouter initialEntries={[{ pathname: '/sales/sales-orders/create', state: { preselectCustomerId: 'customer-1' } }]}>
+      <MemoryRouter
+        initialEntries={[
+          { pathname: '/sales/sales-orders/create', state: { preselectCustomerId: 'customer-1' } },
+        ]}
+      >
         <Routes>
           <Route path="/sales/sales-orders/create" element={<CreateSalesOrderPage />} />
         </Routes>
@@ -548,7 +615,11 @@ describe('CreateSalesOrderPage - preselectCustomerId', () => {
     const user = userEvent.setup()
 
     render(
-      <MemoryRouter initialEntries={[{ pathname: '/sales/sales-orders/create', state: { preselectCustomerId: 'customer-1' } }]}>
+      <MemoryRouter
+        initialEntries={[
+          { pathname: '/sales/sales-orders/create', state: { preselectCustomerId: 'customer-1' } },
+        ]}
+      >
         <Routes>
           <Route path="/sales/sales-orders/create" element={<CreateSalesOrderPage />} />
         </Routes>
@@ -725,7 +796,22 @@ describe('CreateSalesOrderPage — new features', () => {
   })
 
   it('updates subtotal and total immediately when a product is selected', async () => {
-    mockGet.mockResolvedValue({ data: [{ id: 'product-1', name: 'Alpha Widget', priceListItems: [{ id: 'p1', priceListId: 'pl', price: 11, priceList: { isDefault: true, isActive: true, priority: 1 } }] }] })
+    mockGet.mockResolvedValue({
+      data: [
+        {
+          id: 'product-1',
+          name: 'Alpha Widget',
+          priceListItems: [
+            {
+              id: 'p1',
+              priceListId: 'pl',
+              price: 11,
+              priceList: { isDefault: true, isActive: true, priority: 1 },
+            },
+          ],
+        },
+      ],
+    })
 
     render(
       <BrowserRouter>
@@ -751,7 +837,22 @@ describe('CreateSalesOrderPage — new features', () => {
   })
 
   it('recalculates row total to 0.00 when quantity is set to 0', async () => {
-    mockGet.mockResolvedValue({ data: [{ id: 'product-1', name: 'Alpha Widget', priceListItems: [{ id: 'p1', priceListId: 'pl', price: 11, priceList: { isDefault: true, isActive: true, priority: 1 } }] }] })
+    mockGet.mockResolvedValue({
+      data: [
+        {
+          id: 'product-1',
+          name: 'Alpha Widget',
+          priceListItems: [
+            {
+              id: 'p1',
+              priceListId: 'pl',
+              price: 11,
+              priceList: { isDefault: true, isActive: true, priority: 1 },
+            },
+          ],
+        },
+      ],
+    })
 
     render(
       <BrowserRouter>
@@ -869,7 +970,10 @@ describe('CreateSalesOrderPage — edit mode', { timeout: 60000 }, () => {
     mockParams.mockReturnValue({ orderNumber: 'SO-26-001' })
     customersResponse.data.data = [{ id: 'customer-1', name: 'Test Customer' }]
     mockGet.mockResolvedValue({ data: [] })
-    mockGetDocumentNumberSettings.mockReturnValue({ data: { configurations: [] }, isLoading: false })
+    mockGetDocumentNumberSettings.mockReturnValue({
+      data: { configurations: [] },
+      isLoading: false,
+    })
   })
 
   it('shows CircularProgress while loading the order', async () => {

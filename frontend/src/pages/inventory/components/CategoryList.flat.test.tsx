@@ -28,26 +28,47 @@ vi.mock('@/hooks/useNotification', () => ({
 
 function cat(partial: Partial<Category>): Category {
   return {
-    id: partial.id!, name: partial.name!, slug: partial.slug ?? partial.name!.toLowerCase(),
-    isEnabled: partial.isEnabled ?? true, level: partial.level ?? 0, parentId: partial.parentId ?? null,
-    fullPath: partial.name!, isRoot: (partial.level ?? 0) === 0, hasChildren: false,
-    isActive: true, createdAt: '', updatedAt: '', productCount: partial.productCount ?? 0,
+    id: partial.id!,
+    name: partial.name!,
+    slug: partial.slug ?? partial.name!.toLowerCase(),
+    isEnabled: partial.isEnabled ?? true,
+    level: partial.level ?? 0,
+    parentId: partial.parentId ?? null,
+    fullPath: partial.name!,
+    isRoot: (partial.level ?? 0) === 0,
+    hasChildren: false,
+    isActive: true,
+    createdAt: '',
+    updatedAt: '',
+    productCount: partial.productCount ?? 0,
   } as Category
 }
 
-function renderList(categories: Category[], extra: Partial<React.ComponentProps<typeof CategoryList>> = {}) {
+function renderList(
+  categories: Category[],
+  extra: Partial<React.ComponentProps<typeof CategoryList>> = {},
+) {
   const store = configureStore({ reducer: { empty: (s = null) => s } })
   return render(
     <Provider store={store}>
       <MemoryRouter>
-        <CategoryList categories={categories} sortBy="name" sortOrder="asc" onSort={vi.fn()} {...extra} />
+        <CategoryList
+          categories={categories}
+          sortBy="name"
+          sortOrder="asc"
+          onSort={vi.fn()}
+          {...extra}
+        />
       </MemoryRouter>
     </Provider>,
   )
 }
 
 describe('CategoryList flat mode', () => {
-  beforeEach(() => { captured.rows = undefined; captured.columns = undefined })
+  beforeEach(() => {
+    captured.rows = undefined
+    captured.columns = undefined
+  })
 
   it('flat mode sorts rows by name asc', () => {
     renderList([cat({ id: 'b', name: 'Beta' }), cat({ id: 'a', name: 'Alpha' })], { flat: true })
@@ -55,12 +76,17 @@ describe('CategoryList flat mode', () => {
   })
 
   it('flat mode honors descending order', () => {
-    renderList([cat({ id: 'a', name: 'Alpha' }), cat({ id: 'b', name: 'Beta' })], { flat: true, sortOrder: 'desc' })
+    renderList([cat({ id: 'a', name: 'Alpha' }), cat({ id: 'b', name: 'Beta' })], {
+      flat: true,
+      sortOrder: 'desc',
+    })
     expect(captured.rows!.map((r) => r.name)).toEqual(['Beta', 'Alpha'])
   })
 
   it('flat mode renders an orphan whose parent is absent', () => {
-    renderList([cat({ id: 'child', name: 'Orphan', parentId: 'missing', level: 1 })], { flat: true })
+    renderList([cat({ id: 'child', name: 'Orphan', parentId: 'missing', level: 1 })], {
+      flat: true,
+    })
     expect(captured.rows!.map((r) => r.name)).toEqual(['Orphan'])
   })
 

@@ -21,7 +21,9 @@ function renderFilterCheckbox(value = false, onChange = vi.fn()) {
 describe('FilterCheckbox', () => {
   it('renders a labelled checkbox', () => {
     renderFilterCheckbox()
-    expect(screen.getByRole('checkbox', { name: /show zero-balance accounts/i })).toBeInTheDocument()
+    expect(
+      screen.getByRole('checkbox', { name: /show zero-balance accounts/i }),
+    ).toBeInTheDocument()
   })
 
   it('reflects the checked state', () => {

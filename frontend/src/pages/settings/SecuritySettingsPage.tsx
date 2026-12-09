@@ -24,11 +24,14 @@ const SecuritySettingsPage: React.FC = () => {
             <Typography variant="body2" sx={{ fontWeight: 600, mb: 0.5 }}>
               Read-Only Display
             </Typography>
-            <Typography variant="body2" sx={{
-              color: "text.secondary"
-            }}>
-              These security settings are configured at the system level. Contact your system administrator
-              to modify these values.
+            <Typography
+              variant="body2"
+              sx={{
+                color: 'text.secondary',
+              }}
+            >
+              These security settings are configured at the system level. Contact your system
+              administrator to modify these values.
             </Typography>
           </Box>
         </Box>
@@ -45,44 +48,61 @@ const SecuritySettingsPage: React.FC = () => {
           <Divider sx={{ mb: 2 }} />
           <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
             <Box>
-              <Typography variant="body2" gutterBottom sx={{
-                color: "text.secondary"
-              }}>
+              <Typography
+                variant="body2"
+                gutterBottom
+                sx={{
+                  color: 'text.secondary',
+                }}
+              >
                 Inactivity Timeout
               </Typography>
               <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
                 <Typography variant="h4" sx={{ fontWeight: 600 }}>
                   60
                 </Typography>
-                <Typography variant="body2" sx={{
-                  color: "text.secondary"
-                }}>
+                <Typography
+                  variant="body2"
+                  sx={{
+                    color: 'text.secondary',
+                  }}
+                >
                   minutes
                 </Typography>
                 <Chip label="Active" size="small" color="success" sx={{ ml: 1 }} />
               </Box>
             </Box>
             <Box>
-              <Typography variant="body2" gutterBottom sx={{
-                color: "text.secondary"
-              }}>
+              <Typography
+                variant="body2"
+                gutterBottom
+                sx={{
+                  color: 'text.secondary',
+                }}
+              >
                 Warning Time
               </Typography>
               <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
                 <Typography variant="h4" sx={{ fontWeight: 600 }}>
                   2
                 </Typography>
-                <Typography variant="body2" sx={{
-                  color: "text.secondary"
-                }}>
+                <Typography
+                  variant="body2"
+                  sx={{
+                    color: 'text.secondary',
+                  }}
+                >
                   minutes before logout
                 </Typography>
               </Box>
             </Box>
             <Paper sx={{ p: 1.5, bgcolor: 'grey.50', mt: 1 }}>
-              <Typography variant="caption" sx={{
-                color: "text.secondary"
-              }}>
+              <Typography
+                variant="caption"
+                sx={{
+                  color: 'text.secondary',
+                }}
+              >
                 Users will be automatically logged out after 60 minutes of inactivity. A warning
                 dialog will appear 2 minutes before logout, allowing users to stay logged in by
                 clicking a button or simply moving their mouse.
@@ -92,11 +112,12 @@ const SecuritySettingsPage: React.FC = () => {
               <Typography
                 variant="caption"
                 sx={{
-                  color: "text.secondary",
+                  color: 'text.secondary',
                   fontWeight: 600,
                   display: 'block',
-                  mb: 0.5
-                }}>
+                  mb: 0.5,
+                }}
+              >
                 Activity Detection:
               </Typography>
               <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.5 }}>
@@ -120,43 +141,60 @@ const SecuritySettingsPage: React.FC = () => {
           <Divider sx={{ mb: 2 }} />
           <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
             <Box>
-              <Typography variant="body2" gutterBottom sx={{
-                color: "text.secondary"
-              }}>
+              <Typography
+                variant="body2"
+                gutterBottom
+                sx={{
+                  color: 'text.secondary',
+                }}
+              >
                 Failed Login Attempts Threshold
               </Typography>
               <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
                 <Typography variant="h4" sx={{ fontWeight: 600 }}>
                   5
                 </Typography>
-                <Typography variant="body2" sx={{
-                  color: "text.secondary"
-                }}>
+                <Typography
+                  variant="body2"
+                  sx={{
+                    color: 'text.secondary',
+                  }}
+                >
                   attempts
                 </Typography>
               </Box>
             </Box>
             <Box>
-              <Typography variant="body2" gutterBottom sx={{
-                color: "text.secondary"
-              }}>
+              <Typography
+                variant="body2"
+                gutterBottom
+                sx={{
+                  color: 'text.secondary',
+                }}
+              >
                 Lockout Duration
               </Typography>
               <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
                 <Typography variant="h4" sx={{ fontWeight: 600 }}>
                   30
                 </Typography>
-                <Typography variant="body2" sx={{
-                  color: "text.secondary"
-                }}>
+                <Typography
+                  variant="body2"
+                  sx={{
+                    color: 'text.secondary',
+                  }}
+                >
                   minutes
                 </Typography>
               </Box>
             </Box>
             <Paper sx={{ p: 1.5, bgcolor: 'grey.50', mt: 1 }}>
-              <Typography variant="caption" sx={{
-                color: "text.secondary"
-              }}>
+              <Typography
+                variant="caption"
+                sx={{
+                  color: 'text.secondary',
+                }}
+              >
                 User accounts are automatically locked after 5 consecutive failed login attempts.
                 The account will be unlocked after 30 minutes, or an admin can manually unlock it.
               </Typography>
@@ -175,18 +213,25 @@ const SecuritySettingsPage: React.FC = () => {
           <Divider sx={{ mb: 2 }} />
           <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
             <Box>
-              <Typography variant="body2" gutterBottom sx={{
-                color: "text.secondary"
-              }}>
+              <Typography
+                variant="body2"
+                gutterBottom
+                sx={{
+                  color: 'text.secondary',
+                }}
+              >
                 Minimum Length
               </Typography>
               <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
                 <Typography variant="h4" sx={{ fontWeight: 600 }}>
                   8
                 </Typography>
-                <Typography variant="body2" sx={{
-                  color: "text.secondary"
-                }}>
+                <Typography
+                  variant="body2"
+                  sx={{
+                    color: 'text.secondary',
+                  }}
+                >
                   characters
                 </Typography>
               </Box>
@@ -196,9 +241,10 @@ const SecuritySettingsPage: React.FC = () => {
                 variant="body2"
                 gutterBottom
                 sx={{
-                  color: "text.secondary",
-                  mb: 1
-                }}>
+                  color: 'text.secondary',
+                  mb: 1,
+                }}
+              >
                 Required Complexity
               </Typography>
               <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.75 }}>
@@ -209,11 +255,14 @@ const SecuritySettingsPage: React.FC = () => {
               </Box>
             </Box>
             <Paper sx={{ p: 1.5, bgcolor: 'grey.50', mt: 1 }}>
-              <Typography variant="caption" sx={{
-                color: "text.secondary"
-              }}>
-                All passwords must be at least 8 characters and include uppercase, lowercase, numbers,
-                and special characters (@$!%*?&).
+              <Typography
+                variant="caption"
+                sx={{
+                  color: 'text.secondary',
+                }}
+              >
+                All passwords must be at least 8 characters and include uppercase, lowercase,
+                numbers, and special characters (@$!%*?&).
               </Typography>
             </Paper>
           </Box>
@@ -230,45 +279,62 @@ const SecuritySettingsPage: React.FC = () => {
           <Divider sx={{ mb: 2 }} />
           <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
             <Box>
-              <Typography variant="body2" gutterBottom sx={{
-                color: "text.secondary"
-              }}>
+              <Typography
+                variant="body2"
+                gutterBottom
+                sx={{
+                  color: 'text.secondary',
+                }}
+              >
                 Access Token Expiry
               </Typography>
               <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
                 <Typography variant="h4" sx={{ fontWeight: 600 }}>
                   15
                 </Typography>
-                <Typography variant="body2" sx={{
-                  color: "text.secondary"
-                }}>
+                <Typography
+                  variant="body2"
+                  sx={{
+                    color: 'text.secondary',
+                  }}
+                >
                   minutes
                 </Typography>
               </Box>
             </Box>
             <Box>
-              <Typography variant="body2" gutterBottom sx={{
-                color: "text.secondary"
-              }}>
+              <Typography
+                variant="body2"
+                gutterBottom
+                sx={{
+                  color: 'text.secondary',
+                }}
+              >
                 Refresh Token Expiry
               </Typography>
               <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
                 <Typography variant="h4" sx={{ fontWeight: 600 }}>
                   7
                 </Typography>
-                <Typography variant="body2" sx={{
-                  color: "text.secondary"
-                }}>
+                <Typography
+                  variant="body2"
+                  sx={{
+                    color: 'text.secondary',
+                  }}
+                >
                   days
                 </Typography>
               </Box>
             </Box>
             <Paper sx={{ p: 1.5, bgcolor: 'grey.50', mt: 1 }}>
-              <Typography variant="caption" sx={{
-                color: "text.secondary"
-              }}>
-                Access tokens expire after 15 minutes for security. Refresh tokens are automatically rotated
-                and expire after 7 days of inactivity.
+              <Typography
+                variant="caption"
+                sx={{
+                  color: 'text.secondary',
+                }}
+              >
+                Access tokens expire after 15 minutes for security. Refresh tokens are automatically
+                rotated and expire after 7 days of inactivity.
               </Typography>
             </Paper>
           </Box>
@@ -285,9 +351,13 @@ const SecuritySettingsPage: React.FC = () => {
           <Divider sx={{ mb: 2 }} />
           <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
             <Box>
-              <Typography variant="body2" gutterBottom sx={{
-                color: "text.secondary"
-              }}>
+              <Typography
+                variant="body2"
+                gutterBottom
+                sx={{
+                  color: 'text.secondary',
+                }}
+              >
                 Token Cleanup Schedule
               </Typography>
               <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
@@ -298,9 +368,12 @@ const SecuritySettingsPage: React.FC = () => {
               </Box>
             </Box>
             <Paper sx={{ p: 1.5, bgcolor: 'grey.50', mt: 1 }}>
-              <Typography variant="caption" sx={{
-                color: "text.secondary"
-              }}>
+              <Typography
+                variant="caption"
+                sx={{
+                  color: 'text.secondary',
+                }}
+              >
                 Expired refresh tokens are automatically removed from the database daily at 2:00 AM
                 to maintain optimal performance and security.
               </Typography>
@@ -313,14 +386,19 @@ const SecuritySettingsPage: React.FC = () => {
         <Typography variant="h6" sx={{ fontWeight: 600, mb: 2, color: 'success.dark' }}>
           Security Best Practices
         </Typography>
-        <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: 'repeat(3, 1fr)' }, gap: 2 }}>
+        <Box
+          sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: 'repeat(3, 1fr)' }, gap: 2 }}
+        >
           <Box>
             <Typography variant="subtitle2" sx={{ fontWeight: 600, mb: 0.5 }}>
               Password Management
             </Typography>
-            <Typography variant="body2" sx={{
-              color: "text.secondary"
-            }}>
+            <Typography
+              variant="body2"
+              sx={{
+                color: 'text.secondary',
+              }}
+            >
               • Change default passwords immediately
               <br />
               • Use unique passwords for each user
@@ -333,9 +411,12 @@ const SecuritySettingsPage: React.FC = () => {
             <Typography variant="subtitle2" sx={{ fontWeight: 600, mb: 0.5 }}>
               Access Control
             </Typography>
-            <Typography variant="body2" sx={{
-              color: "text.secondary"
-            }}>
+            <Typography
+              variant="body2"
+              sx={{
+                color: 'text.secondary',
+              }}
+            >
               • Assign minimum required permissions
               <br />
               • Review user access regularly
@@ -348,9 +429,12 @@ const SecuritySettingsPage: React.FC = () => {
             <Typography variant="subtitle2" sx={{ fontWeight: 600, mb: 0.5 }}>
               System Security
             </Typography>
-            <Typography variant="body2" sx={{
-              color: "text.secondary"
-            }}>
+            <Typography
+              variant="body2"
+              sx={{
+                color: 'text.secondary',
+              }}
+            >
               • Enable HTTPS in production
               <br />
               • Keep system up to date
@@ -361,7 +445,7 @@ const SecuritySettingsPage: React.FC = () => {
         </Box>
       </Paper>
     </GenericOverviewPage>
-  );
+  )
 }
 
 export default SecuritySettingsPage

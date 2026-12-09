@@ -8,7 +8,9 @@ import React from 'react'
 import { useFilterBar } from '@/hooks/useFilterBar'
 import type { FilterBarConfig } from '@/types/filterBar.types'
 
-interface F { status: string | null }
+interface F {
+  status: string | null
+}
 
 const config: FilterBarConfig<F> = {
   fields: [
@@ -35,11 +37,15 @@ describe('useFilterBar select defaults', () => {
   it('restores null and clears the active flag after Clear All', () => {
     const { result } = renderHook(() => useFilterBar(config), { wrapper })
 
-    act(() => { result.current.handlers.onQuickFilterChange('status', 'active') })
+    act(() => {
+      result.current.handlers.onQuickFilterChange('status', 'active')
+    })
     expect(result.current.appliedFilters.status).toBe('active')
     expect(result.current.hasActiveFilters).toBe(true)
 
-    act(() => { result.current.handlers.onClearAll() })
+    act(() => {
+      result.current.handlers.onClearAll()
+    })
     expect(result.current.appliedFilters.status).toBeNull()
     expect(result.current.appliedFilters.status).not.toBeUndefined()
     expect(result.current.hasActiveFilters).toBe(false)
@@ -47,8 +53,12 @@ describe('useFilterBar select defaults', () => {
 
   it('restores null after clearing the single field', () => {
     const { result } = renderHook(() => useFilterBar(config), { wrapper })
-    act(() => { result.current.handlers.onQuickFilterChange('status', 'active') })
-    act(() => { result.current.handlers.onClearField('status') })
+    act(() => {
+      result.current.handlers.onQuickFilterChange('status', 'active')
+    })
+    act(() => {
+      result.current.handlers.onClearField('status')
+    })
     expect(result.current.appliedFilters.status).toBeNull()
     expect(result.current.hasActiveFilters).toBe(false)
   })

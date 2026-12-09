@@ -55,7 +55,11 @@ export default function StockMovementsTab({ productId }: { productId: string }) 
   const columns: Column<StockMovement>[] = [
     { header: 'Date', width: '14%', render: (m) => formatDate(m.movementDate) },
     { header: 'Type', width: '16%', render: (m) => getMovementLabel(m.movementType) },
-    { header: 'Reference', width: '16%', render: (m) => bold(m.referenceNumber ?? getReferenceLabel(m.referenceType)) },
+    {
+      header: 'Reference',
+      width: '16%',
+      render: (m) => bold(m.referenceNumber ?? getReferenceLabel(m.referenceType)),
+    },
     {
       header: 'Qty Change',
       align: 'right',

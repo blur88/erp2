@@ -141,7 +141,8 @@ describe('useFieldDuplicateCheck', () => {
   it('clears state when skipCheck becomes true', async () => {
     const checkFn = vi.fn().mockResolvedValue({ exists: true, message: 'Taken' })
     const { result, rerender } = renderHook(
-      ({ skip }: { skip: boolean }) => useFieldDuplicateCheck('taken', checkFn, { skipCheck: skip }),
+      ({ skip }: { skip: boolean }) =>
+        useFieldDuplicateCheck('taken', checkFn, { skipCheck: skip }),
       { initialProps: { skip: false } },
     )
 

@@ -20,20 +20,30 @@ describe('useIdleTimer', () => {
 
   it('calls onIdle after timeout - warningTime ms of inactivity', () => {
     const onIdle = vi.fn()
-    renderHook(() => useIdleTimer({ timeout: TIMEOUT, warningTime: WARNING, onIdle, enabled: true }))
+    renderHook(() =>
+      useIdleTimer({ timeout: TIMEOUT, warningTime: WARNING, onIdle, enabled: true }),
+    )
 
-    act(() => { vi.advanceTimersByTime(IDLE_DELAY - 1) })
+    act(() => {
+      vi.advanceTimersByTime(IDLE_DELAY - 1)
+    })
     expect(onIdle).not.toHaveBeenCalled()
 
-    act(() => { vi.advanceTimersByTime(1) })
+    act(() => {
+      vi.advanceTimersByTime(1)
+    })
     expect(onIdle).toHaveBeenCalledOnce()
   })
 
   it('calls onTimeout after full timeout ms of inactivity', () => {
     const onTimeout = vi.fn()
-    renderHook(() => useIdleTimer({ timeout: TIMEOUT, warningTime: WARNING, onTimeout, enabled: true }))
+    renderHook(() =>
+      useIdleTimer({ timeout: TIMEOUT, warningTime: WARNING, onTimeout, enabled: true }),
+    )
 
-    act(() => { vi.advanceTimersByTime(TIMEOUT) })
+    act(() => {
+      vi.advanceTimersByTime(TIMEOUT)
+    })
     expect(onTimeout).toHaveBeenCalledOnce()
   })
 
@@ -41,15 +51,19 @@ describe('useIdleTimer', () => {
     const onIdle = vi.fn()
     const onActive = vi.fn()
     const { result } = renderHook(() =>
-      useIdleTimer({ timeout: TIMEOUT, warningTime: WARNING, onIdle, onActive, enabled: true })
+      useIdleTimer({ timeout: TIMEOUT, warningTime: WARNING, onIdle, onActive, enabled: true }),
     )
 
     // Trigger idle state
-    act(() => { vi.advanceTimersByTime(IDLE_DELAY) })
+    act(() => {
+      vi.advanceTimersByTime(IDLE_DELAY)
+    })
     expect(onIdle).toHaveBeenCalledOnce()
 
     // Simulate user activity
-    act(() => { result.current.reset() })
+    act(() => {
+      result.current.reset()
+    })
     expect(onActive).toHaveBeenCalledOnce()
     expect(result.current.remainingTime).toBe(0)
   })
@@ -58,10 +72,12 @@ describe('useIdleTimer', () => {
     const onIdle = vi.fn()
     const onTimeout = vi.fn()
     renderHook(() =>
-      useIdleTimer({ timeout: TIMEOUT, warningTime: WARNING, onIdle, onTimeout, enabled: false })
+      useIdleTimer({ timeout: TIMEOUT, warningTime: WARNING, onIdle, onTimeout, enabled: false }),
     )
 
-    act(() => { vi.advanceTimersByTime(TIMEOUT + 1000) })
+    act(() => {
+      vi.advanceTimersByTime(TIMEOUT + 1000)
+    })
     expect(onIdle).not.toHaveBeenCalled()
     expect(onTimeout).not.toHaveBeenCalled()
   })

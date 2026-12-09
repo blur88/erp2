@@ -29,10 +29,9 @@ describe('useBalanceSheetGroupsDraft — loading', () => {
   })
 
   it('seeds from the server rows once they arrive, still clean', () => {
-    const { result, rerender } = renderHook(
-      ({ rows }) => useBalanceSheetGroupsDraft(rows),
-      { initialProps: { rows: undefined as BalanceSheetGroupRow[] | undefined } },
-    )
+    const { result, rerender } = renderHook(({ rows }) => useBalanceSheetGroupsDraft(rows), {
+      initialProps: { rows: undefined as BalanceSheetGroupRow[] | undefined },
+    })
     expect(result.current.isDirty).toBe(false)
 
     rerender({ rows: [row('cimb', 'BANK_BALANCE'), row('atome', 'OTHER_CURRENT_ASSETS')] })
@@ -43,10 +42,9 @@ describe('useBalanceSheetGroupsDraft — loading', () => {
   })
 
   it('re-seeds when the server rows change (a save or refetch rebases the draft)', () => {
-    const { result, rerender } = renderHook(
-      ({ rows }) => useBalanceSheetGroupsDraft(rows),
-      { initialProps: { rows: [row('cimb', 'BANK_BALANCE')] } },
-    )
+    const { result, rerender } = renderHook(({ rows }) => useBalanceSheetGroupsDraft(rows), {
+      initialProps: { rows: [row('cimb', 'BANK_BALANCE')] },
+    })
     act(() => result.current.setAssignment('maybank', 'BANK_BALANCE'))
     expect(result.current.isDirty).toBe(true)
 
@@ -59,10 +57,9 @@ describe('useBalanceSheetGroupsDraft — loading', () => {
 
   it('does NOT clobber an in-progress edit when an identical refetch lands', () => {
     const rows = [row('cimb', 'BANK_BALANCE')]
-    const { result, rerender } = renderHook(
-      ({ rows: r }) => useBalanceSheetGroupsDraft(r),
-      { initialProps: { rows } },
-    )
+    const { result, rerender } = renderHook(({ rows: r }) => useBalanceSheetGroupsDraft(r), {
+      initialProps: { rows },
+    })
     act(() => result.current.setAssignment('maybank', 'BANK_BALANCE'))
 
     // A NEW array with the SAME content, as RTK Query hands back on any
@@ -127,9 +124,7 @@ describe('useBalanceSheetGroupsDraft — removals', () => {
      * user-authored value meaning "clear both groups and re-arm the
      * fallbacks" — distinct from "nothing staged", which reports clean.
      */
-    const { result } = renderHook(() =>
-      useBalanceSheetGroupsDraft([row('cimb', 'BANK_BALANCE')]),
-    )
+    const { result } = renderHook(() => useBalanceSheetGroupsDraft([row('cimb', 'BANK_BALANCE')]))
     act(() => result.current.remove('cimb'))
     expect(result.current.isDirty).toBe(true)
     expect(result.current.payload).toEqual([])
@@ -137,19 +132,14 @@ describe('useBalanceSheetGroupsDraft — removals', () => {
 
   it('removing one member leaves the others in place', () => {
     const { result } = renderHook(() =>
-      useBalanceSheetGroupsDraft([
-        row('cimb', 'BANK_BALANCE'),
-        row('maybank', 'BANK_BALANCE'),
-      ]),
+      useBalanceSheetGroupsDraft([row('cimb', 'BANK_BALANCE'), row('maybank', 'BANK_BALANCE')]),
     )
     act(() => result.current.remove('cimb'))
     expect(result.current.accountsIn('BANK_BALANCE')).toEqual(['maybank'])
   })
 
   it('removing an account not in any group is a no-op', () => {
-    const { result } = renderHook(() =>
-      useBalanceSheetGroupsDraft([row('cimb', 'BANK_BALANCE')]),
-    )
+    const { result } = renderHook(() => useBalanceSheetGroupsDraft([row('cimb', 'BANK_BALANCE')]))
     act(() => result.current.remove('ghost'))
     expect(result.current.isDirty).toBe(false)
   })
@@ -159,9 +149,7 @@ describe('useBalanceSheetGroupsDraft — payload', () => {
   it('sends the COMPLETE set, not just the changes', () => {
     // Replacement semantics: an untouched member must still be in the body, or
     // saving an addition would silently delete everything else.
-    const { result } = renderHook(() =>
-      useBalanceSheetGroupsDraft([row('cimb', 'BANK_BALANCE')]),
-    )
+    const { result } = renderHook(() => useBalanceSheetGroupsDraft([row('cimb', 'BANK_BALANCE')]))
     act(() => result.current.setAssignment('atome', 'OTHER_CURRENT_ASSETS'))
     expect(result.current.payload).toEqual([
       { accountId: 'cimb', group: 'BANK_BALANCE' },

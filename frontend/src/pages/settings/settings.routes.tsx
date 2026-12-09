@@ -19,18 +19,49 @@ const PaymentMethodsPage = React.lazy(() => import('./PaymentMethodsPage'))
 
 export const settingsRoutes: RouteObject[] = [
   { path: '/settings/company', element: <CompanySettingsPage />, handle: { title: 'Company' } },
-  { path: '/settings/price-costing', element: <Navigate to="/settings/inventory-costing" replace /> },
-  { path: '/settings/inventory-costing', element: <InventoryCostingPage />, handle: { title: 'Inventory Costing' } },
-  { path: '/settings/stock-levels', element: <StockLevelSettingsPage />, handle: { title: 'Stock Levels' } },
+  {
+    path: '/settings/price-costing',
+    element: <Navigate to="/settings/inventory-costing" replace />,
+  },
+  {
+    path: '/settings/inventory-costing',
+    element: <InventoryCostingPage />,
+    handle: { title: 'Inventory Costing' },
+  },
+  {
+    path: '/settings/stock-levels',
+    element: <StockLevelSettingsPage />,
+    handle: { title: 'Stock Levels' },
+  },
   { path: '/settings/regional', element: <RegionalSettingsPage />, handle: { title: 'Regional' } },
   { path: '/settings/price-lists', element: <PriceListsPage />, handle: { title: 'Price Lists' } },
-  { path: '/settings/price-lists/:id', element: <PriceListDetailsPage />, handle: { title: 'Price List Details' } },
-  { path: '/settings/payment-methods', element: <PaymentMethodsPage />, handle: { title: 'Payment Methods' } },
+  {
+    path: '/settings/price-lists/:id',
+    element: <PriceListDetailsPage />,
+    handle: { title: 'Price List Details' },
+  },
+  {
+    path: '/settings/payment-methods',
+    element: <PaymentMethodsPage />,
+    handle: { title: 'Payment Methods' },
+  },
   { path: '/settings/print', element: <PrintSettingsPage />, handle: { title: 'Print Settings' } },
-  { path: '/settings/document-numbers', element: <DocumentNumbersPage />, handle: { title: 'Document Numbers' } },
+  {
+    path: '/settings/document-numbers',
+    element: <DocumentNumbersPage />,
+    handle: { title: 'Document Numbers' },
+  },
   { path: '/settings/users', element: <UserManagementPage />, handle: { title: 'Users' } },
-  { path: '/settings/roles', element: <RoleManagementPage />, handle: { title: 'Roles & Permissions' } },
+  {
+    path: '/settings/roles',
+    element: <RoleManagementPage />,
+    handle: { title: 'Roles & Permissions' },
+  },
   { path: '/settings/security', element: <SecuritySettingsPage />, handle: { title: 'Security' } },
-  { path: '/settings/redis-monitoring', element: <RedisMonitoringPage />, handle: { title: 'Redis Monitoring' } },
+  {
+    path: '/settings/redis-monitoring',
+    element: <RedisMonitoringPage />,
+    handle: { title: 'Redis Monitoring' },
+  },
   { path: '/settings/backup', element: <BackupPage />, handle: { title: 'Backup & Restore' } },
 ]

@@ -45,7 +45,15 @@ describe('ReconciliationLinePicker', () => {
     )
 
     const headers = screen.getAllByRole('columnheader').map((h) => h.textContent?.trim())
-    expect(headers).toEqual(['', 'Date', 'Journal No', 'Source', 'Description', 'Money In', 'Money Out'])
+    expect(headers).toEqual([
+      '',
+      'Date',
+      'Journal No',
+      'Source',
+      'Description',
+      'Money In',
+      'Money Out',
+    ])
   })
 
   it('search clear control is labelled "Clear search" and resets the search', async () => {
@@ -95,8 +103,18 @@ describe('ReconciliationLinePicker', () => {
   })
 
   it('names each checkbox after its transaction', () => {
-    const original = makeLine({ journalEntryLineId: 'jel-a', journalNo: 'JE-100', moneyIn: '200.00', moneyOut: '0.00' })
-    const reversal = makeLine({ journalEntryLineId: 'jel-b', journalNo: 'JE-101', moneyIn: '0.00', moneyOut: '200.00' })
+    const original = makeLine({
+      journalEntryLineId: 'jel-a',
+      journalNo: 'JE-100',
+      moneyIn: '200.00',
+      moneyOut: '0.00',
+    })
+    const reversal = makeLine({
+      journalEntryLineId: 'jel-b',
+      journalNo: 'JE-101',
+      moneyIn: '0.00',
+      moneyOut: '200.00',
+    })
     render(
       <MemoryRouter>
         <ReconciliationLinePicker
@@ -114,8 +132,12 @@ describe('ReconciliationLinePicker', () => {
     )
 
     // An original and its reversal share a date and an amount; the name tells them apart.
-    const first = screen.getByRole('checkbox', { name: /^Select JE-100, .*Money In 200\.00, Money Out 0\.00$/ })
-    const second = screen.getByRole('checkbox', { name: /^Select JE-101, .*Money In 0\.00, Money Out 200\.00$/ })
+    const first = screen.getByRole('checkbox', {
+      name: /^Select JE-100, .*Money In 200\.00, Money Out 0\.00$/,
+    })
+    const second = screen.getByRole('checkbox', {
+      name: /^Select JE-101, .*Money In 0\.00, Money Out 200\.00$/,
+    })
     expect(first).not.toBeChecked()
     expect(second).toBeChecked()
     expect(screen.getAllByRole('checkbox')).toHaveLength(2)

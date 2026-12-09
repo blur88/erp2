@@ -33,7 +33,13 @@ function make(
     reconciliationNo: 'BR-26-001',
     sequenceNo: 1,
     bankAccountId: 'a1',
-    bankAccount: { code: '1200', name: 'Bank', isActive: true, isBankAccount: true, ...bankAccount },
+    bankAccount: {
+      code: '1200',
+      name: 'Bank',
+      isActive: true,
+      isBankAccount: true,
+      ...bankAccount,
+    },
     periodFrom: '2026-01-01',
     periodTo: '2026-01-31',
     status: 'DRAFT',
@@ -52,13 +58,30 @@ function make(
 describe('bankReconciliationActions', () => {
   it.each([
     [{ status: 'DRAFT', currentVersionNo: null }, ['view', 'edit', 'complete', 'discard']],
-    [{ status: 'DRAFT', currentVersionNo: 1, reopened: true }, ['view', 'edit', 'complete', 'cancelReopen']],
+    [
+      { status: 'DRAFT', currentVersionNo: 1, reopened: true },
+      ['view', 'edit', 'complete', 'cancelReopen'],
+    ],
     [{ status: 'COMPLETED', isLatest: true, accountHasDraft: false }, ['view', 'reopen']],
     [{ status: 'COMPLETED', isLatest: false, accountHasDraft: false }, ['view']],
     [{ status: 'COMPLETED', isLatest: true, accountHasDraft: true }, ['view']],
-    [{ status: 'DRAFT', currentVersionNo: null, bankAccount: { isBankAccount: false } }, ['view', 'discard']],
-    [{ status: 'DRAFT', currentVersionNo: 1, reopened: true, bankAccount: { isActive: false } }, ['view', 'cancelReopen']],
-    [{ status: 'COMPLETED', isLatest: true, accountHasDraft: false, bankAccount: { isBankAccount: false } }, ['view']],
+    [
+      { status: 'DRAFT', currentVersionNo: null, bankAccount: { isBankAccount: false } },
+      ['view', 'discard'],
+    ],
+    [
+      { status: 'DRAFT', currentVersionNo: 1, reopened: true, bankAccount: { isActive: false } },
+      ['view', 'cancelReopen'],
+    ],
+    [
+      {
+        status: 'COMPLETED',
+        isLatest: true,
+        accountHasDraft: false,
+        bankAccount: { isBankAccount: false },
+      },
+      ['view'],
+    ],
   ] as const)('availableActions(%o) → %j', (over, expected) => {
     expect(availableActions(make(over as never))).toEqual(expected)
   })
@@ -79,8 +102,12 @@ describe('bankReconciliationActions', () => {
     expect(lockedReason(make({ status: 'COMPLETED', isLatest: true }))).toBeNull()
     expect(lockedReason(make({ status: 'DRAFT' }))).toBeNull()
     expect(
-      lockedReason(make({ status: 'COMPLETED', isLatest: false, bankAccount: { isActive: false } })),
-    ).toBe('This bank account is no longer an active bank account. This reconciliation is read-only.')
+      lockedReason(
+        make({ status: 'COMPLETED', isLatest: false, bankAccount: { isActive: false } }),
+      ),
+    ).toBe(
+      'This bank account is no longer an active bank account. This reconciliation is read-only.',
+    )
   })
 
   it('readOnlyNotice gives the exact text for each of the three states on an unwritable account and null otherwise', () => {
@@ -106,8 +133,14 @@ describe('bankReconciliationActions', () => {
         openingBalanceDifference: '3.00',
         unclassifiedCount: 1,
       }),
-    ).toEqual(['Difference is 5.00', 'Opening Balance Difference is 3.00', '1 entry is unclassified'])
-    expect(completeBlockers({ ...summary, unclassifiedCount: 2 })).toEqual(['2 entries are unclassified'])
+    ).toEqual([
+      'Difference is 5.00',
+      'Opening Balance Difference is 3.00',
+      '1 entry is unclassified',
+    ])
+    expect(completeBlockers({ ...summary, unclassifiedCount: 2 })).toEqual([
+      '2 entries are unclassified',
+    ])
   })
 
   it('DONE_LABEL has a label for every confirmed action', () => {

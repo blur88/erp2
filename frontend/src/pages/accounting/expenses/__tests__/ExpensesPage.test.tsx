@@ -129,7 +129,12 @@ vi.mock('@/hooks/useNotification', () => ({
 }))
 
 import { alpha } from '@mui/material'
-import { useGetExpensesQuery, useGetExpenseQuery, useGetAccountTreeQuery, useGetAccountingSettingsQuery } from '@/store/api/accountingApi'
+import {
+  useGetExpensesQuery,
+  useGetExpenseQuery,
+  useGetAccountTreeQuery,
+  useGetAccountingSettingsQuery,
+} from '@/store/api/accountingApi'
 import { darkTheme } from '@/styles/theme'
 import ExpensesPage from '../ExpensesPage'
 
@@ -397,9 +402,7 @@ describe('ExpensesPage', () => {
     const user = userEvent.setup()
     renderPage()
 
-    expect(
-      screen.queryByRole('combobox', { name: 'Sort by' }),
-    ).not.toBeInTheDocument()
+    expect(screen.queryByRole('combobox', { name: 'Sort by' })).not.toBeInTheDocument()
 
     // The fixed-field Sort button is still the sort affordance.
     await user.click(screen.getByRole('button', { name: /^sort$/i }))
@@ -428,8 +431,20 @@ describe('ExpensesPage', () => {
         name: 'Operating Expenses',
         isPostable: false,
         children: [
-          { id: 'acct-office', code: '5010', name: 'Office Expenses', isPostable: true, children: [] },
-          { id: 'acct-cogs', code: '5100', name: 'Cost of Goods Sold', isPostable: true, children: [] },
+          {
+            id: 'acct-office',
+            code: '5010',
+            name: 'Office Expenses',
+            isPostable: true,
+            children: [],
+          },
+          {
+            id: 'acct-cogs',
+            code: '5100',
+            name: 'Cost of Goods Sold',
+            isPostable: true,
+            children: [],
+          },
         ],
       },
       { id: 'acct-other', code: '6990', name: 'Other Expenses', isPostable: true, children: [] },
@@ -456,24 +471,42 @@ describe('ExpensesPage', () => {
 
       const listbox = await screen.findByRole('listbox')
       expect(within(listbox).getByRole('option', { name: 'All accounts' })).toBeInTheDocument()
-      expect(within(listbox).getByRole('option', { name: '5010 Office Expenses' })).toBeInTheDocument()
-      expect(within(listbox).getByRole('option', { name: '6990 Other Expenses' })).toBeInTheDocument()
+      expect(
+        within(listbox).getByRole('option', { name: '5010 Office Expenses' }),
+      ).toBeInTheDocument()
+      expect(
+        within(listbox).getByRole('option', { name: '6990 Other Expenses' }),
+      ).toBeInTheDocument()
       expect(within(listbox).queryByRole('option', { name: '5100 Cost of Goods Sold' })).toBeNull()
       // The non-postable parent is a container, never selectable.
       expect(within(listbox).queryByRole('option', { name: '5000 Operating Expenses' })).toBeNull()
     })
 
     it.each([
-      ['the account tree is loading', () => {
-        vi.mocked(useGetAccountTreeQuery).mockReturnValue({
-          data: undefined, isLoading: true, isError: false, isFetching: true, error: undefined,
-        } as any)
-      }],
-      ['settings are loading', () => {
-        vi.mocked(useGetAccountingSettingsQuery).mockReturnValue({
-          data: undefined, isLoading: true, isError: false, isFetching: true, error: undefined,
-        } as any)
-      }],
+      [
+        'the account tree is loading',
+        () => {
+          vi.mocked(useGetAccountTreeQuery).mockReturnValue({
+            data: undefined,
+            isLoading: true,
+            isError: false,
+            isFetching: true,
+            error: undefined,
+          } as any)
+        },
+      ],
+      [
+        'settings are loading',
+        () => {
+          vi.mocked(useGetAccountingSettingsQuery).mockReturnValue({
+            data: undefined,
+            isLoading: true,
+            isError: false,
+            isFetching: true,
+            error: undefined,
+          } as any)
+        },
+      ],
     ])('disables the Account control while %s', async (_label, primeMocks) => {
       primeMocks()
       renderPage()
@@ -487,16 +520,30 @@ describe('ExpensesPage', () => {
     })
 
     it.each([
-      ['the account tree errored', () => {
-        vi.mocked(useGetAccountTreeQuery).mockReturnValue({
-          data: undefined, isLoading: false, isError: true, isFetching: false, error: { status: 500 },
-        } as any)
-      }],
-      ['settings errored', () => {
-        vi.mocked(useGetAccountingSettingsQuery).mockReturnValue({
-          data: undefined, isLoading: false, isError: true, isFetching: false, error: { status: 500 },
-        } as any)
-      }],
+      [
+        'the account tree errored',
+        () => {
+          vi.mocked(useGetAccountTreeQuery).mockReturnValue({
+            data: undefined,
+            isLoading: false,
+            isError: true,
+            isFetching: false,
+            error: { status: 500 },
+          } as any)
+        },
+      ],
+      [
+        'settings errored',
+        () => {
+          vi.mocked(useGetAccountingSettingsQuery).mockReturnValue({
+            data: undefined,
+            isLoading: false,
+            isError: true,
+            isFetching: false,
+            error: { status: 500 },
+          } as any)
+        },
+      ],
     ])('offers no account options while %s', async (_label, primeMocks) => {
       primeMocks()
       const user = userEvent.setup()
@@ -556,7 +603,11 @@ describe('ExpensesPage', () => {
       }
 
       vi.mocked(useGetAccountTreeQuery).mockReturnValue({
-        data: undefined, isLoading: true, isError: false, isFetching: true, error: undefined,
+        data: undefined,
+        isLoading: true,
+        isError: false,
+        isFetching: true,
+        error: undefined,
       } as any)
 
       renderPage()
@@ -577,7 +628,11 @@ describe('ExpensesPage', () => {
       }
 
       vi.mocked(useGetAccountTreeQuery).mockReturnValue({
-        data: undefined, isLoading: true, isError: false, isFetching: true, error: undefined,
+        data: undefined,
+        isLoading: true,
+        isError: false,
+        isFetching: true,
+        error: undefined,
       } as any)
 
       const { rerender } = renderPage()
@@ -616,26 +671,54 @@ describe('ExpensesPage', () => {
     // mount with an ELIGIBLE account (acct-office), let useFilterBar adopt the
     // param, and only then flip a query to loading/errored on the SAME mount.
     it.each([
-      ['the account tree is loading', () => {
-        vi.mocked(useGetAccountTreeQuery).mockReturnValue({
-          data: undefined, isLoading: true, isError: false, isFetching: true, error: undefined,
-        } as any)
-      }],
-      ['settings are loading', () => {
-        vi.mocked(useGetAccountingSettingsQuery).mockReturnValue({
-          data: undefined, isLoading: true, isError: false, isFetching: true, error: undefined,
-        } as any)
-      }],
-      ['the account tree errored', () => {
-        vi.mocked(useGetAccountTreeQuery).mockReturnValue({
-          data: undefined, isLoading: false, isError: true, isFetching: false, error: { status: 500 },
-        } as any)
-      }],
-      ['settings errored', () => {
-        vi.mocked(useGetAccountingSettingsQuery).mockReturnValue({
-          data: undefined, isLoading: false, isError: true, isFetching: false, error: { status: 500 },
-        } as any)
-      }],
+      [
+        'the account tree is loading',
+        () => {
+          vi.mocked(useGetAccountTreeQuery).mockReturnValue({
+            data: undefined,
+            isLoading: true,
+            isError: false,
+            isFetching: true,
+            error: undefined,
+          } as any)
+        },
+      ],
+      [
+        'settings are loading',
+        () => {
+          vi.mocked(useGetAccountingSettingsQuery).mockReturnValue({
+            data: undefined,
+            isLoading: true,
+            isError: false,
+            isFetching: true,
+            error: undefined,
+          } as any)
+        },
+      ],
+      [
+        'the account tree errored',
+        () => {
+          vi.mocked(useGetAccountTreeQuery).mockReturnValue({
+            data: undefined,
+            isLoading: false,
+            isError: true,
+            isFetching: false,
+            error: { status: 500 },
+          } as any)
+        },
+      ],
+      [
+        'settings errored',
+        () => {
+          vi.mocked(useGetAccountingSettingsQuery).mockReturnValue({
+            data: undefined,
+            isLoading: false,
+            isError: true,
+            isFetching: false,
+            error: { status: 500 },
+          } as any)
+        },
+      ],
     ])('keeps the applied account filter while %s', async (_label, primeMocks) => {
       mockLocation.current = {
         pathname: '/accounting/expenses',
@@ -771,8 +854,6 @@ describe('ExpensesPage', () => {
       }
     })
 
-
-
     it('drops the payment param from the query when the filter is cleared', async () => {
       const user = userEvent.setup()
       renderPage()
@@ -849,7 +930,7 @@ describe('ExpensesPage - refund detail loading', () => {
     expect(mockShowError).not.toHaveBeenCalled()
   })
 
-  it('does not open the refund dialog from another expense\'s cached detail', async () => {
+  it("does not open the refund dialog from another expense's cached detail", async () => {
     vi.mocked(useGetExpenseQuery).mockReturnValue({
       currentData: { ...refundDetail, id: 'exp-OTHER' },
       isError: false,

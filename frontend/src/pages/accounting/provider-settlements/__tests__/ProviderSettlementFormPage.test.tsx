@@ -56,38 +56,89 @@ vi.mock('@/store/api/accountingApi', () => ({
 }))
 
 const DRAFT = {
-  id: 'ps-1', referenceNumber: 'PS-26-001',
-  bankAccountId: 'b1', settlementDate: '2026-09-20', providerReference: 'ATM-1',
-  settlementAmount: '148.0000', status: 'DRAFT',
+  id: 'ps-1',
+  referenceNumber: 'PS-26-001',
+  bankAccountId: 'b1',
+  settlementDate: '2026-09-20',
+  providerReference: 'ATM-1',
+  settlementAmount: '148.0000',
+  status: 'DRAFT',
   clearingAccountId: 'c1',
   clearingAccount: { id: 'c1', code: '1240', name: 'Atome' },
 }
 
 // Grouped eligible rows: one row per Sales Order + Payment Method pair.
 const ELIGIBLE = [
-  { salesOrderId: 'so-8', orderNumber: 'SO-26-008', paymentMethodId: 'pm-tt', paymentMethodName: 'TikTok', netAmount: '70.0000', payments: [] },
-  { salesOrderId: 'so-2', orderNumber: 'SO-26-002', paymentMethodId: 'pm-tt', paymentMethodName: 'TikTok', netAmount: '50.0000', payments: [] },
-  { salesOrderId: 'so-5', orderNumber: 'SO-26-005', paymentMethodId: 'pm-at', paymentMethodName: 'Atome', netAmount: '20.0000', payments: [] },
+  {
+    salesOrderId: 'so-8',
+    orderNumber: 'SO-26-008',
+    paymentMethodId: 'pm-tt',
+    paymentMethodName: 'TikTok',
+    netAmount: '70.0000',
+    payments: [],
+  },
+  {
+    salesOrderId: 'so-2',
+    orderNumber: 'SO-26-002',
+    paymentMethodId: 'pm-tt',
+    paymentMethodName: 'TikTok',
+    netAmount: '50.0000',
+    payments: [],
+  },
+  {
+    salesOrderId: 'so-5',
+    orderNumber: 'SO-26-005',
+    paymentMethodId: 'pm-at',
+    paymentMethodName: 'Atome',
+    netAmount: '20.0000',
+    payments: [],
+  },
 ]
 
 // Minimum edit fixture: one claimed group whose current net matches the
 // amount the draft was saved with, so the seeded form reads clean.
 const CLAIMED_CURRENT = {
-  salesOrderId: 'so-8', orderNumber: 'SO-26-008', paymentMethodId: 'pm-tt', paymentMethodName: 'TikTok',
-  savedNetAmount: '100.0000', currentNetAmount: '100.0000',
-  savedPayments: [{ id: 'p1', paymentDate: '2026-09-01', amount: '100.0000', referenceNumber: null }],
-  currentPayments: [{ id: 'p1', paymentDate: '2026-09-01', amount: '100.0000', referenceNumber: null }],
+  salesOrderId: 'so-8',
+  orderNumber: 'SO-26-008',
+  paymentMethodId: 'pm-tt',
+  paymentMethodName: 'TikTok',
+  savedNetAmount: '100.0000',
+  currentNetAmount: '100.0000',
+  savedPayments: [
+    { id: 'p1', paymentDate: '2026-09-01', amount: '100.0000', referenceNumber: null },
+  ],
+  currentPayments: [
+    { id: 'p1', paymentDate: '2026-09-01', amount: '100.0000', referenceNumber: null },
+  ],
   state: 'current',
 }
 const CLAIMED_REFUNDED = {
-  ...CLAIMED_CURRENT, salesOrderId: 'so-2', orderNumber: 'SO-26-002',
-  currentNetAmount: '70.0000', state: 'changed',
-  currentPayments: [...CLAIMED_CURRENT.currentPayments, { id: 'r1', paymentDate: '2026-09-02', amount: '-30.0000', referenceNumber: null }],
+  ...CLAIMED_CURRENT,
+  salesOrderId: 'so-2',
+  orderNumber: 'SO-26-002',
+  currentNetAmount: '70.0000',
+  state: 'changed',
+  currentPayments: [
+    ...CLAIMED_CURRENT.currentPayments,
+    { id: 'r1', paymentDate: '2026-09-02', amount: '-30.0000', referenceNumber: null },
+  ],
 }
-const CLAIMED_ZERO = { ...CLAIMED_CURRENT, salesOrderId: 'so-3', orderNumber: 'SO-26-003', currentNetAmount: '0.0000', state: 'zero' }
-const CLAIMED_SWAPPED = { // same net, different membership
-  ...CLAIMED_CURRENT, salesOrderId: 'so-4', orderNumber: 'SO-26-004', state: 'changed',
-  currentPayments: [{ id: 'p9', paymentDate: '2026-09-01', amount: '100.0000', referenceNumber: null }],
+const CLAIMED_ZERO = {
+  ...CLAIMED_CURRENT,
+  salesOrderId: 'so-3',
+  orderNumber: 'SO-26-003',
+  currentNetAmount: '0.0000',
+  state: 'zero',
+}
+const CLAIMED_SWAPPED = {
+  // same net, different membership
+  ...CLAIMED_CURRENT,
+  salesOrderId: 'so-4',
+  orderNumber: 'SO-26-004',
+  state: 'changed',
+  currentPayments: [
+    { id: 'p9', paymentDate: '2026-09-01', amount: '100.0000', referenceNumber: null },
+  ],
 }
 
 /**
@@ -107,7 +158,10 @@ function renderForm(route: string, state?: unknown) {
     [
       { path: '/accounting/provider-settlements', element: <div>LIST PAGE</div> },
       { path: '/accounting/provider-settlements/create', element: <ProviderSettlementFormPage /> },
-      { path: '/accounting/provider-settlements/:id/edit', element: <ProviderSettlementFormPage /> },
+      {
+        path: '/accounting/provider-settlements/:id/edit',
+        element: <ProviderSettlementFormPage />,
+      },
       { path: '/accounting/provider-settlements/:id/view', element: <div>DETAIL PAGE</div> },
     ],
     { initialEntries: [{ pathname: url.pathname, search: url.search, state }] },
@@ -156,19 +210,96 @@ async function waitForEditSeeded(count = '1') {
 
 /** The action row's own buttons, in order — scoped so picker/header buttons don't count. */
 const actionRowLabels = () =>
-  within(cancelButton().parentElement!).getAllByRole('button').map((b) => b.textContent)
+  within(cancelButton().parentElement!)
+    .getAllByRole('button')
+    .map((b) => b.textContent)
 
 const ACCOUNTS = [
-  { id: 'b1', code: '1200', name: 'CIMB', type: 'Asset', isActive: true, isPostable: true, isProviderClearing: false, isBankAccount: true },
-  { id: 'b3', code: '1210', name: 'Maybank', type: 'Asset', isActive: true, isPostable: true, isProviderClearing: false, isBankAccount: true },
-  { id: 'b2', code: '1220', name: 'Shopee', type: 'Asset', isActive: true, isPostable: true, isProviderClearing: true, isBankAccount: false },
-  { id: 'x1', code: '1100', name: 'Cash', type: 'Asset', isActive: true, isPostable: true, isProviderClearing: false, isBankAccount: false },
-  { id: 'x2', code: '6990', name: 'Other Expenses', type: 'Expense', isActive: true, isPostable: true, isProviderClearing: false, isBankAccount: false },
-  { id: 'x3', code: '3100', name: 'Owner Capital', type: 'Equity', isActive: true, isPostable: true, isProviderClearing: false, isBankAccount: false },
-  { id: 'x4', code: '2100', name: 'Customer Deposit', type: 'Liability', isActive: true, isPostable: true, isProviderClearing: false, isBankAccount: false },
-  { id: 'x5', code: '1250', name: 'Old Bank', type: 'Asset', isActive: false, isPostable: true, isProviderClearing: false, isBankAccount: true },
+  {
+    id: 'b1',
+    code: '1200',
+    name: 'CIMB',
+    type: 'Asset',
+    isActive: true,
+    isPostable: true,
+    isProviderClearing: false,
+    isBankAccount: true,
+  },
+  {
+    id: 'b3',
+    code: '1210',
+    name: 'Maybank',
+    type: 'Asset',
+    isActive: true,
+    isPostable: true,
+    isProviderClearing: false,
+    isBankAccount: true,
+  },
+  {
+    id: 'b2',
+    code: '1220',
+    name: 'Shopee',
+    type: 'Asset',
+    isActive: true,
+    isPostable: true,
+    isProviderClearing: true,
+    isBankAccount: false,
+  },
+  {
+    id: 'x1',
+    code: '1100',
+    name: 'Cash',
+    type: 'Asset',
+    isActive: true,
+    isPostable: true,
+    isProviderClearing: false,
+    isBankAccount: false,
+  },
+  {
+    id: 'x2',
+    code: '6990',
+    name: 'Other Expenses',
+    type: 'Expense',
+    isActive: true,
+    isPostable: true,
+    isProviderClearing: false,
+    isBankAccount: false,
+  },
+  {
+    id: 'x3',
+    code: '3100',
+    name: 'Owner Capital',
+    type: 'Equity',
+    isActive: true,
+    isPostable: true,
+    isProviderClearing: false,
+    isBankAccount: false,
+  },
+  {
+    id: 'x4',
+    code: '2100',
+    name: 'Customer Deposit',
+    type: 'Liability',
+    isActive: true,
+    isPostable: true,
+    isProviderClearing: false,
+    isBankAccount: false,
+  },
+  {
+    id: 'x5',
+    code: '1250',
+    name: 'Old Bank',
+    type: 'Asset',
+    isActive: false,
+    isPostable: true,
+    isProviderClearing: false,
+    isBankAccount: true,
+  },
 ]
-const accountsPage = (data: unknown[]) => ({ data: { data, meta: { total: data.length } }, isLoading: false })
+const accountsPage = (data: unknown[]) => ({
+  data: { data, meta: { total: data.length } },
+  isLoading: false,
+})
 
 async function dismissUnsavedChangesDialog() {
   const dialog = await screen.findByRole('dialog')
@@ -239,7 +370,11 @@ describe('ProviderSettlementFormPage layout (#1277)', () => {
   it('uses the workflow page header and sections when creating', () => {
     renderForm(CREATE)
     expect(screen.getByRole('heading', { name: 'New Provider Settlement' })).toBeInTheDocument()
-    for (const section of ['Settlement Information', 'Amount & Accounting', 'Sales Order Payments']) {
+    for (const section of [
+      'Settlement Information',
+      'Amount & Accounting',
+      'Sales Order Payments',
+    ]) {
       expect(screen.getByRole('heading', { name: section })).toBeInTheDocument()
     }
     expect(backButton()).toBeInTheDocument()
@@ -254,7 +389,9 @@ describe('ProviderSettlementFormPage layout (#1277)', () => {
 
   it('names the draft in the header and shows its saved number when editing', async () => {
     renderForm(EDIT)
-    expect(await screen.findByRole('heading', { name: 'Edit Provider Settlement' })).toBeInTheDocument()
+    expect(
+      await screen.findByRole('heading', { name: 'Edit Provider Settlement' }),
+    ).toBeInTheDocument()
     expect(screen.getByText('Editing PS-26-001')).toBeInTheDocument()
     expect(screen.getByLabelText('Settlement No.')).toHaveValue('PS-26-001')
   })
@@ -262,15 +399,21 @@ describe('ProviderSettlementFormPage layout (#1277)', () => {
   it('keeps every domain field available', () => {
     renderForm(CREATE)
     for (const label of [
-      'Payment Method', 'Settlement Date', 'Provider Reference', 'Bank Account',
-      'Provider Clearing Account', 'Amount Received in Bank',
+      'Payment Method',
+      'Settlement Date',
+      'Provider Reference',
+      'Bank Account',
+      'Provider Clearing Account',
+      'Amount Received in Bank',
     ]) {
       expect(screen.getAllByLabelText(label).length).toBeGreaterThan(0)
     }
     // Each total carries a visible label, not just a bare number.
     for (const [id, label] of [
-      ['selected-count', 'Selected'], ['selected-total', 'Selected Total'],
-      ['entered-amount', 'Amount Received in Bank'], ['difference', 'Difference'],
+      ['selected-count', 'Selected'],
+      ['selected-total', 'Selected Total'],
+      ['entered-amount', 'Amount Received in Bank'],
+      ['difference', 'Difference'],
     ]) {
       expect(screen.getByTestId(id).previousElementSibling).toHaveTextContent(label)
     }
@@ -332,7 +475,9 @@ describe('ProviderSettlementFormPage navigation (#1277)', () => {
   })
 
   it('stays on the create form when the create fails', async () => {
-    mockCreate.mockReturnValue({ unwrap: () => Promise.reject({ status: 400, data: { message: 'Bad' } }) })
+    mockCreate.mockReturnValue({
+      unwrap: () => Promise.reject({ status: 400, data: { message: 'Bad' } }),
+    })
     renderForm(CREATE)
     await tick(/SO-26-008 TikTok/)
     await chooseBank()
@@ -416,7 +561,9 @@ describe('ProviderSettlementFormPage edit origin (#1325)', () => {
 
     it('a failed save stays on the form and shows the error', async () => {
       seedEdit()
-      mockUpdate.mockReturnValue({ unwrap: () => Promise.reject({ status: 500, data: { message: 'Boom' } }) })
+      mockUpdate.mockReturnValue({
+        unwrap: () => Promise.reject({ status: 500, data: { message: 'Boom' } }),
+      })
       renderForm(EDIT_WITH_TICKET, LIST_ORIGIN)
       await waitForEditSeeded()
       await editProviderReference()
@@ -488,10 +635,21 @@ describe('ProviderSettlementFormPage unsaved changes (#1277)', () => {
   it('compares the selection as a set, so a reordered selection is clean', async () => {
     // Two claimed current groups whose nets match the eligible rows exactly, so
     // unticking and re-ticking one re-adds the same amount.
-    mockClaimed.mockReturnValue({ data: { data: [
-      { ...CLAIMED_CURRENT, currentNetAmount: '70.0000', savedNetAmount: '70.0000' },
-      { ...CLAIMED_CURRENT, salesOrderId: 'so-2', orderNumber: 'SO-26-002', currentNetAmount: '50.0000', savedNetAmount: '50.0000' },
-    ] }, isLoading: false })
+    mockClaimed.mockReturnValue({
+      data: {
+        data: [
+          { ...CLAIMED_CURRENT, currentNetAmount: '70.0000', savedNetAmount: '70.0000' },
+          {
+            ...CLAIMED_CURRENT,
+            salesOrderId: 'so-2',
+            orderNumber: 'SO-26-002',
+            currentNetAmount: '50.0000',
+            savedNetAmount: '50.0000',
+          },
+        ],
+      },
+      isLoading: false,
+    })
     renderForm(EDIT)
     await waitForEditSeeded('2')
     // Uncheck and re-check SO-26-008: the selection is now [SO-26-002, SO-26-008]
@@ -508,7 +666,9 @@ describe('ProviderSettlementFormPage unsaved changes (#1277)', () => {
 
   it('stays dirty when the save fails', async () => {
     seedEdit()
-    mockUpdate.mockReturnValue({ unwrap: () => Promise.reject({ status: 500, data: { message: 'Boom' } }) })
+    mockUpdate.mockReturnValue({
+      unwrap: () => Promise.reject({ status: 500, data: { message: 'Boom' } }),
+    })
     renderForm(EDIT)
     await waitForEditSeeded()
     await userEvent.type(screen.getByLabelText('Provider Reference'), 'X')
@@ -549,7 +709,12 @@ describe('ProviderSettlementFormPage unsaved changes (#1277)', () => {
   it('disables every action and labels the save while it is in flight', async () => {
     let resolve!: (v: unknown) => void
     seedEdit()
-    mockUpdate.mockReturnValue({ unwrap: () => new Promise((r) => { resolve = r }) })
+    mockUpdate.mockReturnValue({
+      unwrap: () =>
+        new Promise((r) => {
+          resolve = r
+        }),
+    })
     renderForm(EDIT)
     await waitForEditSeeded()
 
@@ -568,7 +733,12 @@ describe('ProviderSettlementFormPage unsaved changes (#1277)', () => {
 
   it('disables every action and labels the create while it is in flight', async () => {
     let resolve!: (v: unknown) => void
-    mockCreate.mockReturnValue({ unwrap: () => new Promise((r) => { resolve = r }) })
+    mockCreate.mockReturnValue({
+      unwrap: () =>
+        new Promise((r) => {
+          resolve = r
+        }),
+    })
     renderForm(CREATE)
     await tick(/SO-26-008 TikTok/)
     await chooseBank()
@@ -611,7 +781,9 @@ describe('ProviderSettlementFormPage create flow (#1284)', () => {
     await tick(/SO-26-008 TikTok/)
     expect(inferred()).toHaveValue('TikTok')
     // Display filter only: it stays on All and assigns nothing.
-    expect(screen.getByRole('combobox', { name: 'Payment Method' })).toHaveTextContent('All Payment Methods')
+    expect(screen.getByRole('combobox', { name: 'Payment Method' })).toHaveTextContent(
+      'All Payment Methods',
+    )
   })
 
   it('create: SO-26-008 creates with exactly the TikTok row at a 2-dp expected net', async () => {
@@ -620,33 +792,59 @@ describe('ProviderSettlementFormPage create flow (#1284)', () => {
     await chooseBank()
     await userEvent.type(amountField(), '70')
     await userEvent.click(createButton())
-    expect(mockCreate).toHaveBeenCalledWith(expect.objectContaining({
-      rows: [{ salesOrderId: 'so-8', paymentMethodId: 'pm-tt', expectedNetAmount: '70.00' }],
-    }))
+    expect(mockCreate).toHaveBeenCalledWith(
+      expect.objectContaining({
+        rows: [{ salesOrderId: 'so-8', paymentMethodId: 'pm-tt', expectedNetAmount: '70.00' }],
+      }),
+    )
     expect(mockCreate.mock.calls[0][0]).not.toHaveProperty('paymentIds')
     expect(mockCreate.mock.calls[0][0]).not.toHaveProperty('providerPaymentMethodId')
   })
 
   it('create: submits "-30.0000" as "-30.00"', async () => {
-    mockEligible.mockReturnValue({ data: { data: [
-      { ...ELIGIBLE[0], netAmount: '100.0000' },
-      { ...ELIGIBLE[1], netAmount: '-30.0000' },
-      { ...ELIGIBLE[2], paymentMethodId: 'pm-tt', paymentMethodName: 'TikTok', netAmount: '0.0050' },
-    ], meta: { total: 3, page: 1, limit: 25 } } })
+    mockEligible.mockReturnValue({
+      data: {
+        data: [
+          { ...ELIGIBLE[0], netAmount: '100.0000' },
+          { ...ELIGIBLE[1], netAmount: '-30.0000' },
+          {
+            ...ELIGIBLE[2],
+            paymentMethodId: 'pm-tt',
+            paymentMethodName: 'TikTok',
+            netAmount: '0.0050',
+          },
+        ],
+        meta: { total: 3, page: 1, limit: 25 },
+      },
+    })
     renderForm(CREATE)
     await tick(/SO-26-008 TikTok/)
     await tick(/SO-26-002 TikTok/)
     await chooseBank()
     await userEvent.type(amountField(), '70')
     await userEvent.click(createButton())
-    expect(mockCreate.mock.calls[0][0].rows).toContainEqual({ salesOrderId: 'so-2', paymentMethodId: 'pm-tt', expectedNetAmount: '-30.00' })
+    expect(mockCreate.mock.calls[0][0].rows).toContainEqual({
+      salesOrderId: 'so-2',
+      paymentMethodId: 'pm-tt',
+      expectedNetAmount: '-30.00',
+    })
   })
 
   it('create: blocks a sub-cent row', async () => {
-    mockEligible.mockReturnValue({ data: { data: [
-      { ...ELIGIBLE[0] },
-      { ...ELIGIBLE[2], paymentMethodId: 'pm-tt', paymentMethodName: 'TikTok', netAmount: '0.0050' },
-    ], meta: { total: 2, page: 1, limit: 25 } } })
+    mockEligible.mockReturnValue({
+      data: {
+        data: [
+          { ...ELIGIBLE[0] },
+          {
+            ...ELIGIBLE[2],
+            paymentMethodId: 'pm-tt',
+            paymentMethodName: 'TikTok',
+            netAmount: '0.0050',
+          },
+        ],
+        meta: { total: 2, page: 1, limit: 25 },
+      },
+    })
     renderForm(CREATE)
     await tick(/SO-26-005 TikTok/)
     expect(screen.getByText(/Sub-cent amount — cannot be settled/)).toBeInTheDocument()
@@ -682,7 +880,12 @@ describe('ProviderSettlementFormPage create flow (#1284)', () => {
   })
 
   it('create: blocks a total that is not positive', async () => {
-    mockEligible.mockReturnValue({ data: { data: [{ ...ELIGIBLE[0], netAmount: '-30.0000' }], meta: { total: 1, page: 1, limit: 25 } } })
+    mockEligible.mockReturnValue({
+      data: {
+        data: [{ ...ELIGIBLE[0], netAmount: '-30.0000' }],
+        meta: { total: 1, page: 1, limit: 25 },
+      },
+    })
     renderForm(CREATE)
     await tick(/SO-26-008 TikTok/)
     expect(screen.getByText(/greater than zero/)).toBeInTheDocument()
@@ -711,7 +914,8 @@ describe('ProviderSettlementFormPage create flow (#1284)', () => {
           { id: 'pm-tt', name: 'TikTok', isActive: true, deleted: false },
           { id: 'pm-at', name: 'Atome', isActive: true, deleted: false },
         ],
-        isLoading: false, isError: false,
+        isLoading: false,
+        isError: false,
       })
       // Answer like the server: only the requested method's rows.
       mockEligible.mockImplementation((args: { paymentMethodId?: string }) => {
@@ -739,7 +943,9 @@ describe('ProviderSettlementFormPage create flow (#1284)', () => {
         /separate settlement for each Payment Method/,
       )
       // The inferred field reports the whole selection, not the filtered view.
-      expect(screen.getByRole('textbox', { name: 'Payment Method' })).toHaveValue('Multiple — see warning')
+      expect(screen.getByRole('textbox', { name: 'Payment Method' })).toHaveValue(
+        'Multiple — see warning',
+      )
     })
 
     it('create: submits every selected row, including the ones the filter hides', async () => {
@@ -753,48 +959,76 @@ describe('ProviderSettlementFormPage create flow (#1284)', () => {
       await chooseBank()
       await userEvent.type(amountField(), '120')
       await userEvent.click(createButton())
-      expect(mockCreate).toHaveBeenCalledWith(expect.objectContaining({
-        rows: [
-          { salesOrderId: 'so-8', paymentMethodId: 'pm-tt', expectedNetAmount: '70.00' },
-          { salesOrderId: 'so-2', paymentMethodId: 'pm-tt', expectedNetAmount: '50.00' },
-        ],
-      }))
+      expect(mockCreate).toHaveBeenCalledWith(
+        expect.objectContaining({
+          rows: [
+            { salesOrderId: 'so-8', paymentMethodId: 'pm-tt', expectedNetAmount: '70.00' },
+            { salesOrderId: 'so-2', paymentMethodId: 'pm-tt', expectedNetAmount: '50.00' },
+          ],
+        }),
+      )
     })
   })
 })
 
 describe('edit flow (#1284)', () => {
   beforeEach(() => {
-    mockClaimed.mockReset().mockReturnValue({ data: { data: [CLAIMED_CURRENT, CLAIMED_REFUNDED, CLAIMED_ZERO, CLAIMED_SWAPPED] }, isLoading: false })
-    mockGetOne.mockReturnValue({ data: { ...DRAFT, settlementAmount: '100.0000' }, isLoading: false })
+    mockClaimed.mockReset().mockReturnValue({
+      data: { data: [CLAIMED_CURRENT, CLAIMED_REFUNDED, CLAIMED_ZERO, CLAIMED_SWAPPED] },
+      isLoading: false,
+    })
+    mockGetOne.mockReturnValue({
+      data: { ...DRAFT, settlementAmount: '100.0000' },
+      isLoading: false,
+    })
   })
 
   it('seeds current groups and lists the others under Needs attention with reasons', async () => {
     renderForm(EDIT)
     await waitFor(() => expect(screen.getByTestId('selected-count')).toHaveTextContent('1'))
     const block = screen.getByTestId('needs-attention')
-    expect(within(block).getByText(/SO-26-002 · TikTok — saved RM\s?100\.00, now RM\s?70\.00\. Refund added/)).toBeInTheDocument()
+    expect(
+      within(block).getByText(
+        /SO-26-002 · TikTok — saved RM\s?100\.00, now RM\s?70\.00\. Refund added/,
+      ),
+    ).toBeInTheDocument()
     expect(within(block).getByText(/SO-26-003 · TikTok — now RM0\.00 — remove/)).toBeInTheDocument()
-    expect(within(block).getByText(/SO-26-004 · TikTok — saved RM\s?100\.00, now RM\s?100\.00\. Payments changed/)).toBeInTheDocument()
+    expect(
+      within(block).getByText(
+        /SO-26-004 · TikTok — saved RM\s?100\.00, now RM\s?100\.00\. Payments changed/,
+      ),
+    ).toBeInTheDocument()
     expect(saveButton()).toBeDisabled()
   })
 
   it('offers only Remove on a zero group', () => {
     renderForm(EDIT)
-    const zero = screen.getByText(/SO-26-003/).closest('[data-testid="attention-row"]')! as HTMLElement
+    const zero = screen
+      .getByText(/SO-26-003/)
+      .closest('[data-testid="attention-row"]')! as HTMLElement
     expect(within(zero).queryByRole('button', { name: /accept current/i })).not.toBeInTheDocument()
     expect(within(zero).getByRole('button', { name: /remove/i })).toBeInTheDocument()
   })
 
   it('Remove marks the form dirty; Accept moves the group into the selection at the current net', async () => {
     renderForm(EDIT)
-    await userEvent.click(within(screen.getByText(/SO-26-003/).closest('[data-testid="attention-row"]') as HTMLElement).getByRole('button', { name: /remove/i }))
+    await userEvent.click(
+      within(
+        screen.getByText(/SO-26-003/).closest('[data-testid="attention-row"]') as HTMLElement,
+      ).getByRole('button', { name: /remove/i }),
+    )
     await userEvent.click(cancelButton())
     expect(await screen.findByText(DIALOG_MESSAGE)).toBeInTheDocument()
     await dismissUnsavedChangesDialog()
     // MUI v9 leaves the app root aria-hidden after the modal exits in jsdom, so
     // role queries need `hidden: true` until the next real render.
-    await userEvent.click(within(screen.getByText(/SO-26-002/, { selector: '[data-testid="attention-row"] *' }).closest('[data-testid="attention-row"]') as HTMLElement).getByRole('button', { name: /accept current/i, hidden: true }))
+    await userEvent.click(
+      within(
+        screen
+          .getByText(/SO-26-002/, { selector: '[data-testid="attention-row"] *' })
+          .closest('[data-testid="attention-row"]') as HTMLElement,
+      ).getByRole('button', { name: /accept current/i, hidden: true }),
+    )
     expect(screen.getByTestId('selected-count')).toHaveTextContent('2')
     expect(screen.getByTestId('selected-total')).toHaveTextContent('170.00')
   })
@@ -802,17 +1036,29 @@ describe('edit flow (#1284)', () => {
   it('saves only after every attention group is resolved, submitting the accepted net', async () => {
     renderForm(EDIT)
     for (const so of [/SO-26-003/, /SO-26-004/]) {
-      await userEvent.click(within(screen.getByText(so).closest('[data-testid="attention-row"]') as HTMLElement).getByRole('button', { name: /remove/i }))
+      await userEvent.click(
+        within(
+          screen.getByText(so).closest('[data-testid="attention-row"]') as HTMLElement,
+        ).getByRole('button', { name: /remove/i }),
+      )
     }
-    await userEvent.click(within(screen.getByText(/SO-26-002/, { selector: '[data-testid="attention-row"] *' }).closest('[data-testid="attention-row"]') as HTMLElement).getByRole('button', { name: /accept current/i }))
+    await userEvent.click(
+      within(
+        screen
+          .getByText(/SO-26-002/, { selector: '[data-testid="attention-row"] *' })
+          .closest('[data-testid="attention-row"]') as HTMLElement,
+      ).getByRole('button', { name: /accept current/i }),
+    )
     await userEvent.clear(screen.getByLabelText('Amount Received in Bank'))
     await userEvent.type(screen.getByLabelText('Amount Received in Bank'), '170')
     expect(saveButton()).toBeEnabled()
     await userEvent.click(saveButton())
-    expect(mockUpdate.mock.calls[0][0].body.rows).toEqual(expect.arrayContaining([
-      { salesOrderId: 'so-8', paymentMethodId: 'pm-tt', expectedNetAmount: '100.00' },
-      { salesOrderId: 'so-2', paymentMethodId: 'pm-tt', expectedNetAmount: '70.00' },
-    ]))
+    expect(mockUpdate.mock.calls[0][0].body.rows).toEqual(
+      expect.arrayContaining([
+        { salesOrderId: 'so-8', paymentMethodId: 'pm-tt', expectedNetAmount: '100.00' },
+        { salesOrderId: 'so-2', paymentMethodId: 'pm-tt', expectedNetAmount: '70.00' },
+      ]),
+    )
   })
 
   it('a refetch of the claimed rows does not erase unsaved work', async () => {
@@ -821,17 +1067,28 @@ describe('edit flow (#1284)', () => {
     // Unsaved work: a form field, an unrelated selection, and a resolved attention row.
     await userEvent.type(screen.getByLabelText('Provider Reference'), '-dirty')
     await userEvent.click(screen.getByRole('checkbox', { name: /SO-26-005 Atome/ }))
-    await userEvent.click(within(screen.getByText(/SO-26-003/).closest('[data-testid="attention-row"]') as HTMLElement).getByRole('button', { name: /remove/i }))
+    await userEvent.click(
+      within(
+        screen.getByText(/SO-26-003/).closest('[data-testid="attention-row"]') as HTMLElement,
+      ).getByRole('button', { name: /remove/i }),
+    )
 
     // The query now returns a NEW object (as after a lazy refetch or tag
     // invalidation), with different content; any re-render delivers it.
-    mockClaimed.mockReturnValue({ data: { data: [{ ...CLAIMED_CURRENT, currentNetAmount: '1.0000', state: 'changed' }] }, isLoading: false })
+    mockClaimed.mockReturnValue({
+      data: { data: [{ ...CLAIMED_CURRENT, currentNetAmount: '1.0000', state: 'changed' }] },
+      isLoading: false,
+    })
     await userEvent.type(screen.getByLabelText('Provider Reference'), 'x')
 
     expect(screen.getByLabelText('Provider Reference')).toHaveValue('ATM-1-dirtyx')
     expect(screen.getByTestId('selected-count')).toHaveTextContent('2')
-    expect(screen.queryByText(/SO-26-003/, { selector: '[data-testid="attention-row"] *' })).not.toBeInTheDocument()
-    expect(screen.getByText(/SO-26-002/, { selector: '[data-testid="attention-row"] *' })).toBeInTheDocument()
+    expect(
+      screen.queryByText(/SO-26-003/, { selector: '[data-testid="attention-row"] *' }),
+    ).not.toBeInTheDocument()
+    expect(
+      screen.getByText(/SO-26-002/, { selector: '[data-testid="attention-row"] *' }),
+    ).toBeInTheDocument()
   })
 
   describe('non-provider-clearing rows (#1285)', () => {
@@ -858,8 +1115,11 @@ describe('edit flow (#1284)', () => {
     })
 
     it('shows the server provider-clearing 400 verbatim when an account is unflagged mid-edit', async () => {
-      const text = 'Account 1240 Atome is not a provider clearing account. Only payments recorded to a provider clearing account can be settled.'
-      mockUpdate.mockReturnValue({ unwrap: () => Promise.reject({ status: 400, data: { message: text } }) })
+      const text =
+        'Account 1240 Atome is not a provider clearing account. Only payments recorded to a provider clearing account can be settled.'
+      mockUpdate.mockReturnValue({
+        unwrap: () => Promise.reject({ status: 400, data: { message: text } }),
+      })
       seedEdit()
       renderForm(EDIT)
       await waitForEditSeeded()
@@ -871,13 +1131,29 @@ describe('edit flow (#1284)', () => {
 
   describe('409 staleRows refresh', () => {
     const stale = (rows: unknown[]) => ({
-      unwrap: () => Promise.reject({ status: 409, data: { message: { text: 'Some rows changed since they were loaded. Review them and save again.', staleRows: rows } } }),
+      unwrap: () =>
+        Promise.reject({
+          status: 409,
+          data: {
+            message: {
+              text: 'Some rows changed since they were loaded. Review them and save again.',
+              staleRows: rows,
+            },
+          },
+        }),
     })
 
     it('create: moves only the stale row, keeps others, refreshes via salesOrderIds, then enables Accept', async () => {
-      mockCreate.mockReturnValue(stale([{ salesOrderId: 'so-8', paymentMethodId: 'pm-tt', currentNetAmount: '60.0000' }]))
+      mockCreate.mockReturnValue(
+        stale([{ salesOrderId: 'so-8', paymentMethodId: 'pm-tt', currentNetAmount: '60.0000' }]),
+      )
       let resolveRefresh!: (v: unknown) => void
-      mockRefreshEligible.mockReturnValue({ unwrap: () => new Promise((r) => { resolveRefresh = r }) })
+      mockRefreshEligible.mockReturnValue({
+        unwrap: () =>
+          new Promise((r) => {
+            resolveRefresh = r
+          }),
+      })
       renderForm(CREATE)
       await tick(/SO-26-008 TikTok/)
       await tick(/SO-26-002 TikTok/)
@@ -887,19 +1163,32 @@ describe('edit flow (#1284)', () => {
 
       expect(await screen.findByText(/Some rows changed/)).toBeInTheDocument()
       expect(screen.getByTestId('selected-count')).toHaveTextContent('1') // SO-26-002 kept
-      expect(mockRefreshEligible).toHaveBeenCalledWith(expect.objectContaining({ salesOrderIds: ['so-8'], settlementDate: expect.any(String) }))
+      expect(mockRefreshEligible).toHaveBeenCalledWith(
+        expect.objectContaining({ salesOrderIds: ['so-8'], settlementDate: expect.any(String) }),
+      )
       expect(mockRefreshEligible.mock.calls[0][0]).not.toHaveProperty('settlementId')
 
-      const row = screen.getByText(/SO-26-008/, { selector: '[data-testid="attention-row"] *' }).closest('[data-testid="attention-row"]') as HTMLElement
+      const row = screen
+        .getByText(/SO-26-008/, { selector: '[data-testid="attention-row"] *' })
+        .closest('[data-testid="attention-row"]') as HTMLElement
       expect(within(row).getByRole('button', { name: /accept current/i })).toBeDisabled()
-      resolveRefresh({ data: [{ ...ELIGIBLE[0], netAmount: '60.0000' }], meta: { total: 1, page: 1, limit: 1 } })
-      await waitFor(() => expect(within(row).getByRole('button', { name: /accept current/i })).toBeEnabled())
+      resolveRefresh({
+        data: [{ ...ELIGIBLE[0], netAmount: '60.0000' }],
+        meta: { total: 1, page: 1, limit: 1 },
+      })
+      await waitFor(() =>
+        expect(within(row).getByRole('button', { name: /accept current/i })).toBeEnabled(),
+      )
     })
 
     it('edit: a group selected since the last save refreshes via salesOrderIds + settlementId', async () => {
       mockClaimed.mockReturnValue({ data: { data: [CLAIMED_CURRENT] }, isLoading: false })
-      mockUpdate.mockReturnValue(stale([{ salesOrderId: 'so-2', paymentMethodId: 'pm-tt', currentNetAmount: '40.0000' }]))
-      mockRefreshEligible.mockReturnValue({ unwrap: () => Promise.resolve({ data: [], meta: { total: 0, page: 1, limit: 0 } }) })
+      mockUpdate.mockReturnValue(
+        stale([{ salesOrderId: 'so-2', paymentMethodId: 'pm-tt', currentNetAmount: '40.0000' }]),
+      )
+      mockRefreshEligible.mockReturnValue({
+        unwrap: () => Promise.resolve({ data: [], meta: { total: 0, page: 1, limit: 0 } }),
+      })
       renderForm(EDIT)
       await waitFor(() => expect(screen.getByTestId('selected-count')).toHaveTextContent('1'))
       await tick(/SO-26-002 TikTok/)
@@ -907,25 +1196,45 @@ describe('edit flow (#1284)', () => {
       await userEvent.type(screen.getByLabelText('Amount Received in Bank'), '150')
       await userEvent.click(saveButton())
       await waitFor(() => expect(mockRefreshEligible).toHaveBeenCalled())
-      expect(mockRefreshEligible.mock.calls[0][0]).toMatchObject({ salesOrderIds: ['so-2'], settlementId: 'ps-1' })
+      expect(mockRefreshEligible.mock.calls[0][0]).toMatchObject({
+        salesOrderIds: ['so-2'],
+        settlementId: 'ps-1',
+      })
       expect(mockRefreshClaimed).not.toHaveBeenCalled()
       // absent from the refresh ⇒ Remove only
-      const row = screen.getByText(/SO-26-002/, { selector: '[data-testid="attention-row"] *' }).closest('[data-testid="attention-row"]') as HTMLElement
+      const row = screen
+        .getByText(/SO-26-002/, { selector: '[data-testid="attention-row"] *' })
+        .closest('[data-testid="attention-row"]') as HTMLElement
       expect(within(row).queryByRole('button', { name: /accept current/i })).not.toBeInTheDocument()
     })
 
     it('edit: a draft-claimed stale group refreshes via scope=claimed', async () => {
       mockClaimed.mockReturnValue({ data: { data: [CLAIMED_CURRENT] }, isLoading: false })
-      mockUpdate.mockReturnValue(stale([{ salesOrderId: 'so-8', paymentMethodId: 'pm-tt', currentNetAmount: '90.0000' }]))
-      mockRefreshClaimed.mockReturnValue({ unwrap: () => Promise.resolve({ data: [{ ...CLAIMED_CURRENT, currentNetAmount: '90.0000', state: 'changed' }] }) })
+      mockUpdate.mockReturnValue(
+        stale([{ salesOrderId: 'so-8', paymentMethodId: 'pm-tt', currentNetAmount: '90.0000' }]),
+      )
+      mockRefreshClaimed.mockReturnValue({
+        unwrap: () =>
+          Promise.resolve({
+            data: [{ ...CLAIMED_CURRENT, currentNetAmount: '90.0000', state: 'changed' }],
+          }),
+      })
       renderForm(EDIT)
       await waitFor(() => expect(screen.getByTestId('selected-count')).toHaveTextContent('1'))
       await userEvent.type(screen.getByLabelText('Provider Reference'), 'x')
       await userEvent.click(saveButton())
-      await waitFor(() => expect(mockRefreshClaimed).toHaveBeenCalledWith({ settlementId: 'ps-1', settlementDate: '2026-09-20' }))
+      await waitFor(() =>
+        expect(mockRefreshClaimed).toHaveBeenCalledWith({
+          settlementId: 'ps-1',
+          settlementDate: '2026-09-20',
+        }),
+      )
       expect(mockRefreshEligible).not.toHaveBeenCalled()
       // The refresh merged into the affected group only; unsaved work survives.
-      mockClaimed.mockReturnValue({ data: { data: [{ ...CLAIMED_CURRENT, currentNetAmount: '90.0000', state: 'changed' }] }, isLoading: false })
+      mockClaimed.mockReturnValue({
+        data: { data: [{ ...CLAIMED_CURRENT, currentNetAmount: '90.0000', state: 'changed' }] },
+        isLoading: false,
+      })
       await userEvent.type(screen.getByLabelText('Provider Reference'), 'y')
       expect(screen.getByLabelText('Provider Reference')).toHaveValue('ATM-1xy')
     })
@@ -943,33 +1252,54 @@ describe('ProviderSettlementFormPage destination bank flag (#1298)', () => {
   it.each([
     ['x1', '1100 Cash (not a bank account)'],
     ['x5', '1250 Old Bank (inactive)'],
-  ])('editing a draft saved to %s shows it disabled with its reason and blocks save', async (bankId, label) => {
-    seedEdit()
-    mockGetOne.mockReturnValue({ data: { ...DRAFT, settlementAmount: '100.0000', bankAccountId: bankId }, isLoading: false })
-    renderForm(EDIT)
-    await waitForEditSeeded()
-    expect(screen.getByRole('combobox', { name: 'Bank Account' })).toHaveTextContent(label)
-    await userEvent.click(screen.getByRole('combobox', { name: 'Bank Account' }))
-    expect(await screen.findByRole('option', { name: label })).toHaveAttribute('aria-disabled', 'true')
-    await userEvent.keyboard('{Escape}')
-    expect(screen.getByTestId('save-block-reason')).toHaveTextContent('Choose an eligible bank account.')
-    expect(saveButton()).toBeDisabled()
-  })
+  ])(
+    'editing a draft saved to %s shows it disabled with its reason and blocks save',
+    async (bankId, label) => {
+      seedEdit()
+      mockGetOne.mockReturnValue({
+        data: { ...DRAFT, settlementAmount: '100.0000', bankAccountId: bankId },
+        isLoading: false,
+      })
+      renderForm(EDIT)
+      await waitForEditSeeded()
+      expect(screen.getByRole('combobox', { name: 'Bank Account' })).toHaveTextContent(label)
+      await userEvent.click(screen.getByRole('combobox', { name: 'Bank Account' }))
+      expect(await screen.findByRole('option', { name: label })).toHaveAttribute(
+        'aria-disabled',
+        'true',
+      )
+      await userEvent.keyboard('{Escape}')
+      expect(screen.getByTestId('save-block-reason')).toHaveTextContent(
+        'Choose an eligible bank account.',
+      )
+      expect(saveButton()).toBeDisabled()
+    },
+  )
 
   it('shows "(unavailable)" from the stored bank when the account is gone', async () => {
     seedEdit()
     mockGetOne.mockReturnValue({
-      data: { ...DRAFT, settlementAmount: '100.0000', bankAccountId: 'gone', bankAccount: { id: 'gone', code: '1270', name: 'Closed' } },
+      data: {
+        ...DRAFT,
+        settlementAmount: '100.0000',
+        bankAccountId: 'gone',
+        bankAccount: { id: 'gone', code: '1270', name: 'Closed' },
+      },
       isLoading: false,
     })
     renderForm(EDIT)
     await waitForEditSeeded()
-    expect(screen.getByRole('combobox', { name: 'Bank Account' })).toHaveTextContent('1270 Closed (unavailable)')
+    expect(screen.getByRole('combobox', { name: 'Bank Account' })).toHaveTextContent(
+      '1270 Closed (unavailable)',
+    )
   })
 
   it('keeps save blocked when only another field changes', async () => {
     seedEdit()
-    mockGetOne.mockReturnValue({ data: { ...DRAFT, settlementAmount: '100.0000', bankAccountId: 'x1' }, isLoading: false })
+    mockGetOne.mockReturnValue({
+      data: { ...DRAFT, settlementAmount: '100.0000', bankAccountId: 'x1' },
+      isLoading: false,
+    })
     renderForm(EDIT)
     await waitForEditSeeded()
     await userEvent.type(screen.getByLabelText('Provider Reference'), '-B')
@@ -979,7 +1309,10 @@ describe('ProviderSettlementFormPage destination bank flag (#1298)', () => {
 
   it('choosing an eligible bank unblocks save', async () => {
     seedEdit()
-    mockGetOne.mockReturnValue({ data: { ...DRAFT, settlementAmount: '100.0000', bankAccountId: 'x1' }, isLoading: false })
+    mockGetOne.mockReturnValue({
+      data: { ...DRAFT, settlementAmount: '100.0000', bankAccountId: 'x1' },
+      isLoading: false,
+    })
     renderForm(EDIT)
     await waitForEditSeeded()
     await chooseBank()
@@ -990,17 +1323,28 @@ describe('ProviderSettlementFormPage destination bank flag (#1298)', () => {
   it('shows the empty-state helper when no account is eligible', async () => {
     mockAccounts.mockReturnValue(accountsPage(ACCOUNTS.filter((a) => !a.isBankAccount)))
     renderForm(CREATE)
-    expect(await screen.findByText(/No bank accounts — flag one in Chart of Accounts\./)).toBeInTheDocument()
+    expect(
+      await screen.findByText(/No bank accounts — flag one in Chart of Accounts\./),
+    ).toBeInTheDocument()
   })
 
   it('shows the no-bank guidance ALONGSIDE the ineligible notice when a saved bad selection has no replacement', async () => {
     seedEdit()
-    mockAccounts.mockReturnValue(accountsPage(ACCOUNTS.filter((a) => !a.isBankAccount || !a.isActive)))
-    mockGetOne.mockReturnValue({ data: { ...DRAFT, settlementAmount: '100.0000', bankAccountId: 'x1' }, isLoading: false })
+    mockAccounts.mockReturnValue(
+      accountsPage(ACCOUNTS.filter((a) => !a.isBankAccount || !a.isActive)),
+    )
+    mockGetOne.mockReturnValue({
+      data: { ...DRAFT, settlementAmount: '100.0000', bankAccountId: 'x1' },
+      isLoading: false,
+    })
     renderForm(EDIT)
     await waitForEditSeeded()
-    expect(screen.getByText(/No bank accounts — flag one in Chart of Accounts\./)).toBeInTheDocument()
-    expect(screen.getByTestId('save-block-reason')).toHaveTextContent('Choose an eligible bank account.')
+    expect(
+      screen.getByText(/No bank accounts — flag one in Chart of Accounts\./),
+    ).toBeInTheDocument()
+    expect(screen.getByTestId('save-block-reason')).toHaveTextContent(
+      'Choose an eligible bank account.',
+    )
     expect(saveButton()).toBeDisabled()
   })
 
@@ -1018,15 +1362,18 @@ describe('ProviderSettlementFormPage destination bank flag (#1298)', () => {
     mockAccounts.mockReturnValue({ data: undefined, isLoading: false, isError: true })
     renderForm(EDIT)
     await waitForEditSeeded()
-    expect(screen.getByTestId('save-block-reason'))
-      .toHaveTextContent('Bank accounts could not be loaded. Reload the page to try again.')
+    expect(screen.getByTestId('save-block-reason')).toHaveTextContent(
+      'Bank accounts could not be loaded. Reload the page to try again.',
+    )
     expect(saveButton()).toBeDisabled()
   })
 })
 
-
 describe('ProviderSettlementFormPage missing bank account (#1323)', () => {
-  const bankField = () => screen.getByRole('combobox', { name: 'Bank Account' }).closest('.MuiFormControl-root') as HTMLElement
+  const bankField = () =>
+    screen
+      .getByRole('combobox', { name: 'Bank Account' })
+      .closest('.MuiFormControl-root') as HTMLElement
   // The outlined notch repeats the label text in a <legend>; the label element is the one MUI marks Mui-error.
   const bankLabel = () => bankField().querySelector('.MuiInputLabel-root')
 
@@ -1034,7 +1381,9 @@ describe('ProviderSettlementFormPage missing bank account (#1323)', () => {
     renderForm(CREATE)
     await tick(/SO-26-008 TikTok/)
     await userEvent.type(amountField(), '70')
-    expect(screen.getByTestId('save-block-reason')).toHaveTextContent('Choose an eligible bank account.')
+    expect(screen.getByTestId('save-block-reason')).toHaveTextContent(
+      'Choose an eligible bank account.',
+    )
     expect(within(bankField()).getByText('Choose an eligible bank account.')).toBeInTheDocument()
     expect(bankLabel()).toHaveClass('Mui-error')
     expect(createButton()).toBeDisabled()
@@ -1044,7 +1393,9 @@ describe('ProviderSettlementFormPage missing bank account (#1323)', () => {
   it('create: a pristine form asks for rows first and does not flag the bank field', () => {
     renderForm(CREATE)
     expect(screen.getByTestId('save-block-reason')).toHaveTextContent('Select at least one row.')
-    expect(within(bankField()).queryByText('Choose an eligible bank account.')).not.toBeInTheDocument()
+    expect(
+      within(bankField()).queryByText('Choose an eligible bank account.'),
+    ).not.toBeInTheDocument()
     expect(bankLabel()).not.toHaveClass('Mui-error')
   })
 
@@ -1058,14 +1409,22 @@ describe('ProviderSettlementFormPage missing bank account (#1323)', () => {
     expect(mockCreate).toHaveBeenCalledWith(expect.objectContaining({ bankAccountId: 'b1' }))
   })
 
-  it.each([[''], [null]])('edit: a draft loaded with bankAccountId %j keeps Save Settlement disabled', async (bankAccountId) => {
-    seedEdit()
-    mockGetOne.mockReturnValue({ data: { ...DRAFT, settlementAmount: '100.0000', bankAccountId }, isLoading: false })
-    renderForm(EDIT)
-    await waitForEditSeeded()
-    expect(screen.getByTestId('save-block-reason')).toHaveTextContent('Choose an eligible bank account.')
-    expect(within(bankField()).getByText('Choose an eligible bank account.')).toBeInTheDocument()
-    expect(saveButton()).toBeDisabled()
-    expect(mockUpdate).not.toHaveBeenCalled()
-  })
+  it.each([[''], [null]])(
+    'edit: a draft loaded with bankAccountId %j keeps Save Settlement disabled',
+    async (bankAccountId) => {
+      seedEdit()
+      mockGetOne.mockReturnValue({
+        data: { ...DRAFT, settlementAmount: '100.0000', bankAccountId },
+        isLoading: false,
+      })
+      renderForm(EDIT)
+      await waitForEditSeeded()
+      expect(screen.getByTestId('save-block-reason')).toHaveTextContent(
+        'Choose an eligible bank account.',
+      )
+      expect(within(bankField()).getByText('Choose an eligible bank account.')).toBeInTheDocument()
+      expect(saveButton()).toBeDisabled()
+      expect(mockUpdate).not.toHaveBeenCalled()
+    },
+  )
 })

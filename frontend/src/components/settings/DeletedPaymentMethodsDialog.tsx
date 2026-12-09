@@ -46,7 +46,10 @@ const columns: ColumnDef<PaymentMethodConfig>[] = [
   },
 ]
 
-const DeletedPaymentMethodsDialog: React.FC<DeletedPaymentMethodsDialogProps> = ({ open, onClose }) => (
+const DeletedPaymentMethodsDialog: React.FC<DeletedPaymentMethodsDialogProps> = ({
+  open,
+  onClose,
+}) => (
   <GenericDeletedDialog<PaymentMethodConfig>
     open={open}
     onClose={onClose}
@@ -58,8 +61,7 @@ const DeletedPaymentMethodsDialog: React.FC<DeletedPaymentMethodsDialogProps> = 
     getItemLabel={(method) => method.name}
     searchPlaceholder="Search deleted payment methods..."
     filterItem={(method, term) =>
-      method.name?.toLowerCase().includes(term) ||
-      method.code?.toLowerCase().includes(term)
+      method.name?.toLowerCase().includes(term) || method.code?.toLowerCase().includes(term)
     }
     useGetDeletedQuery={useGetDeletedPaymentMethodsQuery}
     queryArg={undefined}

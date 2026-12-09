@@ -7,8 +7,10 @@ import { persistStore, persistReducer } from 'redux-persist'
 const hasLocalStorage = () => typeof localStorage !== 'undefined'
 const storage = {
   getItem: (key: string) => Promise.resolve(hasLocalStorage() ? localStorage.getItem(key) : null),
-  setItem: (key: string, value: string) => Promise.resolve(hasLocalStorage() ? localStorage.setItem(key, value) : undefined),
-  removeItem: (key: string) => Promise.resolve(hasLocalStorage() ? localStorage.removeItem(key) : undefined),
+  setItem: (key: string, value: string) =>
+    Promise.resolve(hasLocalStorage() ? localStorage.setItem(key, value) : undefined),
+  removeItem: (key: string) =>
+    Promise.resolve(hasLocalStorage() ? localStorage.removeItem(key) : undefined),
 }
 import { combineReducers } from '@reduxjs/toolkit'
 
@@ -91,25 +93,25 @@ export const store = configureStore({
   reducer: persistedReducer,
   middleware: (getDefaultMiddleware) =>
     getDefaultMiddleware({
-    serializableCheck: {
-      ignoredActions: ['persist/PERSIST', 'persist/REHYDRATE'],
-      ignoredPaths: ['register'],
-    },
-  }).concat(
-    auditLogApiSlice.middleware as any,
-    priceListApiSlice.middleware as any,
-    userManagementApiSlice.middleware as any,
-    inventoryApiSlice.middleware as any,
-    purchasingApiSlice.middleware as any,
-    salesApiSlice.middleware as any,
-    settingsApiSlice.middleware as any,
-    paymentMethodsApiSlice.middleware as any,
-    printSettingsApiSlice.middleware as any,
-    searchApiSlice.middleware as any,
-    accountingApiSlice.middleware as any,
-    redisMonitoringApiSlice.middleware as any,
-    backupApiSlice.middleware as any,
-  ),
+      serializableCheck: {
+        ignoredActions: ['persist/PERSIST', 'persist/REHYDRATE'],
+        ignoredPaths: ['register'],
+      },
+    }).concat(
+      auditLogApiSlice.middleware as any,
+      priceListApiSlice.middleware as any,
+      userManagementApiSlice.middleware as any,
+      inventoryApiSlice.middleware as any,
+      purchasingApiSlice.middleware as any,
+      salesApiSlice.middleware as any,
+      settingsApiSlice.middleware as any,
+      paymentMethodsApiSlice.middleware as any,
+      printSettingsApiSlice.middleware as any,
+      searchApiSlice.middleware as any,
+      accountingApiSlice.middleware as any,
+      redisMonitoringApiSlice.middleware as any,
+      backupApiSlice.middleware as any,
+    ),
 })
 
 export const persistor = persistStore(store)

@@ -138,7 +138,10 @@ describe('SalesOrderList row actions — Draft Overpaid', () => {
 
 describe('SalesOrderList row actions — Fulfilled', () => {
   it('shows View, Unfulfill, Refund, Print — no Edit, no Pay, no Fulfill', async () => {
-    renderList({ ...defaultProps, orders: [makeOrder({ status: 'FULFILLED', paymentStatus: 'PAID' })] })
+    renderList({
+      ...defaultProps,
+      orders: [makeOrder({ status: 'FULFILLED', paymentStatus: 'PAID' })],
+    })
     await openMenu()
     expect(screen.getByRole('menuitem', { name: /view/i })).toBeInTheDocument()
     expect(screen.getByRole('menuitem', { name: /unfulfill/i })).toBeInTheDocument()
@@ -157,7 +160,10 @@ describe('SalesOrderList row actions — Draft Partial', () => {
     expect(screen.getByRole('menuitem', { name: /view/i })).toBeInTheDocument()
     expect(screen.getByRole('menuitem', { name: /^pay$/i })).toBeInTheDocument()
     expect(screen.getByRole('menuitem', { name: /refund/i })).toBeInTheDocument()
-    expect(screen.getByRole('menuitem', { name: /^edit$/i })).not.toHaveAttribute('aria-disabled', 'true')
+    expect(screen.getByRole('menuitem', { name: /^edit$/i })).not.toHaveAttribute(
+      'aria-disabled',
+      'true',
+    )
     expect(screen.getByRole('menuitem', { name: /print/i })).toBeInTheDocument()
     expect(screen.queryByRole('menuitem', { name: /^fulfill$/i })).not.toBeInTheDocument()
     expect(screen.queryByRole('menuitem', { name: /^cancel$/i })).not.toBeInTheDocument()
@@ -166,7 +172,10 @@ describe('SalesOrderList row actions — Draft Partial', () => {
 
 describe('SalesOrderList row actions — Cancelled', () => {
   it('shows View, Uncancel, Print — no Edit, no Cancel, no Pay', async () => {
-    renderList({ ...defaultProps, orders: [makeOrder({ status: 'CANCELLED', paymentStatus: 'UNPAID' })] })
+    renderList({
+      ...defaultProps,
+      orders: [makeOrder({ status: 'CANCELLED', paymentStatus: 'UNPAID' })],
+    })
     await openMenu()
     expect(screen.getByRole('menuitem', { name: /view/i })).toBeInTheDocument()
     expect(screen.getByRole('menuitem', { name: /uncancel/i })).toBeInTheDocument()

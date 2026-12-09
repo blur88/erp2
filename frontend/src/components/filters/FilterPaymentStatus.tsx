@@ -27,7 +27,8 @@ export function FilterPaymentStatus({
   includeOverpaid = true,
   valueCase,
 }: Props) {
-  const sourceOptions = valueCase === 'upper' ? UPPER_PAYMENT_STATUS_OPTIONS : PAYMENT_STATUS_OPTIONS
+  const sourceOptions =
+    valueCase === 'upper' ? UPPER_PAYMENT_STATUS_OPTIONS : PAYMENT_STATUS_OPTIONS
   const options = includeOverpaid
     ? sourceOptions
     : sourceOptions.filter((option) => option.value.toLowerCase() !== 'overpaid')

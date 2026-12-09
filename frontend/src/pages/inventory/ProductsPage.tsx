@@ -48,10 +48,11 @@ export default function ProductsPage() {
   const { showSuccess, showError } = useNotification()
   const [pageError, setPageError] = useState<string | null>(null)
   const [importOpen, setImportOpen] = useState(false)
-  const { sortBy, sortOrder, page, limit, setPage, setLimit, setSort, resetPage } =
-    useListUrlState({
+  const { sortBy, sortOrder, page, limit, setPage, setLimit, setSort, resetPage } = useListUrlState(
+    {
       sort: { fields: ['name'], defaultField: 'name', defaultOrder: 'asc' },
-    })
+    },
+  )
 
   const searchInputRef = useRef<HTMLInputElement | null>(null)
   const { appliedFilters, draftFilters, handlers, hasActiveFilters } = useFilterBar(filterConfig, {
@@ -92,24 +93,32 @@ export default function ProductsPage() {
   const total = filtered.length
   const products = filtered.slice((page - 1) * limit, page * limit)
 
-  const handleStatusToggle = useCallback(async (product: Product) => {
-    try {
-      await updateProduct({ id: product.id, data: { isActive: !product.isActive } }).unwrap()
-      showSuccess(product.isActive ? `${product.name} set as inactive` : `${product.name} reactivated`)
-    } catch {
-      const msg = product.isActive
-        ? `Failed to deactivate ${product.name}`
-        : `Failed to reactivate ${product.name}`
-      setPageError(msg)
-      showError(msg)
-    }
-  }, [updateProduct, showSuccess, showError])
+  const handleStatusToggle = useCallback(
+    async (product: Product) => {
+      try {
+        await updateProduct({ id: product.id, data: { isActive: !product.isActive } }).unwrap()
+        showSuccess(
+          product.isActive ? `${product.name} set as inactive` : `${product.name} reactivated`,
+        )
+      } catch {
+        const msg = product.isActive
+          ? `Failed to deactivate ${product.name}`
+          : `Failed to reactivate ${product.name}`
+        setPageError(msg)
+        showError(msg)
+      }
+    },
+    [updateProduct, showSuccess, showError],
+  )
 
   return (
     <SimpleListPage
       title="Products"
       subtitle="Manage your product catalog, prices, and stock levels."
-      primaryAction={{ label: 'New Product', onClick: () => navigate(withCurrentListQuery('/inventory/products/create')) }}
+      primaryAction={{
+        label: 'New Product',
+        onClick: () => navigate(withCurrentListQuery('/inventory/products/create')),
+      }}
       secondaryAction={{ label: 'Import', onClick: () => setImportOpen(true) }}
       filterConfig={filterConfig}
       draftFilters={draftFilters}
@@ -120,7 +129,7 @@ export default function ProductsPage() {
       isFetching={isFetching}
       error={pageError || (error ? 'Failed to load products.' : null)}
       onErrorClose={() => setPageError(null)}
-      tableSlot={(
+      tableSlot={
         <Box sx={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0 }}>
           <ProductList
             products={products}
@@ -128,7 +137,7 @@ export default function ProductsPage() {
             total={total}
             onStatusToggle={handleStatusToggle}
             getDefaultPrice={getDefaultPrice}
-            paginationSlot={(
+            paginationSlot={
               <PagePagination
                 total={total}
                 page={page}
@@ -137,17 +146,17 @@ export default function ProductsPage() {
                 onLimitChange={setLimit}
                 pageSizeOptions={PAGINATION.options}
               />
-            )}
+            }
           />
         </Box>
-      )}
-      dialogs={(
+      }
+      dialogs={
         <ProductImportDialog
           open={importOpen}
           onClose={() => setImportOpen(false)}
           onImportSuccess={() => setImportOpen(false)}
         />
-      )}
+      }
     />
   )
 }

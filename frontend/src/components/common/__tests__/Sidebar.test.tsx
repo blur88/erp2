@@ -18,9 +18,8 @@ vi.mock('@/store/api/settingsApi', () => ({
 }))
 
 vi.mock('react-transition-group', async () => {
-  const actual = await vi.importActual<typeof import('react-transition-group')>(
-    'react-transition-group'
-  )
+  const actual =
+    await vi.importActual<typeof import('react-transition-group')>('react-transition-group')
 
   const InstantTransition = ({ in: isOpen, children }: { in?: boolean; children: any }) => {
     if (!isOpen) {
@@ -55,7 +54,7 @@ describe('Sidebar', () => {
             role: 'admin',
           },
         },
-      })
+      }),
     )
     mockUseGetCompanySettingsQuery.mockReturnValue({
       data: undefined,
@@ -93,7 +92,7 @@ describe('Sidebar', () => {
     render(
       <MemoryRouter initialEntries={['/sales/customers']}>
         <Sidebar />
-      </MemoryRouter>
+      </MemoryRouter>,
     )
 
     expect(screen.getByText('Customers')).toBeInTheDocument()
@@ -109,17 +108,17 @@ describe('Sidebar', () => {
     render(
       <MemoryRouter initialEntries={['/dashboard']}>
         <Sidebar />
-      </MemoryRouter>
+      </MemoryRouter>,
     )
 
     const sectionHeaders = Array.from(document.querySelectorAll('.MuiTypography-overline')).map(
-      element => element.textContent
+      (element) => element.textContent,
     )
 
     expect(sectionHeaders).toContain('Operations')
     expect(sectionHeaders).toContain('Administration')
     expect(sectionHeaders.indexOf('Operations')).toBeLessThan(
-      sectionHeaders.indexOf('Administration')
+      sectionHeaders.indexOf('Administration'),
     )
   })
 
@@ -127,7 +126,7 @@ describe('Sidebar', () => {
     render(
       <MemoryRouter initialEntries={['/dashboard']}>
         <Sidebar />
-      </MemoryRouter>
+      </MemoryRouter>,
     )
 
     const operationsLabel = screen.getByText('Operations')
@@ -142,7 +141,7 @@ describe('Sidebar', () => {
     render(
       <MemoryRouter initialEntries={['/dashboard']}>
         <Sidebar collapsed={false} />
-      </MemoryRouter>
+      </MemoryRouter>,
     )
 
     const settingsButton = screen.getByRole('button', { name: 'Settings' })
@@ -159,7 +158,7 @@ describe('Sidebar', () => {
     render(
       <MemoryRouter initialEntries={['/dashboard']}>
         <Sidebar collapsed={true} />
-      </MemoryRouter>
+      </MemoryRouter>,
     )
 
     expect(screen.queryByText('ERP System')).not.toBeInTheDocument()
@@ -169,7 +168,7 @@ describe('Sidebar', () => {
     render(
       <MemoryRouter initialEntries={['/dashboard']}>
         <Sidebar collapsed={false} />
-      </MemoryRouter>
+      </MemoryRouter>,
     )
 
     expect(screen.getByText('ERP System')).toBeInTheDocument()
@@ -182,7 +181,7 @@ describe('Sidebar', () => {
       <MemoryRouter initialEntries={['/dashboard']}>
         <Sidebar collapsed={false} onToggleCollapse={onToggleCollapse} />
       </MemoryRouter>,
-      jsdomDesktopTheme
+      jsdomDesktopTheme,
     )
 
     const toggleBtn = screen.getByRole('button', { name: /collapse sidebar/i })
@@ -195,7 +194,7 @@ describe('Sidebar', () => {
     renderSidebarWithTheme(
       <MemoryRouter initialEntries={['/dashboard']}>
         <Sidebar collapsed={false} onToggleCollapse={vi.fn()} />
-      </MemoryRouter>
+      </MemoryRouter>,
     )
 
     expect(screen.getByLabelText(/collapse sidebar/i)).not.toBeVisible()
@@ -206,7 +205,7 @@ describe('Sidebar', () => {
     render(
       <MemoryRouter initialEntries={['/dashboard']}>
         <Sidebar />
-      </MemoryRouter>
+      </MemoryRouter>,
     )
 
     const outerBox = document.querySelector('[data-testid="sidebar-root"]')
@@ -217,7 +216,7 @@ describe('Sidebar', () => {
     render(
       <MemoryRouter initialEntries={['/dashboard']}>
         <Sidebar />
-      </MemoryRouter>
+      </MemoryRouter>,
     )
 
     expect(screen.getByTestId('sidebar-root')).toBeInTheDocument()
@@ -227,7 +226,7 @@ describe('Sidebar', () => {
     render(
       <MemoryRouter initialEntries={['/dashboard']}>
         <Sidebar />
-      </MemoryRouter>
+      </MemoryRouter>,
     )
 
     const root = screen.getByTestId('sidebar-root')
@@ -242,7 +241,7 @@ describe('Sidebar', () => {
     render(
       <MemoryRouter initialEntries={['/dashboard']}>
         <Sidebar collapsed={true} />
-      </MemoryRouter>
+      </MemoryRouter>,
     )
 
     await openCollapsedFlyout('sales')
@@ -254,7 +253,7 @@ describe('Sidebar', () => {
     render(
       <MemoryRouter initialEntries={['/dashboard']}>
         <Sidebar collapsed={true} />
-      </MemoryRouter>
+      </MemoryRouter>,
     )
 
     await openCollapsedFlyout('settings')
@@ -266,7 +265,7 @@ describe('Sidebar', () => {
     render(
       <MemoryRouter initialEntries={['/dashboard']}>
         <Sidebar collapsed={true} />
-      </MemoryRouter>
+      </MemoryRouter>,
     )
 
     const salesButton = document.getElementById('rail-item-sales') as HTMLElement
@@ -291,23 +290,26 @@ describe('Sidebar', () => {
     render(
       <MemoryRouter initialEntries={['/dashboard']}>
         <Sidebar collapsed={true} />
-      </MemoryRouter>
+      </MemoryRouter>,
     )
 
     await openCollapsedFlyout('sales')
 
     fireEvent.click(screen.getByRole('button', { name: 'Customers' }))
 
-    await waitFor(() => {
-      expect(screen.queryByText('Customers')).not.toBeInTheDocument()
-    }, { timeout: 500 })
+    await waitFor(
+      () => {
+        expect(screen.queryByText('Customers')).not.toBeInTheDocument()
+      },
+      { timeout: 500 },
+    )
   })
 
   it('shows rail icon button for active parent in collapsed mode', () => {
     render(
       <MemoryRouter initialEntries={['/sales/customers']}>
         <Sidebar collapsed={true} />
-      </MemoryRouter>
+      </MemoryRouter>,
     )
 
     const salesButton = document.getElementById('rail-item-sales') as HTMLElement
@@ -319,7 +321,7 @@ describe('Sidebar', () => {
     render(
       <MemoryRouter initialEntries={['/dashboard']}>
         <Sidebar />
-      </MemoryRouter>
+      </MemoryRouter>,
     )
 
     const operationsList = getSectionList('Operations')
@@ -334,7 +336,7 @@ describe('Sidebar', () => {
     renderSidebarWithTheme(
       <MemoryRouter initialEntries={['/dashboard']}>
         <Sidebar />
-      </MemoryRouter>
+      </MemoryRouter>,
     )
 
     const dashboardButton = screen.getByRole('button', { name: 'Dashboard' })
@@ -348,7 +350,7 @@ describe('Sidebar', () => {
     renderSidebarWithTheme(
       <MemoryRouter initialEntries={['/dashboard']}>
         <Sidebar collapsed={true} />
-      </MemoryRouter>
+      </MemoryRouter>,
     )
 
     // Dashboard is a leaf item active at /dashboard; in collapsed mode it renders
@@ -362,7 +364,7 @@ describe('Sidebar', () => {
     renderSidebarWithTheme(
       <MemoryRouter initialEntries={['/dashboard']}>
         <Sidebar collapsed={true} />
-      </MemoryRouter>
+      </MemoryRouter>,
     )
 
     await openCollapsedFlyout('sales')
@@ -380,7 +382,7 @@ describe('Sidebar', () => {
     render(
       <MemoryRouter initialEntries={['/dashboard']}>
         <Sidebar collapsed={true} />
-      </MemoryRouter>
+      </MemoryRouter>,
     )
 
     await openCollapsedFlyout('sales')
@@ -396,7 +398,7 @@ describe('Sidebar', () => {
     render(
       <MemoryRouter initialEntries={['/dashboard']}>
         <Sidebar collapsed={true} />
-      </MemoryRouter>
+      </MemoryRouter>,
     )
 
     const flyout = await openCollapsedFlyout('settings')
@@ -418,7 +420,7 @@ describe('Sidebar', () => {
       render(
         <MemoryRouter>
           <Sidebar />
-        </MemoryRouter>
+        </MemoryRouter>,
       )
 
       expect(screen.getByText('ERP')).toBeInTheDocument()
@@ -435,7 +437,7 @@ describe('Sidebar', () => {
       render(
         <MemoryRouter>
           <Sidebar />
-        </MemoryRouter>
+        </MemoryRouter>,
       )
 
       const img = screen.getByRole('img')
@@ -453,7 +455,7 @@ describe('Sidebar', () => {
       render(
         <MemoryRouter>
           <Sidebar />
-        </MemoryRouter>
+        </MemoryRouter>,
       )
 
       const img = screen.getByRole('img')
@@ -470,7 +472,7 @@ describe('Sidebar', () => {
       render(
         <MemoryRouter>
           <Sidebar />
-        </MemoryRouter>
+        </MemoryRouter>,
       )
 
       const img = screen.getByRole('img')
@@ -486,7 +488,7 @@ describe('Sidebar', () => {
       render(
         <MemoryRouter>
           <Sidebar collapsed={false} />
-        </MemoryRouter>
+        </MemoryRouter>,
       )
 
       expect(screen.getByText('ERP System')).toBeInTheDocument()
@@ -502,7 +504,7 @@ describe('Sidebar', () => {
       render(
         <MemoryRouter>
           <Sidebar collapsed={false} />
-        </MemoryRouter>
+        </MemoryRouter>,
       )
 
       expect(screen.getByText('Acme Trading Sdn Bhd')).toBeInTheDocument()
@@ -518,7 +520,7 @@ describe('Sidebar', () => {
       render(
         <MemoryRouter>
           <Sidebar collapsed={false} />
-        </MemoryRouter>
+        </MemoryRouter>,
       )
 
       expect(screen.getByText('ERP System')).toBeInTheDocument()
@@ -535,7 +537,7 @@ describe('Sidebar', () => {
       render(
         <MemoryRouter>
           <Sidebar collapsed={true} />
-        </MemoryRouter>
+        </MemoryRouter>,
       )
 
       expect(screen.queryByText('ERP System')).not.toBeInTheDocument()

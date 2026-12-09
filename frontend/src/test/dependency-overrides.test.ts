@@ -2,30 +2,18 @@
 import { test, onTestFinished } from 'vitest'
 import assert from 'node:assert/strict'
 import { execFileSync, spawnSync } from 'node:child_process'
-import {
-  mkdtempSync,
-  mkdirSync,
-  writeFileSync,
-  readFileSync,
-  symlinkSync,
-  rmSync,
-} from 'node:fs'
+import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, symlinkSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { resolve, join } from 'node:path'
 
 const root = resolve(import.meta.dirname, '../../..')
 const checker = join(root, 'backend/scripts/check-dependency-overrides.mjs')
-const fixtures = join(
-  root,
-  'backend/scripts/__tests__/fixtures/dependency-overrides',
-)
+const fixtures = join(root, 'backend/scripts/__tests__/fixtures/dependency-overrides')
 
 function fixture() {
   const directory = mkdtempSync(join(tmpdir(), 'frontend-overrides-'))
   onTestFinished(() => rmSync(directory, { recursive: true, force: true }))
-  const manifest = JSON.parse(
-    readFileSync(join(fixtures, 'shared/package.json')),
-  )
+  const manifest = JSON.parse(readFileSync(join(fixtures, 'shared/package.json')))
   delete manifest.jest
   manifest.type = 'module'
   manifest.devDependencies = { vitest: '^5.0.0' }
@@ -34,11 +22,7 @@ function fixture() {
     join(directory, 'package-lock.json'),
     readFileSync(join(fixtures, 'shared/package-lock.json')),
   )
-  symlinkSync(
-    join(root, 'frontend/node_modules'),
-    join(directory, 'node_modules'),
-    'dir',
-  )
+  symlinkSync(join(root, 'frontend/node_modules'), join(directory, 'node_modules'), 'dir')
   // Load the real frontend config, including both projects and inherited excludes.
   writeFileSync(
     join(directory, 'vite.config.ts'),
@@ -70,17 +54,11 @@ function fixture() {
     ],
     { cwd: directory },
   )
-  const entries = JSON.parse(
-    readFileSync(join(fixtures, 'shared-exceptions.json')),
-  )
+  const entries = JSON.parse(readFileSync(join(fixtures, 'shared-exceptions.json')))
   return { directory, entries }
 }
 
-function check(
-  { directory, entries },
-  spec,
-  documentation = join(fixtures, 'documented.md'),
-) {
+function check({ directory, entries }, spec, documentation = join(fixtures, 'documented.md')) {
   writeFileSync(
     join(directory, 'allowlist.json'),
     JSON.stringify(entries.map((entry) => ({ ...entry, spec }))),
@@ -122,75 +100,58 @@ test(
   },
 )
 
-test(
-  'preserves spec reference safeguards for frontend exceptions',
-  { timeout: 120000 },
-  () => {
-    const project = fixture()
-    for (const [spec, message] of [
-      [undefined, /Missing spec/],
-      [42, /Invalid spec/],
-      ['/absolute.test.ts', /Invalid spec/],
-      ['src/absent.test.ts', /Nonexistent spec/],
-    ]) {
-      const result = check(project, spec)
-      assert.equal(result.status, 1, result.stderr)
-      assert.match(result.stderr, message)
-    }
-    writeFileSync(join(project.directory, 'src/untracked.test.ts'), '')
-    const result = check(project, 'src/untracked.test.ts')
+test('preserves spec reference safeguards for frontend exceptions', { timeout: 120000 }, () => {
+  const project = fixture()
+  for (const [spec, message] of [
+    [undefined, /Missing spec/],
+    [42, /Invalid spec/],
+    ['/absolute.test.ts', /Invalid spec/],
+    ['src/absent.test.ts', /Nonexistent spec/],
+  ]) {
+    const result = check(project, spec)
     assert.equal(result.status, 1, result.stderr)
-    assert.match(result.stderr, /Untracked spec/)
-  },
-)
+    assert.match(result.stderr, message)
+  }
+  writeFileSync(join(project.directory, 'src/untracked.test.ts'), '')
+  const result = check(project, 'src/untracked.test.ts')
+  assert.equal(result.status, 1, result.stderr)
+  assert.match(result.stderr, /Untracked spec/)
+})
 
 test(
   'rejects stale frontend exceptions when any exact identity field changes',
   { timeout: 120000 },
   () => {
-    for (const field of [
-      'parent',
-      'parentVersion',
-      'dependency',
-      'declared',
-      'resolved',
-    ]) {
+    for (const field of ['parent', 'parentVersion', 'dependency', 'declared', 'resolved']) {
       const project = fixture()
       project.entries[0][field] += '-changed'
       const result = check(project, 'src/dependency.test.ts')
       assert.equal(result.status, 1, result.stderr)
       assert.match(result.stderr, /Stale allowlist entry/)
-      assert.match(
-        result.stderr,
-        /archiver-utils@2.1.0 -> glob: declared \^7.1.4, resolved 14.0.6/,
-      )
+      assert.match(result.stderr, /archiver-utils@2.1.0 -> glob: declared \^7.1.4, resolved 14.0.6/)
     }
   },
 )
 
-test(
-  'checks only the selected project documentation section',
-  { timeout: 120000 },
-  () => {
-    const project = fixture()
-    const docs = join(project.directory, 'overrides.md')
-    writeFileSync(
-      docs,
-      '# Overrides\n\n## Backend\n\n| `glob` | Backend only | Remove later |\n\n## Frontend\n\n| `other` | Frontend only | Remove later |\n',
-    )
-    const withoutExceptions = { ...project, entries: [] }
-    const result = check(withoutExceptions, undefined, `${docs}#frontend`)
-    assert.equal(result.status, 1, result.stderr)
-    assert.match(result.stderr, /Undocumented override key "glob"/)
-    assert.match(result.stderr, /Stale documented override key "other"/)
-    const backend = check(withoutExceptions, undefined, `${docs}#backend`)
-    assert.equal(backend.status, 1, backend.stderr)
-    assert.doesNotMatch(backend.stderr, /documented override key/)
-    const missing = check(withoutExceptions, undefined, `${docs}#missing`)
-    assert.equal(missing.status, 2, missing.stderr)
-    assert.match(missing.stderr, /Missing documentation section/)
-  },
-)
+test('checks only the selected project documentation section', { timeout: 120000 }, () => {
+  const project = fixture()
+  const docs = join(project.directory, 'overrides.md')
+  writeFileSync(
+    docs,
+    '# Overrides\n\n## Backend\n\n| `glob` | Backend only | Remove later |\n\n## Frontend\n\n| `other` | Frontend only | Remove later |\n',
+  )
+  const withoutExceptions = { ...project, entries: [] }
+  const result = check(withoutExceptions, undefined, `${docs}#frontend`)
+  assert.equal(result.status, 1, result.stderr)
+  assert.match(result.stderr, /Undocumented override key "glob"/)
+  assert.match(result.stderr, /Stale documented override key "other"/)
+  const backend = check(withoutExceptions, undefined, `${docs}#backend`)
+  assert.equal(backend.status, 1, backend.stderr)
+  assert.doesNotMatch(backend.stderr, /documented override key/)
+  const missing = check(withoutExceptions, undefined, `${docs}#missing`)
+  assert.equal(missing.status, 2, missing.stderr)
+  assert.match(missing.stderr, /Missing documentation section/)
+})
 
 test(
   'rejects the observed Vite/Rolldown incompatibilities without an exception',
@@ -258,10 +219,7 @@ test(
     const outside = mkdtempSync(join(tmpdir(), 'outside-spec-'))
     onTestFinished(() => rmSync(outside, { recursive: true, force: true }))
     writeFileSync(join(outside, 'outside.test.ts'), '')
-    symlinkSync(
-      join(outside, 'outside.test.ts'),
-      join(project.directory, 'src/outside.test.ts'),
-    )
+    symlinkSync(join(outside, 'outside.test.ts'), join(project.directory, 'src/outside.test.ts'))
     execFileSync('git', ['add', 'src/outside.test.ts'], {
       cwd: project.directory,
     })

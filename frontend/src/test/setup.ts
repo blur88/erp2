@@ -1,5 +1,5 @@
 import { expect, afterAll, afterEach, beforeAll, vi } from 'vitest'
-(globalThis as any).IS_REACT_ACT_ENVIRONMENT = true
+;(globalThis as any).IS_REACT_ACT_ENVIRONMENT = true
 
 let consoleErrorSpy: ReturnType<typeof vi.spyOn> | undefined
 let consoleWarnSpy: ReturnType<typeof vi.spyOn> | undefined

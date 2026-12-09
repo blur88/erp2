@@ -25,7 +25,12 @@ function TabPanel({ children, value, index }: TabPanelProps) {
   return (
     <Box
       role="tabpanel"
-      sx={{ flex: 1, overflow: 'auto', display: value === index ? 'flex' : 'none', flexDirection: 'column' }}
+      sx={{
+        flex: 1,
+        overflow: 'auto',
+        display: value === index ? 'flex' : 'none',
+        flexDirection: 'column',
+      }}
     >
       {value === index && <Box sx={{ p: TABLE_STYLES.cell.padding.px, flex: 1 }}>{children}</Box>}
     </Box>
@@ -82,12 +87,28 @@ export default function ProductViewPage() {
                 return next
               },
               { replace: true },
-            )}
+            )
+          }
           sx={{ minHeight: 36 }}
         >
-          <Tab icon={<InfoIcon sx={{ fontSize: 16 }} />} iconPosition="start" label="Overview" sx={{ minHeight: 36 }} />
-          <Tab icon={<SwapVertIcon sx={{ fontSize: 16 }} />} iconPosition="start" label="Stock Movements" sx={{ minHeight: 36 }} />
-          <Tab icon={<HistoryIcon sx={{ fontSize: 16 }} />} iconPosition="start" label="Order History" sx={{ minHeight: 36 }} />
+          <Tab
+            icon={<InfoIcon sx={{ fontSize: 16 }} />}
+            iconPosition="start"
+            label="Overview"
+            sx={{ minHeight: 36 }}
+          />
+          <Tab
+            icon={<SwapVertIcon sx={{ fontSize: 16 }} />}
+            iconPosition="start"
+            label="Stock Movements"
+            sx={{ minHeight: 36 }}
+          />
+          <Tab
+            icon={<HistoryIcon sx={{ fontSize: 16 }} />}
+            iconPosition="start"
+            label="Order History"
+            sx={{ minHeight: 36 }}
+          />
         </Tabs>
       </Box>
 

@@ -26,7 +26,7 @@ vi.mock('react-router-dom', async () => {
 })
 
 vi.mock('react-redux', async (importOriginal) => {
-  const actual = await importOriginal() as Record<string, unknown>
+  const actual = (await importOriginal()) as Record<string, unknown>
   return {
     ...actual,
     useDispatch: () => mockDispatch,
@@ -117,10 +117,12 @@ describe('CreateProductPage', () => {
     render(
       <BrowserRouter>
         <CreateProductPage />
-      </BrowserRouter>
+      </BrowserRouter>,
     )
 
-    fireEvent.change(screen.getByRole('textbox', { name: /Product Name/i }), { target: { value: 'Test Product' } })
+    fireEvent.change(screen.getByRole('textbox', { name: /Product Name/i }), {
+      target: { value: 'Test Product' },
+    })
     fireEvent.click(screen.getByRole('button', { name: 'Select Category' }))
 
     const retailPriceInput = await screen.findByLabelText('Retail Price')
@@ -130,7 +132,7 @@ describe('CreateProductPage', () => {
 
     await waitFor(() => {
       expect(mockCreateProduct).toHaveBeenCalledWith(
-        expect.objectContaining({ categoryId: 'cat-1' })
+        expect.objectContaining({ categoryId: 'cat-1' }),
       )
     })
 
@@ -154,7 +156,7 @@ describe('CreateProductPage', () => {
     render(
       <BrowserRouter>
         <CreateProductPage />
-      </BrowserRouter>
+      </BrowserRouter>,
     )
 
     const productNameInput = await screen.findByRole('textbox', { name: /Product Name/i })
@@ -198,7 +200,7 @@ describe('CreateProductPage', () => {
     render(
       <BrowserRouter>
         <CreateProductPage />
-      </BrowserRouter>
+      </BrowserRouter>,
     )
 
     await waitFor(() => {
@@ -216,7 +218,7 @@ describe('CreateProductPage', () => {
         expect.objectContaining({
           type: '__INVALIDATE__',
           tags: [{ type: 'PriceListItem', id: 'product-prod-1' }],
-        })
+        }),
       )
     })
   })

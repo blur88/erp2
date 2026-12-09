@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect } from 'react'
 import {
   Box,
   Typography,
@@ -13,40 +13,46 @@ import {
   TableHead,
   TableRow,
   TextField,
-} from '@mui/material';
-import { default as SaveIcon } from '@mui/icons-material/Save';
-import PageHeader from '@/components/common/PageHeader';
-import GenericOverviewPage from '@/components/common/GenericOverviewPage';
-import { useNotification } from '@/hooks/useNotification';
+} from '@mui/material'
+import { default as SaveIcon } from '@mui/icons-material/Save'
+import PageHeader from '@/components/common/PageHeader'
+import GenericOverviewPage from '@/components/common/GenericOverviewPage'
+import { useNotification } from '@/hooks/useNotification'
 import {
   useGetDocumentNumberSettingsQuery,
   useUpdateDocumentNumberSettingsMutation,
   type DocumentNumberConfig,
-} from '@/store/api/settingsApi';
+} from '@/store/api/settingsApi'
 
 const MODULE_GROUPS: Record<string, string[]> = {
   Sales: ['Sales Orders'],
   Purchasing: ['Purchase Orders'],
   Inventory: ['Stock Adjustment'],
-  Accounting: ['Journal Entries', 'Expenses', 'Owner Equity', 'Provider Settlements', 'Bank Reconciliations'],
-};
+  Accounting: [
+    'Journal Entries',
+    'Expenses',
+    'Owner Equity',
+    'Provider Settlements',
+    'Bank Reconciliations',
+  ],
+}
 
 /** Document types this page owns. Anything else the API returns is legacy. */
-const ACTIVE_DOCUMENT_NAMES = new Set(Object.values(MODULE_GROUPS).flat());
+const ACTIVE_DOCUMENT_NAMES = new Set(Object.values(MODULE_GROUPS).flat())
 
 const DocumentNumbersPage: React.FC = () => {
-  const { showSuccess, showError } = useNotification();
-  const [submitting, setSubmitting] = useState(false);
-  const [configurations, setConfigurations] = useState<DocumentNumberConfig[]>([]);
-  const [previews, setPreviews] = useState<Record<string, string>>({});
+  const { showSuccess, showError } = useNotification()
+  const [submitting, setSubmitting] = useState(false)
+  const [configurations, setConfigurations] = useState<DocumentNumberConfig[]>([])
+  const [previews, setPreviews] = useState<Record<string, string>>({})
 
   const {
     data: settingsData,
     isLoading: loading,
     error: fetchError,
     refetch,
-  } = useGetDocumentNumberSettingsQuery();
-  const [updateDocumentNumberSettings] = useUpdateDocumentNumberSettingsMutation();
+  } = useGetDocumentNumberSettingsQuery()
+  const [updateDocumentNumberSettings] = useUpdateDocumentNumberSettingsMutation()
 
   // Legacy rows the API may still return (Payments, Goods Received) are dropped
   // here rather than at render time: the row indices this produces are what
@@ -62,26 +68,26 @@ const DocumentNumbersPage: React.FC = () => {
       settingsData?.configurations?.filter((c) => ACTIVE_DOCUMENT_NAMES.has(c.documentName)) ??
       null,
     [settingsData?.configurations],
-  );
+  )
 
   // Populate local configurations state when RTK data loads
   useEffect(() => {
     if (activeConfigurations) {
-      setConfigurations(activeConfigurations);
+      setConfigurations(activeConfigurations)
     }
-  }, [activeConfigurations]);
+  }, [activeConfigurations])
 
   useEffect(() => {
-    const currentYY = String(new Date().getFullYear() % 100).padStart(2, '0');
-    const newPreviews: Record<string, string> = {};
+    const currentYY = String(new Date().getFullYear() % 100).padStart(2, '0')
+    const newPreviews: Record<string, string> = {}
     configurations.forEach((config) => {
-      const seq = String(config.nextNumber).padStart(config.paddingDigits, '0');
-      newPreviews[config.documentName] = `${config.prefix}-${currentYY}-${seq}`;
-    });
-    setPreviews(newPreviews);
-  }, [configurations]);
+      const seq = String(config.nextNumber).padStart(config.paddingDigits, '0')
+      newPreviews[config.documentName] = `${config.prefix}-${currentYY}-${seq}`
+    })
+    setPreviews(newPreviews)
+  }, [configurations])
 
-  const error = fetchError ? (fetchError as any)?.message || 'Failed to load settings' : null;
+  const error = fetchError ? (fetchError as any)?.message || 'Failed to load settings' : null
 
   const handleConfigChange = (
     index: number,
@@ -100,32 +106,32 @@ const DocumentNumbersPage: React.FC = () => {
             }
           : config,
       ),
-    );
-  };
+    )
+  }
 
   const handleSubmit = async () => {
     try {
-      setSubmitting(true);
+      setSubmitting(true)
 
       // Validate configurations
       for (const config of configurations) {
         if (!config.prefix || config.nextNumber < 1) {
-          showError('Please fill in all fields with valid values');
-          return;
+          showError('Please fill in all fields with valid values')
+          return
         }
       }
 
-      await updateDocumentNumberSettings({ configurations }).unwrap();
-      showSuccess('Document number settings saved successfully');
-      refetch();
+      await updateDocumentNumberSettings({ configurations }).unwrap()
+      showSuccess('Document number settings saved successfully')
+      refetch()
     } catch (error: any) {
       const errorMessage =
-        error.response?.data?.message || error.message || 'Failed to save settings';
-      showError(errorMessage);
+        error.response?.data?.message || error.message || 'Failed to save settings'
+      showError(errorMessage)
     } finally {
-      setSubmitting(false);
+      setSubmitting(false)
     }
-  };
+  }
 
   const handleCancel = () => {
     // Reset from the memoised cache value directly. Relying on refetch() alone
@@ -134,10 +140,10 @@ const DocumentNumbersPage: React.FC = () => {
     // never changes, the populate effect never re-runs, and the discarded edits
     // stay on screen. Unchanged settings are the normal case here.
     if (activeConfigurations) {
-      setConfigurations(activeConfigurations);
+      setConfigurations(activeConfigurations)
     }
-    refetch();
-  };
+    refetch()
+  }
 
   if (loading) {
     return (
@@ -146,7 +152,7 @@ const DocumentNumbersPage: React.FC = () => {
       >
         <CircularProgress />
       </Box>
-    );
+    )
   }
 
   return (
@@ -203,9 +209,9 @@ const DocumentNumbersPage: React.FC = () => {
                     </TableCell>
                   </TableRow>
                   {docNames.map((docName) => {
-                    const index = configurations.findIndex((c) => c.documentName === docName);
-                    if (index === -1) return null;
-                    const config = configurations[index];
+                    const index = configurations.findIndex((c) => c.documentName === docName)
+                    if (index === -1) return null
+                    const config = configurations[index]
                     return (
                       <TableRow key={config.documentName}>
                         <TableCell>
@@ -252,7 +258,7 @@ const DocumentNumbersPage: React.FC = () => {
                           </Typography>
                         </TableCell>
                       </TableRow>
-                    );
+                    )
                   })}
                 </React.Fragment>
               ))}
@@ -278,7 +284,7 @@ const DocumentNumbersPage: React.FC = () => {
         </Box>
       </Paper>
     </GenericOverviewPage>
-  );
-};
+  )
+}
 
-export default DocumentNumbersPage;
+export default DocumentNumbersPage

@@ -8,7 +8,11 @@ import OwnerEquityDetailView from './OwnerEquityDetailView'
 
 export default function OwnerEquityDetailPage() {
   const { referenceNumber } = useParams<{ referenceNumber: string }>()
-  const { data: document, isLoading, isError } = useGetOwnerEquityQuery(referenceNumber ?? skipToken)
+  const {
+    data: document,
+    isLoading,
+    isError,
+  } = useGetOwnerEquityQuery(referenceNumber ?? skipToken)
 
   if (isLoading) {
     return (

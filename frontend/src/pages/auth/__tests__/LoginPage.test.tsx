@@ -1,21 +1,21 @@
-import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
-import { Provider } from 'react-redux';
-import { BrowserRouter } from 'react-router-dom';
-import { configureStore } from '@reduxjs/toolkit';
-import '@testing-library/jest-dom/vitest';
-import LoginPage from '../LoginPage';
-import authReducer from '../../../store/slices/authSlice';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
+import { render, screen, fireEvent, waitFor } from '@testing-library/react'
+import { Provider } from 'react-redux'
+import { BrowserRouter } from 'react-router-dom'
+import { configureStore } from '@reduxjs/toolkit'
+import '@testing-library/jest-dom/vitest'
+import LoginPage from '../LoginPage'
+import authReducer from '../../../store/slices/authSlice'
 
 // Mock react-router-dom navigate
-const mockNavigate = vi.fn();
+const mockNavigate = vi.fn()
 vi.mock('react-router-dom', async () => {
-  const actual = await vi.importActual('react-router-dom');
+  const actual = await vi.importActual('react-router-dom')
   return {
     ...actual,
     useNavigate: () => mockNavigate,
-  };
-});
+  }
+})
 
 vi.mock('../../../services/authApi', () => ({
   authApi: {
@@ -23,26 +23,26 @@ vi.mock('../../../services/authApi', () => ({
       data: { showDefaultCredentials: true },
     }),
   },
-}));
+}))
 
 describe('LoginPage', () => {
-  let store: ReturnType<typeof configureStore>;
-  let consoleErrorSpy: ReturnType<typeof vi.spyOn>;
+  let store: ReturnType<typeof configureStore>
+  let consoleErrorSpy: ReturnType<typeof vi.spyOn>
 
   beforeEach(() => {
     store = configureStore({
       reducer: {
         auth: authReducer,
       },
-    });
-    vi.clearAllMocks();
+    })
+    vi.clearAllMocks()
     // Login failure paths are intentionally exercised in this suite.
-    consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
-  });
+    consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
+  })
 
   afterEach(() => {
-    consoleErrorSpy.mockRestore();
-  });
+    consoleErrorSpy.mockRestore()
+  })
 
   const renderLoginPage = async () => {
     render(
@@ -50,132 +50,132 @@ describe('LoginPage', () => {
         <BrowserRouter>
           <LoginPage />
         </BrowserRouter>
-      </Provider>
-    );
+      </Provider>,
+    )
     // LoginPage triggers async credential-hint fetch on mount.
     await waitFor(() => {
-      expect(screen.getByText(/default admin credentials/i)).toBeInTheDocument();
-    });
-  };
+      expect(screen.getByText(/default admin credentials/i)).toBeInTheDocument()
+    })
+  }
 
   it('should render login form', async () => {
-    await renderLoginPage();
+    await renderLoginPage()
 
-    expect(screen.getByRole('button', { name: /sign in/i })).toBeInTheDocument();
-    expect(screen.getByLabelText(/username or email/i)).toBeInTheDocument();
-    expect(screen.getByLabelText(/^password$/i)).toBeInTheDocument();
-  });
+    expect(screen.getByRole('button', { name: /sign in/i })).toBeInTheDocument()
+    expect(screen.getByLabelText(/username or email/i)).toBeInTheDocument()
+    expect(screen.getByLabelText(/^password$/i)).toBeInTheDocument()
+  })
 
   it('should show validation errors for empty fields', async () => {
-    await renderLoginPage();
+    await renderLoginPage()
 
-    const submitButton = screen.getByRole('button', { name: /sign in/i });
-    fireEvent.click(submitButton);
+    const submitButton = screen.getByRole('button', { name: /sign in/i })
+    fireEvent.click(submitButton)
 
     await waitFor(() => {
-      expect(screen.getByText(/username or email is required/i)).toBeInTheDocument();
-      expect(screen.getByText(/password is required/i)).toBeInTheDocument();
-    });
-  });
+      expect(screen.getByText(/username or email is required/i)).toBeInTheDocument()
+      expect(screen.getByText(/password is required/i)).toBeInTheDocument()
+    })
+  })
 
   it('should allow typing in input fields', async () => {
-    await renderLoginPage();
+    await renderLoginPage()
 
-    const usernameInput = screen.getByLabelText(/username or email/i) as HTMLInputElement;
-    const passwordInput = screen.getByLabelText(/^password$/i) as HTMLInputElement;
+    const usernameInput = screen.getByLabelText(/username or email/i) as HTMLInputElement
+    const passwordInput = screen.getByLabelText(/^password$/i) as HTMLInputElement
 
-    fireEvent.change(usernameInput, { target: { value: 'testuser' } });
-    fireEvent.change(passwordInput, { target: { value: 'Password@123' } });
+    fireEvent.change(usernameInput, { target: { value: 'testuser' } })
+    fireEvent.change(passwordInput, { target: { value: 'Password@123' } })
 
-    expect(usernameInput.value).toBe('testuser');
-    expect(passwordInput.value).toBe('Password@123');
-  });
+    expect(usernameInput.value).toBe('testuser')
+    expect(passwordInput.value).toBe('Password@123')
+  })
 
   it('should toggle password visibility', async () => {
-    await renderLoginPage();
+    await renderLoginPage()
 
-    const passwordInput = screen.getByLabelText(/^password$/i) as HTMLInputElement;
-    const toggleButton = screen.getByRole('button', { name: /toggle password visibility/i });
+    const passwordInput = screen.getByLabelText(/^password$/i) as HTMLInputElement
+    const toggleButton = screen.getByRole('button', { name: /toggle password visibility/i })
 
     // Initially password is hidden
-    expect(passwordInput.type).toBe('password');
+    expect(passwordInput.type).toBe('password')
 
     // Click to show password
-    fireEvent.click(toggleButton);
-    expect(passwordInput.type).toBe('text');
+    fireEvent.click(toggleButton)
+    expect(passwordInput.type).toBe('text')
 
     // Click to hide password again
-    fireEvent.click(toggleButton);
-    expect(passwordInput.type).toBe('password');
-  });
+    fireEvent.click(toggleButton)
+    expect(passwordInput.type).toBe('password')
+  })
 
   it('should display error message on login failure', async () => {
-    await renderLoginPage();
+    await renderLoginPage()
 
-    const usernameInput = screen.getByLabelText(/username or email/i);
-    const passwordInput = screen.getByLabelText(/^password$/i);
-    const submitButton = screen.getByRole('button', { name: /sign in/i });
+    const usernameInput = screen.getByLabelText(/username or email/i)
+    const passwordInput = screen.getByLabelText(/^password$/i)
+    const submitButton = screen.getByRole('button', { name: /sign in/i })
 
-    fireEvent.change(usernameInput, { target: { value: 'invaliduser' } });
-    fireEvent.change(passwordInput, { target: { value: 'WrongPassword' } });
-    fireEvent.click(submitButton);
+    fireEvent.change(usernameInput, { target: { value: 'invaliduser' } })
+    fireEvent.change(passwordInput, { target: { value: 'WrongPassword' } })
+    fireEvent.click(submitButton)
 
     // Note: The actual error display depends on the Redux state
     // This test verifies the form submission works
     await waitFor(() => {
-      expect(submitButton).not.toBeDisabled();
-    });
-  });
+      expect(submitButton).not.toBeDisabled()
+    })
+  })
 
   it('should show remember me checkbox', async () => {
-    await renderLoginPage();
+    await renderLoginPage()
 
-    const rememberMeCheckbox = screen.getByLabelText(/remember me/i);
-    expect(rememberMeCheckbox).toBeInTheDocument();
-    expect(rememberMeCheckbox).not.toBeChecked();
+    const rememberMeCheckbox = screen.getByLabelText(/remember me/i)
+    expect(rememberMeCheckbox).toBeInTheDocument()
+    expect(rememberMeCheckbox).not.toBeChecked()
 
-    fireEvent.click(rememberMeCheckbox);
-    expect(rememberMeCheckbox).toBeChecked();
-  });
+    fireEvent.click(rememberMeCheckbox)
+    expect(rememberMeCheckbox).toBeChecked()
+  })
 
   it('should disable submit button while loading', async () => {
-    await renderLoginPage();
+    await renderLoginPage()
 
-    const usernameInput = screen.getByLabelText(/username or email/i);
+    const usernameInput = screen.getByLabelText(/username or email/i)
     // Use more specific selector for password input field (not the label text)
-    const passwordInput = screen.getByLabelText(/^password$/i);
-    const submitButton = screen.getByRole('button', { name: /sign in/i });
+    const passwordInput = screen.getByLabelText(/^password$/i)
+    const submitButton = screen.getByRole('button', { name: /sign in/i })
 
-    fireEvent.change(usernameInput, { target: { value: 'testuser' } });
-    fireEvent.change(passwordInput, { target: { value: 'Password@123' } });
+    fireEvent.change(usernameInput, { target: { value: 'testuser' } })
+    fireEvent.change(passwordInput, { target: { value: 'Password@123' } })
 
     // Initially enabled
-    expect(submitButton).not.toBeDisabled();
+    expect(submitButton).not.toBeDisabled()
 
-    fireEvent.click(submitButton);
+    fireEvent.click(submitButton)
 
     await waitFor(() => {
-      expect(submitButton).not.toBeDisabled();
-    });
-  });
+      expect(submitButton).not.toBeDisabled()
+    })
+  })
 
   it('should display default credentials hint', async () => {
-    await renderLoginPage();
-    expect(screen.getByText(/username:/i)).toBeInTheDocument();
-    expect(screen.getByText(/password:/i)).toBeInTheDocument();
-  });
+    await renderLoginPage()
+    expect(screen.getByText(/username:/i)).toBeInTheDocument()
+    expect(screen.getByText(/password:/i)).toBeInTheDocument()
+  })
 
   it('does not apply a hardcoded gradient background', async () => {
-    await renderLoginPage();
+    await renderLoginPage()
 
     // MUI applies `bgcolor` via CSS custom properties, not inline `style` attributes,
     // so jsdom never sets `style.background` for sx-prop colors. This assertion documents
     // intent: the gradient (#667eea) must not be present as a literal inline style.
-    const allElements = document.querySelectorAll('*');
-    const hasGradient = Array.from(allElements).some(el =>
-      (el as HTMLElement).style?.background?.includes('667eea')
-    );
+    const allElements = document.querySelectorAll('*')
+    const hasGradient = Array.from(allElements).some((el) =>
+      (el as HTMLElement).style?.background?.includes('667eea'),
+    )
 
-    expect(hasGradient).toBe(false);
-  });
-});
+    expect(hasGradient).toBe(false)
+  })
+})

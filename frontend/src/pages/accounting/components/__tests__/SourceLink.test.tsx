@@ -47,16 +47,18 @@ describe('SourceLink', () => {
 
   it('links a STOCK_ADJUSTMENT by document id but shows the ref as text', () => {
     renderLink(
-      <SourceLink sourceType="STOCK_ADJUSTMENT" sourceDocumentId="adj-uuid" sourceRef="SA-000012" />,
+      <SourceLink
+        sourceType="STOCK_ADJUSTMENT"
+        sourceDocumentId="adj-uuid"
+        sourceRef="SA-000012"
+      />,
     )
     const link = screen.getByRole('link', { name: 'SA-000012' })
     expect(link).toHaveAttribute('href', '/inventory/stock-adjustments/adj-uuid/view')
   })
 
   it('falls back to the type label with no tooltip and no tab stop when sourceRef is null', () => {
-    renderLink(
-      <SourceLink sourceType="OPENING_BALANCE" sourceDocumentId={null} sourceRef={null} />,
-    )
+    renderLink(<SourceLink sourceType="OPENING_BALANCE" sourceDocumentId={null} sourceRef={null} />)
     expect(screen.queryByRole('link')).not.toBeInTheDocument()
     const span = screen.getByText('Opening Balance')
     expect(span).not.toHaveAttribute('tabindex')
@@ -87,9 +89,7 @@ describe('SourceLink', () => {
   })
 
   it('renders an EXPENSE ref as plain text when the document id is missing', () => {
-    renderLink(
-      <SourceLink sourceType="EXPENSE" sourceDocumentId={null} sourceRef="EXP-26-004" />,
-    )
+    renderLink(<SourceLink sourceType="EXPENSE" sourceDocumentId={null} sourceRef="EXP-26-004" />)
     expect(screen.queryByRole('link')).not.toBeInTheDocument()
     const span = screen.getByText('EXP-26-004')
     expect(span).toHaveAttribute('tabindex', '0')
@@ -118,9 +118,7 @@ describe('SourceLink', () => {
     expect(link).toHaveAttribute('href', '/accounting/provider-settlements/ps-uuid-10/view')
     expect(link).toHaveAccessibleDescription('Provider Settlement')
     await user.hover(link)
-    expect(
-      await screen.findByRole('tooltip', { name: 'Provider Settlement' }),
-    ).toBeInTheDocument()
+    expect(await screen.findByRole('tooltip', { name: 'Provider Settlement' })).toBeInTheDocument()
   })
 
   it('renders a PROVIDER_SETTLEMENT ref as plain text when the document id is missing', () => {

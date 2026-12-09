@@ -1,13 +1,5 @@
 import { useState } from 'react'
-import {
-  Box,
-  Button,
-  Chip,
-  MenuItem,
-  Select,
-  Stack,
-  Typography,
-} from '@mui/material'
+import { Box, Button, Chip, MenuItem, Select, Stack, Typography } from '@mui/material'
 import CancelIcon from '@mui/icons-material/Cancel'
 
 import PageSection from '@/components/common/PageSection'
@@ -97,7 +89,10 @@ function GroupList({
   }
 
   return (
-    <Box data-testid={`bsg-group-${spec.line}`} sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
+    <Box
+      data-testid={`bsg-group-${spec.line}`}
+      sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}
+    >
       <Typography variant="subtitle2">
         {spec.line} {spec.label}
       </Typography>
@@ -113,11 +108,7 @@ function GroupList({
         data-testid={`bsg-members-${spec.line}`}
       >
         {memberIds.length === 0 && (
-          <Typography
-            variant="body2"
-            color="text.secondary"
-            data-testid={`bsg-empty-${spec.line}`}
-          >
+          <Typography variant="body2" color="text.secondary" data-testid={`bsg-empty-${spec.line}`}>
             No accounts selected — falling back to the default account.
           </Typography>
         )}
@@ -210,10 +201,9 @@ export default function BalanceSheetGroupsSection({
     <PageSection label="Balance Sheet Grouping">
       <Box sx={{ p: 2, display: 'flex', flexDirection: 'column', gap: 3 }}>
         <Typography variant="body2" color="text.secondary">
-          Decides which accounts the Balance Sheet reports under N38 and N39.
-          This is a reporting classification only — it does not change which
-          account a payment posts into. An account may belong to one group at
-          most.
+          Decides which accounts the Balance Sheet reports under N38 and N39. This is a reporting
+          classification only — it does not change which account a payment posts into. An account
+          may belong to one group at most.
         </Typography>
 
         {GROUP_SPECS.map((spec) => (

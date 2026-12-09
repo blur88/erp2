@@ -93,12 +93,8 @@ const { mockCreateAccount, mockUpdateAccount, mockShowError, mockTree } = vi.hoi
 }))
 
 vi.mock('@/store/api/accountingApi', () => ({
-  useCreateAccountMutation: vi
-    .fn()
-    .mockReturnValue([mockCreateAccount, { isLoading: false }]),
-  useUpdateAccountMutation: vi
-    .fn()
-    .mockReturnValue([mockUpdateAccount, { isLoading: false }]),
+  useCreateAccountMutation: vi.fn().mockReturnValue([mockCreateAccount, { isLoading: false }]),
+  useUpdateAccountMutation: vi.fn().mockReturnValue([mockUpdateAccount, { isLoading: false }]),
 }))
 
 vi.mock('@/hooks/useNotification', () => ({
@@ -271,13 +267,16 @@ describe('AccountFormDialog', () => {
     await user.click(screen.getByRole('button', { name: /Update Account/ }))
     await waitFor(() => {
       expect(mockUpdateAccount).toHaveBeenCalledWith(
-        expect.objectContaining({ data: expect.objectContaining({ isBankAccount: true, name: 'CIMB Current' }) }),
+        expect.objectContaining({
+          data: expect.objectContaining({ isBankAccount: true, name: 'CIMB Current' }),
+        }),
       )
     })
   })
   // #1298: axiosBaseQuery rejects with { status, data: '<backend message>' } —
   // `data` is the message STRING, not an object with a `message` field.
-  const SETTINGS_BANK_MSG = 'Account is the Accounting Settings Bank account and must remain a bank account'
+  const SETTINGS_BANK_MSG =
+    'Account is the Accounting Settings Bank account and must remain a bank account'
 
   it('shows the server reason when an update is rejected (string-shaped RTK error)', async () => {
     mockUpdateAccount.mockReturnValueOnce({

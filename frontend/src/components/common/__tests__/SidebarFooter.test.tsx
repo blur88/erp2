@@ -50,7 +50,7 @@ const renderFooter = (props = {}, authOverrides = {}) =>
           <SidebarFooter collapsed={false} {...props} />
         </MemoryRouter>
       </Provider>
-    </ThemeProvider>
+    </ThemeProvider>,
   )
 
 describe('SidebarFooter (layout shell)', () => {
@@ -80,7 +80,7 @@ describe('SidebarFooter (layout shell)', () => {
 
     // Derive expected value from the theme token so this test survives palette changes
     const hex = darkTheme.palette.background.sidebar // e.g. '#0D0D0D'
-    const [r, g, b] = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16))
+    const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16))
     expect(window.getComputedStyle(footer).backgroundColor).toBe(`rgb(${r}, ${g}, ${b})`)
   })
 })

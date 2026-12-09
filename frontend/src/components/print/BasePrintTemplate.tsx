@@ -33,7 +33,7 @@ interface PrintItem {
   quantity: number
   unitPrice?: number
   discount?: number
-  discountDisplay?: string  // Formatted discount display (e.g., "10%" or "RM 5.00")
+  discountDisplay?: string // Formatted discount display (e.g., "10%" or "RM 5.00")
   amount: number
 }
 
@@ -195,12 +195,13 @@ const BasePrintTemplate: React.FC<BasePrintTemplateProps> = ({
 
         {/* Recipient Details */}
         <Grid container spacing={3} sx={{ mb: 3 }}>
-          <Grid size={6}>
-            {/* Empty space for alignment */}
-          </Grid>
+          <Grid size={6}>{/* Empty space for alignment */}</Grid>
           <Grid size={6}>
             <Box sx={{ border: `1px solid ${printColors.border}`, p: 2, borderRadius: 1 }}>
-              <Typography variant="body2" sx={{ color: printColors.text, fontWeight: 600, mb: 0.5 }}>
+              <Typography
+                variant="body2"
+                sx={{ color: printColors.text, fontWeight: 600, mb: 0.5 }}
+              >
                 {recipient.name}
               </Typography>
               {recipient.address && (
@@ -232,23 +233,57 @@ const BasePrintTemplate: React.FC<BasePrintTemplateProps> = ({
           <Table size="small">
             <TableHead>
               <TableRow sx={{ bgcolor: printColors.tableRowAlt }}>
-                <TableCell sx={{ fontWeight: 600, color: printColors.text, border: `1px solid ${printColors.border}` }}>
+                <TableCell
+                  sx={{
+                    fontWeight: 600,
+                    color: printColors.text,
+                    border: `1px solid ${printColors.border}`,
+                  }}
+                >
                   Product
                 </TableCell>
-                <TableCell align="right" sx={{ fontWeight: 600, color: printColors.text, border: `1px solid ${printColors.border}` }}>
+                <TableCell
+                  align="right"
+                  sx={{
+                    fontWeight: 600,
+                    color: printColors.text,
+                    border: `1px solid ${printColors.border}`,
+                  }}
+                >
                   Qty
                 </TableCell>
                 {showPricing && (
                   <>
-                    <TableCell align="right" sx={{ fontWeight: 600, color: printColors.text, border: `1px solid ${printColors.border}` }}>
+                    <TableCell
+                      align="right"
+                      sx={{
+                        fontWeight: 600,
+                        color: printColors.text,
+                        border: `1px solid ${printColors.border}`,
+                      }}
+                    >
                       Unit Price
                     </TableCell>
                     {showDiscount && (
-                      <TableCell align="right" sx={{ fontWeight: 600, color: printColors.text, border: `1px solid ${printColors.border}` }}>
+                      <TableCell
+                        align="right"
+                        sx={{
+                          fontWeight: 600,
+                          color: printColors.text,
+                          border: `1px solid ${printColors.border}`,
+                        }}
+                      >
                         Discount
                       </TableCell>
                     )}
-                    <TableCell align="right" sx={{ fontWeight: 600, color: printColors.text, border: `1px solid ${printColors.border}` }}>
+                    <TableCell
+                      align="right"
+                      sx={{
+                        fontWeight: 600,
+                        color: printColors.text,
+                        border: `1px solid ${printColors.border}`,
+                      }}
+                    >
                       Amount
                     </TableCell>
                   </>
@@ -258,23 +293,40 @@ const BasePrintTemplate: React.FC<BasePrintTemplateProps> = ({
             <TableBody>
               {items.map((item, index) => (
                 <TableRow key={index}>
-                  <TableCell sx={{ color: printColors.text, border: `1px solid ${printColors.border}` }}>
+                  <TableCell
+                    sx={{ color: printColors.text, border: `1px solid ${printColors.border}` }}
+                  >
                     {item.description}
                   </TableCell>
-                  <TableCell align="right" sx={{ color: printColors.text, border: `1px solid ${printColors.border}` }}>
+                  <TableCell
+                    align="right"
+                    sx={{ color: printColors.text, border: `1px solid ${printColors.border}` }}
+                  >
                     {item.quantity}
                   </TableCell>
                   {showPricing && (
                     <>
-                      <TableCell align="right" sx={{ color: printColors.text, border: `1px solid ${printColors.border}` }}>
+                      <TableCell
+                        align="right"
+                        sx={{ color: printColors.text, border: `1px solid ${printColors.border}` }}
+                      >
                         {formatCurrency(item.unitPrice || 0, { currency })}
                       </TableCell>
                       {showDiscount && (
-                        <TableCell align="right" sx={{ color: printColors.text, border: `1px solid ${printColors.border}` }}>
+                        <TableCell
+                          align="right"
+                          sx={{
+                            color: printColors.text,
+                            border: `1px solid ${printColors.border}`,
+                          }}
+                        >
                           {item.discountDisplay || '-'}
                         </TableCell>
                       )}
-                      <TableCell align="right" sx={{ color: printColors.text, border: `1px solid ${printColors.border}` }}>
+                      <TableCell
+                        align="right"
+                        sx={{ color: printColors.text, border: `1px solid ${printColors.border}` }}
+                      >
                         {formatCurrency(item.amount || 0, { currency })}
                       </TableCell>
                     </>
@@ -374,9 +426,10 @@ const BasePrintTemplate: React.FC<BasePrintTemplateProps> = ({
               variant="caption"
               align="center"
               sx={{
-                display: "block",
-                color: printColors.text
-              }}>
+                display: 'block',
+                color: printColors.text,
+              }}
+            >
               {perPageFooter}
             </Typography>
           </>
@@ -386,7 +439,14 @@ const BasePrintTemplate: React.FC<BasePrintTemplateProps> = ({
         {endOfDocFooter && (
           <>
             <Divider sx={{ my: 2, borderColor: printColors.border }} />
-            <Box sx={{ bgcolor: printColors.tableRowAlt, p: 2, borderRadius: 1, border: `1px solid ${printColors.border}` }}>
+            <Box
+              sx={{
+                bgcolor: printColors.tableRowAlt,
+                p: 2,
+                borderRadius: 1,
+                border: `1px solid ${printColors.border}`,
+              }}
+            >
               <Typography variant="body2" sx={{ color: printColors.text }} align="center">
                 {endOfDocFooter}
               </Typography>
@@ -395,7 +455,7 @@ const BasePrintTemplate: React.FC<BasePrintTemplateProps> = ({
         )}
       </Paper>
     </Box>
-  );
+  )
 }
 
 export default BasePrintTemplate

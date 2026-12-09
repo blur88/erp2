@@ -23,12 +23,17 @@ describe('provider settlement row actions', () => {
   // #1285: the Post signal is a pure function of the stored status + flag.
   // `undefined` means "unknown" (an older payload) and never blocks.
   it.each([
-    ['DRAFT', false, true], ['DRAFT', true, false], ['DRAFT', undefined, false],
-    ['POSTED', false, false], ['REVERSED', false, false],
+    ['DRAFT', false, true],
+    ['DRAFT', true, false],
+    ['DRAFT', undefined, false],
+    ['POSTED', false, false],
+    ['REVERSED', false, false],
   ] as const)('%s with flag %s ⇒ blocked %s', (status, flag, expected) => {
-    expect(isNotProviderClearingDraft({
-      status,
-      clearingAccount: { id: 'a', code: '1200', name: 'CIMB', isProviderClearing: flag },
-    } as any)).toBe(expected)
+    expect(
+      isNotProviderClearingDraft({
+        status,
+        clearingAccount: { id: 'a', code: '1200', name: 'CIMB', isProviderClearing: flag },
+      } as any),
+    ).toBe(expected)
   })
 })

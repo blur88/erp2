@@ -1,6 +1,10 @@
 import type { Account } from '@/types'
 
-export interface BankAccountOption { id: string; label: string; disabled: boolean }
+export interface BankAccountOption {
+  id: string
+  label: string
+  disabled: boolean
+}
 
 /** #1298: a settlement destination must be an active, flagged bank account. */
 export function isEligibleBankAccount(accounts: Account[], id: string): boolean {
@@ -24,7 +28,15 @@ export function bankAccountOptions(
     .map((a) => ({ id: a.id, label: `${a.code} ${a.name}`, disabled: false }))
   if (!selectedId || eligible.some((o) => o.id === selectedId)) return eligible
   const account = accounts.find((a) => a.id === selectedId)
-  const base = account ? `${account.code} ${account.name}` : stored ? `${stored.code} ${stored.name}` : selectedId
-  const suffix = !account ? '(unavailable)' : !account.isBankAccount ? '(not a bank account)' : '(inactive)'
+  const base = account
+    ? `${account.code} ${account.name}`
+    : stored
+      ? `${stored.code} ${stored.name}`
+      : selectedId
+  const suffix = !account
+    ? '(unavailable)'
+    : !account.isBankAccount
+      ? '(not a bank account)'
+      : '(inactive)'
   return [{ id: selectedId, label: `${base} ${suffix}`, disabled: true }, ...eligible]
 }

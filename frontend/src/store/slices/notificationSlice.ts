@@ -19,7 +19,10 @@ const notificationSlice = createSlice({
   name: 'notifications',
   initialState,
   reducers: {
-    addNotification: (state, action: PayloadAction<Omit<Notification, 'id' | 'timestamp' | 'read'>>) => {
+    addNotification: (
+      state,
+      action: PayloadAction<Omit<Notification, 'id' | 'timestamp' | 'read'>>,
+    ) => {
       const notification: Notification = {
         id: Date.now().toString() + Math.random().toString(36).substr(2, 9),
         timestamp: new Date().toISOString(),
@@ -82,17 +85,11 @@ const notificationSlice = createSlice({
   },
 })
 
-export const {
-  addNotification,
-  removeNotification,
-  markAsRead,
-  markAllAsRead,
-} = notificationSlice.actions
+export const { addNotification, removeNotification, markAsRead, markAllAsRead } =
+  notificationSlice.actions
 
 // Selectors
-export const selectNotifications = (state: RootState) =>
-  state.notifications.notifications
-export const selectUnreadCount = (state: RootState) =>
-  state.notifications.unreadCount
+export const selectNotifications = (state: RootState) => state.notifications.notifications
+export const selectUnreadCount = (state: RootState) => state.notifications.unreadCount
 
 export default notificationSlice.reducer

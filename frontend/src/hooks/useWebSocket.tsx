@@ -28,7 +28,7 @@ export const WebSocketProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   const token = useAppSelector((state) => state.auth?.accessToken || null)
   const { showNotification } = useNotification()
   const dispatch = useAppDispatch()
-  
+
   const [isConnected, setIsConnected] = useState(false)
   const [lastMessage, setLastMessage] = useState<WebSocketMessage | null>(null)
   const socketRef = useRef<Socket | null>(null)
@@ -55,8 +55,8 @@ export const WebSocketProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         timeout: 20000,
         retries: 3,
         auth: {
-          token: token
-        }
+          token: token,
+        },
       })
 
       socketRef.current = socket
@@ -108,14 +108,14 @@ export const WebSocketProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         // Call registered listeners
         const listeners = listenersRef.current.get(event)
         if (listeners) {
-          listeners.forEach(callback => callback(data))
+          listeners.forEach((callback) => callback(data))
         }
       })
 
       // Handle real-time updates
       socket.on('realtime_update', (update: RealtimeUpdate) => {
         console.log('Real-time update:', update)
-        
+
         // Show notification for important updates
         if (update.entity === 'order' && update.action === 'created') {
           showNotification(`New order created: #${update.data.orderNumber}`, 'info')
@@ -128,42 +128,46 @@ export const WebSocketProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         }
 
         // Add to notification store
-        dispatch(addNotification({
-          type: 'info',
-          title: 'Real-time Update',
-          message: `${update.entity} ${update.action}`,
-        }))
+        dispatch(
+          addNotification({
+            type: 'info',
+            title: 'Real-time Update',
+            message: `${update.entity} ${update.action}`,
+          }),
+        )
       })
 
       // Handle system notifications
-      socket.on('system_notification', (notification: {
-        type: 'info' | 'warning' | 'error' | 'success'
-        title: string
-        message: string
-      }) => {
-        showNotification(notification.message, notification.type, notification.title)
-      })
+      socket.on(
+        'system_notification',
+        (notification: {
+          type: 'info' | 'warning' | 'error' | 'success'
+          title: string
+          message: string
+        }) => {
+          showNotification(notification.message, notification.type, notification.title)
+        },
+      )
 
       // Handle business alerts
-      socket.on('business_alert', (alert: {
-        type: 'inventory_low' | 'payment_overdue' | 'system_maintenance'
-        title: string
-        message: string
-        priority: 'low' | 'medium' | 'high'
-        data?: any
-      }) => {
-        const severityMap = {
-          inventory_low: 'warning' as const,
-          payment_overdue: 'error' as const,
-          system_maintenance: 'info' as const,
-        }
+      socket.on(
+        'business_alert',
+        (alert: {
+          type: 'inventory_low' | 'payment_overdue' | 'system_maintenance'
+          title: string
+          message: string
+          priority: 'low' | 'medium' | 'high'
+          data?: any
+        }) => {
+          const severityMap = {
+            inventory_low: 'warning' as const,
+            payment_overdue: 'error' as const,
+            system_maintenance: 'info' as const,
+          }
 
-        showNotification(
-          alert.message,
-          severityMap[alert.type] || 'info',
-          alert.title
-        )
-      })
+          showNotification(alert.message, severityMap[alert.type] || 'info', alert.title)
+        },
+      )
 
       return () => {
         if (socket) {
@@ -188,13 +192,16 @@ export const WebSocketProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   }, [])
 
   // Send message
-  const sendMessage = useCallback((event: string, data: any) => {
-    if (socketRef.current && isConnected) {
-      socketRef.current.emit(event, data)
-    } else {
-      console.warn('WebSocket not connected, message not sent:', event, data)
-    }
-  }, [isConnected])
+  const sendMessage = useCallback(
+    (event: string, data: any) => {
+      if (socketRef.current && isConnected) {
+        socketRef.current.emit(event, data)
+      } else {
+        console.warn('WebSocket not connected, message not sent:', event, data)
+      }
+    },
+    [isConnected],
+  )
 
   // Subscribe to events
   const subscribe = useCallback((event: string, callback: (data: any) => void) => {
@@ -238,11 +245,7 @@ export const WebSocketProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     unsubscribe,
   }
 
-  return (
-    <WebSocketContext.Provider value={value}>
-      {children}
-    </WebSocketContext.Provider>
-  )
+  return <WebSocketContext.Provider value={value}>{children}</WebSocketContext.Provider>
 }
 
 const useWebSocket = (): WebSocketContextType => {

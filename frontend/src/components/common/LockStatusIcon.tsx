@@ -18,7 +18,9 @@ export function LockStatusIcon({ isLocked, tooltipText }: LockStatusIconProps) {
 
   return (
     <Tooltip title={tooltipText}>
-      <LockOpenIcon sx={{ fontSize: '1rem', color: 'text.disabled', opacity: 0.5, cursor: 'default' }} />
+      <LockOpenIcon
+        sx={{ fontSize: '1rem', color: 'text.disabled', opacity: 0.5, cursor: 'default' }}
+      />
     </Tooltip>
   )
 }

@@ -140,9 +140,11 @@ function renderPageWithSearch(term: string) {
 describe('ChartOfAccountsPage', () => {
   beforeEach(() => {
     vi.mocked(useGetAccountTreeQuery).mockReset()
-    vi.mocked(useGetAccountTreeQuery).mockReturnValue(
-      { data: mockTree, isFetching: false, error: undefined } as any,
-    )
+    vi.mocked(useGetAccountTreeQuery).mockReturnValue({
+      data: mockTree,
+      isFetching: false,
+      error: undefined,
+    } as any)
   })
 
   it('renders the tree with hierarchical indentation', () => {
@@ -261,10 +263,11 @@ describe('ChartOfAccountsPage', () => {
   it('renders the filtered tree in the table while a search is active', () => {
     // Current Assets > Cash only — Bank Account and the whole Equity branch pruned.
     const filtered = [{ ...mockTree[0], children: [mockTree[0].children[0]] }]
-    vi.mocked(useGetAccountTreeQuery).mockImplementation((arg: any) =>
-      (arg?.search
-        ? { data: filtered, isFetching: false, error: undefined }
-        : { data: mockTree, isFetching: false, error: undefined }) as any,
+    vi.mocked(useGetAccountTreeQuery).mockImplementation(
+      (arg: any) =>
+        (arg?.search
+          ? { data: filtered, isFetching: false, error: undefined }
+          : { data: mockTree, isFetching: false, error: undefined }) as any,
     )
     renderPageWithSearch('cash')
 
@@ -287,10 +290,11 @@ describe('ChartOfAccountsPage', () => {
       children: [],
     }
     const filtered = [{ ...mockTree[0], children: [mockTree[0].children[0]] }]
-    vi.mocked(useGetAccountTreeQuery).mockImplementation((arg: any) =>
-      (arg?.search
-        ? { data: filtered, isFetching: false, error: undefined }
-        : { data: [...mockTree, fixedAssets], isFetching: false, error: undefined }) as any,
+    vi.mocked(useGetAccountTreeQuery).mockImplementation(
+      (arg: any) =>
+        (arg?.search
+          ? { data: filtered, isFetching: false, error: undefined }
+          : { data: [...mockTree, fixedAssets], isFetching: false, error: undefined }) as any,
     )
     const user = userEvent.setup()
     renderPageWithSearch('cash')
@@ -332,9 +336,11 @@ describe('ChartOfAccountsPage', () => {
   // create-time filter dropped its option.
   it('still shows the parent when editing a child of a deactivated group', async () => {
     const deactivatedGroup = { ...mockTree[0], isActive: false }
-    vi.mocked(useGetAccountTreeQuery).mockReturnValue(
-      { data: [deactivatedGroup, mockTree[1]], isFetching: false, error: undefined } as any,
-    )
+    vi.mocked(useGetAccountTreeQuery).mockReturnValue({
+      data: [deactivatedGroup, mockTree[1]],
+      isFetching: false,
+      error: undefined,
+    } as any)
     const user = userEvent.setup()
     renderPage()
 
@@ -348,10 +354,11 @@ describe('ChartOfAccountsPage', () => {
   })
 
   it('surfaces a full-tree failure even while a search is active', () => {
-    vi.mocked(useGetAccountTreeQuery).mockImplementation((arg: any) =>
-      (arg?.search
-        ? { data: [], isFetching: false, error: undefined }
-        : { data: undefined, isFetching: false, error: { status: 500 } }) as any,
+    vi.mocked(useGetAccountTreeQuery).mockImplementation(
+      (arg: any) =>
+        (arg?.search
+          ? { data: [], isFetching: false, error: undefined }
+          : { data: undefined, isFetching: false, error: { status: 500 } }) as any,
     )
     renderPageWithSearch('cash')
     expect(screen.getByText(/Failed to load accounts/i)).toBeInTheDocument()
@@ -364,10 +371,11 @@ describe('ChartOfAccountsPage', () => {
   it('hides every write control while the full tree has failed to load', () => {
     // The filtered query still succeeds, so the table has rows to hang a row-action
     // menu off — this is exactly the case a New-Account-only assertion would miss.
-    vi.mocked(useGetAccountTreeQuery).mockImplementation((arg: any) =>
-      (arg?.search
-        ? { data: mockTree, isFetching: false, error: undefined }
-        : { data: undefined, isFetching: false, error: { status: 500 } }) as any,
+    vi.mocked(useGetAccountTreeQuery).mockImplementation(
+      (arg: any) =>
+        (arg?.search
+          ? { data: mockTree, isFetching: false, error: undefined }
+          : { data: undefined, isFetching: false, error: { status: 500 } }) as any,
     )
     renderPageWithSearch('cash')
 
@@ -379,9 +387,11 @@ describe('ChartOfAccountsPage', () => {
   // An empty chart of accounts is a legitimate state — gating the write controls
   // on non-empty data would make the FIRST account impossible to create.
   it('still offers New Account when the chart of accounts is empty', () => {
-    vi.mocked(useGetAccountTreeQuery).mockReturnValue(
-      { data: [], isFetching: false, error: undefined } as any,
-    )
+    vi.mocked(useGetAccountTreeQuery).mockReturnValue({
+      data: [],
+      isFetching: false,
+      error: undefined,
+    } as any)
     renderPage()
     expect(screen.getByText('New Account')).toBeInTheDocument()
   })
@@ -417,12 +427,10 @@ describe('ChartOfAccountsPage', () => {
   // The mock must stay keyed on the search arg — returning [] unconditionally
   // would also empty the full tree, which drives canWrite.
   it('shows the filtered empty state when a search returns no matches', () => {
-    vi.mocked(useGetAccountTreeQuery).mockImplementation(
-      ((arg: any) =>
-        arg?.search
-          ? { data: [], isFetching: false, error: undefined }
-          : { data: mockTree, isFetching: false, error: undefined }) as any,
-    )
+    vi.mocked(useGetAccountTreeQuery).mockImplementation(((arg: any) =>
+      arg?.search
+        ? { data: [], isFetching: false, error: undefined }
+        : { data: mockTree, isFetching: false, error: undefined }) as any)
 
     renderPageWithSearch('nonexistent-account')
 

@@ -44,22 +44,97 @@ import { CustomerType } from '@/types'
 const customerSchema = yup.object({
   name: yup.string().required('Name is required').max(200, 'Name must be less than 200 characters'),
   type: yup.string().oneOf(['individual', 'business']).required('Type is required'),
-  phone: yup.string().optional().nullable().transform((value) => value?.trim() || null).max(20, 'Phone must be less than 20 characters'),
-  email: yup.string().optional().nullable().email('Invalid email address').transform((value) => value?.trim() || null).max(255, 'Email must be less than 255 characters'),
-  billingStreetAddress: yup.string().optional().nullable().transform((value) => value?.trim() || null).max(255),
-  billingStreetAddress2: yup.string().optional().nullable().transform((value) => value?.trim() || null).max(255),
-  billingCity: yup.string().optional().nullable().transform((value) => value?.trim() || null).max(100),
-  billingState: yup.string().optional().nullable().transform((value) => value?.trim() || null).max(100),
-  billingPostalCode: yup.string().optional().nullable().transform((value) => value?.trim() || null).max(20),
-  billingCountry: yup.string().optional().nullable().transform((value) => value?.trim() || null).max(100),
-  shippingStreetAddress: yup.string().optional().nullable().transform((value) => value?.trim() || null).max(255),
-  shippingStreetAddress2: yup.string().optional().nullable().transform((value) => value?.trim() || null).max(255),
-  shippingCity: yup.string().optional().nullable().transform((value) => value?.trim() || null).max(100),
-  shippingState: yup.string().optional().nullable().transform((value) => value?.trim() || null).max(100),
-  shippingPostalCode: yup.string().optional().nullable().transform((value) => value?.trim() || null).max(20),
-  shippingCountry: yup.string().optional().nullable().transform((value) => value?.trim() || null).max(100),
+  phone: yup
+    .string()
+    .optional()
+    .nullable()
+    .transform((value) => value?.trim() || null)
+    .max(20, 'Phone must be less than 20 characters'),
+  email: yup
+    .string()
+    .optional()
+    .nullable()
+    .email('Invalid email address')
+    .transform((value) => value?.trim() || null)
+    .max(255, 'Email must be less than 255 characters'),
+  billingStreetAddress: yup
+    .string()
+    .optional()
+    .nullable()
+    .transform((value) => value?.trim() || null)
+    .max(255),
+  billingStreetAddress2: yup
+    .string()
+    .optional()
+    .nullable()
+    .transform((value) => value?.trim() || null)
+    .max(255),
+  billingCity: yup
+    .string()
+    .optional()
+    .nullable()
+    .transform((value) => value?.trim() || null)
+    .max(100),
+  billingState: yup
+    .string()
+    .optional()
+    .nullable()
+    .transform((value) => value?.trim() || null)
+    .max(100),
+  billingPostalCode: yup
+    .string()
+    .optional()
+    .nullable()
+    .transform((value) => value?.trim() || null)
+    .max(20),
+  billingCountry: yup
+    .string()
+    .optional()
+    .nullable()
+    .transform((value) => value?.trim() || null)
+    .max(100),
+  shippingStreetAddress: yup
+    .string()
+    .optional()
+    .nullable()
+    .transform((value) => value?.trim() || null)
+    .max(255),
+  shippingStreetAddress2: yup
+    .string()
+    .optional()
+    .nullable()
+    .transform((value) => value?.trim() || null)
+    .max(255),
+  shippingCity: yup
+    .string()
+    .optional()
+    .nullable()
+    .transform((value) => value?.trim() || null)
+    .max(100),
+  shippingState: yup
+    .string()
+    .optional()
+    .nullable()
+    .transform((value) => value?.trim() || null)
+    .max(100),
+  shippingPostalCode: yup
+    .string()
+    .optional()
+    .nullable()
+    .transform((value) => value?.trim() || null)
+    .max(20),
+  shippingCountry: yup
+    .string()
+    .optional()
+    .nullable()
+    .transform((value) => value?.trim() || null)
+    .max(100),
   priceListId: yup.string().optional().nullable(),
-  notes: yup.string().optional().nullable().transform((value) => value?.trim() || null),
+  notes: yup
+    .string()
+    .optional()
+    .nullable()
+    .transform((value) => value?.trim() || null),
 })
 
 interface CustomerFormData {
@@ -184,11 +259,14 @@ const CustomerFormPage: React.FC = () => {
         setCustomer(currentCustomer)
         const shippingMatchesBilling =
           !!currentCustomer.billingStreetAddress &&
-          (currentCustomer.shippingStreetAddress || null) === (currentCustomer.billingStreetAddress || null) &&
-          (currentCustomer.shippingStreetAddress2 || null) === (currentCustomer.billingStreetAddress2 || null) &&
+          (currentCustomer.shippingStreetAddress || null) ===
+            (currentCustomer.billingStreetAddress || null) &&
+          (currentCustomer.shippingStreetAddress2 || null) ===
+            (currentCustomer.billingStreetAddress2 || null) &&
           (currentCustomer.shippingCity || null) === (currentCustomer.billingCity || null) &&
           (currentCustomer.shippingState || null) === (currentCustomer.billingState || null) &&
-          (currentCustomer.shippingPostalCode || null) === (currentCustomer.billingPostalCode || null) &&
+          (currentCustomer.shippingPostalCode || null) ===
+            (currentCustomer.billingPostalCode || null) &&
           (currentCustomer.shippingCountry || null) === (currentCustomer.billingCountry || null)
         reset({
           name: currentCustomer.name,
@@ -231,7 +309,9 @@ const CustomerFormPage: React.FC = () => {
         return false
       }
 
-      return current.phone.replace(/[\s\-\(\)\+]/g, '') === normalizedPhone && current.id !== excludeId
+      return (
+        current.phone.replace(/[\s\-\(\)\+]/g, '') === normalizedPhone && current.id !== excludeId
+      )
     })
 
     return {
@@ -242,37 +322,39 @@ const CustomerFormPage: React.FC = () => {
     }
   }, [])
 
-  const nameCheckFn = useCallback(async (
-    name: string,
-    excludeId?: string,
-  ): Promise<{ exists: boolean; message?: string }> => {
-    const normalizedName = name.trim().toLowerCase()
-    const [activeResponse, deletedResponse] = await Promise.all([
-      api.get('/customers', { params: { search: name } }),
-      api.get('/customers/deleted', { params: { search: name } }),
-    ])
-    const activeCustomers: Customer[] = activeResponse.data?.data || []
-    const deletedCustomers: Customer[] = deletedResponse.data?.data || []
+  const nameCheckFn = useCallback(
+    async (name: string, excludeId?: string): Promise<{ exists: boolean; message?: string }> => {
+      const normalizedName = name.trim().toLowerCase()
+      const [activeResponse, deletedResponse] = await Promise.all([
+        api.get('/customers', { params: { search: name } }),
+        api.get('/customers/deleted', { params: { search: name } }),
+      ])
+      const activeCustomers: Customer[] = activeResponse.data?.data || []
+      const deletedCustomers: Customer[] = deletedResponse.data?.data || []
 
-    const activeDuplicate = activeCustomers.find(
-      (current) => current.name.trim().toLowerCase() === normalizedName && current.id !== excludeId,
-    )
-    if (activeDuplicate) {
-      setDuplicateNameResult({ exists: true, isInactive: false, customer: activeDuplicate })
-      return { exists: true, message: 'A customer with this name already exists' }
-    }
+      const activeDuplicate = activeCustomers.find(
+        (current) =>
+          current.name.trim().toLowerCase() === normalizedName && current.id !== excludeId,
+      )
+      if (activeDuplicate) {
+        setDuplicateNameResult({ exists: true, isInactive: false, customer: activeDuplicate })
+        return { exists: true, message: 'A customer with this name already exists' }
+      }
 
-    const inactiveDuplicate = deletedCustomers.find(
-      (current) => current.name.trim().toLowerCase() === normalizedName && current.id !== excludeId,
-    )
-    if (inactiveDuplicate) {
-      setDuplicateNameResult({ exists: true, isInactive: true, customer: inactiveDuplicate })
-      return { exists: true, message: 'An inactive customer with this name exists' }
-    }
+      const inactiveDuplicate = deletedCustomers.find(
+        (current) =>
+          current.name.trim().toLowerCase() === normalizedName && current.id !== excludeId,
+      )
+      if (inactiveDuplicate) {
+        setDuplicateNameResult({ exists: true, isInactive: true, customer: inactiveDuplicate })
+        return { exists: true, message: 'An inactive customer with this name exists' }
+      }
 
-    setDuplicateNameResult(null)
-    return { exists: false }
-  }, [])
+      setDuplicateNameResult(null)
+      return { exists: false }
+    },
+    [],
+  )
 
   const {
     isChecking: isCheckingPhone,
@@ -285,13 +367,14 @@ const CustomerFormPage: React.FC = () => {
     skipCheck: !watchedPhone,
   })
 
-  const {
-    isChecking: isCheckingName,
-    hasDuplicate: hasNameDuplicate,
-  } = useFieldDuplicateCheck(watchedName ?? '', nameCheckFn, {
-    excludeId: customer?.id,
-    skipCheck: !watchedName || watchedName.length < 2,
-  })
+  const { isChecking: isCheckingName, hasDuplicate: hasNameDuplicate } = useFieldDuplicateCheck(
+    watchedName ?? '',
+    nameCheckFn,
+    {
+      excludeId: customer?.id,
+      skipCheck: !watchedName || watchedName.length < 2,
+    },
+  )
 
   useEffect(() => {
     setDuplicateNameResult(null)
@@ -303,13 +386,14 @@ const CustomerFormPage: React.FC = () => {
     }
   }, [hasNameDuplicate])
 
-  const cancelDestination = returnTo === 'sales-order'
-    // Cross-module: NO ticket — a Customers ticket would corrupt the Sales Order
-    // form's return path.
-    ? '/sales/orders/create'
-    : returnTo === 'profile' && profilePath
-      ? forwardListQuery(profilePath)
-      : listPath
+  const cancelDestination =
+    returnTo === 'sales-order'
+      ? // Cross-module: NO ticket — a Customers ticket would corrupt the Sales Order
+        // form's return path.
+        '/sales/orders/create'
+      : returnTo === 'profile' && profilePath
+        ? forwardListQuery(profilePath)
+        : listPath
 
   const handleCancel = () => {
     navigate(cancelDestination)
@@ -406,19 +490,25 @@ const CustomerFormPage: React.FC = () => {
 
       <form noValidate onSubmit={handleSubmit(handleFormSubmit)}>
         <Grid container spacing={3}>
-
           {/* Row 1: Basic Info + Additional side by side */}
           <Grid size={{ xs: 12, md: 6 }} sx={{ display: 'flex', flexDirection: 'column' }}>
             <Card sx={{ display: 'flex', flexDirection: 'column', flexGrow: 1 }}>
               <CardContent>
-                <Typography variant="h6" gutterBottom>Basic Information</Typography>
+                <Typography variant="h6" gutterBottom>
+                  Basic Information
+                </Typography>
                 <Grid container spacing={2}>
                   <Grid size={{ xs: 12, md: 6 }}>
                     <Controller
                       name="type"
                       control={control}
                       render={({ field }) => (
-                        <FormControl fullWidth size="small" error={!!errors.type} disabled={isSaving}>
+                        <FormControl
+                          fullWidth
+                          size="small"
+                          error={!!errors.type}
+                          disabled={isSaving}
+                        >
                           <InputLabel>Customer Type</InputLabel>
                           <Select {...field} label="Customer Type">
                             <MenuItem value={CustomerType.INDIVIDUAL}>Individual</MenuItem>
@@ -496,9 +586,9 @@ const CustomerFormPage: React.FC = () => {
                           disabled={isSaving}
                           error={!!errors.phone || hasPhoneDuplicate}
                           helperText={
-                            errors.phone?.message
-                            || phoneError
-                            || (hasCheckedPhone && !hasPhoneDuplicate ? phoneSuccess : '')
+                            errors.phone?.message ||
+                            phoneError ||
+                            (hasCheckedPhone && !hasPhoneDuplicate ? phoneSuccess : '')
                           }
                           slotProps={{
                             input: {
@@ -549,8 +639,17 @@ const CustomerFormPage: React.FC = () => {
 
           <Grid size={{ xs: 12, md: 6 }} sx={{ display: 'flex', flexDirection: 'column' }}>
             <Card sx={{ display: 'flex', flexDirection: 'column', flexGrow: 1 }}>
-              <CardContent sx={{ display: 'flex', flexDirection: 'column', height: '100%', boxSizing: 'border-box' }}>
-                <Typography variant="h6" gutterBottom>Additional</Typography>
+              <CardContent
+                sx={{
+                  display: 'flex',
+                  flexDirection: 'column',
+                  height: '100%',
+                  boxSizing: 'border-box',
+                }}
+              >
+                <Typography variant="h6" gutterBottom>
+                  Additional
+                </Typography>
                 <Grid container spacing={2}>
                   <Grid size={{ xs: 12, md: 6 }}>
                     <Controller
@@ -605,13 +704,17 @@ const CustomerFormPage: React.FC = () => {
           <Grid size={12}>
             <Card>
               <CardContent>
-                <Typography variant="h6" gutterBottom>Addresses</Typography>
+                <Typography variant="h6" gutterBottom>
+                  Addresses
+                </Typography>
                 <Grid container spacing={2}>
                   <Grid size={{ xs: 12, md: 6 }} data-testid="billing-address-column">
                     <Grid container spacing={2}>
                       <Grid size={12}>
                         <Box sx={{ display: 'flex', alignItems: 'center', mt: 2, minHeight: 38 }}>
-                          <Typography variant="h6" sx={{ flexGrow: 1 }}>Billing Address</Typography>
+                          <Typography variant="h6" sx={{ flexGrow: 1 }}>
+                            Billing Address
+                          </Typography>
                         </Box>
                       </Grid>
                       <AddressSection
@@ -628,7 +731,9 @@ const CustomerFormPage: React.FC = () => {
                     <Grid container spacing={2}>
                       <Grid size={12}>
                         <Box sx={{ display: 'flex', alignItems: 'center', mt: 2, minHeight: 38 }}>
-                          <Typography variant="h6" sx={{ flexGrow: 1 }}>Shipping Address</Typography>
+                          <Typography variant="h6" sx={{ flexGrow: 1 }}>
+                            Shipping Address
+                          </Typography>
                           <FormControlLabel
                             control={
                               <Switch
@@ -660,11 +765,7 @@ const CustomerFormPage: React.FC = () => {
           {/* Action buttons */}
           <Grid size={12}>
             <Box sx={{ display: 'flex', gap: 2, justifyContent: 'flex-end' }}>
-              <AppButton
-                variant="secondary"
-                onClick={handleCancel}
-                disabled={isSaving}
-              >
+              <AppButton variant="secondary" onClick={handleCancel} disabled={isSaving}>
                 Cancel
               </AppButton>
 
@@ -672,20 +773,23 @@ const CustomerFormPage: React.FC = () => {
                 variant="primary"
                 type="submit"
                 disabled={
-                  isSaving
-                  || hasNameDuplicate
-                  || isCheckingName
-                  || hasPhoneDuplicate
-                  || isCheckingPhone
+                  isSaving ||
+                  hasNameDuplicate ||
+                  isCheckingName ||
+                  hasPhoneDuplicate ||
+                  isCheckingPhone
                 }
               >
                 {isSaving
-                  ? (isEdit ? 'Updating...' : 'Creating...')
-                  : (isEdit ? 'Update Customer' : 'Create Customer')}
+                  ? isEdit
+                    ? 'Updating...'
+                    : 'Creating...'
+                  : isEdit
+                    ? 'Update Customer'
+                    : 'Create Customer'}
               </AppButton>
             </Box>
           </Grid>
-
         </Grid>
       </form>
 
