@@ -25,7 +25,7 @@ export default [
       '@typescript-eslint/no-require-imports': 'off',
       '@typescript-eslint/ban-ts-comment': 'off',
       'no-unused-vars': 'off',
-      'prettier/prettier': 'off',
+      'prettier/prettier': 'error',
     },
   },
   {
