@@ -72,7 +72,6 @@ describe('BackupService (#2111)', () => {
   });
 
   afterEach(() => {
-    h.cleanup();
     jest.restoreAllMocks();
   });
 

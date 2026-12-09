@@ -1,0 +1,93 @@
+import { afterEach, jest } from '@jest/globals';
+import * as fs from 'node:fs';
+import { makeReadyHarness, settleAndCleanupHarnesses } from './backup-test-fixtures';
+
+let automaticallyOwned: string[] = [];
+// Registered after the imported fixture's hook: verify its completed cleanup, without invoking it manually.
+afterEach(() => {
+  for (const root of automaticallyOwned) expect(fs.existsSync(root)).toBe(false);
+  automaticallyOwned = [];
+});
+
+const actor = { kind: 'manual' as const, userId: 'admin-1', username: 'admin' };
+
+describe('Backup harness lifecycle (#2195)', () => {
+  it('automatically settles attempts and cleans every harness after mocks are restored', async () => {
+    const first = await makeReadyHarness();
+    const second = await makeReadyHarness();
+    automaticallyOwned = [first.root, second.root];
+    jest.spyOn(second.service as any, 'execute');
+    jest.restoreAllMocks();
+    await second.service.start(actor);
+  });
+
+  it('waits for actual attempts before removing every root, including overwritten harnesses', async () => {
+    const first = await makeReadyHarness();
+    const second = await makeReadyHarness();
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const check = second.postgresClient.check.getMockImplementation()!;
+    second.postgresClient.check.mockImplementation(async () => {
+      await gate;
+      return check();
+    });
+    await second.service.start(actor);
+    const cleanup = settleAndCleanupHarnesses();
+    try {
+      second.cleanup();
+      expect(fs.existsSync(second.root)).toBe(true);
+    } finally {
+      release();
+      await cleanup;
+    }
+    expect(second.service.getStatus().lastAttempt?.result).toBe('succeeded');
+    expect(fs.existsSync(first.root)).toBe(false);
+    expect(fs.existsSync(second.root)).toBe(false);
+  });
+});
+
+describe('Backup harness failure paths (#2195)', () => {
+  it('names an unfinished attempt and removes all roots on timeout, even with fake timers', async () => {
+    jest.useFakeTimers();
+    const h = await makeReadyHarness();
+    const other = await makeReadyHarness();
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    // Fail at the version check after release: the negative test must drain its work after timeout cleanup.
+    h.postgresClient.check.mockImplementation(async () => {
+      await gate;
+      return { state: 'unavailable' };
+    });
+    const execute = jest.spyOn(h.service as any, 'execute');
+    try {
+      const accepted = await h.service.start(actor);
+      await expect(settleAndCleanupHarnesses(0)).rejects.toThrow(
+        `Backup attempt ${accepted.attemptId} in ${h.root} did not settle within 0 ms of real time`,
+      );
+      expect(fs.existsSync(h.root)).toBe(false);
+      expect(fs.existsSync(other.root)).toBe(false);
+    } finally {
+      release();
+      await execute.mock.results[0]?.value;
+      jest.useRealTimers();
+      jest.restoreAllMocks();
+    }
+    // The failed lifecycle check cleared its registry; no failure carries into the next test.
+    await expect(settleAndCleanupHarnesses()).resolves.toBeUndefined();
+  });
+
+  it('removes the root after a failed Backup attempt', async () => {
+    const h = await makeReadyHarness({ versionState: 'mismatch' });
+    await h.service.start(actor);
+    await settleAndCleanupHarnesses();
+    expect(h.service.getStatus().lastAttempt).toMatchObject({
+      result: 'failed',
+      failedStep: 'version-check',
+    });
+    expect(fs.existsSync(h.root)).toBe(false);
+  });
+});

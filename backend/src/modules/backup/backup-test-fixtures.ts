@@ -1,4 +1,4 @@
-import { jest } from '@jest/globals';
+import { afterEach, jest } from '@jest/globals';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
@@ -6,7 +6,7 @@ import { CompanySettings } from '../../database/entities/company-settings.entity
 import { PrintSettings } from '../../database/entities/print-settings.entity';
 import { readDatabaseTlsPolicy } from '../../config/database-tls';
 import { BackupConfig, loadRecoveryHold, RecoveryHold } from './backup.config';
-import { BackupService, BackupServiceOptions } from './backup.service';
+import { BackupService, BackupServiceOptions, type BackupStartAccepted } from './backup.service';
 import { BACKUP_SETTINGS_DEFAULTS } from './backup-settings';
 import type { StoredBackupSettings } from './backup-settings.service';
 import { ScriptedProcessRunner } from './scripted-process-runner';
@@ -15,6 +15,69 @@ import { createHash } from 'node:crypto';
 
 export const APP_ROLE = 'erp_app';
 export const DB_PASSWORD = 'db-password-never-in-output';
+
+/**
+ * Real time for an attempt's file I/O (about five fsyncs) to settle: observed at 0.1 s on an idle disk,
+ * 0.55 s with 100 ms per fsync (#2141). 4 s allows about 0.8 s per fsync within Jest's 5 s hook timeout.
+ */
+export const ATTEMPT_FINISH_MS = 4000;
+const realTimers = jest.requireActual<typeof import('node:timers')>('node:timers');
+
+type TrackedAttempt = {
+  id: string;
+  settled: boolean;
+  done: Promise<void>;
+  failure?: unknown;
+};
+const harnesses: Array<{
+  root: string;
+  attempts: TrackedAttempt[];
+  remove: () => void;
+}> = [];
+
+/** Also callable by lifecycle regression tests; normal consumers use the automatically registered hook. */
+export async function settleAndCleanupHarnesses(maxMs = ATTEMPT_FINISH_MS): Promise<void> {
+  const owned = harnesses.splice(0);
+  const errors: unknown[] = [];
+  let timer: ReturnType<typeof realTimers.setTimeout> | undefined;
+  try {
+    const finished = Promise.all(owned.flatMap((h) => h.attempts.map((attempt) => attempt.done)));
+    await Promise.race([
+      finished,
+      new Promise<void>((resolve) => {
+        timer = realTimers.setTimeout(resolve, maxMs);
+      }),
+    ]);
+    for (const h of owned) {
+      for (const attempt of h.attempts) {
+        if (!attempt.settled) {
+          errors.push(
+            new Error(`Backup attempt ${attempt.id} in ${h.root} did not settle within ${maxMs} ms of real time`),
+          );
+        } else if (attempt.failure !== undefined) {
+          errors.push(
+            new Error(`Backup attempt ${attempt.id} in ${h.root} rejected`, {
+              cause: attempt.failure,
+            }),
+          );
+        }
+      }
+    }
+  } finally {
+    realTimers.clearTimeout(timer);
+    // Try every root even if one removal fails. Jest reports hook failures alongside the original test failure.
+    for (const h of owned) {
+      try {
+        h.remove();
+      } catch (error) {
+        errors.push(error);
+      }
+    }
+  }
+  if (errors.length) throw new AggregateError(errors, errors.map(String).join('\n'));
+}
+
+afterEach(() => settleAndCleanupHarnesses());
 
 type AnyFn = (...args: any[]) => any;
 
@@ -78,6 +141,10 @@ export function makeHarness(
   } = {},
 ): Harness {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'backup-test-'));
+  const attempts: TrackedAttempt[] = [];
+  const remove = () => fs.rmSync(root, { recursive: true, force: true });
+  // Register immediately: even construction or startup failures still own this root.
+  harnesses.push({ root, attempts, remove });
   const storageDir = path.join(root, 'storage');
   // Each harness stages under its own directory, passed in explicitly, so no test changes process-wide state.
   fs.mkdirSync(storageDir, { mode: 0o700 });
@@ -128,6 +195,30 @@ export function makeHarness(
     auditLog as any,
     settings as any,
   );
+  // A plain wrapper survives restoreAllMocks and can itself be observed by the schedule spec's spy.
+  const observed = service as unknown as {
+    execute: (accepted: BackupStartAccepted) => Promise<void>;
+  };
+  const execute = observed.execute.bind(service);
+  observed.execute = (accepted) => {
+    const promise = execute(accepted);
+    const attempt: TrackedAttempt = {
+      id: accepted.attemptId,
+      settled: false,
+      done: Promise.resolve(),
+    };
+    attempt.done = promise.then(
+      () => {
+        attempt.settled = true;
+      },
+      (error: unknown) => {
+        attempt.settled = true;
+        attempt.failure = error;
+      },
+    );
+    attempts.push(attempt);
+    return promise;
+  };
   return {
     root,
     storageDir,
@@ -139,7 +230,10 @@ export function makeHarness(
     settings,
     service,
     options,
-    cleanup: () => fs.rmSync(root, { recursive: true, force: true }),
+    // Existing callers may request cleanup before the actual attempt promise settles. The hook owns that case.
+    cleanup: () => {
+      if (attempts.every((attempt) => attempt.settled)) remove();
+    },
   };
 }
 
