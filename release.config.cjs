@@ -2,7 +2,8 @@
 
 const {
   classifyRelease,
-  buildInternalChangesCommits,
+  filterInternalChangesCommits,
+  formatInternalChangesSubject,
   INTERNAL_TYPES,
   RELEASE_COMMIT_RE,
 } = require('./scripts/release-notes-helpers.cjs');
@@ -83,20 +84,24 @@ function finalizeContext(templateContext, options, filteredCommits, keyCommit, a
     return templateContext;
   }
 
-  const entries = buildInternalChangesCommits(commits);
+  const entries = filterInternalChangesCommits(commits).map(commit => ({
+    subject: formatInternalChangesSubject(commit),
+    hash: commit.hash,
+    shortHash: getShortHash(commit),
+  }));
 
   if (entries.length === 0) {
     console.warn(
       '[release.config.cjs] WARNING: Internal-only release detected but no internal commits found to display. ' +
         'Emitting placeholder entry to prevent empty release notes.'
     );
-    entries.push('see commit history for this release');
+    entries.push({ subject: 'see commit history for this release' });
   }
 
   templateContext.commitGroups = [
     {
       title: 'Internal Changes',
-      commits: entries.map(entry => ({ subject: entry })),
+      commits: entries,
     },
   ];
 

@@ -47,6 +47,8 @@ test('mixed releases keep user-facing groups and drop Internal Changes', () => {
 
 test('internal-only releases render Internal Changes entries from raw commits', () => {
   const internal = {
+    hash: '5055bb4ef725da4471bb2fdccf405227add1cdd7',
+    shortHash: '5055bb4',
     type: 'Internal Changes',
     subject: 'chore(deps): update packages',
     header: 'chore(deps): update packages',
@@ -59,13 +61,21 @@ test('internal-only releases render Internal Changes entries from raw commits', 
   assert.deepEqual(result.commitGroups, [
     {
       title: 'Internal Changes',
-      commits: [{ subject: 'chore(deps): update packages' }],
+      commits: [
+        {
+          subject: 'chore(deps): update packages',
+          hash: '5055bb4ef725da4471bb2fdccf405227add1cdd7',
+          shortHash: '5055bb4',
+        },
+      ],
     },
   ]);
 });
 
 test('falls back to filtered commits when allCommits is empty', () => {
   const internal = {
+    hash: '5055bb4ef725da4471bb2fdccf405227add1cdd7',
+    shortHash: '5055bb4',
     type: 'Internal Changes',
     subject: 'chore(deps): update packages',
     header: 'chore(deps): update packages',
@@ -78,7 +88,13 @@ test('falls back to filtered commits when allCommits is empty', () => {
   assert.deepEqual(result.commitGroups, [
     {
       title: 'Internal Changes',
-      commits: [{ subject: 'chore(deps): update packages' }],
+      commits: [
+        {
+          subject: 'chore(deps): update packages',
+          hash: '5055bb4ef725da4471bb2fdccf405227add1cdd7',
+          shortHash: '5055bb4',
+        },
+      ],
     },
   ]);
 });
@@ -94,4 +110,23 @@ test('transform preserves internal commits for fallback rendering', async () => 
 
   assert.equal(result.type, 'Internal Changes');
   assert.equal(result.subject, 'chore(deps): update packages');
+});
+
+test('internal-only releases with no internal entries preserve the placeholder', t => {
+  const warnings = [];
+  t.mock.method(console, 'warn', warning => warnings.push(warning));
+  const commit = makeCommit('chore', 'release', '4.3.23');
+
+  const result = finalizeContext({ commitGroups: [] }, {}, [commit], commit, [commit]);
+
+  assert.deepEqual(result.commitGroups, [
+    {
+      title: 'Internal Changes',
+      commits: [{ subject: 'see commit history for this release' }],
+    },
+  ]);
+  assert.deepEqual(warnings, [
+    '[release.config.cjs] WARNING: Internal-only release detected but no internal commits found to display. ' +
+      'Emitting placeholder entry to prevent empty release notes.',
+  ]);
 });
