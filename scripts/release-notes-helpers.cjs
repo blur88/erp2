@@ -30,26 +30,33 @@ function classifyRelease(allCommits) {
   return 'internal-only';
 }
 
-function buildInternalChangesCommits(allCommits) {
+function filterInternalChangesCommits(allCommits) {
   return allCommits
     .filter(commit => !RELEASE_COMMIT_RE.test(getCommitHeader(commit)))
     .filter(commit => {
       const type = getCommitType(commit);
       return type && INTERNAL_TYPES.has(type);
-    })
-    .map(commit => {
-      const type = getCommitType(commit);
-      const scope = getCommitScope(commit);
-      const subject = getCommitSubject(commit);
-      const scopeText = scope ? `(${scope})` : '';
-
-      return `${type}${scopeText}: ${subject}`;
     });
+}
+
+function formatInternalChangesSubject(commit) {
+  const type = getCommitType(commit);
+  const scope = getCommitScope(commit);
+  const subject = getCommitSubject(commit);
+  const scopeText = scope ? `(${scope})` : '';
+
+  return `${type}${scopeText}: ${subject}`;
+}
+
+function buildInternalChangesCommits(allCommits) {
+  return filterInternalChangesCommits(allCommits).map(formatInternalChangesSubject);
 }
 
 module.exports = {
   classifyRelease,
   buildInternalChangesCommits,
+  filterInternalChangesCommits,
+  formatInternalChangesSubject,
   INTERNAL_TYPES,
   USER_FACING_TYPES,
   RELEASE_COMMIT_RE,
