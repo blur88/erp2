@@ -76,7 +76,7 @@ Before starting or waiting on long-running local verification or PR checks, read
 | ioredis dependency changes, including changed resolved versions in the backend lockfile | `cd backend && npm run test:e2e` against disposable Redis, including application startup and Redis memory monitoring |
 | Cross-app contracts (API DTOs/interfaces used by both apps) | `cd backend && npm run type-check && npm run test`; `cd frontend && npm run test:coverage`; also apply source checks for each app touched |
 
-Backend `npm run type-check` compiles both production sources (`type-check:build`, `tsconfig.build.json`) and test sources (`type-check:spec`, `tsconfig.spec.json`). Frontend `npm run type-check` compiles both the app (`tsconfig.json`) and the build-time config sources (`tsconfig.node.json`). Unit-test transpilation does not replace type-checking.
+Backend `npm run type-check` compiles both production sources (`type-check:build`, `tsconfig.build.json`) and test sources (`type-check:spec`, `tsconfig.spec.json`). Frontend `npm run type-check` compiles the app (`tsconfig.json`), the build-time config sources (`tsconfig.node.json`), and test sources (`tsconfig.test.json`). Unit-test transpilation does not replace type-checking.
 
 Frontend `npm run test:coverage` executes the complete test suite with coverage instrumentation, satisfying both frontend `test` and `test:coverage` requirements in one run. A successful full-suite `test:coverage` CI run on the PR's current head commit satisfies both requirements; do not repeat the same suite locally solely for documentation or review.
 

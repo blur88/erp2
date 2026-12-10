@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { describe, expect, it, vi } from 'vitest'
 
-import type { SalesOrder } from '@/types'
+import { CustomerType, type SalesOrder } from '@/types'
 
 import SalesOrderList from '../SalesOrderList'
 
@@ -14,8 +14,20 @@ function makeOrder(overrides: Partial<SalesOrder> = {}): SalesOrder {
     status: 'DRAFT',
     paymentStatus: 'UNPAID',
     customerId: 'cust-1',
-    customer: { id: 'cust-1', name: 'Amuro Ray' } as any,
-    totalAmount: 1000,
+    customer: {
+      id: 'cust-1',
+      slug: 'amuro-ray',
+      name: 'Amuro Ray',
+      type: CustomerType.INDIVIDUAL,
+      isActive: true,
+      totalSales: 0,
+      totalOrders: 0,
+      averageOrderValue: 0,
+      createdAt: new Date('2026-01-15'),
+      updatedAt: new Date('2026-01-15'),
+    },
+    totalAmount: '1000',
+    paidAmount: '0',
     orderDate: new Date('2026-01-15'),
     createdAt: new Date(),
     updatedAt: new Date(),

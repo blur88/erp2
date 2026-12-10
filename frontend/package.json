@@ -13,7 +13,7 @@
     "test:watch": "vitest",
     "test:ui": "vitest --ui",
     "test:coverage": "vitest --run --coverage --outputFile.junit=test-results/junit-coverage.xml",
-    "type-check": "tsc --noEmit && tsc -p tsconfig.node.json --noEmit",
+    "type-check": "tsc --noEmit && tsc -p tsconfig.node.json --noEmit && tsc -p tsconfig.test.json --noEmit",
     "check:overrides": "node ../backend/scripts/check-dependency-overrides.mjs . ../docs/agents/dependency-overrides.md#frontend scripts/dependency-override-allowlist.json"
   },
   "dependencies": {

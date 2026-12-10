@@ -5,7 +5,6 @@ import { Provider } from 'react-redux'
 import { RouterProvider, createMemoryRouter } from 'react-router-dom'
 import { configureStore } from '@reduxjs/toolkit'
 import authReducer from '@/store/slices/authSlice'
-import { store as appStore } from '@/store'
 
 // ---- helpers ----------------------------------------------------------------
 
@@ -40,14 +39,24 @@ function makeAuthStore(isAuthenticated: boolean, requiresPasswordChange = false)
   })
 }
 
+// The loader consumes only these auth fields; keep the mock callable and explicit.
+const mockGetState = vi.hoisted(() =>
+  vi.fn<
+    () => {
+      auth: {
+        isAuthenticated: boolean
+        user: { id: string; requiresPasswordChange?: boolean } | null
+      }
+    }
+  >(),
+)
+
 // authLoader reads from the real Redux store; we swap it for these tests
 vi.mock('@/store', () => ({
   store: {
-    getState: vi.fn(),
+    getState: mockGetState,
   },
 }))
-
-const mockGetState = appStore.getState as ReturnType<typeof vi.fn>
 
 function buildRouter(initialPath: string) {
   const { redirect } = require('react-router-dom')

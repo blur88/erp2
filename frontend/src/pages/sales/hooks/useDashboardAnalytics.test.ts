@@ -2,7 +2,7 @@
 
 import { renderHook, waitFor } from '@testing-library/react'
 import { vi, describe, it, expect, beforeEach } from 'vitest'
-import { useDashboardAnalytics } from './useDashboardAnalytics'
+import { useDashboardAnalytics, type DashboardAnalyticsParams } from './useDashboardAnalytics'
 
 vi.mock('@/services/api', () => ({
   default: { get: vi.fn() },
@@ -62,9 +62,12 @@ describe('useDashboardAnalytics', () => {
       .mockResolvedValueOnce({ data: mockCurrentData })
       .mockRejectedValueOnce(new Error('Network error'))
 
-    const { result, rerender } = renderHook((params) => useDashboardAnalytics(params), {
-      initialProps: { dateRange: 'this_month' as const, groupBy: 'day' as const },
-    })
+    const { result, rerender } = renderHook(
+      (params: DashboardAnalyticsParams) => useDashboardAnalytics(params),
+      {
+        initialProps: { dateRange: 'this_month', groupBy: 'day' },
+      },
+    )
     await waitFor(() => expect(result.current.data).not.toBeNull())
 
     rerender({ dateRange: 'last_month', groupBy: 'day' })
@@ -83,9 +86,12 @@ describe('useDashboardAnalytics', () => {
         }),
       )
 
-    const { result, rerender } = renderHook((params) => useDashboardAnalytics(params), {
-      initialProps: { dateRange: 'this_month' as const, groupBy: 'day' as const },
-    })
+    const { result, rerender } = renderHook(
+      (params: DashboardAnalyticsParams) => useDashboardAnalytics(params),
+      {
+        initialProps: { dateRange: 'this_month', groupBy: 'day' },
+      },
+    )
     await waitFor(() => expect(result.current.data).not.toBeNull())
 
     rerender({ dateRange: 'last_month', groupBy: 'day' })

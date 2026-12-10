@@ -21,6 +21,7 @@ const group = {
   parentId: null,
   description: null,
   isActive: true,
+  createdBy: null,
   isSystem: false,
   isPostable: false,
   isProviderClearing: false,

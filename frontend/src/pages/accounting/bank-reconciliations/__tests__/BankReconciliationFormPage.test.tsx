@@ -59,7 +59,9 @@ const mockPreview = vi.fn()
 const mockCreate = vi.fn()
 const mockUpdate = vi.fn()
 
-const trigger = (fn: ReturnType<typeof vi.fn>) => (arg: unknown) => ({ unwrap: () => fn(arg) })
+const trigger =
+  <T, R>(fn: (arg: T) => R) =>
+  (arg: T) => ({ unwrap: () => fn(arg) })
 
 vi.mock('@/store/api/accountingApi', () => ({
   useGetAccountsQuery: () => mockAccounts(),

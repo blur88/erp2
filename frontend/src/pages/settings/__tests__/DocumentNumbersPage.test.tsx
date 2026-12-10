@@ -3,7 +3,11 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import DocumentNumbersPage from '../DocumentNumbersPage'
 
 const { mockUpdateSettings } = vi.hoisted(() => ({
-  mockUpdateSettings: vi.fn(() => ({ unwrap: () => Promise.resolve({}) })),
+  mockUpdateSettings: vi.fn(
+    (_settings: import('@/store/api/settingsApi').UpdateDocumentNumberSettingsDto) => ({
+      unwrap: () => Promise.resolve({}),
+    }),
+  ),
 }))
 
 // Frozen to mirror RTK Query, which freezes cached data in development. Any
@@ -90,9 +94,7 @@ describe('DocumentNumbersPage', () => {
     fireEvent.click(screen.getByRole('button', { name: /Save Changes/i }))
     await waitFor(() => expect(mockUpdateSettings).toHaveBeenCalled())
 
-    const { configurations } = mockUpdateSettings.mock.calls[0][0] as {
-      configurations: Array<{ documentName: string; prefix: string }>
-    }
+    const { configurations } = mockUpdateSettings.mock.calls[0][0]
     expect(configurations.find((c) => c.documentName === 'Sales Orders')?.prefix).toBe('SORD')
   })
 
@@ -121,9 +123,7 @@ describe('DocumentNumbersPage', () => {
 
     await waitFor(() => expect(mockUpdateSettings).toHaveBeenCalled())
 
-    const { configurations } = mockUpdateSettings.mock.calls[0][0] as {
-      configurations: Array<{ documentName: string }>
-    }
+    const { configurations } = mockUpdateSettings.mock.calls[0][0]
     expect(configurations.map((c) => c.documentName)).toEqual([
       'Sales Orders',
       'Purchase Orders',

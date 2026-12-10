@@ -26,9 +26,9 @@ describe('formatNum (#1241)', () => {
 
   it('returns an empty string for empty or nullish input', () => {
     expect(formatNum('')).toBe('')
-    // @ts-expect-error runtime nullish guard
+    // Exercise the runtime nullish guard; strictNullChecks is disabled in this project.
     expect(formatNum(null)).toBe('')
-    // @ts-expect-error runtime nullish guard
+    // Exercise the runtime nullish guard; strictNullChecks is disabled in this project.
     expect(formatNum(undefined)).toBe('')
   })
 })

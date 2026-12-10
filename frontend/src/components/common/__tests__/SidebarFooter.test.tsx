@@ -8,7 +8,9 @@ import SidebarFooter from '../SidebarFooter'
 import authReducer from '@/store/slices/authSlice'
 import { darkTheme } from '@/styles/theme'
 
-const makeStore = (authOverrides = {}) =>
+type AuthState = ReturnType<typeof authReducer>
+
+const makeStore = (authOverrides: Partial<AuthState> = {}) =>
   configureStore({
     reducer: { auth: authReducer },
     preloadedState: {
@@ -35,7 +37,7 @@ const makeStore = (authOverrides = {}) =>
         inactivityTimeoutMinutes: 30,
         rememberMe: false,
         ...authOverrides,
-      },
+      } satisfies AuthState,
     },
   })
 

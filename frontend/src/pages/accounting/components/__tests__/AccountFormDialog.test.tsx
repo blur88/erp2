@@ -22,6 +22,7 @@ const { mockCreateAccount, mockUpdateAccount, mockShowError, mockTree } = vi.hoi
       isPostable: false,
       isProviderClearing: false,
       isBankAccount: false,
+      balance: '0.0000',
       openingBalance: '0.0000',
       createdAt: '',
       updatedAt: '',
@@ -39,6 +40,7 @@ const { mockCreateAccount, mockUpdateAccount, mockShowError, mockTree } = vi.hoi
           isPostable: true,
           isProviderClearing: false,
           isBankAccount: false,
+          balance: '0.0000',
           openingBalance: '0.0000',
           createdAt: '',
           updatedAt: '',
@@ -59,6 +61,7 @@ const { mockCreateAccount, mockUpdateAccount, mockShowError, mockTree } = vi.hoi
       isPostable: false,
       isProviderClearing: false,
       isBankAccount: false,
+      balance: '0.0000',
       openingBalance: '0.0000',
       createdAt: '',
       updatedAt: '',
@@ -76,6 +79,7 @@ const { mockCreateAccount, mockUpdateAccount, mockShowError, mockTree } = vi.hoi
           isPostable: true,
           isProviderClearing: false,
           isBankAccount: false,
+          balance: '0.0000',
           openingBalance: '0.0000',
           createdAt: '',
           updatedAt: '',
@@ -116,7 +120,7 @@ function renderDialog(props: {
   return render(
     <Provider store={store}>
       <MemoryRouter>
-        <AccountFormDialog {...props} tree={mockTree} />
+        <AccountFormDialog account={null} {...props} tree={mockTree} />
       </MemoryRouter>
     </Provider>,
   )

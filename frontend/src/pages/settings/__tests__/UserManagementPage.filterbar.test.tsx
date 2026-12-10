@@ -8,7 +8,7 @@ import UserManagementPage from '../UserManagementPage'
 import authReducer from '@/store/slices/authSlice'
 
 const { useGetUsersQuery } = vi.hoisted(() => ({
-  useGetUsersQuery: vi.fn(() => ({
+  useGetUsersQuery: vi.fn((_args: { page?: number; role?: string }) => ({
     data: { data: [], meta: { total: 40 } },
     isLoading: false,
     isFetching: false,
@@ -58,7 +58,7 @@ function renderPage(initialUrl = '/') {
         lastActivityTime: null,
         inactivityTimeoutMinutes: 30,
         rememberMe: false,
-      },
+      } satisfies ReturnType<typeof authReducer>,
     },
   })
 
@@ -112,7 +112,7 @@ describe('UserManagementPage FilterBar', () => {
     const callsAfterFilter = useGetUsersQuery.mock.calls.slice(callsBeforeFilter)
     expect(
       callsAfterFilter.some(([args]) => {
-        const params = args as { page?: number; role?: string }
+        const params = args
         return params?.page === 2 && params?.role === 'manager'
       }),
     ).toBe(false)
