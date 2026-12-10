@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Verify production NGINX startup with the Compose filesystem restrictions (#2169, #2209).
+# Verify production NGINX startup with the Compose filesystem restrictions (#2169, #2209, #2171).
 # Images must already be built. No live services, host ports or data mounts are used.
 set -euo pipefail
 
@@ -185,6 +185,10 @@ for service in frontend nginx; do
       failed=true
     fi
   else
+    if grep -Eiq "read-only file system|can't create|can not modify" <<< "$logs"; then
+      echo '::error::frontend startup write failure; inspect container logs below' >&2
+      failed=true
+    fi
     require_line '"GET /api/orders HTTP/1\.1" 502 .*us="502"' 'original frontend API path with upstream status'
     require_line '"GET /purchasing/orders HTTP/1\.1" 200 ' 'original SPA path'
     require_line '"GET /assets/nginx2209-missing\.js HTTP/1\.1" 404 ' 'original missing asset path'

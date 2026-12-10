@@ -59,6 +59,7 @@ if (args[0] === 'compose') {
   for (const [key, line] of lines) if (mode !== key) {
     console.log(key === 'frontend-api' && mode === 'frontend-api-404' ? line.replace('502 153', '404 153') : line);
   }
+  if (frontend && mode.startsWith('write-failure:')) console.error(mode.slice('write-failure:'.length));
   if (frontend && mode === 'mixed-spa-path') console.log('"GET /index.html HTTP/1.1" 200 999');
   if (frontend && mode === 'mixed-asset-path') console.log('"GET /index.html HTTP/1.1" 404 999');
   if (mode === 'marker-leak') console.log('NGINX2209_QUERY');
@@ -236,6 +237,21 @@ for (const status of ['200', '404', '500', '503', '504']) {
     assert.equal(result.status, 1, result.stderr);
     assert.match(result.stderr, new RegExp(`frontend API client status must be 502; got ${status}`));
     assert.doesNotMatch(result.stderr, /missing original frontend API path/);
+    assert.equal(result.calls.filter(a => a[0] === 'rm').length, 2);
+  });
+}
+
+for (const line of [
+  "/docker-entrypoint.sh: can't create /usr/share/nginx/html/env-config.js: Read-only file system",
+  'can not modify /etc/nginx/conf.d/default.conf (read-only file system?)',
+  'READ-ONLY FILE SYSTEM',
+  "can't create startup file",
+  'CAN NOT MODIFY startup file',
+]) {
+  test(`runtime gate rejects frontend startup write failure: ${line}`, t => {
+    const result = probe(t, `write-failure:${line}`);
+    assert.equal(result.status, 1, result.stderr);
+    assert.match(result.stderr, /frontend.*write failure/);
     assert.equal(result.calls.filter(a => a[0] === 'rm').length, 2);
   });
 }

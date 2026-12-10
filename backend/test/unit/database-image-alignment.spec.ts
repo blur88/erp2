@@ -195,7 +195,6 @@ describe('Postgres and Redis image alignment', () => {
         'setup.sh',
         'maintain.sh',
         'backend/docker-entrypoint.sh',
-        'frontend/docker-entrypoint.sh',
       ]),
     );
   });

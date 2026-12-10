@@ -71,11 +71,9 @@ REDIS_PASSWORD=
 JWT_SECRET=your_secret_min_128_chars
 JWT_ACCESS_TOKEN_EXPIRY=15m
 JWT_REFRESH_TOKEN_EXPIRY=7d
-
-# Frontend
-VITE_API_BASE_URL=/api
-VITE_SOCKET_URL=/
 ```
+
+The frontend uses fixed same-origin API (`/api`) and Socket.IO (`/`) paths through the NGINX Ingress in both Development and Production. Endpoint configuration is not required.
 
 ## Development
 

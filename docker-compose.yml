@@ -178,8 +178,6 @@ services:
       context: ./frontend
       dockerfile: Dockerfile
       args:
-        VITE_API_BASE_URL: /api
-        VITE_SOCKET_URL: /
     image: blur88/erp2:latest-frontend
     pull_policy: never
     container_name: erp_frontend
