@@ -71,7 +71,7 @@ import { AppService } from './app.service';
     InventoryModule,
     SalesModule,
     PurchasingModule,
-    DashboardModule, // Re-enabled - WebSocket support
+    DashboardModule,
     SettingsModule, // Company settings
     PrintSettingsModule, // Print settings and templates
     PriceListsModule, // Price list management (Phase 3)

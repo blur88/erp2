@@ -9,7 +9,7 @@ A modern, comprehensive React frontend application for the ERP system built with
 - **Responsive Design** - Mobile-first approach with Material-UI v7 components
 - **State Management** - Redux Toolkit for predictable state management
 - **Public Access** - Authentication system completely removed for rapid development
-- **Real-time Updates** - WebSocket integration for live data updates
+- **Dashboard Analytics** - HTTP data requests; realtime updates are not implemented
 - **Module-based Navigation** - Sidebar navigation for different ERP modules
 
 ### 📱 UI/UX Features
@@ -42,7 +42,6 @@ A modern, comprehensive React frontend application for the ERP system built with
 - **Yup** - Schema validation
 - **Axios** - HTTP client with interceptors
 - **Chart.js & Recharts** - Data visualization
-- **Socket.io Client** - Real-time communication
 - **Date-fns** - Date manipulation library
 
 ## Project Structure
@@ -99,7 +98,7 @@ A modern, comprehensive React frontend application for the ERP system built with
 
 3. **Same-origin defaults**
 
-   `public/env-config.js` supplies fixed `window.__ENV__` defaults: `/api` for API requests and `/` for Socket.IO. The Vite server proxies both paths to the local backend on port 3001. No endpoint environment configuration is needed.
+   `public/env-config.js` supplies fixed `window.__ENV__` defaults: `/api` for API requests. The Vite server proxies this path to the local backend on port 3001. No endpoint environment configuration is needed.
 
 4. **Start development server**
    ```bash
@@ -131,12 +130,12 @@ npm run test:coverage    # Run tests with coverage report
 ### 🏠 Dashboard
 - **KPI Cards** - Key performance indicators with trend analysis
 - **Charts & Analytics** - Sales trends, top products, performance metrics
-- **Recent Activity** - Real-time feed of business activities
+- **Recent Activity** - Business activity summaries
 - **Quick Actions** - Fast access to common operations
 
 ### 📦 Inventory Management
 - **Product Catalog** - Complete product management with categories
-- **Stock Tracking** - Real-time inventory levels and movements
+- **Stock Tracking** - Inventory levels and movements
 - **Low Stock Alerts** - Automated notifications for reorder points
 - **Barcode Support** - Product identification and scanning ready
 
@@ -216,8 +215,9 @@ npm run test:coverage    # Run tests with coverage report
 
 **Note**: No auth state - authentication system completely removed
 
-### Real-time Updates
-- **WebSocket integration** - Live data synchronization
+### Data Updates
+Realtime WebSocket updates are not implemented.
+
 - **Optimistic updates** - Immediate UI feedback
 - **Conflict resolution** - Handling concurrent modifications
 - **Offline support** - Queue operations when offline
@@ -262,7 +262,7 @@ npm run build:analyze    # Analyze bundle size and dependencies
 
 ### Docker Deployment
 
-Use the repository's [Development and Production deployment instructions](../README.md). Both installations serve the app, API and Socket.IO from one origin through the NGINX Ingress. The frontend image retains the static defaults in `public/env-config.js`; it requires no startup file generation. The direct `http://localhost:3000` frontend also proxies `/api` and `/socket.io` to the backend.
+Use the repository's [Development and Production deployment instructions](../README.md). Both installations serve the app and API from one origin through the NGINX Ingress. The frontend image retains the static defaults in `public/env-config.js`; it requires no startup file generation. The direct `http://localhost:3000` frontend also proxies `/api` to the backend.
 
 ### Production Build
 ```bash

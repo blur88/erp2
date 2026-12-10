@@ -19,7 +19,7 @@ and role-based access control.
 - Purchasing with supplier and goods-received management
 - Double-entry accounting with bank reconciliation and financial reports
 - Price list management with effective dates and bulk operations
-- Real-time dashboard with WebSocket updates
+- Dashboard analytics over HTTP; realtime updates are not implemented
 - Audit logging for all operations
 - Excel and PDF report exports
 
@@ -73,7 +73,7 @@ JWT_ACCESS_TOKEN_EXPIRY=15m
 JWT_REFRESH_TOKEN_EXPIRY=7d
 ```
 
-The frontend uses fixed same-origin API (`/api`) and Socket.IO (`/`) paths through the NGINX Ingress in both Development and Production. Endpoint configuration is not required.
+The frontend uses the fixed same-origin API (`/api`) path through the NGINX Ingress in both Development and Production. Endpoint configuration is not required.
 
 ## Development
 

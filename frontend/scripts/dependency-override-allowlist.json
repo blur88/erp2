@@ -1,11 +1,1 @@
-[
-  {
-    "parent": "engine.io-client",
-    "parentVersion": "6.6.8",
-    "dependency": "ws",
-    "declared": "~8.21.0",
-    "resolved": "8.23.1",
-    "reason": "NodeWebSocket constructs ws.WebSocket(uri, protocols, opts), sets binaryType and event handlers, sends text/binary frames with compression options, and closes the connection. The committed spec exercises these APIs plus Engine.IO handshake and heartbeat on ws 8.23.1, which patches GHSA-37g9-w4hg-h9qr.",
-    "spec": "src/test/dependency-ws.test.ts"
-  }
-]
+[]
