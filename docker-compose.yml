@@ -177,7 +177,6 @@ services:
     build:
       context: ./frontend
       dockerfile: Dockerfile
-      args:
     image: blur88/erp2:latest-frontend
     pull_policy: never
     container_name: erp_frontend
