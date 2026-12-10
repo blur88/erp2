@@ -81,7 +81,7 @@ The ERP software will serve as a **centralized platform** to manage business ope
 
 * **Reporting & Dashboard** ✅
 
-  * Sales summary; realtime WebSocket updates are not implemented
+  * ✅ Sales summary; realtime WebSocket updates are not implemented
   * ✅ Stock movement report
   * ✅ Supplier purchase summary
   * ✅ Export reports (Excel/PDF)
