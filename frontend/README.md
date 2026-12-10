@@ -97,16 +97,9 @@ A modern, comprehensive React frontend application for the ERP system built with
    npm install
    ```
 
-3. **Environment setup**
-   ```bash
-   cp .env.example .env
-   ```
-   
-   Edit `.env` with your configuration:
-   ```env
-   VITE_API_BASE_URL=http://localhost:3001/api
-   VITE_SOCKET_URL=http://localhost:3001
-   ```
+3. **Same-origin defaults**
+
+   `public/env-config.js` supplies fixed `window.__ENV__` defaults: `/api` for API requests and `/` for Socket.IO. The Vite server proxies both paths to the local backend on port 3001. No endpoint environment configuration is needed.
 
 4. **Start development server**
    ```bash
@@ -269,18 +262,7 @@ npm run build:analyze    # Analyze bundle size and dependencies
 
 ### Docker Deployment
 
-1. **Build the image**
-   ```bash
-   docker build -t erp-frontend .
-   ```
-
-2. **Run the container**
-   ```bash
-   docker run -p 80:80 \
-     -e VITE_API_BASE_URL=https://api.yourdomain.com/api \
-     -e VITE_SOCKET_URL=https://api.yourdomain.com \
-     erp-frontend
-   ```
+Use the repository's [Development and Production deployment instructions](../README.md). Both installations serve the app, API and Socket.IO from one origin through the NGINX Ingress. The frontend image retains the static defaults in `public/env-config.js`; it requires no startup file generation. The direct `http://localhost:3000` frontend also proxies `/api` and `/socket.io` to the backend.
 
 ### Production Build
 ```bash
@@ -293,15 +275,9 @@ The build includes:
 - **Service worker** - Offline capabilities
 - **Progressive web app** - Install prompt and offline support
 
-### Environment Variables
+### Build version
 
-Production environment variables:
-```env
-VITE_API_BASE_URL=https://your-api-domain.com/api
-VITE_SOCKET_URL=https://your-api-domain.com
-VITE_APP_NAME=Your Company ERP
-VITE_APP_VERSION=3.17.1 # Release build version; omitted locally to use 0.0.0-development
-```
+`VITE_APP_VERSION` sets the release version at build time; omit it locally to use `0.0.0-development`.
 
 ## Development Guidelines
 

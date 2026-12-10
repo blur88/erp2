@@ -16,12 +16,8 @@ RUN npm install @rollup/rollup-linux-x64-musl --save-optional
 COPY . .
 
 # Build arguments
-ARG VITE_API_BASE_URL
-ARG VITE_SOCKET_URL
 ARG VITE_APP_VERSION
 
-ENV VITE_API_BASE_URL=$VITE_API_BASE_URL
-ENV VITE_SOCKET_URL=$VITE_SOCKET_URL
 ENV VITE_APP_VERSION=$VITE_APP_VERSION
 
 # Build the application
@@ -44,10 +40,6 @@ COPY nginx.conf /etc/nginx/conf.d/default.conf
 # Copy built application from builder stage
 COPY --from=builder /app/dist /usr/share/nginx/html
 
-# Copy environment configuration script
-COPY docker-entrypoint.sh /docker-entrypoint.sh
-RUN chmod +x /docker-entrypoint.sh
-
 # Expose port
 EXPOSE 80
 
@@ -55,6 +47,6 @@ EXPOSE 80
 HEALTHCHECK --interval=30s --timeout=3s --start-period=5s --retries=3 \
   CMD curl -f http://localhost/health || exit 1
 
-# Start nginx with custom entrypoint
-ENTRYPOINT ["/docker-entrypoint.sh"]
+# Start NGINX directly: the base entrypoint attempts writes on the read-only root.
+ENTRYPOINT []
 CMD ["nginx", "-g", "daemon off;"]
