@@ -61,7 +61,7 @@ Sales/Purchasing/Inventory "reports" are routes and methods **inside** the respe
 **Non-obvious decisions:**
 - `TypeScript strict: false` — use `as any` when TypeORM types resist
 - DB uses `family: 4` (IPv4 force). Database SSL is **opt-in via `DB_SSL` in every environment, including production** (#1158) — `NODE_ENV` is deliberately not consulted, because the in-compose Postgres is on a private Docker network and serves no TLS. `createSSLConfig` returns `false` unless `DB_SSL=true`, and `{ rejectUnauthorized: true }` (plus the CA and any complete client cert/key pair) when it is. Both it and the Backup's PostgreSQL tools read one policy, `readDatabaseTlsPolicy` in `backend/src/config/database-tls.ts`. `ssl.config.spec.ts` asserts the result is identical across environments; a production-only branch is what made the flag inert before.
-- Frontend deployment is same-origin through the NGINX Ingress. Static `window.__ENV__` defaults (`/api` for API, `/` for Socket.IO) are served unchanged in Development, Production and Vite development.
+- Frontend deployment is same-origin through the NGINX Ingress. Static `window.__ENV__` defaults (`/api` for API requests) are served unchanged in Development, Production and Vite development.
 - Backend source changes require `docker compose build backend && docker compose up -d backend` — there is no volume mount for live reload in Docker
 - All API responses go through `ApiService` which wraps them as `{ data: T, meta?: {...} }` — see Gotchas for access patterns
 - Frontend API calls use RTK Query (`frontend/src/store/api/`); `ApiService` (Axios) is the underlying transport layer

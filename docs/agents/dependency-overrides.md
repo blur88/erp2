@@ -37,7 +37,6 @@ for the resolved tree or `npm audit` for an advisory.
 | `path-to-regexp` | Keeps a patched route parser in the Express dependency tree ([#205](https://github.com/blur88/erp2/issues/205)). | Every consumer resolves a patched release and the app's routes register and match without the override. |
 | `lodash` | Requires a patched lodash release throughout the backend tree. | Every consumer's declared range resolves a patched lodash release without the override. |
 | `picomatch` | Forces patched glob matching for transitive consumers ([#209](https://github.com/blur88/erp2/issues/209)). | Every consumer resolves a patched release and its pattern matching works without the override. |
-| `ws` | Keeps a patched WebSocket implementation in the Socket.IO dependency tree. | Every consumer resolves a patched release and WebSocket upgrades and broadcasts work without the override. |
 | `test-exclude@7` | Scopes the minimatch override to the coverage file filter. | Remove this scope when the nested override can be removed. |
 | `test-exclude@7 → minimatch` | Resolves a patched release for [GHSA-g3hv-75wg-m249](https://github.com/advisories/GHSA-g3hv-75wg-m249) in coverage file selection. | With the override removed, verify that `npm explain minimatch` shows a patched resolution for this consumer and that `backend/test/unit/dependency-test-exclude.spec.ts` passes. |
 | `typeorm` | Scopes the ioredis override to TypeORM's optional query cache peer. | Remove this scope when the ioredis override can be removed. |
@@ -61,7 +60,7 @@ for verification requirements.
 
 The frontend uses the same authoritative checker and exact exception policy.
 Its [exception allowlist](../../frontend/scripts/dependency-override-allowlist.json)
-records the verified exception. Run `cd frontend && npm run check:overrides`.
+records any verified exceptions. Run `cd frontend && npm run check:overrides`.
 The command reuses the backend checker, reads only this section, and loads the
 installed Vitest configuration and test discovery for all projects in
 `frontend/vite.config.ts`. Exception
@@ -71,12 +70,12 @@ policy described in the [Backend section](#backend).
 
 | Override | Reason | Removal condition |
 |---|---|---|
-| `ws` | Pins 8.23.1 to patch [GHSA-37g9-w4hg-h9qr](https://github.com/advisories/GHSA-37g9-w4hg-h9qr); engine.io-client 6.6.8 still declares `~8.21.0`, whose latest resolution is affected. Its NodeWebSocket APIs are covered by `frontend/src/test/dependency-ws.test.ts`. | Remove when all consumers’ own ranges resolve ws 8.23.0 or later, `npm audit` reports no affected ws, and `frontend/src/test/dependency-ws.test.ts` passes without the override. Remove the exact exception at the same time. |
 
 Removed overrides and the checks to run before reintroducing them:
 
 | Former override | Original reason | Replacement verification |
 |---|---|---|
+| ws (backend and frontend) | Patched the former Socket.IO dependency trees. | Removed with the unused transport in #2230 and #2231; both apps must report no installed ws via `npm ls ws`. Reassess consumer compatibility and security if reintroduced. |
 | eslint-plugin-react-hooks | Aligned the plugin with the direct 7.1.1 pin. | The direct pin already selects 7.1.1; `npm explain eslint-plugin-react-hooks` and `npm run lint` verify resolution and use. |
 | flatted | Patched prototype pollution (GHSA-rf6f-7fwh-wjgh) with 3.4.2. | Consumers now resolve patched 3.6.0 within their declared ranges; check `npm explain flatted`, `npm audit`, and `src/test/dependency-flatted.test.ts` (flat-cache persistence and Vitest HTML reporting). |
 | rolldown | Commit 5c2515752 records an axios CJS default-export workaround for 1.0.0-rc.17; historical reproduction is not established here. | Vite now resolves its supported Rolldown range; run `src/test/dependency-vite.test.ts`, which verifies the current ESM import and executes the bundled application auth client’s creation and request dispatch, and `npm run build`. This demonstrates current compatibility, not reproduction of the historical CJS defect. Vite remains at 8.3.8; Vite 8.4.x has not been tested in this issue. |
