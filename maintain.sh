@@ -144,7 +144,8 @@ do_docker_rebuild() {
     echo "Docker rebuild requires NODE_ENV=development in .env (effective value: $effective_node_env)."
     return 1
   fi
-  docker system prune -f && docker compose up --build -d
+  docker system prune -f &&
+    BUILDX_GIT_LABELS=1 BUILDX_GIT_CHECK_DIRTY=1 docker compose up --build -d
 }
 
 do_top_lines() {

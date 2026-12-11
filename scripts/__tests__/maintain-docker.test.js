@@ -19,8 +19,10 @@ for (const [label, config, failure, permitted] of [
     const output = execFileSync('bash', [resolve(__dirname, '../../maintain.sh')], {
       cwd, input: '8\nq\n', encoding: 'utf8', timeout: 5000,
       env: { ...process.env,
+        BUILDX_GIT_LABELS: '0',
+        BUILDX_GIT_CHECK_DIRTY: '0',
         'BASH_FUNC_docker%%': `() {
-          echo "$*" >> calls
+          echo "$* | $BUILDX_GIT_LABELS $BUILDX_GIT_CHECK_DIRTY" >> calls
           if [[ $* == 'compose config --format json' ]]; then
             ${failure ? 'return 1' : `printf '%s' '${config === null ? 'invalid json' : JSON.stringify(config)}'`}
           else
@@ -32,8 +34,8 @@ for (const [label, config, failure, permitted] of [
     const calls = readFileSync(join(cwd, 'calls'), 'utf8').trim().split('\n');
     assert.equal(existsSync(join(cwd, 'protected-image')), !permitted);
     assert.deepEqual(calls, permitted
-      ? ['compose config --format json', 'system prune -f', 'compose up --build -d']
-      : ['compose config --format json']);
+      ? ['compose config --format json | 0 0', 'system prune -f | 0 0', 'compose up --build -d | 1 1']
+      : ['compose config --format json | 0 0']);
     if (!permitted) assert.match(output, /NODE_ENV=development.*\.env/);
   });
 }
