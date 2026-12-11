@@ -69,25 +69,49 @@ describe('Backup harness failure paths (#2195)', () => {
     const gate = new Promise<void>((resolve) => {
       release = resolve;
     });
+    let enter!: () => void;
+    const entered = new Promise<void>((resolve) => {
+      enter = resolve;
+    });
     // Fail at the version check after release: the negative test must drain its work after timeout cleanup.
     h.postgresClient.check.mockImplementation(async () => {
+      enter();
       await gate;
       return { state: 'unavailable' };
     });
     const execute = jest.spyOn(h.service as any, 'execute');
     try {
       const accepted = await h.service.start(actor);
-      await expect(settleAndCleanupHarnesses(0)).rejects.toThrow(
-        `Backup attempt ${accepted.attemptId} in ${h.root} did not settle within 0 ms of real time`,
+      // An attempt that ends before the gate fails here instead of hanging.
+      await expect(
+        Promise.race([
+          entered.then(() => 'at the version check'),
+          execute.mock.results[0].value,
+        ]),
+      ).resolves.toBe('at the version check');
+      const rejection = await settleAndCleanupHarnesses(0).catch(
+        (error: unknown) => error,
       );
+      expect(rejection).toBeInstanceOf(AggregateError);
+      // Exactly the timeout: a root removal error would be a second entry.
+      expect((rejection as AggregateError).errors).toEqual([
+        new Error(
+          `Backup attempt ${accepted.attemptId} in ${h.root} did not settle within 0 ms of real time`,
+        ),
+      ]);
       expect(fs.existsSync(h.root)).toBe(false);
       expect(fs.existsSync(other.root)).toBe(false);
     } finally {
       release();
-      await execute.mock.results[0]?.value;
-      jest.useRealTimers();
-      jest.restoreAllMocks();
+      try {
+        await execute.mock.results[0]?.value;
+      } finally {
+        jest.useRealTimers();
+        jest.restoreAllMocks();
+      }
     }
+    expect(fs.existsSync(h.root)).toBe(false);
+    expect(fs.existsSync(other.root)).toBe(false);
     // The failed lifecycle check cleared its registry; no failure carries into the next test.
     await expect(settleAndCleanupHarnesses()).resolves.toBeUndefined();
   });
