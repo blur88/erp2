@@ -38,7 +38,7 @@ cd erp2
 # Copy and configure .env from .env.example first. For a Development VM, set
 # NODE_ENV=development and BACKUP_RECOVERY_ENVIRONMENT=false in .env.
 # Build and start all services from the one Compose file.
-docker compose up -d --build
+BUILDX_GIT_LABELS=1 BUILDX_GIT_CHECK_DIRTY=1 docker compose up -d --build
 
 # Access the application
 # Frontend:     http://localhost:3000
@@ -100,8 +100,7 @@ npm run migration:run
 npm run migration:revert
 ```
 
-> **Note**: Backend source changes in Docker require a rebuild:
-> `docker compose build backend && docker compose up -d backend`
+Backend source changes in Docker require a [targeted rebuild](#development-vm).
 
 The backend E2E suite boots the application with Redis and exercises memory monitoring. See the [Redis operator runbook](docs/deployment/REDIS_MEMORY_PRESSURE_RUNBOOK.md).
 
@@ -128,10 +127,31 @@ ERP2 uses one `docker-compose.yml` and one `.env.example` on separate Developmen
 Set `NODE_ENV=development` and `BACKUP_RECOVERY_ENVIRONMENT=false` in the Development VM's `.env`. Start or rebuild the local source with:
 
 ```bash
-docker compose up -d --build
+BUILDX_GIT_LABELS=1 BUILDX_GIT_CHECK_DIRTY=1 docker compose up -d --build
 ```
 
-Use `./maintain.sh` for development maintenance. Its Docker rebuild checks that the effective `NODE_ENV` is `development` before pruning or rebuilding.
+To build the images without starting containers, run:
+
+```bash
+BUILDX_GIT_LABELS=1 BUILDX_GIT_CHECK_DIRTY=1 docker compose build
+```
+
+To rebuild and restart a single service, pass its name to both commands. For example:
+
+```bash
+BUILDX_GIT_LABELS=1 BUILDX_GIT_CHECK_DIRTY=1 docker compose build backend &&
+  docker compose up -d backend
+```
+
+Pass both Buildx settings in the command environment as shown above. Compose's `.env` supplies interpolation values, while Buildx reads its settings from the process environment. Both settings are supplied automatically by the `./maintain.sh` Docker rebuild menu after it checks that the effective `NODE_ENV` is `development`.
+
+Buildx sets the `org.opencontainers.image.revision` label on the backend, frontend and nginx images. From any directory on the Development VM, inspect a local image by tag:
+
+```bash
+docker image inspect blur88/erp2:latest-backend --format '{{ index .Config.Labels "org.opencontainers.image.revision" }}'
+```
+
+The label contains the full Git HEAD SHA. Buildx appends `-dirty` for repository-wide changes, including modified tracked files, untracked files and Git-ignored files such as the root `.env`. The SHA identifies the base commit and the suffix indicates additional checkout state. Application versions continue to follow [ADR-0002](docs/adr/0002-tags-only-releases.md).
 
 ### Production VM
 
